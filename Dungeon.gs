@@ -5,7 +5,8 @@
  *  Sheet DungeonRun (file PlayerInfo): RunID | PlayerID | Iid | StartAt | Seed | Status(Active/Done/Dead/Quit/Abandoned) | EndAt | Floor | Kills | Coins | Snapshot(JSON)
  *  Config (sheet Config, tất cả tùy chọn):
  *    DungeonEnable 1 | DungeonCoinFloor 20 (xu mỗi tầng đã vượt, tăng 8%/tầng) | DungeonCoinKill 2 | DungeonDeathKeep 0.5 (chết giữ 50%, rút lui giữ 100%)
- *    DungeonMinFloorSec 12 (thời gian tối thiểu cho 1 tầng, chống gửi số bậy) | DungeonDayCap 6000 (tổng xu tối đa/ngày) | DungeonMaxFloor 60
+ *    DungeonMinFloorSec 12 | DungeonDayCap 6000 (vàng tối đa/ngày) | DungeonDailyRunLimit 10 | DungeonDailyMinimonLimit 1 | DungeonMaxFloor 60
+ *  Các giới hạn ngày được đọc từ sheet Config.
  *  Lưu ý: vì luật chạy ở client nên máy chủ chỉ chặn được số liệu phi lý, không phát lại được ván chơi.
  * ===================================================================== */
 var DG_SHEET = 'DungeonRun', DG_HEAD = ['RunID', 'PlayerID', 'Iid', 'StartAt', 'Seed', 'Status', 'EndAt', 'Floor', 'Kills', 'Coins', 'Snapshot'];
@@ -19,7 +20,8 @@ function dgCfg_() {
   var m = configRaw_();
   function n(k, dv, mn) { var v = parseFloat(String(m[k] === undefined ? '' : m[k]).replace(',', '.')); return isFinite(v) && v >= mn ? v : dv; }
   return { on: n('DungeonEnable', 1, 0) > 0, coinFloor: n('DungeonCoinFloor', 20, 0), coinKill: n('DungeonCoinKill', 2, 0), deathKeep: Math.min(1, n('DungeonDeathKeep', 0.5, 0)),
-    minFloorSec: n('DungeonMinFloorSec', 12, 1), dayCap: n('DungeonDayCap', 6000, 0), maxFloor: Math.round(n('DungeonMaxFloor', 60, 1)) };
+    minFloorSec: n('DungeonMinFloorSec', 12, 1), dayCap: n('DungeonDayCap', 6000, 0), maxFloor: Math.round(n('DungeonMaxFloor', 60, 1)),
+    dailyRunLimit: Math.floor(n('DungeonDailyRunLimit', 10, 1)), dailyMinimonLimit: Math.floor(n('DungeonDailyMinimonLimit', 1, 1)) };
 }
 function dgRows_(pid) {
   var sh = dgSheet_(), last = sh.getLastRow(), key = String(pid).trim().toLowerCase(), out = [];
@@ -29,9 +31,15 @@ function dgRows_(pid) {
 }
 function dgDay_(ms) { return Utilities.formatDate(new Date(ms), Session.getScriptTimeZone() || 'Asia/Ho_Chi_Minh', 'yyyyMMdd'); }
 function dgSummary_(pid, c) {
-  var rows = dgRows_(pid), best = 0, today = 0, dk = dgDay_(Date.now());
-  rows.forEach(function (r) { var f = num_(r.v[7], 0); if (f > best) best = f; if (num_(r.v[6], 0) > 0 && dgDay_(num_(r.v[6], 0)) === dk) today += num_(r.v[9], 0); });
-  return { best: best, todayCoins: today, dayCap: c.dayCap };
+  var rows = dgRows_(pid), best = 0, today = 0, todayRuns = 0, perMon = {}, used = [], dk = dgDay_(Date.now());
+  rows.forEach(function (r) {
+    var f = num_(r.v[7], 0), startAt = num_(r.v[3], 0), endAt = num_(r.v[6], 0);
+    if (f > best) best = f;
+    if (startAt > 0 && dgDay_(startAt) === dk) { var iid = String(r.v[2]); todayRuns++; perMon[iid] = (perMon[iid] || 0) + 1; }
+    if (endAt > 0 && dgDay_(endAt) === dk) today += num_(r.v[9], 0);
+  });
+  Object.keys(perMon).forEach(function (iid) { if (perMon[iid] >= c.dailyMinimonLimit) used.push(iid); });
+  return { best: best, todayCoins: today, dayCap: c.dayCap, todayRuns: todayRuns, dailyRunLimit: c.dailyRunLimit, dailyMinimonLimit: c.dailyMinimonLimit, usedIids: used };
 }
 /** Xu thưởng thô theo tầng đã vượt + số quái (chưa nhân hệ số kết thúc). */
 function dgCoins_(c, cleared, kills) {
@@ -43,7 +51,7 @@ function dgCoins_(c, cleared, kills) {
 function dungeonInfo(token) {
   return run_(function () {
     var pid = auth_(token), c = dgCfg_(), s = dgSummary_(pid, c);
-    return { success: true, on: c.on, cfg: c, best: s.best, todayCoins: s.todayCoins, dayCap: c.dayCap, serverNow: Date.now() };
+    return { success: true, on: c.on, cfg: c, best: s.best, todayCoins: s.todayCoins, dayCap: c.dayCap, todayRuns: s.todayRuns, dailyRunLimit: c.dailyRunLimit, usedIids: s.usedIids, serverNow: Date.now() };
   });
 }
 
@@ -53,6 +61,9 @@ function dungeonStart(token, iid) {
     if (!c.on) throw new Error('Dungeon đang tắt.');
     return withLock_(function () {
       var id = String(iid || ''), mons = minimonList_(), inv = inventoryList_(pid, mons), it = null, now = Date.now(), monMap = {};
+      var daily = dgSummary_(pid, c);
+      if (daily.todayRuns >= c.dailyRunLimit) throw new Error('Bạn đã dùng hết ' + c.dailyRunLimit + ' lượt Dungeon hôm nay.');
+      if (daily.usedIids.indexOf(id) >= 0) throw new Error('Minimon này đã tham gia Dungeon hôm nay.');
       inv.forEach(function (i) { if (i.instanceId === id) it = i; });
       if (!it) throw new Error('Minimon không có trong kho của bạn.');
       assertNotInRoom_(pid, id); hubGuard_(pid, id);
@@ -70,7 +81,7 @@ function dungeonStart(token, iid) {
       var rid = 'D' + now.toString(36) + Math.random().toString(36).slice(2, 5), seed = Utilities.getUuid();
       dgSheet_().appendRow([rid, String(pid), id, now, seed, 'Active', 0, 0, 0, 0, JSON.stringify(unit)]);
       var s = dgSummary_(pid, c);
-      return { success: true, runId: rid, seed: seed, unit: unit, cfg: c, best: s.best, todayCoins: s.todayCoins, serverNow: now };
+      return { success: true, runId: rid, seed: seed, unit: unit, cfg: c, best: s.best, todayCoins: s.todayCoins, todayRuns: s.todayRuns, dailyRunLimit: c.dailyRunLimit, usedIids: s.usedIids, serverNow: now };
     });
   });
 }
