@@ -56,7 +56,7 @@ export async function POST(request: NextRequest) {
     if (!/^[A-Za-z0-9_]{3,20}$/.test(id)) return NextResponse.json({ success: false, message: 'ID chỉ gồm chữ, số, gạch dưới (3-20 ký tự).' }, { status: 400 });
     if (password.length < 4) return NextResponse.json({ success: false, message: 'Mật khẩu tối thiểu 4 ký tự.' }, { status: 400 });
 
-    let player;
+    let player: { id: string; player_id: string; display_name: string; gold: number; created_at: string };
     if (body.action === 'register') {
       const salt = randomBytes(16).toString('hex');
       const displayName = String(body.name || id).trim().slice(0, 24) || id;

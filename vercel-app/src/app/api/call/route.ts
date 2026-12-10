@@ -34,9 +34,10 @@ export async function POST(request: NextRequest) {
       db.from('player_minimon').select('*').eq('player_id', session.player_id).order('acquired_at'),
       db.from('player_items').select('item_id,quantity').eq('player_id', session.player_id),
     ]);
+    if (!player) throw new Error('Không tìm thấy người chơi.');
     if (ownedError) throw new Error(ownedError.message);
 
-    const species = new Map((catalog.minimon || []).map((mon: Record<string, unknown>) => [String(mon.id), mon]));
+    const species = new Map<string, Record<string, any>>((catalog.minimon || []).map((mon: Record<string, any>) => [String(mon.id), mon]));
     const inventory = (owned || []).map((entry) => {
       const mon = species.get(entry.minimon_id) || {};
       const state = entry.state || {};
