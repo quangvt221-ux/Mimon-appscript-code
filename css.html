@@ -1,5 +1,5 @@
 <style>
-/* Layout: một cột tối đa 980px; thanh tiêu đề + tab, bên dưới là sảnh / cửa hàng / kho / quản lý hoặc đấu trường 16:9 kèm bảng chiêu 3 cột. */
+/* Layout: một cột tối đa 1760px (tự co theo màn hình); thanh tiêu đề + tab, bên dưới là sảnh / cửa hàng / kho / quản lý hoặc đấu trường 16:9 kèm bảng chiêu 3 cột. */
 :root{
   --bg:#0f121a; --panel:#171c27; --panel2:#202839; --line:#2d3649;
   --fg:#e9edf5; --mute:#94a0b8; --accent:#5ad1ff; --accent-ink:#06222e;
@@ -17,7 +17,7 @@ body{
   padding-left:max(16px,env(safe-area-inset-left,0px));
   padding-right:max(16px,env(safe-area-inset-right,0px));
 }
-.wrap{max-width:980px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+.wrap{max-width:min(1760px,100%);margin:0 auto;display:flex;flex-direction:column;gap:14px}
 button{font:inherit;color:inherit;cursor:pointer}
 button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
