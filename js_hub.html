@@ -1,0 +1,103 @@
+<script>
+/* =====================================================================
+   TRUNG TÂM VẬN CHUYỂN (máy chủ: TransportCenter.gs)
+   Đấu trường / Tháp thủ / Chiến thuật kết thúc -> máy chủ ghi 1 dòng log. Vào tab này bấm Nhận để cộng xu, XP chung (kẹo), XP riêng từng Minimon, vật phẩm.
+   Minimon còn thưởng chờ nhận không thể thả / tiến hoá / dùng kẹo cho tới khi nhận.
+   ===================================================================== */
+var HUB={items:[],n:0,lock:{},busy:false,loaded:false,fetching:0,t:0,sig:''};
+function hubSig(){return HUB.items.map(function(x){return x.id+':'+x.status}).join('|')}
+(function(){
+  var st=document.createElement('style');
+  st.textContent=
+  '.hubbd{display:inline-block;min-width:18px;height:18px;line-height:18px;border-radius:9px;background:#ff3d71;color:#fff;font-size:11px;text-align:center;padding:0 5px;margin-left:5px;box-shadow:0 0 10px #ff3d71;animation:hubPulse 1.6s ease-in-out infinite}'+
+  '@keyframes hubPulse{50%{box-shadow:0 0 2px #ff3d71}}'+
+  '.hubtop{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:space-between;margin-bottom:12px}'+
+  '.hublist{display:grid;gap:10px}'+
+  '.hubc{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px;display:grid;gap:8px}'+
+  '.hubc.pend{border-color:#29d8ff;box-shadow:0 0 14px rgba(41,216,255,.25)}'+
+  '.hubc.done{opacity:.6}'+
+  '.hubh{display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap}'+
+  '.hubh b{font-size:15px}.hubr{display:flex;gap:12px;flex-wrap:wrap;font-size:13px;align-items:center}'+
+  '.hubu{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:4px;font-size:12px}'+
+  '.hubu span{background:var(--panel2);border-radius:8px;padding:4px 8px;display:flex;justify-content:space-between;gap:6px}'+
+  '.hubsum{background:linear-gradient(90deg,rgba(41,216,255,.12),rgba(124,108,255,.12));border:1px solid #29d8ff;border-radius:12px;padding:10px 12px;display:flex;gap:14px;flex-wrap:wrap;align-items:center}';
+  document.head.appendChild(st);
+})();
+
+function hubBadge(){var b=document.getElementById('hub-bd');if(!b)return;b.hidden=!(HUB.n>0);b.textContent=HUB.n>99?'99+':HUB.n}
+function hubLockSet(){var l={};HUB.items.forEach(function(x){if(x.status==='Pending'&&x.view&&x.view.units)x.view.units.forEach(function(u){l[u.iid]=1})});HUB.lock=l}
+function hubLocked(iid){return !!HUB.lock[iid]}
+/* Tải danh sách (gộp các lần gọi dồn dập); cb(items) khi xong */
+function hubFetch(cb){
+  var seq=++HUB.fetching;
+  return api('hubList',[S.token]).then(function(r){
+    if(seq!==HUB.fetching)return;
+    if(r&&r.success){HUB.items=r.items||[];HUB.n=r.pending||0;HUB.loaded=true;hubLockSet();hubBadge();if(CUR==='hub'&&!HUB.busy&&hubSig()!==HUB.sig)hubDraw()}      /* danh sách không đổi thì không vẽ lại: hết nháy sau khi nhận */
+    cb&&cb(HUB.items);return r;
+  }).catch(function(){cb&&cb(HUB.items)});
+}
+function tcInit(){hubFetch()}      /* tên riêng: js_audio đã có hubInit (âm thanh) */
+function hubNew(){clearTimeout(HUB.t);HUB.t=setTimeout(function(){hubFetch()},400)}
+/* Thẻ thông báo khi chế độ vừa gửi kết quả về Trung tâm. Đã TẮT (HUB_TOAST=false): bảng kết quả đã có dòng báo trạng thái gửi, thẻ nổi chồng lên gây rối. Đặt true để bật lại. */
+var HUB_TOAST=false;
+function hubToast(r,icon,title){
+  hubNew();
+  if(!HUB_TOAST)return null;
+  var rows=[['Xu','+'+(r.reward||0),'g'],['XP','+'+(r.xpTotal||0),'x']];
+  rows.push(r.drop?['Rơi',r.drop.ten,'m']:['Không rơi vật phẩm','','m']);
+  return {tone:'ok',icon:icon,title:title,sub:r.duplicate?'Kết quả đã được ghi nhận trước đó.':'Đã gửi về Trung tâm · bấm để đến nhận thưởng.',rows:rows,onClick:function(){showView('hub')}};
+}
+function hubAgo(t){var s=Math.max(0,Math.round((Date.now()-t)/1000));return s<60?s+' giây trước':s<3600?Math.round(s/60)+' phút trước':s<86400?Math.round(s/3600)+' giờ trước':Math.round(s/86400)+' ngày trước'}
+var HUB_ICON={arena:'⚔️',td:'🗼',ts:'♟️',room:'🏋️'};
+function hubUnits(v){
+  return (v&&v.units||[]).map(function(u){var it=S.inv.filter(function(i){return i.iid===u.iid})[0],sp=it&&getSp(it.sid);
+    return '<span><em>'+esc(sp?monName(it,sp):u.iid)+'</em><b>+'+(u.xpGain||0)+' XP</b></span>'}).join('');
+}
+function hubCard(x){
+  var v=x.view||{},p=x.status==='Pending';
+  return '<div class="hubc '+(p?'pend':'done')+'"><div class="hubh"><b>'+(HUB_ICON[x.mode]||'📦')+' '+esc(x.title)+'</b><small class="muted">'+hubAgo(p?x.at:(x.claimedAt||x.at))+(p?'':' · đã nhận')+'</small></div>'+
+    '<div class="hubr"><span>Xu <b style="color:var(--gold)">+'+(x.gold||0)+'</b></span><span>XP <b>+'+(v.xpTotal||0)+'</b></span>'+(v.drop?'<span>Rơi: '+itemChip(v.drop.id,1,v.drop.ten)+'</span>':'')+'</div>'+
+    '<div class="hubu">'+hubUnits(v)+'</div>'+(p?'<div><button class="btn pri" data-hubclaim="'+esc(x.id)+'">Nhận</button></div>':'')+'</div>';
+}
+function renderHub(){
+  var el=document.getElementById('v-hub');
+  if(!HUB.loaded){el.innerHTML='<div class="card">'+loadingHtml('Đang tải Trung tâm vận chuyển',3)+'</div>';hubFetch(function(){if(CUR==='hub')hubDraw()});return}
+  hubDraw();hubFetch();
+}
+function hubDraw(){
+  var el=document.getElementById('v-hub');if(!el||CUR!=='hub')return;
+  HUB.sig=hubSig();
+  var pend=HUB.items.filter(function(x){return x.status==='Pending'}),done=HUB.items.filter(function(x){return x.status!=='Pending'}),g=0,xp=0;
+  pend.forEach(function(x){g+=x.gold||0;xp+=(x.view&&x.view.xpTotal)||0});
+  el.innerHTML='<div class="hubtop"><div><h2 style="margin:0">📦 Trung tâm vận chuyển</h2><div class="muted small">Kết quả các chế độ chờ ở đây. Bấm Nhận để cộng xu, XP và vật phẩm. Minimon có thưởng chờ nhận tạm thời chưa thả / tiến hoá / dùng kẹo được.</div></div></div>'+
+    (pend.length?'<div class="hubsum"><span><b>'+pend.length+'</b> kết quả đang chờ</span><span>Xu <b style="color:var(--gold)">+'+g+'</b></span><span>XP <b>+'+xp+'</b></span><button class="btn pri" data-hubclaim="all"'+(HUB.busy?' disabled':'')+'>📥 Nhận tất cả</button></div>':'<div class="card"><p class="muted">Không có thưởng nào đang chờ.</p></div>')+
+    '<div class="hublist" style="margin-top:12px">'+pend.map(hubCard).join('')+(done.length?'<h3 style="margin:10px 0 0">Đã nhận gần đây</h3>'+done.map(hubCard).join(''):'')+'</div>';
+}
+/* Nhận thưởng: cập nhật xu / danh sách NGAY trên màn hình, gửi máy chủ ở nền; máy chủ trả số thật thì chốt lại, lỗi thì hoàn về như cũ. */
+function hubClaim(id){
+  if(HUB.busy)return;
+  var pend=HUB.items.filter(function(x){return x.status==='Pending'&&(id==='all'||x.id===id)});
+  if(!pend.length)return;
+  HUB.busy=true;
+  var coins0=S.coins,g=0,snap=pend.map(function(x){g+=x.gold||0;return {x:x,st:x.status,at:x.claimedAt}}),n0=HUB.n;
+  pend.forEach(function(x){x.status='Claimed';x.claimedAt=Date.now()});
+  S.coins=(S.coins||0)+g;refreshCoins();HUB.n=Math.max(0,HUB.n-pend.length);hubBadge();
+  hubLockSet();      /* hiện đã nhận thì Minimon cũng hết khoá ngay, không còn 'đang...' vài giây sau đó */
+  playSfx('buy');hubDraw();
+  function undo(){snap.forEach(function(o){o.x.status=o.st;o.x.claimedAt=o.at});S.coins=coins0;refreshCoins();HUB.n=n0;hubBadge();hubLockSet()}
+  api('hubClaim',[S.token,id==='all'?null:[id]]).then(function(r){
+    HUB.busy=false;
+    if(!r||!r.success){undo();toast((r&&r.error)||'Chưa nhận được, thử lại.');hubDraw();hubFetch();return}
+    if(!r.claimed){undo();toast('Không có gì để nhận.');hubDraw();hubFetch();return}
+    var a=r.result;S.coins=r.newGold;refreshCoins();if(r.myItems)S.myItems=r.myItems;
+    var q=xpApply(a.units);
+    toast('Đã nhận +'+a.goldAdded+' xu, +'+a.xpTotal+' XP'+(a.candy?', +'+a.candy+' kẹo':'')+(a.drops.length?', '+a.drops.length+' vật phẩm':''));
+    if(q.length)showLevelUps(q);      /* hiện lên cấp ngay, không chờ tải lại danh sách */
+    hubLockSet();hubFetch();      /* màn hình đã hiện đúng từ lúc bấm Nhận; chỉ vẽ lại nếu máy chủ trả khác */
+  }).catch(function(){HUB.busy=false;undo();toast('Mất kết nối, thử lại sau.');hubDraw()});
+}
+document.addEventListener('click',function(e){
+  var b=e.target.closest&&e.target.closest('[data-hubclaim]');if(b&&!b.disabled){hubClaim(b.dataset.hubclaim);return}
+  b=e.target.closest&&e.target.closest('[data-hubgo]');if(b){var rh=document.getElementById('r-home');if(rh&&!rh.disabled)rh.click();if(typeof tsClose==='function'&&document.getElementById('tsres'))tsClose();var tr=document.getElementById('tdres');if(tr)tr.remove();showView('hub')}
+});
+</script>

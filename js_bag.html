@@ -1,0 +1,174 @@
+<script>
+/* =====================================================================
+   TÚI ĐỒ: danh sách vật phẩm người chơi đang có, mô tả tác dụng rõ ràng, dùng trực tiếp được (chọn Minimon để dùng).
+   - Kẹo lên cấp / item kinh nghiệm: chọn Minimon -> useItem (js_ui)
+   - Hồi máu / hết nghỉ / đổi đặc tính: chọn Minimon -> useCons (js_ui); "hết nghỉ cả đội" dùng luôn
+   - Item buff trận và item tiến hóa: hiện mô tả và nơi dùng (không dùng tại đây)
+   ===================================================================== */
+var BAG={f:'all',all:false,pick:null,css:false};
+var BAG_KIND={lvup:'Kẹo lên cấp',xp:'Kinh nghiệm',hp:'Hồi máu',rest:'Hết dưỡng sức',restall:'Hết dưỡng sức cả đội',iv:'Đổi đặc tính',dan:'Đan dược',triet:'Triệt đan',buff:'Buff trận đấu',evo:'Tiến hóa',hold:'Vật phẩm cầm'};
+
+function bagCss(){
+  if(BAG.css)return;BAG.css=true;
+  var s=document.createElement('style');
+  s.textContent=
+  '.bag-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}.bag-bar .seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;flex-wrap:wrap}'+
+  '.bag-bar .seg button{background:var(--panel2);border:0;padding:7px 12px;color:var(--mute);font-weight:800;cursor:pointer}.bag-bar .seg button.on{background:var(--accent);color:var(--accent-ink)}'+
+  '.bag-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:12px;margin-top:12px}'+
+  '.bagc{display:flex;flex-direction:column;gap:8px}.bagc.dim{opacity:.5}.bagc .bq{font-size:15px;color:var(--gold);font-weight:900;margin-left:6px}'+
+  '.bagc .bg-fx{background:var(--panel2);border-radius:9px;padding:7px 10px;font-size:13px;line-height:1.45}.bagc .bg-fx b{color:var(--gold)}'+
+  '.bagc .bg-wh{font-size:12.5px;color:var(--mute)}'+
+  '.bag-ov{position:fixed;inset:0;z-index:9000;background:rgba(6,8,14,.82);display:grid;place-items:center;padding:12px}'+
+  '.bag-box{width:min(560px,100%);max-height:90vh;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px 16px;display:flex;flex-direction:column;gap:10px}'+
+  '.bag-box h2{margin:0;font-size:19px}.bag-list{display:grid;gap:7px}'+
+  '.bag-row{display:flex;gap:10px;align-items:center;text-align:left;width:100%;padding:8px 10px;border-radius:12px;background:var(--panel2);border:2px solid transparent;color:inherit;font:inherit;cursor:pointer}'+
+  '.bag-row:hover:not(:disabled){border-color:var(--accent)}.bag-row:disabled{opacity:.42;cursor:not-allowed}.bag-row .avatar{width:48px;height:48px;font-size:22px;flex:none}'+
+  '.bag-row .nt{font-size:12.5px;color:var(--mute)}.bag-row .nt.bad{color:var(--bad)}.bag-row .nt.ok{color:var(--good)}';
+  document.head.appendChild(s);
+}
+
+function bagOwn(id){return S.myItems[id]||0}
+function bagEvoUse(it){return (S.evos||[]).filter(function(e){return e.item===it.id&&getSp(e.from)&&getSp(e.to)})}
+/* Mô tả tác dụng + cách dùng của 1 item */
+function bagInfo(it){
+  var k=it.kind,evo=bagEvoUse(it),o={tag:BAG_KIND[k]||'',fx:'',where:'',use:'none'};
+  if(k==='lvup'){
+    o.use='pick';o.fx='Dùng cho <b>1 Minimon</b> để tăng level. Mỗi lần lên 1 level tốn <b>((level − 5) × 1,5) + 1</b> kẹo, làm tròn lên. Lên cấp được cộng ngẫu nhiên điểm chỉ số thưởng.';
+  }else if(k==='xp'){
+    o.use='pick';o.fx='Cộng <b>'+(it.giaTri||0)+' EXP</b> cho 1 Minimon (đủ EXP sẽ tự lên cấp).';
+  }else if(k==='hp'){
+    o.use='pick';o.fx='Hồi <b>'+it.pct+'% HP tối đa</b> cho 1 Minimon (máu dùng trong Phiêu lưu).';o.where='Không dùng được khi Minimon đang trong một lượt Phiêu lưu hoặc ở phòng tập.';
+  }else if(k==='rest'){
+    o.use='pick';o.fx=it.pct>=100?'Xóa hoàn toàn trạng thái <b>dưỡng sức</b> của 1 Minimon.':'Giảm <b>'+it.pct+'%</b> thời gian dưỡng sức còn lại của 1 Minimon.';o.where='Chỉ dùng cho Minimon đang dưỡng sức.';
+  }else if(k==='restall'){
+    o.use='all';o.fx='Giảm <b>'+it.pct+'%</b> thời gian dưỡng sức còn lại của <b>tất cả</b> Minimon đang nghỉ.';o.where='Dùng luôn, không cần chọn Minimon.';
+  }else if(k==='iv'){
+    o.use='pick';o.fx='Đổi <b>ngẫu nhiên 2 đặc tính IV</b> sang 2 chỉ số <b>khác</b> với 2 chỉ số hiện tại. Chỉ số cũ được trả lại đúng như trước khi cộng.';o.where='Không dùng được khi Minimon đang trong một lượt Phiêu lưu hoặc ở phòng tập.';
+  }else if(k==='dan'){
+    o.use='pick';o.fx='Tăng <b>'+danCfg().pct+'%</b> chỉ số gốc của loài (làm tròn lên) cho 1 chỉ số bạn chọn. Tối đa <b>'+danCfg().per+'</b> viên mỗi chỉ số, <b>'+danCfg().total+'</b> viên mỗi Minimon. Tiến hóa sẽ tính lại phần đan theo loài mới.';o.where='Không dùng được khi Minimon đang trong lượt Phiêu lưu hoặc ở phòng tập.';
+  }else if(k==='triet'){
+    o.use='pick';o.fx='Xóa <b>toàn bộ đan dược</b> đã dùng ở 1 chỉ số bạn chọn để dùng đan vào chỉ số khác. Không hoàn lại đan.';o.where='Không dùng được khi Minimon đang trong lượt Phiêu lưu hoặc ở phòng tập.';
+  }else if(k==='abreroll'){
+    o.use='pick';o.fx='Đổi <b>ngẫu nhiên Ability</b> của 1 Minimon sang Ability khác (theo tỉ lệ và điều kiện từng loài). Ability cũ mất.';o.where='Không dùng được khi Minimon đang trong lượt Phiêu lưu hoặc ở phòng tập.';
+  }else if(k==='hold'){
+    o.fx=it.hold.k==='stat'?'Cầm theo 1 Minimon: <b>+'+it.hold.pct+'% '+esc(statName(it.hold.stat))+'</b> ở mọi chế độ (cộng vào chỉ số cuối cùng).':'Cầm theo 1 Minimon: <b>+'+it.hold.pct+'% sát thương</b> mọi chiêu thức <b>hệ '+esc(it.hold.type)+'</b> (kể cả Tackle nếu là hệ này).';
+    o.where='Gắn ở Quản lý › chi tiết Minimon › Vật phẩm cầm. Mỗi Minimon cầm 1 món, gỡ ra sẽ trả về túi, không mất.';
+  }else if(k==='buff'){
+    var m=it.modes||['arena','rpg'],both=m.length>1;
+    o.fx='Nhân <b>×'+(it.giaTri||1)+'</b> chỉ số <b>'+esc(statName(it.chiSo))+'</b> của Minimon trong <b>1 ván</b>, dùng hết là mất.';
+    o.where=(m.indexOf('arena')>=0?'Đấu trường: gán cho Minimon ở màn chuẩn bị. ':'')+(m.indexOf('rpg')>=0?'Phiêu lưu: chọn khi bắt đầu lượt (tối đa 2 item).':'');
+    if(both)o.where='Dùng được ở cả Đấu trường (gán ở màn chuẩn bị) và Phiêu lưu (chọn khi bắt đầu, tối đa 2 item).';
+  }
+  if(evo.length){
+    o.tag=o.tag||BAG_KIND.evo;
+    o.fx+=(o.fx?'<br>':'')+'Vật phẩm <b>tiến hóa</b>: '+evo.map(function(e){return esc(getSp(e.from).ten)+' → '+esc(getSp(e.to).ten)}).join(', ')+'.';
+    o.where=(o.where?o.where+' ':'')+'Dùng khi bấm "Tiến hóa" ở Quản lý (tự trừ 1 item).';
+  }
+  return o;
+}
+function bagMatch(it,info){
+  var f=BAG.f;if(f==='all')return true;
+  if(f==='now')return info.use!=='none';
+  if(f==='battle')return it.kind==='buff';
+  if(f==='hold')return it.kind==='hold';
+  if(f==='evo')return bagEvoUse(it).length>0;
+  return true;
+}
+function renderBag(){
+  var v=$('#v-bag');if(!v)return;bagCss();
+  var list=S.items.slice().filter(function(it){return BAG.all||bagOwn(it.id)>0});
+  var tabs=[['all','Tất cả'],['now','Dùng được ngay'],['battle','Buff trận'],['hold','Vật phẩm cầm'],['evo','Tiến hóa']];
+  var h='<div class="panel"><h2>🎒 Túi đồ <span class="muted small">'+S.items.filter(function(i){return bagOwn(i.id)>0}).length+' loại đang có</span></h2>'+
+    '<p class="hint">Đây là các vật phẩm bạn đang có. Bấm <b>Dùng</b> để chọn Minimon. Mua thêm ở tab Cửa hàng Vật phẩm, hoặc nhận được khi chơi Đấu trường và Phiêu lưu.</p>'+
+    '<div class="bag-bar"><div class="seg">'+tabs.map(function(t){return '<button data-bgf="'+t[0]+'" class="'+(BAG.f===t[0]?'on':'')+'">'+t[1]+'</button>'}).join('')+'</div>'+
+    '<label class="row small" style="gap:6px"><input type="checkbox" id="bag-all"'+(BAG.all?' checked':'')+'> Hiện cả vật phẩm chưa có</label></div>';
+  var cards=list.map(function(it){return {it:it,info:bagInfo(it)}}).filter(function(c){return bagMatch(c.it,c.info)});
+  cards.sort(function(a,b){return (bagOwn(b.it.id)>0)-(bagOwn(a.it.id)>0)||(a.info.use==='none')-(b.info.use==='none')});
+  if(!cards.length){
+    h+='<div class="muted" style="padding:22px 4px;text-align:center">'+(S.items.some(function(i){return bagOwn(i.id)>0})?'Không có vật phẩm nào ở mục này.':'Túi đồ đang trống.')+'<div style="margin-top:10px"><button class="btn gold" data-bgshop="1">Đến Cửa hàng Vật phẩm</button></div></div>';
+  }else{
+    h+='<div class="bag-grid">'+cards.map(function(c){
+      var it=c.it,i=c.info,n=bagOwn(it.id),btn='';
+      if(i.use==='pick')btn='<button class="btn gold small" data-bguse="'+esc(it.id)+'"'+(n<1?' disabled':'')+'>Dùng…</button>';
+      else if(i.use==='all')btn='<button class="btn gold small" data-bguse="'+esc(it.id)+'"'+(n<1?' disabled':'')+'>Dùng cho cả đội</button>';
+      else btn='<span class="muted small">Không dùng tại đây</span>';
+      return '<div class="mon bagc'+(n<1?' dim':'')+'"><div class="head">'+itemIcon(it)+'<div style="min-width:0"><h3>'+esc(it.ten)+'<span class="bq">×'+n+'</span></h3>'+
+        '<span class="chip" style="background:var(--panel2)">'+esc(i.tag||'Vật phẩm')+'</span> <span class="chip" style="background:var(--panel2)">'+itemUseLabel(it)+'</span></div></div>'+
+        (it.moTa?'<div class="small">'+esc(it.moTa)+'</div>':'')+
+        (i.fx?'<div class="bg-fx">'+i.fx+'</div>':'')+(i.where?'<div class="bg-wh">'+i.where+'</div>':'')+
+        '<div class="row" style="justify-content:flex-end">'+btn+'</div></div>';
+    }).join('')+'</div>';
+  }
+  h+='</div>';v.innerHTML=h;
+}
+
+/* ---- Chọn Minimon để dùng ---- */
+function bagTargets(it){
+  var cost=0,have=0;
+  return S.inv.filter(function(m){return m.status==='Live'&&!m.pending&&getSp(m.sid)}).map(function(m){
+    var sp=getSp(m.sid),ok=true,note='',cls='';
+    if(typeof inRoom==='function'&&inRoom(m.iid)){ok=false;note='Đang ở phòng tập';cls='bad'}
+    else if(m.busy){ok=false;note='Đang xử lý...';cls='bad'}
+    else if(it.kind==='lvup'||it.kind==='xp'){
+      if(m.level>=S.cfg.maxLevel){ok=false;note='Đã đạt level tối đa';cls='bad'}
+      else if(it.kind==='lvup'){cost=levelCost(m.level);have=bagOwn(S.cfg.levelItem);ok=have>=cost;note='Lv'+m.level+' → Lv'+(m.level+1)+' · cần '+cost+' kẹo (có '+have+')';cls=ok?'ok':'bad'}
+      else{note='Lv'+m.level+' · EXP '+Math.floor(m.exp)+'/'+xpNeed(m.level)+' · +'+(it.giaTri||0)+' EXP';cls='ok'}
+    }else if(it.kind==='hp'){
+      var r=(typeof rgInfo==='function')?rgInfo(m):{hp:0,max:1};
+      ok=r.hp<r.max;note='HP '+Math.round(r.hp)+'/'+Math.round(r.max)+(ok?'':' · đã đầy');cls=ok?'ok':'bad';
+    }else if(it.kind==='rest'){
+      var rl=restLeft(m);ok=rl>0;note=ok?'Dưỡng sức còn '+fmtDur(rl)+' (×'+restMult(m)+')':'Không đang dưỡng sức';cls=ok?'ok':'bad';
+    }else if(it.kind==='dan'){
+      var dt=danTotal(m),dcf=danCfg();ok=dt<dcf.total;note='Đan: '+dt+'/'+dcf.total+(ok?'':' · đã đủ');cls=ok?'ok':'bad';
+    }else if(it.kind==='triet'){
+      var dt2=danTotal(m);ok=dt2>0;note=ok?'Có '+dt2+' đan để triệt':'Chưa dùng đan nào';cls=ok?'ok':'bad';
+    }else if(it.kind==='abreroll'){
+      var ab0=abGet(m.ability);ok=true;note='Ability: '+(ab0?ab0.ten:'chưa có');cls='ok';
+    }else if(it.kind==='iv'){
+      note='IV hiện tại: '+((m.iv&&m.iv.length)?m.iv.map(function(k){return statName(k)}).join(', '):'chưa có');ok=!!(m.iv&&m.iv.length===2);if(!ok)cls='bad';
+    }
+    return {m:m,sp:sp,ok:ok,note:note,cls:cls};
+  }).sort(function(a,b){return (b.ok-a.ok)||(b.m.level-a.m.level)});
+}
+function bagOpenPick(itemId){
+  var it=itemById(itemId);if(!it||bagOwn(itemId)<1)return;
+  if(it.kind==='restall'){bagApply(itemId,null);return}
+  BAG.pick=itemId;var el=$('#bag-pick');
+  if(!el){el=document.createElement('div');el.id='bag-pick';el.className='bag-ov';document.body.appendChild(el);el.addEventListener('click',bagPickClick)}
+  el.hidden=false;bagDrawPick();playSfx('select');
+}
+function bagDrawPick(){
+  var el=$('#bag-pick'),it=itemById(BAG.pick);if(!el||!it)return;
+  var rows=bagTargets(it),info=bagInfo(it);
+  el.innerHTML='<div class="bag-box"><h2>Dùng '+esc(it.ten)+' <span class="muted small">(có '+bagOwn(it.id)+')</span></h2><div class="small">'+info.fx+'</div>'+
+    '<div class="bag-list">'+(rows.length?rows.map(function(r){
+      return '<button class="bag-row" data-bgpick="'+esc(r.m.iid)+'"'+(r.ok?'':' disabled')+'>'+avatar(r.sp)+'<div style="min-width:0"><b>'+esc(monName(r.m,r.sp))+'</b> <span class="muted small">Lv'+r.m.level+'</span><div class="nt '+r.cls+'">'+esc(r.note)+'</div></div></button>';
+    }).join(''):'<div class="muted">Bạn chưa có Minimon nào.</div>')+'</div>'+
+    '<div class="row" style="justify-content:flex-end"><button class="btn" data-bgclose="1">Đóng</button></div></div>';
+}
+function bagClosePick(){var el=$('#bag-pick');if(el)el.hidden=true;BAG.pick=null}
+function bagPickClick(e){
+  var t=e.target.closest('[data-bgpick],[data-bgclose]');
+  if(!t){if(e.target.id==='bag-pick')bagClosePick();return}
+  if(t.dataset.bgclose){bagClosePick();return}
+  if(t.dataset.bgpick){var id=BAG.pick;bagClosePick();bagApply(id,t.dataset.bgpick)}
+}
+function bagApply(itemId,iid){
+  var x=itemById(itemId);if(!x)return;var k=x.kind,after=function(){renderBag()};
+  if(k==='lvup'){useItem('lv',iid,itemId,after)}
+  else if(k==='xp'){useItem('xp',iid,itemId,after)}
+  else{
+    if(!iid){var f=S.inv.filter(function(m){return m.status==='Live'&&!m.pending})[0];if(!f){toast('Bạn chưa có Minimon nào.');return}iid=f.iid}
+    useCons(iid,itemId,after);
+  }
+  renderBag();
+}
+document.addEventListener('click',function(e){
+  var v=$('#v-bag');if(!v||!v.contains(e.target))return;
+  var t=e.target.closest('[data-bgf],[data-bguse],[data-bgshop]');if(!t)return;
+  if(t.dataset.bgf){BAG.f=t.dataset.bgf;renderBag();return}
+  if(t.dataset.bguse){bagOpenPick(t.dataset.bguse);return}
+  if(t.dataset.bgshop){showView('shopi');return}
+});
+document.addEventListener('change',function(e){if(e.target&&e.target.id==='bag-all'){BAG.all=e.target.checked;renderBag()}});
+</script>

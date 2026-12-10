@@ -1,0 +1,430 @@
+<script>
+/* ===================== AUDIO HUB – engine nhạc nền dùng chung =====================
+ * Dán file này vào game dưới tên audio.html và thêm  <?!= include('audio'); ?>  vào Index.html.
+ * Cần AudioStub.gs trong Code.gs (audioManifest / audioTrack).
+ *
+ * AUDIO.init({ key:'Tên game', volume:0.5, autoplay:'bgm' })   // autoplay: tag hoặc {tag:..}/{id:..}
+ * AUDIO.playBgm('calm') | AUDIO.playBgm({tag:'calm'}) | AUDIO.playBgm({id:'ten_bai'})
+ * AUDIO.next()  AUDIO.stop(sec)  AUDIO.pause()  AUDIO.resume()
+ * AUDIO.setVolume(0..1)  AUDIO.setMuted(bool)  AUDIO.toggleMute()  AUDIO.bindMuteButton(el)
+ * AUDIO.duck(0.3)  AUDIO.unduck()           // hạ nhạc khi mở hộp thoại / nhập tên
+ * AUDIO.preload('tag'|{id})  AUDIO.tags()  AUDIO.list()  AUDIO.nowPlaying()  AUDIO.state()
+ * AUDIO.onChange(function(info){ ... })     // info = {state, track}
+ * state: idle | waiting (chờ người chơi chạm lần đầu) | loading | playing | fallback (nhạc tạo bằng code) | error
+ *
+ * Luồng: vào game ngay → nhạc tải ngầm (có cache IndexedDB) → quá fallbackAfter ms chưa tải xong thì
+ * phát nhạc tạo bằng code, khi bài thật sẵn sàng sẽ crossfade sang. Game không bao giờ phải chờ nhạc.
+ */
+var AUDIO = (function () {
+  'use strict';
+
+  var SIL = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAIlYAAESsAAACABAAZGF0YQAAAAA=';
+  var GEST = ['pointerdown', 'touchend', 'keydown', 'click'];
+  var S = {
+    opts: {}, inited: false, ready: null,
+    ctx: null, master: null, duck: null, decks: [], cur: 0,
+    list: [], vol: 0.5, muted: false, duckLvl: 1, paused: false, hidden: false,
+    sel: null, want: null, chosen: null, nextT: null, curTrack: null,
+    bad: {}, blobs: new Map(), inflight: {}, token: 0, state: 'idle',
+    unlocked: false, unlocking: false, armed: false,
+    fbTimer: 0, pfTimer: 0, cb: null, btns: []
+  };
+  var FB = null, IDBP = null;
+
+  /* ---------- tiện ích ---------- */
+  function noop() {}
+  function warn(a, e) { try { console.warn('[AUDIO]', a, e && e.message || e || ''); } catch (_) {} }
+  function skey(k) { return 'audiohub_' + (S.opts.key ? String(S.opts.key).replace(/\W+/g, '_') + '_' : '') + k; }
+  function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  function gs(fn) {
+    var args = [].slice.call(arguments, 1);
+    return new Promise(function (ok, err) {
+      if (typeof google === 'undefined' || !google.script || !google.script.run) { err(new Error('no google.script.run')); return; }
+      var r = google.script.run.withSuccessHandler(ok).withFailureHandler(function (e) {
+        err(e instanceof Error ? e : new Error(String(e && e.message || e)));
+      });
+      r[fn].apply(r, args);
+    });
+  }
+  function timeout(p, ms, msg) {
+    return new Promise(function (ok, err) {
+      var t = setTimeout(function () { err(new Error(msg || 'timeout')); }, ms);
+      p.then(function (v) { clearTimeout(t); ok(v); }, function (e) { clearTimeout(t); err(e); });
+    });
+  }
+  function b64Blob(b64, mime) {
+    var bin = atob(b64), n = bin.length, u = new Uint8Array(n);
+    for (var i = 0; i < n; i++) u[i] = bin.charCodeAt(i);
+    return new Blob([u], { type: mime });
+  }
+  function info(t) { return t ? { id: t.id, name: t.name || t.id, tag: t.tag, kb: t.kb, loop: !!t.loop } : null; }
+  function setState(s) { S.state = s; emit(); }
+  function emit() { if (typeof S.cb === 'function') { try { S.cb({ state: S.state, track: info(S.curTrack) }); } catch (e) {} } }
+
+  /* ---------- cache IndexedDB (không có thì chỉ giữ trong RAM) ---------- */
+  function idb() {
+    if (IDBP) return IDBP;
+    IDBP = new Promise(function (ok) {
+      try {
+        var q = indexedDB.open('audiohub', 1);
+        q.onupgradeneeded = function () { q.result.createObjectStore('t', { keyPath: 'id' }); };
+        q.onsuccess = function () { ok(q.result); };
+        q.onerror = q.onblocked = function () { ok(null); };
+      } catch (e) { ok(null); }
+    });
+    return IDBP;
+  }
+  function idbGet(id) {
+    return idb().then(function (db) {
+      if (!db) return null;
+      return new Promise(function (ok) {
+        try { var r = db.transaction('t').objectStore('t').get(id); r.onsuccess = function () { ok(r.result || null); }; r.onerror = function () { ok(null); }; }
+        catch (e) { ok(null); }
+      });
+    });
+  }
+  function idbPut(rec) {
+    return idb().then(function (db) {
+      if (!db) return;
+      return new Promise(function (ok) {
+        try { var tx = db.transaction('t', 'readwrite'); tx.objectStore('t').put(rec); tx.oncomplete = tx.onerror = tx.onabort = function () { ok(); }; }
+        catch (e) { ok(); }
+      });
+    });
+  }
+
+  /* ---------- manifest ---------- */
+  function loadManifest() {
+    var cached = lsGet('audiohub_manifest_v2'), had = false;
+    if (cached) { try { var l = JSON.parse(cached); if (Array.isArray(l) && l.length) { S.list = l; had = true; } } catch (e) {} }
+    var fresh = timeout(gs('audioManifest'), S.opts.manifestTimeout, 'manifest timeout').then(function (s) {
+      var l2 = JSON.parse(s);
+      if (Array.isArray(l2)) { S.list = l2; lsSet('audiohub_manifest_v2', s); }
+      return S.list;
+    });
+    if (had) { fresh.catch(noop); return Promise.resolve(S.list); }   // dùng bản cũ ngay, cập nhật ngầm
+    return fresh.catch(function (e) { warn('manifest', e); return S.list; });
+  }
+  function candidates(sel) {
+    var l = S.list.filter(function (t) { return !S.bad[t.id]; });
+    if (sel && sel.id) return l.filter(function (t) { return t.id === sel.id; });
+    var tag = sel && sel.tag;
+    if (tag && tag !== '*') { var m = l.filter(function (t) { return t.tag === tag; }); if (m.length) return m; }
+    return l;
+  }
+  function pickNext(sel, avoidId) {
+    var c = candidates(sel);
+    if (!c.length) return null;
+    var cc = c.filter(function (t) { return t.id !== avoidId; });
+    if (cc.length) c = cc;
+    return c[Math.floor(Math.random() * c.length)];
+  }
+
+  /* ---------- tải bài (IndexedDB → server) ---------- */
+  function remember(t, b) {
+    S.blobs.delete(t.id); S.blobs.set(t.id, { v: t.v, blob: b });
+    while (S.blobs.size > 4) S.blobs.delete(S.blobs.keys().next().value);
+  }
+  function getBlob(t) {
+    var m = S.blobs.get(t.id);
+    if (m && m.v === t.v) return Promise.resolve(m.blob);
+    if (S.inflight[t.id]) return S.inflight[t.id];
+    var p = idbGet(t.id).then(function (rec) {
+      if (rec && rec.v === t.v && rec.blob) return rec.blob;
+      return timeout(gs('audioTrack', t.id), S.opts.trackTimeout, 'track timeout').then(function (r) {
+        var b = b64Blob(r.b64, r.mime || t.mime || 'audio/mpeg');
+        idbPut({ id: t.id, v: t.v, blob: b });
+        return b;
+      });
+    }).then(function (b) { remember(t, b); delete S.inflight[t.id]; return b; },
+            function (e) { delete S.inflight[t.id]; throw e; });
+    S.inflight[t.id] = p;
+    return p;
+  }
+
+  /* ---------- âm lượng / đồ thị WebAudio ---------- */
+  function ramp(p, v, sec) {
+    var c = S.ctx, t = c.currentTime;
+    try { p.cancelScheduledValues(t); } catch (e) {}
+    p.setValueAtTime(p.value, t);
+    p.linearRampToValueAtTime(v, t + Math.max(0.02, sec));
+  }
+  function applyVol(sec) {
+    var v = S.muted ? 0 : S.vol, c = S.ctx;
+    if (c) {
+      S.master.gain.setTargetAtTime(v, c.currentTime, 0.05);
+      S.duck.gain.setTargetAtTime(S.duckLvl, c.currentTime, Math.max(0.02, (sec || 0.3) / 3));
+    }
+    S.decks.forEach(function (d) { if (!d.g) d.el.volume = Math.max(0, Math.min(1, d.lvl * v * S.duckLvl)); });
+    S.btns.forEach(function (f) { f(); });
+  }
+  function setLevel(d, v, sec) {
+    d.lvl = v;
+    if (d.g) ramp(d.g.gain, v, sec);
+    else d.el.volume = Math.max(0, Math.min(1, v * (S.muted ? 0 : S.vol) * S.duckLvl));
+  }
+  function initCtx() {
+    if (S.decks.length) return;
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (AC) { try { S.ctx = new AC(); } catch (e) { S.ctx = null; } }
+    if (S.ctx) {
+      S.master = S.ctx.createGain(); S.duck = S.ctx.createGain();
+      S.duck.connect(S.master); S.master.connect(S.ctx.destination);
+    }
+    for (var i = 0; i < 2; i++) {
+      var el = new Audio(); el.preload = 'auto'; el.setAttribute('playsinline', '');
+      var d = { el: el, g: null, t: null, url: null, lvl: 0, was: false };
+      if (S.ctx) {
+        try {
+          var src = S.ctx.createMediaElementSource(el);
+          d.g = S.ctx.createGain(); d.g.gain.value = 0;
+          src.connect(d.g); d.g.connect(S.duck);
+        } catch (e) { d.g = null; }
+      }
+      S.decks.push(d);
+    }
+    applyVol(0);
+  }
+  function stopDeck(d) {
+    try { d.el.pause(); } catch (e) {}
+    d.el.onended = null; d.t = null; d.was = false;
+    setLevel(d, 0, 0);
+    if (d.url) { try { URL.revokeObjectURL(d.url); } catch (e) {} d.url = null; }
+    try { d.el.removeAttribute('src'); d.el.load(); } catch (e) {}
+  }
+
+  /* ---------- mở khóa autoplay (lần chạm đầu tiên) ---------- */
+  function onGesture() { unlock(); }
+  function armUnlock() {
+    if (S.armed) return; S.armed = true;
+    GEST.forEach(function (e) { document.addEventListener(e, onGesture, true); });
+  }
+  function disarm() {
+    if (!S.armed) return; S.armed = false;
+    GEST.forEach(function (e) { document.removeEventListener(e, onGesture, true); });
+  }
+  function markUnlocked() { if (S.unlocked) return; S.unlocked = true; S.unlocking = false; disarm(); }
+  function unlock() {
+    if (S.unlocked || S.unlocking) return;
+    S.unlocking = true; initCtx();
+    var jobs = [];
+    try { if (S.ctx && S.ctx.state !== 'running') jobs.push(S.ctx.resume()); } catch (e) {}
+    S.decks.forEach(function (d) {            // iOS: mỗi thẻ audio phải được play() trong lúc chạm
+      if (d.t) return;
+      try {
+        d.el.muted = true; d.el.src = SIL;
+        var p = d.el.play();
+        if (p && p.then) jobs.push(p.then(function () { d.el.pause(); }, noop));
+      } catch (e) {}
+    });
+    timeout(Promise.all(jobs.map(function (p) { return Promise.resolve(p).catch(noop); })), 1500, 'unlock')
+      .catch(noop).then(function () {
+        S.decks.forEach(function (d) { if (!d.t) d.el.muted = false; });
+        S.unlocking = false;
+        if (!S.ctx || S.ctx.state === 'running') { markUnlocked(); kick(); }
+      });
+  }
+  function kick() { if (S.sel && S.state === 'waiting') begin(S.sel, { reuse: true }); }
+
+  /* ---------- nhạc dự phòng tạo bằng code (Am–F–C–G, thưa, dịu) ---------- */
+  function fbStart() {
+    if (FB || !S.ctx || !S.unlocked || S.opts.fallback === false) return;
+    var c = S.ctx, fb = { on: true, tm: 0 }; FB = fb;
+    fb.g = c.createGain(); fb.g.gain.value = 0; fb.g.connect(S.duck);
+    fb.lp = c.createBiquadFilter(); fb.lp.type = 'lowpass'; fb.lp.frequency.value = 900; fb.lp.connect(fb.g);
+    var dl = c.createDelay(1); dl.delayTime.value = 0.45;
+    var fk = c.createGain(); fk.gain.value = 0.35;
+    fb.lp.connect(dl); dl.connect(fk); fk.connect(dl); dl.connect(fb.g);
+    ramp(fb.g.gain, 1, 2);
+    var ch = [[57, 60, 64], [53, 57, 60], [48, 52, 55], [55, 59, 62]], pent = [69, 72, 74, 76, 79], i = 0;
+    function tone(type, m, t, len, vol, att) {
+      var o = c.createOscillator(), g = c.createGain();
+      o.type = type; o.frequency.value = 440 * Math.pow(2, (m - 69) / 12);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(vol, t + att);
+      g.gain.linearRampToValueAtTime(0.0001, t + len);
+      o.connect(g); g.connect(fb.lp); o.start(t); o.stop(t + len + 0.05);
+    }
+    function step() {
+      if (!fb.on) return;
+      if (c.state !== 'running') { fb.tm = setTimeout(step, 500); return; }
+      var t = c.currentTime + 0.05, d = 4, k = ch[i % 4];
+      k.forEach(function (m) { tone('triangle', m, t, d + 0.8, 0.05, 1.2); });
+      tone('sine', k[0] - 12, t, d + 0.4, 0.07, 0.6);
+      if (Math.random() < 0.75) tone('sine', pent[Math.floor(Math.random() * pent.length)], t + 0.8 + Math.random() * 2, 2.2, 0.035, 0.05);
+      i++; fb.tm = setTimeout(step, d * 1000 - 100);
+    }
+    step();
+  }
+  function fbStop(sec) {
+    var fb = FB; if (!fb) return;
+    FB = null; fb.on = false; clearTimeout(fb.tm);
+    ramp(fb.g.gain, 0, sec || 1);
+    setTimeout(function () { try { fb.g.disconnect(); fb.lp.disconnect(); } catch (e) {} }, (sec || 1) * 1000 + 400);
+  }
+
+  /* ---------- phát nhạc ---------- */
+  function startOn(t, blob, fade, tok) {
+    initCtx();
+    var ni = 1 - S.cur, nd = S.decks[ni], od = S.decks[S.cur];
+    var url = URL.createObjectURL(blob), oldUrl = nd.url;
+    nd.el.onended = null; nd.el.muted = false; nd.el.loop = !!t.loop;
+    nd.el.src = url; nd.url = url; nd.t = t;
+    if (oldUrl) { try { URL.revokeObjectURL(oldUrl); } catch (e) {} }
+    setLevel(nd, 0, 0);
+    var p;
+    try { p = Promise.resolve(nd.el.play()); } catch (e) { p = Promise.reject(e); }
+    return p.then(function () {
+      if (nd.t !== t) return;                         // deck đã bị lần gọi mới chiếm
+      if (tok !== S.token) { stopDeck(nd); return; }
+      markUnlocked();
+      setLevel(nd, t.vol > 0 ? t.vol : 1, fade);
+      if (od !== nd && od.t) {
+        setLevel(od, 0, fade);
+        setTimeout(function () { if (S.decks[S.cur] !== od) stopDeck(od); }, fade * 1000 + 150);
+      }
+      S.cur = ni; S.curTrack = t;
+      nd.el.onended = function () { if (S.decks[S.cur] === nd && !nd.el.loop) advance(); };
+      fbStop(fade);
+      setState('playing');
+      schedulePrefetch();
+    }, function (e) { if (nd.t === t) stopDeck(nd); throw e; });
+  }
+  function schedulePrefetch() {
+    clearTimeout(S.pfTimer);
+    S.pfTimer = setTimeout(function () {
+      var cur = S.curTrack;
+      if (!cur || !S.sel || cur.loop) return;
+      var n = pickNext(S.sel, cur.id);
+      S.nextT = n;
+      if (n && n.id !== cur.id) getBlob(n).catch(function (e) { warn('prefetch', e); S.bad[n.id] = 1; if (S.nextT === n) S.nextT = null; });
+    }, 2000);
+  }
+  function advance() { if (S.sel) begin(S.sel, { auto: true }); }
+
+  function begin(sel, o) {
+    o = o || {};
+    var tok = ++S.token, t = null;
+    clearTimeout(S.fbTimer);
+    S.sel = sel;
+    if (o.reuse && S.chosen && !S.bad[S.chosen.id]) t = S.chosen;
+    else if (o.auto && S.nextT && !S.bad[S.nextT.id]) t = S.nextT;
+    else t = sel.id ? candidates({ id: sel.id })[0] : pickNext(sel, S.curTrack && S.curTrack.id);
+    S.nextT = null; S.chosen = t || null;
+    if (sel.id && t) S.sel = { tag: t.tag };          // phát xong bài chỉ định thì tiếp tục theo tag
+    if (!t) {
+      if (S.unlocked) { fbStart(); setState(FB ? 'fallback' : 'error'); } else setState('waiting');
+      return;
+    }
+    var playing = !!(S.decks[S.cur] && S.decks[S.cur].t);
+    setState(S.unlocked ? 'loading' : 'waiting');
+    if (!playing && S.opts.fallback !== false) {
+      S.fbTimer = setTimeout(function () {
+        if (tok !== S.token) return;
+        fbStart(); if (FB) setState('fallback');
+      }, S.opts.fallbackAfter);
+    }
+    var fade = (o.auto || playing) ? S.opts.crossfade : 1.2;
+    getBlob(t).then(function (blob) {
+      if (tok !== S.token) return;
+      return startOn(t, blob, fade, tok);
+    }).catch(function (e) {
+      if (tok !== S.token) return;
+      if (e && e.name === 'NotAllowedError') {         // chưa được phép phát → chờ lần chạm kế tiếp
+        S.unlocked = false; S.unlocking = false; armUnlock(); setState('waiting'); return;
+      }
+      if (e && e.name === 'AbortError') return;
+      warn(t.id, e); S.bad[t.id] = 1;
+      var n = (o.tries || 0) + 1;
+      if (n < 3 && candidates(S.sel).length) begin(S.sel, { auto: o.auto, tries: n });
+      else if (S.unlocked) { fbStart(); setState(FB ? 'fallback' : 'error'); }
+      else setState('waiting');                       // chưa mở khóa: chờ chạm rồi chuyển sang nhạc dự phòng
+    });
+  }
+
+  /* ---------- tạm dừng khi ẩn tab / người dùng pause ---------- */
+  function applySuspend() {
+    var sus = S.paused || S.hidden;
+    if (sus) {
+      try { if (S.ctx) S.ctx.suspend(); } catch (e) {}
+      S.decks.forEach(function (d) { if (d.t && !d.el.paused) { d.was = true; d.el.pause(); } });
+    } else {
+      try { if (S.ctx && S.unlocked) S.ctx.resume(); } catch (e) {}
+      S.decks.forEach(function (d) { if (d.was) { d.was = false; var p = d.el.play(); if (p && p.catch) p.catch(noop); } });
+    }
+  }
+
+  /* ---------- API công khai ---------- */
+  function init(o) {
+    if (S.inited) return S.ready;
+    S.inited = true;
+    S.opts = Object.assign({ key: '', volume: 0.5, crossfade: 2.5, fallback: true, fallbackAfter: 4500,
+                             manifestTimeout: 15000, trackTimeout: 60000, pauseOnHide: true, autoplay: null }, o || {});
+    var sv = lsGet(skey('vol'));
+    S.vol = (sv !== null && sv !== '' && !isNaN(+sv)) ? Math.max(0, Math.min(1, +sv)) : S.opts.volume;
+    S.muted = lsGet(skey('muted')) === '1';
+    initCtx(); armUnlock();
+    if (S.opts.pauseOnHide) {
+      document.addEventListener('visibilitychange', function () { S.hidden = !!document.hidden; applySuspend(); });
+    }
+    S.ready = loadManifest().then(function () {
+      if (S.opts.autoplay) playBgm(S.opts.autoplay);
+    });
+    return S.ready;
+  }
+  function playBgm(sel) {
+    if (typeof sel === 'string') sel = { tag: sel };
+    sel = sel || {};
+    if (!S.inited) init();
+    if (!sel.force && !sel.id && S.sel && S.sel.tag === sel.tag && S.state !== 'idle' && S.state !== 'error') return;
+    S.want = sel;
+    S.ready.then(function () { if (S.want === sel) begin(sel, {}); });
+  }
+  function next() { if (S.sel) begin(S.sel, { auto: true }); }
+  function stop(sec) {
+    sec = sec == null ? 1 : sec;
+    S.token++; S.sel = null; S.want = null; S.chosen = null; S.nextT = null;
+    clearTimeout(S.fbTimer); clearTimeout(S.pfTimer);
+    fbStop(sec);
+    S.decks.forEach(function (d) {
+      if (!d.t) return;
+      setLevel(d, 0, sec);
+      setTimeout(function () { if (S.state === 'idle') stopDeck(d); }, sec * 1000 + 150);
+    });
+    S.curTrack = null; setState('idle');
+  }
+  function pause() { S.paused = true; applySuspend(); }
+  function resume() { S.paused = false; applySuspend(); }
+  function setVolume(v) { S.vol = Math.max(0, Math.min(1, +v || 0)); lsSet(skey('vol'), String(S.vol)); applyVol(0.2); }
+  function getVolume() { return S.vol; }
+  function setMuted(b) { S.muted = !!b; lsSet(skey('muted'), S.muted ? '1' : '0'); applyVol(0.2); }
+  function isMuted() { return S.muted; }
+  function toggleMute() { setMuted(!S.muted); return S.muted; }
+  function duck(level, ms) { S.duckLvl = level == null ? 0.3 : level; applyVol((ms || 300) / 1000); }
+  function unduck(ms) { S.duckLvl = 1; applyVol((ms || 500) / 1000); }
+  function preload(sel) {
+    if (typeof sel === 'string') sel = { tag: sel };
+    if (!S.inited) init();
+    S.ready.then(function () {
+      var t = sel && sel.id ? candidates({ id: sel.id })[0] : pickNext(sel || {}, null);
+      if (t) getBlob(t).catch(noop);
+    });
+  }
+  function tags() { var m = {}; S.list.forEach(function (t) { m[t.tag] = 1; }); return Object.keys(m); }
+  function list() { return S.list.map(function (t) { return Object.assign({}, t); }); }
+  function bindMuteButton(el) {
+    function upd() { el.textContent = S.muted ? '🔇' : '🔊'; el.setAttribute('aria-pressed', S.muted ? 'true' : 'false'); }
+    el.addEventListener('click', function () { toggleMute(); });
+    S.btns.push(upd); upd();
+  }
+
+  return {
+    init: init, playBgm: playBgm, next: next, stop: stop, pause: pause, resume: resume,
+    setVolume: setVolume, getVolume: getVolume, setMuted: setMuted, isMuted: isMuted, toggleMute: toggleMute,
+    duck: duck, unduck: unduck, preload: preload, tags: tags, list: list,
+    nowPlaying: function () { return info(S.curTrack); }, state: function () { return S.state; },
+    onChange: function (fn) { S.cb = fn; }, bindMuteButton: bindMuteButton
+  };
+})();
+</script>

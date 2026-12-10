@@ -1,0 +1,122 @@
+<title>Minimon Battle</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Lilita+One&display=swap" rel="stylesheet">
+<?!= include('css'); ?>
+
+<div class="wrap">
+  <header class="top">
+    <div class="brand"><span class="logo">MINIMON</span><span class="sub">BATTLE v2</span><span id="demo-badge" class="chip" hidden style="background:var(--gold);color:#2b1f00" title="Dữ liệu chỉ lưu trong trình duyệt này, không nối Google Sheet">DEMO</span><button class="btn small" id="b-demo-reset" hidden>Xóa dữ liệu demo</button></div>
+    <div class="row"><div class="coins" id="coins" title="Xu">0 xu</div><span class="track-info" id="bgm-track" title="Bài nhạc đang phát">🎵 Chưa có bài đang phát</span><button class="btn small" id="b-next-track" type="button" title="Đổi sang bài khác">⏭ Đổi bài</button><button class="btn small" id="b-perf" title="Đo thời gian phản hồi">⏱</button><button class="btn small b-vol" title="Âm lượng">🎚️</button><button class="btn small b-mute" title="Âm thanh">🔊</button><button class="btn" id="b-logout">Đăng xuất</button></div>
+  </header>
+  <nav class="tabs" id="tabs">
+  <div class="tgrp play" role="tablist" aria-label="Chế độ chơi"><span class="tgl">Chế độ chơi</span><div class="tgr">
+    <button class="tab" role="tab" data-v="battle" style="--tc:#ff7a59"><i class="ti">⚔️</i><span>Đấu trường</span></button>
+    <button class="tab" role="tab" data-v="rpg" style="--tc:#3fbf7f"><i class="ti">🗺️</i><span>Phiêu lưu</span></button>
+    <button class="tab" role="tab" data-v="ts" style="--tc:#7c6cff"><i class="ti">♟️</i><span>Chiến thuật</span></button>
+    <button class="tab" role="tab" data-v="td" style="--tc:#e0703a"><i class="ti">🗼</i><span>Tháp thủ</span></button>
+    <button class="tab" role="tab" data-v="gc" style="--tc:#ffb020"><i class="ti">🏆</i><span>Global Champion</span></button>
+    <button class="tab" role="tab" data-v="raid" style="--tc:#d8663a"><i class="ti">🧭</i><span>Raid</span></button>
+  </div></div>
+  <div class="tgrp mng" role="tablist" aria-label="Quản lý Minimon"><span class="tgl">Quản lý Minimon</span><div class="tgr">
+    <button class="tab" role="tab" data-v="gacha" style="--tc:#ff5cc8"><i class="ti">🎰</i><span>Gacha</span></button>
+    <button class="tab" role="tab" data-v="shop" style="--tc:#4aa8ff"><i class="ti">🛒</i><span>Cửa hàng Minimon</span></button>
+    <button class="tab" role="tab" data-v="shopi" style="--tc:#b07cff"><i class="ti">🧪</i><span>Cửa hàng Vật phẩm</span></button>
+    <button class="tab" role="tab" data-v="bag" style="--tc:#e0a32e"><i class="ti">👜</i><span>Túi đồ</span></button>
+    <button class="tab" role="tab" data-v="inv" style="--tc:#ffc233"><i class="ti">🎒</i><span>Quản lý</span></button>
+    <button class="tab" role="tab" data-v="room" style="--tc:#35c9c0"><i class="ti">🏋️</i><span>Phòng tập</span></button>
+    <button class="tab" role="tab" data-v="hub" style="--tc:#29d8ff"><i class="ti">📦</i><span>Trung tâm<b class="hubbd" id="hub-bd" hidden></b></span></button>
+    <button class="tab" role="tab" data-v="gal" style="--tc:#ff6fa8"><i class="ti">🖼️</i><span>Gallery</span></button>
+    <button class="tab" role="tab" data-v="manage" style="--tc:#9aa7bd"><i class="ti">🛠️</i><span>Admin</span></button>
+  </div></div>
+</nav>
+
+  <section id="v-battle" class="view"></section>
+  <section id="v-ts" class="view" hidden></section>
+  <section id="v-td" class="view" hidden></section>
+  <section id="v-gacha" class="view" hidden></section>
+  <section id="v-shop" class="view" hidden></section>
+  <section id="v-shopi" class="view" hidden></section>
+  <section id="v-rpg" class="view" hidden></section>
+  <section id="v-bag" class="view" hidden></section>
+  <section id="v-inv" class="view" hidden></section>
+  <section id="v-gc" class="view" hidden></section>
+  <section id="v-hub" class="view" hidden></section>
+  <section id="v-room" class="view" hidden></section>
+  <section id="v-raid" class="view" hidden></section>
+  <section id="v-gal" class="view" hidden></section>
+  <section id="v-manage" class="view" hidden></section>
+
+  <section id="v-arena" class="view" hidden>
+    <div class="hud">
+      <div class="row"><span class="pill" id="h-stage"></span><span class="pill" id="h-wave"></span><span class="pill" id="h-left"></span></div>
+      <div class="row"><button class="btn small b-vol" title="Âm lượng">🎚️</button><button class="btn small b-mute" title="Âm thanh">🔊</button><button class="btn small" id="b-full" title="Toàn màn hình">⛶</button><button class="btn small" id="b-quit">Rút lui</button></div>
+    </div>
+    <div class="arena">
+      <canvas id="cv" aria-label="Đấu trường Minimon"></canvas>
+      <div class="result" id="result" hidden>
+        <div class="box">
+          <h2 id="r-title"></h2><p id="r-sub" class="muted"></p><div id="r-sum"></div>
+          <div class="row"><button class="btn pri" id="r-home">Về sảnh</button></div>
+        </div>
+      </div>
+    </div>
+    <div class="dock" id="dock"></div>
+  </section>
+</div>
+<div class="result" id="login" style="position:fixed;z-index:30">
+  <i class="orb"></i><i class="orb"></i><i class="orb"></i><span id="l-pts"></span>
+  <div class="box" style="min-width:min(340px,90vw)">
+    <h2>MINIMON BATTLE</h2>
+    <p class="muted small" id="l-hint">Nhập ID và mật khẩu để vào chơi.</p>
+    <div class="fld"><div class="ip"><input type="text" id="l-id" placeholder="ID" autocomplete="username" maxlength="20" autocapitalize="none" spellcheck="false"></div><small class="ferr" id="e-id" role="alert"></small></div>
+    <div class="fld" id="l-namew" hidden><div class="ip"><input type="text" id="l-name" placeholder="Tên hiển thị (không bắt buộc)" autocomplete="nickname" maxlength="24"></div><small class="ferr" id="e-name" role="alert"></small></div>
+    <div class="fld"><div class="ip"><input type="password" id="l-pw" placeholder="Mật khẩu" autocomplete="current-password"><button type="button" class="eye" id="l-eye" aria-label="Hiện mật khẩu" aria-pressed="false" title="Hiện / ẩn mật khẩu">👁</button></div><small class="ferr" id="e-pw" role="alert"></small></div>
+    <div class="row"><button class="btn pri" id="l-login">Đăng nhập</button><button class="btn" id="l-reg">Đăng ký</button></div>
+    <button type="button" class="linkbtn" id="l-back" hidden>← Quay lại đăng nhập</button>
+    <div class="slimes mini"><span class="sl" style="--i:0;--c:#ff8a3d"><b class="sb"></b><i class="ss"></i></span><span class="sl" style="--i:1;--c:#5aa9ff"><b class="sb"></b><i class="ss"></i></span><span class="sl" style="--i:2;--c:#7ac74c"><b class="sb"></b><i class="ss"></i></span></div><p class="msg" id="l-msg"></p>
+  </div>
+</div>
+<div class="result" id="loader" hidden style="position:fixed;z-index:40"><div class="ldbox"><div class="slimes"><span class="sl" style="--i:0;--c:#ff8a3d"><b class="sb"></b><i class="ss"></i></span><span class="sl" style="--i:1;--c:#5aa9ff"><b class="sb"></b><i class="ss"></i></span><span class="sl" style="--i:2;--c:#7ac74c"><b class="sb"></b><i class="ss"></i></span></div><div class="ldtitle" id="ld-title">Đang tải hình ảnh</div><div class="ldbar"><i id="ld-fill"></i></div><div class="ldsub" id="ld-sub">Chuẩn bị...</div><div class="ldtip" id="ld-tip"></div></div></div>
+<div class="result" id="bload" hidden style="position:fixed;z-index:45"><div class="rays"></div><div class="blbox"><div class="blstage" id="bl-stage"></div><div class="blteam" id="bl-team"></div><div class="blvs">SẴN SÀNG</div><div class="blbar"><i id="bl-fill"></i></div><div class="bltxt" id="bl-txt"></div></div></div>
+<div id="perf" hidden></div>
+<div class="result" id="prep" hidden style="position:fixed;z-index:25">
+  <div class="box" id="prep-box" style="align-items:stretch;text-align:left;width:min(560px,94vw);max-height:90vh;overflow:auto"></div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<div hidden id="audio-hub"><? try { ?><?!= include('audio'); ?><? } catch (e) {} ?></div>
+<?!= include('js_helpers'); ?>
+<?!= include('js_iso'); ?>
+<?!= include('js_audio'); ?>
+<?!= include('js_core'); ?>
+<?!= include('js_ui'); ?>
+<?!= include('js_evo'); ?>
+<?!= include('js_rpgengine'); ?>
+<?!= include('js_tsengine'); ?>
+<?!= include('js_rpgcine'); ?>
+<?!= include('js_rpg'); ?>
+<?!= include('js_static'); ?>
+<?!= include('js_tdengine'); ?>
+<?!= include('js_td'); ?>
+<?!= include('js_gacha'); ?>
+<?!= include('js_manage'); ?>
+<?!= include('js_gallery'); ?>
+<?!= include('js_train'); ?>
+<?!= include('js_room'); ?>
+<?!= include('js_hub'); ?>
+<?!= include('js_gc'); ?>
+<?!= include('js_raid'); ?>
+<?!= include('js_bag'); ?>
+<?!= include('js_sprites'); ?>
+<?!= include('js_server'); ?>
+<?!= include('js_status'); ?>
+<?!= include('js_fx'); ?>
+<?!= include('js_movefx'); ?>
+<?!= include('js_timeline'); ?>
+<?!= include('js_battle'); ?>
+<?!= include('js_simfx'); ?>
+<?!= include('js_draw'); ?>
+<?!= include('js_events'); ?>
+<script>boot();</script>

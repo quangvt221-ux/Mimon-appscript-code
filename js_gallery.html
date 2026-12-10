@@ -1,0 +1,196 @@
+<script>
+/* =====================================================================
+   GALLERY: xem toàn bộ Minimon (hình 6 trạng thái, chỉ số, chiêu học được, giá, chuỗi tiến hóa).
+   PC: vừa 1 màn hình, thanh chọn Minimon nằm ngang ở dưới. Mobile: xếp dọc, thanh chọn ở trên cùng.
+   Dùng chung: S, getSp, spriteFor/IMGS, avatar, chip/chips/tcol, itemById/itemIcon, S.evos, S.movePool, S.rawMoves.
+   ===================================================================== */
+var GAL={sel:'',anim:'all',q:'',type:'',creep:false,raf:0,t0:0,built:false,max:null};
+var GAL_ROWS=[['Nhìn trước',0],['Nhìn ngang',1],['Nhìn sau',2],['Tấn công',3],['Bị đánh',4],['Gục',5]];
+
+(function(){
+  var st=document.createElement('style');
+  st.textContent=
+  'body[data-view="gal"] .wrap{max-width:1440px}.gal{display:flex;flex-direction:column;gap:8px;min-height:500px}'+
+  '.gal-anim{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.gal-anim button{background:var(--panel2);border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-weight:800;color:var(--mute);cursor:pointer}'+
+  '.gal-anim button.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}.gal-anim button[disabled]{opacity:.35;cursor:default}.gal-anim .cur{margin-left:auto;color:var(--mute);font-size:12px;font-weight:700}'+
+  '.gal-main{flex:1;min-height:0;display:grid;gap:10px;grid-template-columns:minmax(280px,320px) minmax(0,1fr) minmax(220px,260px);align-items:start}.gal-col1{display:flex;flex-direction:column;gap:10px;min-width:0}'+
+  '.gal-main .panel{margin:0;padding:8px 12px}.gal-moves,.gal-evo{max-height:calc(100vh - 230px);overflow:auto}'+
+  '.gal-hero{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center}'+
+  '.gal-cvw{position:relative;width:min(100%,22vh,190px);aspect-ratio:1;border-radius:16px;overflow:hidden;flex:none}.gal-cvw canvas{width:100%;height:100%;display:block}'+
+  '.gal-hero h2{margin:0;font-size:1.3rem}.gal-meta{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;align-items:center}.gal-price{font-weight:800;color:var(--gold)}'+
+  '.gal-sr{display:grid;grid-template-columns:40px 1fr 40px;align-items:center;gap:8px;padding:1px 0;font-variant-numeric:tabular-nums}.gal-sr b{font-size:11px;color:var(--mute);letter-spacing:.05em}.gal-sr span{text-align:right;font-weight:800}'+
+  '.gal-bar{height:7px;border-radius:4px;background:#ffffff14;overflow:hidden}.gal-bar i{display:block;height:100%;border-radius:4px;transition:width .5s}'+
+  '.gal-node .iicon,.gal-evo .iicon{font-size:8px!important;border-radius:5px;display:inline-grid}.gal-tot{margin-top:6px;padding-top:6px;border-top:1px solid var(--line);display:grid;gap:3px;font-size:13px}.gal-tot div{display:flex;justify-content:space-between}.gal-tot b{color:var(--gold)}'+
+  '.gal h3{margin:0 0 6px;font-size:.95rem}.gal-sec{margin:8px 0 4px;font-size:11px;font-weight:800;letter-spacing:.06em;color:var(--mute);text-transform:uppercase}'+
+  '.gal-mv{display:grid;gap:1px;padding:5px 8px;border-radius:8px;background:var(--panel2);margin-bottom:4px}.gal-mv .r1{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.gal-mv .r1 b{flex:1;min-width:80px}'+
+  '.gal-mv .tag{font-size:10px;font-weight:800;padding:1px 6px;border-radius:5px;background:#ffffff14;color:var(--mute)}.gal-mv .d{font-size:11.5px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'+
+  '.gal-evo-row{display:flex;flex-direction:column;align-items:stretch;gap:4px}.gal-lv{display:flex;flex-direction:column;gap:6px;justify-content:center}.gal-arrow{align-self:center;font-size:20px;color:var(--mute);transform:rotate(90deg);line-height:1}'+
+  '.gal-node{display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:12px;background:var(--panel2);border:2px solid transparent;cursor:pointer;min-width:0;text-align:left}'+
+  '.gal-node .avatar{width:48px;height:48px;flex:none}.gal-node.cur{border-color:var(--gold);box-shadow:0 0 12px #ffc23355}.gal-node .rq{font-size:11px;color:var(--mute);display:flex;align-items:center;gap:4px;flex-wrap:wrap}'+
+  '.gal-bottom{display:flex;flex-direction:column;gap:6px}.gal-filter{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.gal-filter input[type=search]{flex:1;min-width:140px}.gal-filter label{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--mute)}'+
+  '.gal-strip{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 8px;scroll-snap-type:x proximity}'+
+  '.gal-it{flex:none;width:82px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 4px;border-radius:12px;background:var(--panel2);border:2px solid transparent;cursor:pointer;scroll-snap-align:center}'+
+  '.gal-it .avatar{width:54px;height:54px}.gal-it .n{font-size:11px;font-weight:800;max-width:76px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.gal-it .i{font-size:9.5px;opacity:.5}.gal-it.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 16%,var(--panel2))}'+
+  '.gal-it .avatar:not([data-img]){position:relative;overflow:hidden}.gal-it .avatar:not([data-img])::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,#ffffff35 50%,transparent 70%);transform:translateX(-100%);animation:galsh 1.2s infinite}'+
+  '@keyframes galsh{to{transform:translateX(100%)}}'+
+  '.gal-empty{padding:18px;text-align:center;color:var(--mute)}'+
+  '@media (max-width:860px){.gal{min-height:0}.gal-main{display:flex;flex-direction:column}.gal-moves,.gal-evo{max-height:none;overflow:visible}.gal-bottom{order:-1}.gal-lv{flex-direction:column}.gal-node{min-width:0}.gal-cvw{max-width:260px}}';
+  document.head.appendChild(st);
+})();
+
+function galList(){
+  var q=GAL.q.trim().toLowerCase();
+  return S.minimon.filter(function(m){
+    if(!GAL.creep&&m.doHiem==='Creep')return false;
+    if(GAL.type&&m.he!==GAL.type&&m.he2!==GAL.type)return false;
+    if(q&&(m.ten+' '+m.id+' '+m.he+' '+(m.he2||'')).toLowerCase().indexOf(q)<0)return false;
+    return true;
+  }).sort(function(a,b){return a.id<b.id?-1:1});
+}
+function galMax(){
+  if(GAL.max&&GAL.maxN===S.minimon.length)return GAL.max;
+  var m={hp:1,atk:1,def:1,satk:1,sdef:1,spe:1,crit:1};
+  S.minimon.forEach(function(s){m.hp=Math.max(m.hp,s.hp_base);m.atk=Math.max(m.atk,s.atk_base);m.def=Math.max(m.def,s.def_base);m.satk=Math.max(m.satk,s.satk_base);m.sdef=Math.max(m.sdef,s.sdef_base);m.spe=Math.max(m.spe,s.spe_base);m.crit=Math.max(m.crit,s.crit_base)});
+  GAL.maxN=S.minimon.length;return (GAL.max=m);
+}
+
+function renderGallery(){
+  var box=$('#v-gal');if(!box)return;
+  if(!S.minimon.length){box.innerHTML='<div class="panel gal-empty">Chưa có dữ liệu Minimon.</div>';return}
+  if(!GAL.sel||!getSp(GAL.sel))GAL.sel=(galList()[0]||S.minimon[0]).id;
+  var types=TYPES.filter(function(t){return S.minimon.some(function(m){return m.he===t||m.he2===t})});
+  box.innerHTML='<div class="gal" id="gal">'+
+    '<div class="gal-anim" id="gal-anim"></div>'+
+    '<div class="gal-main"><div class="gal-col1"><div class="panel gal-hero" id="gal-hero"></div><div class="panel gal-stats" id="gal-stats"></div></div><div class="panel gal-moves" id="gal-moves"></div><div class="panel gal-evo" id="gal-evo"></div></div>'+
+    '<div class="gal-bottom"><div class="gal-filter"><input type="search" id="gal-q" placeholder="Tìm theo tên, ID, hệ..." value="'+esc(GAL.q)+'"><select id="gal-t"><option value="">Mọi hệ</option>'+types.map(function(t){return '<option'+(GAL.type===t?' selected':'')+'>'+t+'</option>'}).join('')+'</select>'+
+    '<label><input type="checkbox" id="gal-c"'+(GAL.creep?' checked':'')+'> Hiện Creep</label><span class="muted small" id="gal-n"></span><button class="btn small" id="gal-sim" title="Chọn Minimon tấn công, mục tiêu và chiêu để xem hoạt cảnh">🎬 Mô phỏng chiêu</button><button class="btn small" id="gal-reload" title="Tải lại ảnh theo link và thông số Asset / AssetDuo / Stage mới nhất">🔄 Tải lại ảnh</button><button class="btn small" id="gal-vfx" title="Danh sách hiệu ứng chiêu để lấy mã">🎆 Thư viện VFX</button></div><div class="gal-strip" id="gal-strip"></div></div></div>';
+  galFit();galAnimBar();galStrip();galDetail();galStart();
+}
+function galFit(){
+  var g=$('#gal');if(!g)return;
+  g.style.height='';
+}
+function galAnimBar(){
+  var h='';GAL_ROWS.forEach(function(r){var sp=getSp(GAL.sel),rows=(sp&&sp.sheetRows)||6;h+='<button data-galanim="'+r[1]+'"'+(String(GAL.anim)===String(r[1])?' class="on"':'')+(r[1]>=rows?' disabled':'')+'>'+r[0]+'</button>'});
+  h+='<button data-galanim="all"'+(GAL.anim==='all'?' class="on"':'')+'>▶ Tất cả</button><span class="cur" id="gal-cur"></span>';
+  $('#gal-anim').innerHTML=h;
+}
+function galStrip(){
+  var list=galList(),el=$('#gal-strip');if(!el)return;
+  el.innerHTML=list.length?list.map(function(m){return '<div class="gal-it'+(m.id===GAL.sel?' on':'')+'" data-galsel="'+esc(m.id)+'" title="'+esc(m.ten)+'">'+avatar(m)+'<span class="n">'+esc(m.ten)+'</span><span class="i">'+esc(m.id)+'</span></div>'}).join(''):'<div class="gal-empty" style="width:100%">Không có Minimon nào khớp.</div>';
+  var n=$('#gal-n');if(n)n.textContent=list.length+' / '+S.minimon.length;
+  galScrollSel();
+}
+function galScrollSel(){var on=document.querySelector('#gal-strip .gal-it.on');if(on&&on.scrollIntoView){var s=$('#gal-strip');if(s)s.scrollTo({left:on.offsetLeft-s.clientWidth/2+on.clientWidth/2,behavior:'smooth'})}}
+
+/* ---------- Chi tiết ---------- */
+function galParent(id){var e=S.evos.filter(function(x){return x.to===id})[0];return e?e.from:null}
+function galKids(id){return S.evos.filter(function(x){return x.from===id})}
+function galMoveRow(id){
+  var m=S.rawMoves[id];if(!m)return '<div class="gal-mv"><div class="r1"><b class="muted">'+esc(id)+'</b><span class="tag">chưa có trong sheet Move</span></div></div>';
+  var cat={Physical:'Vật lý',Special:'Phép',Status:'Trạng thái'}[m.category]||m.category||'';
+  return '<div class="gal-mv"><div class="r1">'+chip(m.he)+'<b>'+esc(m.ten)+'</b><span class="tag">'+esc(cat)+'</span>'+(m.power?'<span class="tag">Sức mạnh '+m.power+'</span>':'')+'<span class="tag">Chính xác '+m.accuracy+'%</span>'+(m.pp?'<span class="tag">PP '+m.pp+'</span>':'')+(m.lvr?'<span class="tag">Cần Lv '+m.lvr+'</span>':'')+'</div>'+
+    (m.moTa||m.effect?'<div class="d" title="'+esc(m.moTa||'')+'">'+esc(m.moTa||m.effect)+'</div>':'')+'</div>';
+}
+function galDetail(){
+  var sp=getSp(GAL.sel);if(!sp)return;
+  var c=tcol(sp.he),c2=sp.he2?tcol(sp.he2):c;
+  /* hero */
+  $('#gal-hero').innerHTML='<div class="gal-cvw" style="background:radial-gradient(circle at 50% 70%,'+c+'55,'+c2+'22 60%,#0d1220)"><canvas id="gal-cv"></canvas></div>'+
+    '<div><h2>'+esc(sp.ten)+' <span class="mid">'+esc(sp.id)+'</span></h2></div><div class="gal-meta">'+chips(sp)+'<span class="chip" style="background:var(--panel2)">'+esc(sp.doHiem||'Common')+'</span></div>'+
+    '<div class="gal-price">'+(sp.gia>0&&sp.doHiem!=='Creep'?'🛒 Giá mua: '+sp.gia+' xu':'Không bán trong cửa hàng')+'</div>'+(sp.moTa?'<div class="small muted">'+esc(sp.moTa)+'</div>':'');
+  /* stats */
+  var mx=galMax(),rows=[['HP','hp',sp.hp_base,'#ef6a6a'],['ATK','atk',sp.atk_base,'#ff9a4d'],['DEF','def',sp.def_base,'#f4d35e'],['SATK','satk',sp.satk_base,'#c77dff'],['SDEF','sdef',sp.sdef_base,'#6fb0ff'],['SPE','spe',sp.spe_base,'#6fdc8c'],['CRIT','crit',sp.crit_base,'#ffe45c']];
+  var h='<h3>Chỉ số cơ bản (Lv 1)</h3>';
+  rows.forEach(function(r){h+='<div class="gal-sr"><b>'+((r[1]!=='hp'&&typeof stiHtml==='function')?stiHtml(r[1],r[0]):r[0])+'</b><div class="gal-bar"><i style="width:'+Math.max(3,Math.round(100*r[2]/mx[r[1]]))+'%;background:'+r[3]+'"></i></div><span>'+(Math.round(r[2]*10)/10)+(r[1]==='crit'?'%':'')+'</span></div>'});
+  var t5=sp.atk_base+sp.def_base+sp.satk_base+sp.sdef_base+sp.spe_base;
+  var tot='<div class="gal-tot"><div><span>Tổng không HP · gồm HP</span><span><b>'+Math.round(t5)+'</b> · <b>'+Math.round(t5+sp.hp_base)+'</b></span></div><div><span>Grow (tăng mỗi level)</span><b>'+sp.grow+'</b></div></div>';
+  h=h.replace('</h3>','</h3>'+tot.replace('class="gal-tot"','class="gal-tot" style="margin:0 0 6px;padding:0 0 6px;border:0;border-bottom:1px solid var(--line)"'));
+  $('#gal-stats').innerHTML=h;
+  /* moves */
+  var shown={},mh='<h3>Chiêu thức</h3><div class="gal-sec">Chiêu cơ bản</div>';
+  [sp.move1,sp.move2].forEach(function(id){if(id&&!shown[id]){shown[id]=1;mh+=galMoveRow(id)}});
+  var anc=[],cur=galParent(sp.id),guard=0;while(cur&&guard++<8){anc.push(cur);cur=galParent(cur)}
+  anc.forEach(function(aid){var a=getSp(aid);if(!a)return;var part='';[a.move1,a.move2].forEach(function(id){if(id&&!shown[id]){shown[id]=1;part+=galMoveRow(id)}});if(part)mh+='<div class="gal-sec">Thừa hưởng từ '+esc(a.ten)+' (bản tiến hóa trước)</div>'+part});
+  var pool=(S.movePool&&S.movePool[sp.id]||[]).filter(function(id){return !shown[id]});
+  if(pool.length)mh+='<div class="gal-sec">Move pool (có thể học)</div>'+pool.map(galMoveRow).join('');
+  else mh+='<div class="gal-sec">Move pool</div><div class="small muted">Chưa có Move pool cho Minimon này.</div>';
+  $('#gal-moves').innerHTML=mh;
+  /* evolution */
+  var root=sp.id,g2=0,p;while((p=galParent(root))&&g2++<8)root=p;
+  var levels=[[root]],seen={};seen[root]=1;
+  for(var d=0;d<5;d++){var nx=[];levels[d].forEach(function(id){galKids(id).forEach(function(e){if(!seen[e.to]){seen[e.to]=1;nx.push(e.to)}})});if(!nx.length)break;levels.push(nx)}
+  var eh='<h3>Quy trình tiến hóa</h3>';
+  if(levels.length===1){eh+='<div class="small muted">Minimon này không có tiến hóa.'+((sp.evoLev>0)?' (Có cấp tiến hóa Lv '+sp.evoLev+' nhưng chưa khai báo trong sheet Evolution.)':'')+'</div>'}
+  else{
+    eh+='<div class="gal-evo-row">';
+    levels.forEach(function(lv,i){
+      if(i)eh+='<div class="gal-arrow">➜</div>';
+      eh+='<div class="gal-lv">'+lv.map(function(id){
+        var s=getSp(id);if(!s)return '';var e=i?S.evos.filter(function(x){return x.to===id&&x.from===galParent(id)}).concat(S.evos.filter(function(x){return x.to===id}))[0]:null,rq='';
+        if(e){var from=getSp(e.from),it=e.item?itemById(e.item):null;
+          rq='<div class="rq">Lv ≥ '+(from?from.evoLev:'?')+'</div><div class="rq">'+(e.item?(it?itemIcon(it,18)+' '+esc(it.ten):esc(e.item)):'Không cần vật phẩm')+'</div>'}
+        else rq='<div class="rq">Dạng gốc</div>';
+        return '<div class="gal-node'+(id===sp.id?' cur':'')+'" data-galsel="'+esc(id)+'">'+avatar(s)+'<div><b class="small">'+esc(s.ten)+'</b><span class="mid">'+esc(s.id)+'</span>'+rq+'</div></div>'}).join('')+'</div>';
+    });
+    eh+='</div><div class="small muted" style="margin-top:6px">Khi tiến hóa: chỉ số nhân theo tỉ lệ chỉ số gốc của dạng mới, cộng thêm '+Math.round((S.evoBonus||0)*100)+'%; chỉ số nào dạng mới thấp hơn dạng cũ thì hồi lại '+Math.round((((S.evoHeri||{}).rec||{}).hp||0)*100)+'% phần tụt (SPE '+Math.round((((S.evoHeri||{}).rec||{}).spe||0)*100)+'%, CRIT '+Math.round((((S.evoHeri||{}).rec||{}).crit||0)*100)+'%); mỗi quãng level được tính Grow của dạng đang giữ lúc đó (tiến hóa sớm thì hưởng Grow cao lâu hơn)); được chọn 2 chiêu trong 4 chiêu của dạng cũ và mới.</div>';
+  }
+  $('#gal-evo').innerHTML=eh;
+  galFit();
+}
+
+/* ---------- Vẽ sprite ---------- */
+function galStart(){GAL.t0=performance.now();if(!GAL.raf)GAL.raf=requestAnimationFrame(galLoop)}
+function galLoop(ts){
+  var cv=$('#gal-cv');
+  if(CUR!=='gal'||!cv||!cv.isConnected){GAL.raf=0;return}
+  GAL.raf=requestAnimationFrame(galLoop);
+  var sp=getSp(GAL.sel);if(!sp)return;
+  var dpr=Math.min(2,window.devicePixelRatio||1),w=cv.clientWidth,h=cv.clientHeight;
+  if(!w)return;
+  if(cv.width!==Math.round(w*dpr)){cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr)}
+  var g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,w,h);
+  var t=Math.max(0,(ts-GAL.t0)/1000),img=spriteFor(sp),e=IMGS[sp.id],cols=sp.sheetCols||4,rows=Math.max(1,Math.min(6,Math.floor(+sp.sheetRows)||6)),fps=sp.animFps||8;
+  /* bóng đất */
+  g.fillStyle='rgba(0,0,0,.28)';g.beginPath();g.ellipse(w/2,h*.86,w*.26,h*.045,0,0,7);g.fill();
+  if(!img){
+    if(e&&e.done&&!e.ok){g.fillStyle=tcol(sp.he);g.font='900 '+Math.round(h*.4)+'px sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText((sp.ten||'?').charAt(0),w/2,h*.5);g.font='700 12px sans-serif';g.fillStyle='#9aa7bd';g.fillText('Chưa có hình',w/2,h*.8)}
+    else{for(var i=0;i<3;i++){var b=Math.abs(Math.sin(t*4+i*.6));g.fillStyle=tcol(sp.he);g.beginPath();g.arc(w/2+(i-1)*22,h*.5-b*16,8,0,7);g.fill()}g.font='700 12px sans-serif';g.fillStyle='#9aa7bd';g.textAlign='center';g.fillText('Đang tải hình...',w/2,h*.72)}
+    var cl=$('#gal-cur');if(cl)cl.textContent='';return;
+  }
+  var row,fr,slot=Math.max(1.6,cols/fps*2);
+  if(GAL.anim==='all'){var k=Math.floor(t/slot)%rows;if(!(k>=0))k=0;var lt=t%slot;row=(GAL_ROWS[k]||GAL_ROWS[0])[1];fr=Math.floor(lt*fps)%cols;if(row===5)fr=Math.min(cols-1,Math.floor(lt*fps))}
+  else{row=Math.max(0,Math.min(+GAL.anim||0,rows-1));fr=Math.floor(t*fps)%cols;if(row===5){var lp=t%(cols/fps+.8);fr=Math.min(cols-1,Math.floor(lp*fps))}}
+  var fw=img.naturalWidth/cols,fh=img.naturalHeight/(sp.sheetRows||6),s=Math.min(w/fw,h/fh)*0.94;
+  g.drawImage(img,fr*fw,row*fh,fw,fh,(w-fw*s)/2,(h-fh*s)/2+h*.02,fw*s,fh*s);
+  var cl2=$('#gal-cur');if(cl2)cl2.textContent=(GAL_ROWS[row]||GAL_ROWS[0])[0];
+}
+
+function galSelect(id){
+  if(!getSp(id))return;GAL.sel=id;
+  document.querySelectorAll('.gal-it').forEach(function(n){n.classList.toggle('on',n.dataset.galsel===id)});
+  galAnimBar();galDetail();galScrollSel();galStart();
+}
+
+document.addEventListener('click',function(e){
+  var t=e.target.closest('[data-galsel],[data-galanim]');if(!t||CUR!=='gal')return;
+  if(t.dataset.galsel){galSelect(t.dataset.galsel);playSfx('select');return}
+  if(t.dataset.galanim!==undefined&&!t.disabled){GAL.anim=t.dataset.galanim;GAL.t0=performance.now();galAnimBar();galStart()}
+});
+document.addEventListener('input',function(e){
+  if(CUR!=='gal')return;
+  if(e.target.id==='gal-q'){GAL.q=e.target.value;galStrip()}
+});
+document.addEventListener('change',function(e){
+  if(CUR!=='gal')return;
+  if(e.target.id==='gal-t'){GAL.type=e.target.value;galStrip()}
+  if(e.target.id==='gal-c'){GAL.creep=e.target.checked;galStrip()}
+});
+document.addEventListener('keydown',function(e){
+  if(CUR!=='gal'||/INPUT|SELECT|TEXTAREA/.test((e.target||{}).tagName||''))return;
+  if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight')return;
+  var l=galList(),i=l.map(function(m){return m.id}).indexOf(GAL.sel),n=l[Math.max(0,Math.min(l.length-1,i+(e.key==='ArrowRight'?1:-1)))];
+  if(n){galSelect(n.id);e.preventDefault()}
+});
+window.addEventListener('resize',function(){if(CUR==='gal')galFit()});
+</script>

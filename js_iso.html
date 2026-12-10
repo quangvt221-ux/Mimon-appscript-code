@@ -1,0 +1,118 @@
+<script>
+/* ---------- GÓC NHÌN 3D GIẢ (isometric) cho Chiến thuật và Tháp thủ ----------
+   Ảnh: asset "Title3D" trong AssetDuo (atlas 4 cột x 3 hàng, mỗi ô 256x384, nền trong suốt; tâm mặt trên của ô nằm ở (128, 270) trong từng ô ảnh).
+   Thứ tự ô: 0 Swamp, 1 Volcano, 2 Healing, 3-7 Grass A-E | 8 Stone pillar, 9 Poison, 10 Portal IN (xuất phát), 11 Portal OUT (đích).
+   Luật chơi không đổi: chỉ đổi cách đặt vị trí. Mỗi ô (hàng r, cột c) thành một hình thoi 1.59:1 khớp mặt trên ảnh; vật thể sắp theo r+c để che nhau đúng.
+   Người chơi bật/tắt bằng nút 🧊 (lưu trong trình duyệt). Chưa tải được ảnh thì giữ nguyên chế độ 2D. */
+var ISO = { pref: '1', ok: false, loading: false, src: '', e: null, CW: 256, CH: 384, AY: 270, BW: 214 };
+try { if (localStorage.getItem('minimon.view3d') === '0') ISO.pref = '0'; } catch (e) { }
+var ISO_HX = 0.70710678, ISO_HY = 0.44449;      /* nửa chiều rộng / nửa chiều cao mặt trên của ô, tính trên cạnh ô cs. Ảnh Title3D đo được: rộng 210px, cao 132px (tỉ lệ 1.59:1, không phải 2:1) */
+var ISO_T = { swamp: 0, volcano: 1, heal: 2, grass: [3, 4, 5, 6, 7], pillar: 8, poison: 9, start: 10, end: 11 };
+function isoOn() { return ISO.ok && ISO.pref === '1'; }
+function isoGeom(rows, cols, cs) {
+  var hx = ISO_HX * cs, hy = ISO_HY * cs, head = cs * 1.5;
+  return { rows: rows, cols: cols, cs: cs, hx: hx, hy: hy, head: head, W: Math.ceil((rows + cols) * hx), H: Math.ceil(head + (rows + cols) * hy) };
+}
+/* tâm hình thoi của ô (r, c); r, c có thể lẻ (vd. boss chiếm 2x2 thì tâm ở r+.5, c+.5) */
+function isoCtr(G, r, c) { return [(c - r + G.rows) * G.hx, G.head + (r + c + 1) * G.hy]; }
+function isoCsFit(rows, cols, avW, avH, maxCs) {
+  var n = rows + cols;
+  return Math.max(20, Math.min(Math.floor(avW / (n * ISO_HX)), Math.floor(avH / (1.5 + n * ISO_HY)), maxCs || 72));
+}
+function isoGrass(i) { return ISO_T.grass[((i * 2654435761 >>> 0) >>> 7) % 5]; }
+function isoLoad() {
+  if (ISO.ok || ISO.loading) return; ISO.loading = true;
+  var e = ISO.e = { ok: false, done: false, img: new Image(), n: 0 };
+  try {
+    loadChain(e, driveUrls('Title3D', 0), function (ok) {
+      ISO.loading = false;
+      if (!ok) return;
+      ISO.ok = true; ISO.src = e.img.src;
+      document.body.style.setProperty('--iso', 'url("' + ISO.src + '")');
+      isoRefresh();
+    });
+  } catch (x) { ISO.loading = false; }
+}
+/* gọi khi ảnh vừa tải xong hoặc khi bật/tắt: dựng lại bàn đang mở */
+function isoRefresh() {
+  try { if (typeof TS !== 'undefined' && TS.g && !TS.g.over && typeof tsRebuild === 'function' && !!TS.g.iso !== isoOn()) tsRebuild(); } catch (x) { }
+  try { if (typeof TD !== 'undefined' && TD.g && !TD.g.over && typeof tdRebuild === 'function' && !!TD.g.iso !== isoOn()) tdRebuild(); } catch (x) { }
+  var b = document.getElementById('tg-3d'), d = document.getElementById('td-3d');
+  [b, d].forEach(function (x) { if (x) x.classList.toggle('on', isoOn()); });
+}
+/* ô tile: tâm cell (hàng r, cột c) -> vị trí ảnh. Chân (đáy hình thoi) = tâm + hy */
+function isoTileHtml(idx, pos, cls) {
+  return '<div class="t3' + (cls ? ' ' + cls : '') + '" data-t3="' + pos + '" data-pos="' + pos + '" style="--ix:' + (idx % 4) + ';--iy:' + Math.floor(idx / 4) + '"></div>';
+}
+function isoPlaceTile(el, G, r, c) {
+  var k = G.cs * 1.41421356 / ISO.BW, p = isoCtr(G, r, c);
+  el.style.setProperty('--ik', k);
+  el.style.left = (p[0] - 128 * k) + 'px'; el.style.top = (p[1] - ISO.AY * k) + 'px'; el.style.zIndex = 2 * (r + c);
+}
+/* ô thao tác / vùng sáng: hình thoi đúng kích thước ô */
+function isoPlaceDiamond(el, G, r, c, z) {
+  var p = isoCtr(G, r, c);
+  el.style.left = (p[0] - G.hx) + 'px'; el.style.top = (p[1] - G.hy) + 'px'; el.style.width = (2 * G.hx) + 'px'; el.style.height = (2 * G.hy) + 'px';
+  el.style.zIndex = z == null ? 0 : z;
+}
+/* Minimon / thanh máu: hộp vuông cs (boss 2cs), chân đứng gần tâm hình thoi */
+function isoPlaceToken(el, G, r, c, big) {
+  var cs = G.cs, p = isoCtr(G, big ? r + .5 : r, big ? c + .5 : c), sz = big ? cs * 2 : cs, lift = big ? cs * .55 : cs * .2;
+  el.style.left = (p[0] - sz / 2) + 'px'; el.style.top = (p[1] + lift - sz) + 'px'; el.style.width = sz + 'px'; el.style.height = sz + 'px';
+  el.style.zIndex = 2 * (r + c + (big ? 1 : 0)) + 2;
+}
+(function () {
+  var st = document.createElement('style');
+  st.textContent =
+    '.t3{position:absolute;pointer-events:none;width:calc(256px*var(--ik,1));height:calc(384px*var(--ik,1));background-image:var(--iso);background-repeat:no-repeat;background-size:calc(1024px*var(--ik,1)) calc(1152px*var(--ik,1));' +
+    'background-position:calc(var(--ix,0)*-256px*var(--ik,1)) calc(var(--iy,0)*-384px*var(--ik,1))}' +
+    '.tsb.iso,.tdb.iso{overflow:visible!important;background:none!important;box-shadow:none!important;border-radius:0!important}' +
+    '.tsb.iso .bgimg,.tsb.iso .c i{display:none!important}' +
+    '.tsb.iso .c,.tdb.iso .c{background:none!important;box-shadow:none!important;border:0!important;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);font-size:0!important}' +
+    '.tsb.iso .hl{clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);border-radius:0}' +
+    '.t3.ice{filter:hue-rotate(150deg) saturate(.7) brightness(1.35)}'+
+    '.tsb.iso .tu{pointer-events:none}.tsb.iso .tov{z-index:90}' +      /* chọn theo Ô (hình thoi), thân nhân vật không nhận bấm nên không chặn ô phía sau */
+    '.t3{transition:opacity .18s}.t3.dim{opacity:.5}' +      /* khối cao che nhân vật: mờ 50%, vẫn không bấm được */
+    '.tdb.iso .c.rg{background:rgba(90,235,130,.40)!important}.tdb.iso .c.pick{background:rgba(255,228,94,.38)!important}' +      /* TD 3D: hiện vùng tầm đánh / ô đặt được */
+    '.tdb.iso .tdhole{display:none}.tdb.iso .tdu.tdt,.tdb.iso .tdu.tdc{z-index:auto}' +
+    '.tsg-top .btn.on#tg-3d,.tdctl .btn.on#td-3d{background:var(--accent,#5ad1ff);color:var(--accent-ink,#06222b)}';
+  document.head.appendChild(st);
+})();
+
+/* Khối cao (Stone pillar) che nhân vật phía sau: tự mờ 50%. Chỉ đổi độ trong suốt, không đụng tới việc bấm (ảnh tile luôn pointer-events:none). */
+var ISO_PILLAR = 8;
+function isoOccUpdate() {
+  var bd = document.querySelector('.tsb.iso, .tdb.iso');
+  if (!bd) return;
+  var tiles = bd.querySelectorAll('.t3'), units = bd.querySelectorAll('.tu:not(.dead), .tdu'), pil = [], i, j;
+  for (i = 0; i < tiles.length; i++) {
+    var t = tiles[i], ix = t.style.getPropertyValue('--ix'), iy = t.style.getPropertyValue('--iy');
+    if (+ix + 4 * +iy === ISO_PILLAR) pil.push(t); else if (t.classList.contains('dim')) t.classList.remove('dim');
+  }
+  if (!pil.length) return;
+  var us = [];
+  for (j = 0; j < units.length; j++) {
+    var u = units[j], z = parseInt(u.style.zIndex, 10); if (isNaN(z)) continue;
+    var sp = u.querySelector('.sp, .in') || u, r = sp.getBoundingClientRect(); if (!r.width) continue;
+    if (parseFloat(getComputedStyle(u).opacity) < .2) continue;
+    us.push({ z: z, x: r.left + r.width / 2, y: r.top + r.height * .55, h: r.height });
+  }
+  for (i = 0; i < pil.length; i++) {
+    var e = pil[i], rr = e.getBoundingClientRect(), tz = parseInt(e.style.zIndex, 10), hit = false;
+    if (!isNaN(tz) && rr.width) {
+      var x0 = rr.left + rr.width * .12, x1 = rr.right - rr.width * .12, y0 = rr.top + rr.height * .10, y1 = rr.top + rr.height * (270 / 384);
+      for (j = 0; j < us.length && !hit; j++) { var q = us[j]; if (q.z <= tz && q.x >= x0 && q.x <= x1 && q.y >= y0 && q.y <= y1) hit = true; }
+    }
+    if (hit !== e.classList.contains('dim')) e.classList.toggle('dim', hit);
+  }
+}
+setInterval(function () { try { isoOccUpdate(); } catch (x) { } }, 120);
+/* nút 🧊 */
+document.addEventListener('click', function (e) {
+  var t = e.target && e.target.closest ? e.target.closest('#tg-3d,#td-3d') : null; if (!t) return;
+  if (!ISO.ok) { isoLoad(); if (typeof toast === 'function') toast('Đang tải ảnh 3D... nếu mãi không được, kiểm tra asset Title3D trong AssetDuo.'); return; }
+  ISO.pref = ISO.pref === '1' ? '0' : '1';
+  try { localStorage.setItem('minimon.view3d', ISO.pref); } catch (x) { }
+  isoRefresh();
+});
+</script>

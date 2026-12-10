@@ -1,0 +1,277 @@
+<script>
+/* ---------- Sprite (tùy chọn, có fallback). Tải lười: chỉ tải khi cần hiển thị ---------- */
+var IMGS={},ICONS={},IQ={q:[],run:0,max:6};
+/* ---------- ASSETDUO: mỗi asset có tới 3 nguồn / 3 SERVER: github | lh3 | drive ----------
+   Sheet AssetDuo: AssetName | DriveId | GithubUrl | Lh3 (cột Lh3 tùy chọn: File ID hoặc link lh3.googleusercontent.com).
+   Server gửi qua bootstrap (assetDuo + assetCfg) -> setAssetDuo(rows,cfg).
+   Người chơi chọn SERVER ƯU TIÊN (đăng nhập / trong game, lưu ở trình duyệt). Ảnh được thử theo thứ tự:
+     github -> github, lh3, drive      lh3 -> lh3, drive, github      drive -> drive, lh3, github
+   Cột nào TRỐNG thì tự lấy từ cột kia: lh3 trống -> dùng DriveId (lh3.googleusercontent.com/d/ID); DriveId trống -> dùng ID trong cột Lh3; GithubUrl trống -> bỏ qua github.
+   Ô tham chiếu ảnh cũ (Minimon.SpriteSheetId, Move.FxSheetId, Stage.Image...) ghi được: AssetName HOẶC File ID/link Drive (cách cũ).
+   File ID cũ nếu có trong AssetDuo (cột DriveId) cũng được hưởng GitHub/lh3 của dòng đó. Không có trong AssetDuo = chạy như cũ (lh3 + drive).
+   Server nào lỗi liên tiếp 3 lần sẽ tạm bỏ xuống cuối hàng 2 phút. */
+var DUO_SERVERS=[{id:'github',name:'GitHub',icon:'🐙',tip:'Nhanh nhất, ổn định (nếu asset đã có trên GitHub)'},
+  {id:'lh3',name:'LH3',icon:'⚡',tip:'Google CDN (lh3.googleusercontent.com), thường nhanh, dùng File ID của Drive'},
+  {id:'drive',name:'Drive',icon:'📁',tip:'Google Drive trực tiếp, chậm nhất nhưng luôn đủ'}];
+var DUO_ORDER={github:['github','lh3','drive'],lh3:['lh3','drive','github'],drive:['drive','lh3','github']};
+var DUO_KEY='minimon.assetServer';
+var DUO={byName:{},byDrive:{},on:true,base:'',timeoutMs:6000,server:'github',def:'github',src:{},bad:{},stat:{github:0,lh3:0,drive:0},fail:{github:0,lh3:0,drive:0},n:0};
+function duoValidServer(s){s=String(s==null?'':s).trim().toLowerCase();return DUO_ORDER[s]?s:''}
+function duoSaved(){try{return duoValidServer(localStorage.getItem(DUO_KEY))}catch(e){return ''}}
+function driveIdOf(t){
+  t=String(t==null?'':t).trim();if(!t)return '';
+  var m=/\/d\/([\w-]+)/.exec(t)||/[?&]id=([\w-]+)/.exec(t);
+  if(m)return m[1];
+  return /^[\w-]{10,}$/.test(t)?t:'';
+}
+function ghEnc(p){try{return encodeURI(decodeURI(p))}catch(e){return p}}      /* mã hóa khoảng trắng, ngoặc... trong tên file (vd 'Benzard (2).png') */
+/* GithubUrl -> URL tải được. Nhận: link raw/jsdelivr/pages; link github.com/.../blob/... (đổi sang raw); đường dẫn tương đối (cần cfg.base). */
+function ghNorm(v){
+  v=String(v==null?'':v).trim();if(!v)return '';
+  var m=/^https:\/\/github\.com\/([^\/]+)\/([^\/]+)\/(?:blob|raw|tree)\/(.+?)(?:[?#].*)?$/.exec(v);      /* blob / raw / tree (link xem file trên github.com) -> raw.githubusercontent.com */
+  if(m)return 'https://raw.githubusercontent.com/'+m[1]+'/'+m[2]+'/'+ghEnc(m[3]);
+  if(/^https:\/\//i.test(v))return ghEnc(v);
+  if(DUO.base&&!/^[a-z]+:/i.test(v))return DUO.base+'/'+ghEnc(v.replace(/^\/+/,''));
+  return '';                                   /* không nhận ra: bỏ qua, dùng server khác */
+}
+/* Cột Lh3: File ID | link lh3.googleusercontent.com/d/ID | URL ảnh lh3 đầy đủ -> {id, url} */
+function lh3Norm(v){
+  v=String(v==null?'':v).trim();if(!v)return {id:'',url:''};
+  var m=/googleusercontent\.com\/d\/([\w-]+)/.exec(v);
+  if(m)return {id:m[1],url:''};
+  if(/^https:\/\//i.test(v))return {id:driveIdOf(v),url:/googleusercontent\.com/i.test(v)?v:''};
+  return {id:driveIdOf(v),url:''};
+}
+/* rows = [[AssetName, DriveId, GithubUrl, Lh3], ...]; cfg tùy chọn: {server mặc định, mode:'drive' để tắt GitHub, base, timeoutMs} */
+function setAssetDuo(rows,cfg){
+  cfg=cfg||{};
+  DUO.base=String(cfg.base||'').trim().replace(/\/+$/,'');
+  DUO.on=String(cfg.mode||'').toLowerCase()!=='drive';
+  DUO.timeoutMs=Math.max(1000,+cfg.timeoutMs||6000);
+  DUO.def=duoValidServer(cfg.server)||'github';
+  DUO.byName={};DUO.byDrive={};DUO.n=0;
+  (rows||[]).forEach(function(r){
+    var n=String(r[0]==null?'':r[0]).trim(),dc=driveIdOf(r[1]),l=lh3Norm(r[3]),g=ghNorm(r[2]);
+    if(!n&&!dc&&!l.id&&!l.url&&!g)return;
+    var o={name:n,drive:dc||l.id,lh3id:l.id||dc,lh3url:l.url,gh:g};      /* cột trống lấy từ cột kia */
+    if(n&&!DUO.byName[n])DUO.byName[n]=o;
+    if(o.drive&&!DUO.byDrive[o.drive])DUO.byDrive[o.drive]=o;
+    if(o.lh3id&&!DUO.byDrive[o.lh3id])DUO.byDrive[o.lh3id]=o;
+    DUO.n++;
+  });
+  DUO.server=duoSaved()||DUO.def;
+  if(!DUO.on&&DUO.server==='github')DUO.server=DUO.def!=='github'?DUO.def:'lh3';
+}
+function duoFind(key){key=String(key==null?'':key).trim();return DUO.byName[key]||DUO.byDrive[driveIdOf(key)]||null}
+/* Server hiện chọn. setAssetServer chỉ đổi ưu tiên cho các lần tải TIẾP THEO; làm mới ảnh đã tải: xem js_server.html (assetReload). */
+function getAssetServer(){return DUO.server}
+function setAssetServer(s){
+  s=duoValidServer(s);if(!s)return false;
+  DUO.server=s;DUO.bad={};DUO.fail={github:0,lh3:0,drive:0};
+  try{localStorage.setItem(DUO_KEY,s)}catch(e){}
+  return true;
+}
+function duoIsBad(s){var b=DUO.bad[s];return !!(b&&b>Date.now())}
+function duoFailed(s){if(!s)return;DUO.fail[s]=(DUO.fail[s]||0)+1;if(DUO.fail[s]>=3){DUO.bad[s]=Date.now()+120000;DUO.fail[s]=0}}
+function duoOk(s){if(!s)return;DUO.fail[s]=0;DUO.stat[s]=(DUO.stat[s]||0)+1;delete DUO.bad[s]}
+/* Danh sách URL thử lần lượt cho 1 tham chiếu (AssetName hoặc ID/link Drive), sắp theo server ưu tiên. sized chỉ áp dụng cho lh3/drive. */
+function assetUrls(key,sized){
+  var raw=String(key==null?'':key).trim(),o=duoFind(raw),g={github:[],lh3:[],drive:[]};
+  var did=o?o.drive:(driveIdOf(raw)||raw),lid=o?o.lh3id:did;
+  if(o&&o.gh&&DUO.on)g.github.push(o.gh);
+  if(o&&o.lh3url)g.lh3.push(o.lh3url);
+  if(lid){var l=encodeURIComponent(lid);if(sized)g.lh3.push('https://lh3.googleusercontent.com/d/'+l+'=s'+sized);g.lh3.push('https://lh3.googleusercontent.com/d/'+l)}
+  if(did){var d=encodeURIComponent(did);if(sized)g.drive.push('https://drive.google.com/thumbnail?id='+d+'&sz=w'+sized);g.drive.push('https://drive.google.com/thumbnail?id='+d+'&sz=w1024','https://drive.google.com/uc?export=view&id='+d)}
+  var order=(DUO_ORDER[DUO.server]||DUO_ORDER.github).slice(),good=order.filter(function(s){return !duoIsBad(s)}),late=order.filter(function(s){return duoIsBad(s)}),out=[],seen={};
+  good.concat(late).forEach(function(s){g[s].forEach(function(u){if(seen[u])return;seen[u]=1;DUO.src[u]=s;out.push(u)})});
+  return out;
+}
+function driveUrls(id,sized){return assetUrls(id,sized)}      /* tên cũ: mọi nơi gọi trong game vẫn dùng được */
+function loadChain(e,urls,done){
+  e.t0=performance.now();
+  var tm=0;
+  var next=function(){
+    clearTimeout(tm);
+    var prev=e.n>0?urls[e.n-1]:null;if(prev)duoFailed(DUO.src[prev]);      /* nhớ server lỗi/chậm: lỗi 3 lần liên tiếp thì tạm hạ ưu tiên */
+    if(e.n>=urls.length){e.done=true;e.ok=false;if(typeof pmImg==='function')pmImg(e,false);done&&done(false);return}
+    if(e.n>0&&typeof PM!=='undefined')PM.img.retry++;
+    var u=urls[e.n++];
+    if(e.n<urls.length){var my=e.n;tm=setTimeout(function(){if(!e.done&&e.n===my)next()},DUO.timeoutMs)}   /* chậm quá: sang nguồn kế (nguồn cuối thì chờ đến cùng) */
+    e.img.src=u;
+  };
+  e.img.onload=function(){clearTimeout(tm);e.ok=true;e.done=true;e.srv=DUO.src[urls[e.n-1]]||'';duoOk(e.srv);if(typeof pmImg==='function')pmImg(e,true);done&&done(true)};
+  e.img.onerror=next;next();
+}
+/* Xóa bộ nhớ ảnh của file này (dùng khi đổi server và muốn tải lại) */
+function spritesReset(){IMGS={};ICONS={};IQ.q=[];IQ.run=0;ASIMG={};ASQ.q=[];ASQ.run=0;ASP={}}
+/* Sprite đầy đủ (dùng trong trận) */
+function spriteFor(sp){
+  if(!sp||!sp.spriteSheetId||sp.spriteSheetId===PLACEHOLDER_ID)return null;
+  var e=IMGS[sp.id];
+  if(!e){e=IMGS[sp.id]={ok:false,done:false,img:new Image(),n:0};loadChain(e,driveUrls(sp.spriteSheetId,0),function(ok){if(ok)updateAvatars(sp)})}
+  return e.ok?e.img:null;
+}
+/* Icon nhỏ cho danh sách: ưu tiên ảnh Drive đã thu nhỏ (s512) để nhẹ; có hàng đợi tối đa 6 ảnh cùng lúc */
+function iconFor(sp){
+  var f=IMGS[sp.id];if(f&&f.ok)return f.img;
+  var e=ICONS[sp.id];if(e)return e.ok?e.img:null;
+  if(!sp.spriteSheetId||sp.spriteSheetId===PLACEHOLDER_ID)return null;
+  e=ICONS[sp.id]={ok:false,done:false,img:new Image(),n:0};
+  IQ.q.push({sp:sp,e:e});pumpIcons();return null;
+}
+function pumpIcons(){
+  while(IQ.run<IQ.max&&IQ.q.length){
+    var j=IQ.q.shift();IQ.run++;
+    (function(j){loadChain(j.e,driveUrls(j.sp.spriteSheetId,512),function(ok){IQ.run--;if(ok)updateAvatars(j.sp);pumpIcons()})})(j);
+  }
+}
+/* Cập nhật tại chỗ khi ảnh về, không dựng lại cả trang */
+function updateAvatars(sp){
+  $$('.avatar[data-sp="'+sp.id+'"]').forEach(function(el){
+    if(el.dataset.img==='1'||el.classList.contains('fx-glow'))return;
+    var cls=el.className.split(/\s+/).filter(function(c){return c&&c!=='avatar'&&c!=='anim'}).join(' ');
+    var tmp=document.createElement('div');tmp.innerHTML=avatar(sp,cls);
+    if(tmp.firstChild&&tmp.firstChild.dataset.img==='1')el.replaceWith(tmp.firstChild);
+  });
+}
+/* Tải trước sprite đầy đủ cho một nhóm Minimon (đội + quái của màn); quá hạn thì bỏ qua */
+function prefetchFull(list,timeoutMs){
+  return new Promise(function(res){
+    var t0=Date.now(),need=list.filter(function(sp){return sp&&sp.spriteSheetId&&sp.spriteSheetId!==PLACEHOLDER_ID});
+    need.forEach(function(sp){spriteFor(sp)});
+    var iv=setInterval(function(){
+      var left=need.filter(function(sp){var e=IMGS[sp.id];return !(e&&e.done)}).length;
+      if(!left||Date.now()-t0>timeoutMs){clearInterval(iv);res(left===0)}
+    },60);
+  });
+}
+
+/* ---------- KHO ASSET: ảnh ghép nhiều icon/khung, gọi bằng mã (Minimon.IconId, Item.IconId...) ---------- */
+var ASSETS={},ASIMG={},ASQ={q:[],run:0,max:6},ASKF={},ASP={},ASSHEET=null;
+function setAssets(m){ASSETS=m||{};ASP={}}
+/* ===== Kho asset: phân tích mã gọi (dùng chung client + server) =====
+ * Mã gọi:  ASSET[#CxR][:KHUNG][@FPS][~]
+ *   ASSET  = ID trong sheet Asset (F001...) HOẶC File ID / link Drive / URL ảnh trực tiếp
+ *   #CxR   = lưới (số cột x số hàng) - chỉ cần khi ASSET là ID/link thô (không có trong sheet Asset)
+ *   KHUNG  = đoạn nối bằng "+": mỗi đoạn "cột.hàng", cột/hàng có thể là số, khoảng a-b (xuôi hoặc ngược) hoặc * (hết)
+ *            "3.2" = 1 khung | "1-5.2" = động c1..c5 hàng 2 | "1-5.2+1.3" = thêm c1 hàng 3 | "1-4.2-3" = hàng 2 rồi hàng 3 | "*" = mọi khung
+ *   @FPS   = tốc độ (khung/giây), ghi đè cột FPS của sheet Asset
+ *   ~      = chạy xuôi rồi ngược (ping-pong)
+ */
+function asParse(code, map) {
+  var s = String(code == null ? '' : code).trim();
+  if (!s) return null;
+  var url = '', m = /(https?:\/\/.+?|data:image\/[^\s]+?)(?=:[\d*]|@[\d.]|~|#\d+x\d|\s|$)/.exec(s);
+  if (m) { url = m[1]; s = s.replace(m[1], 'U'); }
+  s = s.replace(/\s+/g, '');
+  m = /^([^:@#~]*)(?:#(\d+)x(\d+))?(?::([0-9*+.\-]+))?(?:@(\d+(?:\.\d+)?))?(~)?$/.exec(s);
+  if (!m) return { err: 'Sai cú pháp mã gọi' };
+  var id = m[1], grid = m[2] ? [+m[2], +m[3]] : null, spec = m[4] || '', fps = m[5] ? +m[5] : 0, pp = !!m[6];
+  var a = null, src = '', cols = 0, rows = 0, fw = 0, fh = 0, tot = 0, afps = 0, asset = '';
+  if (!url && map && map[id]) {
+    a = map[id]; asset = id; src = a.src || ''; cols = a.cols || 0; rows = a.rows || 0; fw = a.fw || 0; fh = a.fh || 0; tot = a.frames || 0; afps = a.fps || 0;
+    if (!src) return { err: 'Asset ' + id + ' chưa có link/ID ảnh' };
+  } else {
+    if (!url && !id) return null;
+    if (!grid && !spec && !fps && !pp) return null;      // chỉ là File ID/link trơn: không phải mã gọi (giữ cách cũ)
+    src = url || id; if (grid) { cols = grid[0]; rows = grid[1]; }
+  }
+  if (a && grid) { cols = grid[0]; rows = grid[1]; }
+  var segs = [];
+  if (spec === '*') segs = [{ all: 1 }];
+  else if (spec) {
+    var parts = spec.split('+');
+    for (var i = 0; i < parts.length; i++) {
+      var q = /^(\*|\d+(?:-\d+)?)(?:\.(\*|\d+(?:-\d+)?))?$/.exec(parts[i]);
+      if (!q) return { err: 'Khung "' + parts[i] + '" sai. Dùng cột.hàng, ví dụ 1-5.2' };
+      var cr = asRange(q[1]), rr = asRange(q[2] || '1');
+      segs.push({ c1: cr[0], c2: cr[1], r1: rr[0], r2: rr[1] });
+    }
+  }
+  return { src: src, asset: asset, cols: cols, rows: rows, fw: fw, fh: fh, tot: tot, fps: fps || afps || 0, pp: pp, segs: segs };
+}
+function asRange(t) {
+  if (t === '*') return [1, 0];             // 0 = đến hết
+  var p = t.split('-'); var a = +p[0], b = p.length > 1 ? +p[1] : a; return [a, b];
+}
+/* Danh sách khung [[cột,hàng],...] (1-based) với lưới cols x rows; khung ngoài lưới bị bỏ. */
+function asFrames(p, cols, rows) {
+  var out = [];
+  function push(c, r) { if (c >= 1 && c <= cols && r >= 1 && r <= rows) out.push([c, r]); }
+  if (p.segs.length === 1 && p.segs[0].all) {
+    var n = p.tot > 0 ? Math.min(p.tot, cols * rows) : cols * rows;
+    for (var k = 0; k < n; k++) push(k % cols + 1, Math.floor(k / cols) + 1);
+  } else {
+    p.segs.forEach(function (g) {
+      var c2 = g.c2 === 0 ? cols : g.c2, r2 = g.r2 === 0 ? rows : g.r2, cs = g.c1 <= c2 ? 1 : -1, rs = g.r1 <= r2 ? 1 : -1;
+      for (var r = g.r1; rs > 0 ? r <= r2 : r >= r2; r += rs)
+        for (var c = g.c1; cs > 0 ? c <= c2 : c >= c2; c += cs) push(c, r);
+    });
+  }
+  if (!out.length) out.push([1, 1]);
+  if (p.pp && out.length > 2) for (var i = out.length - 2; i >= 1; i--) out.push(out[i]);
+  return out;
+}
+
+function asSrcUrls(src){
+  if(/^data:/.test(src))return [src];
+  var d=/drive\.google\.com\/.*?\/d\/([\w-]+)|[?&]id=([\w-]+)/.exec(src);
+  if(d)return driveUrls(d[1]||d[2],0);
+  if(/^https?:/.test(src))return [src];
+  return driveUrls(src,0);          /* File ID Drive: tải ảnh gốc (không thu nhỏ) để giữ nguyên lưới khung */
+}
+function asLoad(src){
+  var e=ASIMG[src];
+  if(!e){e=ASIMG[src]={ok:false,done:false,img:new Image(),n:0,src:src};ASQ.q.push(e);asPump()}
+  return e;
+}
+function asPump(){
+  while(ASQ.run<ASQ.max&&ASQ.q.length){
+    var e=ASQ.q.shift();ASQ.run++;
+    (function(e){loadChain(e,asSrcUrls(e.src),function(ok){ASQ.run--;asRefresh(e.src);asPump()})})(e);
+  }
+}
+function asKf(name,fr,cols,rows){
+  if(ASKF[name])return;ASKF[name]=1;
+  if(!ASSHEET){var st=document.createElement('style');st.id='as-kf';document.head.appendChild(st);ASSHEET=st.sheet}
+  var pos=function(f){return (cols>1?(f[0]-1)/(cols-1)*100:0)+'% '+(rows>1?(f[1]-1)/(rows-1)*100:0)+'%'};
+  var kf=fr.map(function(f,i){return (i/fr.length*100).toFixed(3)+'%{background-position:'+pos(f)+'}'}).join('')+'100%{background-position:'+pos(fr[0])+'}';
+  try{ASSHEET.insertRule('@keyframes '+name+'{'+kf+'}',ASSHEET.cssRules.length)}catch(x){}
+}
+/* Kết quả: null = không phải mã asset (dùng cách cũ) | {pending:1} đang tải | {css,vars,anim,key} sẵn sàng */
+function asResolve(code){
+  var p=ASP[code];if(p===undefined)p=ASP[code]=(asParse(code,ASSETS)||0);
+  if(!p||p.err||!p.src)return null;
+  var e=asLoad(p.src);if(!e.done)return {pending:1,key:p.src};
+  if(!e.ok)return null;
+  var nw=e.img.naturalWidth,nh=e.img.naturalHeight,cols=p.cols||(p.fw?Math.max(1,Math.round(nw/p.fw)):1),rows=p.rows||(p.fh?Math.max(1,Math.round(nh/p.fh)):1);
+  var fr=asFrames(p,cols,rows),fps=p.fps||8,pos=function(f){return (cols>1?(f[0]-1)/(cols-1)*100:0)+'% '+(rows>1?(f[1]-1)/(rows-1)*100:0)+'%'};
+  var css='background-color:#10131a;background-image:url(\''+e.img.src+'\');background-repeat:no-repeat;background-size:'+(cols*100)+'% '+(rows*100)+'%;background-position:'+pos(fr[0])+';',vars='',anim=false;
+  if(fr.length>1&&(typeof UI_CONFIG==='undefined'||UI_CONFIG.frontAnim)){
+    var name='ask'+fr.map(function(f){return f[0]+'_'+f[1]}).join('-')+'c'+cols+'r'+rows;
+    name=name.length>60?'ask'+(function(s){var h=0;for(var i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))|0;return (h>>>0).toString(36)})(name):name;
+    asKf(name,fr,cols,rows);vars='--asan:'+name+';--asdur:'+(fr.length/fps).toFixed(3)+'s;';anim=true;
+  }
+  return {css:css,vars:vars,anim:anim,key:p.src};
+}
+/* Ảnh vừa tải xong: vẽ lại tại chỗ các avatar / icon item đang chờ ảnh này */
+function asRefresh(src){
+  (S.minimon||[]).forEach(function(sp){
+    var p=sp.iconId&&ASP[sp.iconId];if(!p||p.src!==src)return;
+    $$('.avatar[data-sp="'+sp.id+'"]').forEach(function(el){
+      if(el.dataset.asv==='1'||el.classList.contains('fx-glow'))return;
+      var cls=el.className.split(/\s+/).filter(function(c){return c&&c!=='avatar'&&c!=='anim'&&c!=='asa'}).join(' ');
+      var tmp=document.createElement('div');tmp.innerHTML=avatar(sp,cls);
+      if(tmp.firstChild&&tmp.firstChild.dataset.asv==='1')el.replaceWith(tmp.firstChild);
+    });
+  });
+  (S.items||[]).forEach(function(it){
+    var p=it.iconId&&ASP[it.iconId];if(!p||p.src!==src)return;
+    $$('[data-ii="'+it.id+'"]').forEach(function(el){
+      if(el.dataset.asv==='1')return;
+      var tmp=document.createElement('div');tmp.innerHTML=itemIcon(it,parseInt(el.style.width)||56);
+      if(tmp.firstChild&&tmp.firstChild.dataset.asv==='1')el.replaceWith(tmp.firstChild);
+    });
+  });
+}
+</script>

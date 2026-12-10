@@ -1,0 +1,836 @@
+<style>
+/* ===== Gallery > Mô phỏng: 2 khung bên (phe mình / phe địch) + thanh lựa chọn ngang phía dưới ===== */
+#v-arena.simmode:not([hidden]){display:grid;gap:8px;grid-template-columns:clamp(176px,19vw,250px) minmax(0,1fr) clamp(176px,19vw,250px);grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"hud hud hud" "left arena right" "dock dock dock"}
+#v-arena.simmode .hud{grid-area:hud}
+#v-arena.simmode .arena{grid-area:arena}
+#v-arena.simmode #sim-left{grid-area:left}
+#v-arena.simmode #sim-right{grid-area:right}
+#v-arena.simmode .dock{grid-area:dock;display:block;max-height:clamp(150px,36vh,320px);overflow-y:auto;overflow-x:hidden;min-height:0;padding:0}
+/* khung bên */
+.simside{--sc:linear-gradient(90deg,#4aa3ff,#7a7bff);position:relative;display:flex;flex-direction:column;gap:8px;min-height:0;overflow:hidden;padding:12px 10px 10px;border-radius:14px;border:1px solid var(--line);background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.01)),#10151f;box-shadow:0 6px 22px rgba(0,0,0,.28)}
+.simside::before{content:"";position:absolute;left:0;right:0;top:0;height:3px;background:var(--sc)}
+#sim-right{--sc:linear-gradient(90deg,#ff8a5c,#ff4d7d)}
+.simside-h{display:flex;flex-direction:column;align-items:stretch;gap:6px}
+.simside-h b{font:800 12px/1 var(--f-body,inherit);letter-spacing:.09em;text-transform:uppercase;color:#dbe6fb}
+.simside-btns{display:flex;gap:4px}
+.simside-btns .btn{flex:1 1 0;white-space:nowrap}
+.simside-btns .btn{padding:3px 9px;font-size:12px;min-height:0}
+.simside-list{display:flex;flex-direction:column;gap:8px;overflow-y:auto;min-height:0;flex:1;padding-right:2px}
+.simside-empty{font-size:12px;color:#7f90ad;text-align:center;padding:14px 4px}
+.sc{display:flex;flex-direction:column;gap:5px;padding:8px 9px;border-radius:11px;background:#171e2b;border:1px solid #26314a;transition:opacity .2s,border-color .2s}
+.sc.me{border-color:#4a78d6}
+.sc.down{opacity:.45}
+.sc-h{display:flex;align-items:baseline;justify-content:space-between;gap:6px}
+.sc-h b{font-size:13px;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sc-h span{font-size:11px;color:#8fa2c4;white-space:nowrap}
+.sc-ab{font-size:11px;color:#ffd86b;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sc-ab.none{color:#6b7a96}
+.sc-hp{position:relative;height:14px;border-radius:7px;background:#0b0f17;overflow:hidden;border:1px solid #2a3652}
+.sc-hp i{position:absolute;inset:0 auto 0 0;width:100%;border-radius:7px;background:linear-gradient(90deg,#3fd47a,#9be85b);transition:width .15s}
+.sc-hp i.mid{background:linear-gradient(90deg,#f1c232,#ffd966)}
+.sc-hp i.low{background:linear-gradient(90deg,#e8483b,#ff7a59)}
+.sc-hp span{position:absolute;inset:0;display:grid;place-items:center;font:700 10px/1 var(--f-body,inherit);color:#fff;text-shadow:0 1px 2px #000}
+.sc-st{display:flex;flex-wrap:wrap;gap:3px;min-height:0}
+.sc-st .chip{font:700 10px/1 var(--f-body,inherit);padding:3px 6px;border-radius:99px;background:#26314a;color:#cdd8ee}
+.sc-st .chip.bad{background:#4a2330;color:#ffb4c0}
+.sc-st .chip.up{background:#1f3d2c;color:#9cf0b8}
+.sc-st .chip.dn{background:#42301c;color:#ffcf8a}
+.sc-btn{display:flex;gap:4px}
+.sc-btn button{flex:1;border:1px solid #2c3a58;background:#0f1522;color:#cfe0ff;border-radius:8px;font-size:11px;padding:3px 0;cursor:pointer}
+.sc-btn button:hover{background:#1b2740}
+/* thanh lựa chọn ngang */
+#v-arena.simmode .simbar{display:flex;flex-direction:column;align-items:stretch;flex-wrap:nowrap;gap:10px;padding:10px 12px 12px;border-radius:14px;border:1px solid var(--line);background:linear-gradient(180deg,rgba(255,255,255,.04),rgba(255,255,255,.01)),#10151f;box-shadow:0 -6px 22px rgba(0,0,0,.25);min-height:0}
+#v-arena.simmode .simtop{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between}
+#v-arena.simmode .simacts{display:flex;gap:6px;flex-wrap:wrap}
+#v-arena.simmode .simacts .btn{white-space:nowrap}
+#v-arena.simmode .simtabs{display:flex;gap:5px;flex-wrap:wrap}
+#v-arena.simmode .simtab{--tc:#6f8fe0;padding:6px 11px;border-radius:99px;border:1px solid var(--line);background:#0f131c;color:#9fb0c8;font:700 12px var(--f-body,inherit);cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
+#v-arena.simmode .simtab::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--tc);box-shadow:0 0 8px var(--tc)}
+#v-arena.simmode .simtab.on{background:#202c4a;color:#fff;border-color:var(--tc)}
+#v-arena.simmode .simpane{display:none;min-height:0;width:100%}
+#v-arena.simmode .simbar[data-tab="me"] .simpane[data-pane="me"],#v-arena.simmode .simbar[data-tab="al"] .simpane[data-pane="al"],#v-arena.simmode .simbar[data-tab="en"] .simpane[data-pane="en"],
+#v-arena.simmode .simbar[data-tab="co"] .simpane[data-pane="co"],#v-arena.simmode .simbar[data-tab="c"] .simpane[data-pane="c"],#v-arena.simmode .simbar[data-tab="d"] .simpane[data-pane="d"],
+#v-arena.simmode .simbar[data-tab="e"] .simpane[data-pane="e"]{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px 14px;align-items:start}
+#v-arena.simmode .simpane[data-pane="c"],#v-arena.simmode .simpane[data-pane="d"]{display:none}
+#v-arena.simmode .simbar[data-tab="c"] .simpane[data-pane="c"],#v-arena.simmode .simbar[data-tab="d"] .simpane[data-pane="d"]{display:flex;flex-direction:column;gap:8px}
+#v-arena.simmode .fld{display:flex;flex-direction:column;gap:4px;min-width:0}
+#v-arena.simmode .fld.wide{grid-column:1/-1}
+#v-arena.simmode .fld>.cap{font:800 10px/1 var(--f-body,inherit);letter-spacing:.08em;text-transform:uppercase;color:#7f90ad}
+#v-arena.simmode .simpane select,#v-arena.simmode .simpane input[type=search],#v-arena.simmode .simpane input[type=number]{max-width:none;width:100%;min-width:0}
+#v-arena.simmode .simpane details>summary{display:none}
+#v-arena.simmode .simpane details{border:0;padding:0;margin:0}
+#v-arena.simmode .hpr{display:flex;align-items:center;gap:10px}
+#v-arena.simmode .hpr input{flex:1;min-width:0}
+#v-arena.simmode .hpr output{min-width:42px;text-align:right;font:700 12px var(--f-body,inherit);color:#dbe6fb}
+#v-arena.simmode .abbox{font-size:12px;line-height:1.45;color:#c6d2ea;border:1px dashed #2f3e60;border-radius:10px;padding:8px 10px;background:rgba(255,216,107,.05)}
+#v-arena.simmode .abbox b{color:#ffd86b}
+#v-arena.simmode .abbox code{display:block;margin-top:4px;color:#9fb0c8;font-size:11px;word-break:break-all}
+#v-arena.simmode .simnote{font-size:11px;color:#9fb0c8;line-height:1.45}
+#v-arena.simmode #sim-rl-msg{font-size:11px;line-height:1.4;color:#c6d2ea}
+#v-arena.simmode .simchk{display:flex;gap:8px;align-items:center;font-size:13px;color:#dbe6fb}
+@media not all and (min-width:700px) and (orientation:landscape){
+  #v-arena.simmode:not([hidden]){grid-template-columns:1fr 1fr;grid-template-rows:auto minmax(0,1fr) auto auto;grid-template-areas:"hud hud" "arena arena" "left right" "dock dock"}
+  #v-arena.simmode #sim-left,#v-arena.simmode #sim-right{max-height:21vh;padding:10px 8px 8px}
+  #v-arena.simmode .dock{max-height:34vh}
+  .sc{padding:6px 7px;gap:4px}.sc-btn{display:none}
+}
+</style>
+<script>
+/* =====================================================================
+   MÔ PHỎNG HIỆU ỨNG (mở từ Gallery > "🎬 Mô phỏng chiêu")
+   Chạy bằng engine chiến đấu thật (niệm chiêu, đạn bay, trúng đích, trạng thái, chỉ số, đẩy lùi...).
+   - Chọn Minimon của mình, Minimon địch, chiêu của mình và (tuỳ chọn) chiêu của địch.
+   - Không có wave, không tính thắng thua. Mọi Minimon đều 1000 máu.
+   - ▶ Phát lại: dựng lại sân và tung chiêu 1 lần (Auto tắt).
+   - ⚔ Auto: các bên tự đánh theo "Hành vi": Không làm gì / Chỉ Tackle / Chỉ Skill / Cả hai.
+     Tắt Auto thì tất cả về vị trí ban đầu.
+   - Địch hết máu: Bất tử (đầy lại) / Respawn (con khác thay) / Die (mất). Mình và đồng đội luôn bất tử.
+   - Nút ＋/－ Địch (tối đa 4), ＋/－ Đồng đội (tối đa 2). Kéo thả Minimon để đặt vị trí.
+   ===================================================================== */
+var SIM={a:'',d:'',mv:'',em:'',n:1,ally:false,loop:true,always:true,lvl:30,q:'',auto:false,pos:{},drag:null,hp:1000,
+  nd:1,na:0,bm:'both',ba:'both',be:'both',mode:'immortal',tab:'me',stage:'S1',amb:true,
+  al:'',abA:'',abAl:'',abD:'',hpA:100,hpAl:100,hpD:100};
+var SIM_BE=[['none','Không làm gì'],['tackle','Chỉ Tackle'],['skill','Chỉ Skill'],['both','Cả hai']];
+var SIM_MODE=[['immortal','Bất tử (hết máu lại đầy)'],['respawn','Respawn (chết là có con khác thay)'],['die','Die (chết là mất)']];
+function simSpList(){return S.minimon.slice().sort(function(x,y){return x.id<y.id?-1:1})}
+function simMvList(){return Object.keys(MOVES).sort()}
+function simAbList(){return Object.keys(S.abil||{}).sort().map(function(k){return S.abil[k]})}
+function simAbP(id){var a=id&&S.abil&&S.abil[id];return a?a.p:null}
+function simBase(sp,abId){
+  return {ab:simAbP(abId),name:sp.ten,type:sp.he,type2:sp.he2||'',hp:SIM.hp,atk:sp.atk_base,def:sp.def_base,satk:sp.satk_base,sdef:sp.sdef_base,spe:sp.spe_base,crit:sp.crit_base,grow:sp.grow,range:sp.range_basic,moves:[sp.move1,sp.move2],sp:sp};
+}
+/* Tạo Minimon mô phỏng: máu cố định SIM.hp, nhớ khóa vị trí (key) để kéo thả */
+function simMk(side,base,lv,extra,key){
+  var u=mkUnit(side,base,lv,extra||{});u.maxhp=u.hp=SIM.hp;u.simKey=key;
+  var pc=key==='a'?SIM.hpA:key.indexOf('al')===0?SIM.hpAl:SIM.hpD;u.hp=Math.max(1,Math.round(SIM.hp*Math.max(1,Math.min(100,+pc||100))/100));      // máu khởi đầu theo % của từng phe (thử điều kiện hp<34...)
+  return u;
+}
+/* Vị trí người dùng đã kéo (lưu theo tỉ lệ sân nên đổi ngang/dọc vẫn hợp lý) */
+function simApplyPos(u){
+  var p=SIM.pos[u.simKey];if(!p)return;
+  var ab=arenaBox();u.x=clamp(p.fx*W,ab.l+30,ab.r-30);u.y=clamp(p.fy*H,ab.t+40,ab.b-30);
+}
+/* Bố cục: mình bên trái (dọc: phía dưới), địch xếp cung tròn trước mặt, đồng đội ở cạnh.
+   Chiêu AoE/Double + nhiều địch: cung tròn nằm trong tầm chiêu để trúng tất cả. */
+function simGeo(){
+  var mv=MOVES[SIM.mv],por=B.portrait,aoe=!!mv&&mv.target==='aoe',self=!!mv&&isSelfMove(mv),ar=por?34:26,dr=por?30:24,range=mv?mvReach(B.units[0]||{range:(getSp(SIM.a)||{}).range_basic},mv):100;
+  var gap=range>=120?Math.min(range*.9+ar+dr,(por?H:W)*.58):Math.max(0,range*.4);
+  if(aoe)gap=Math.min(Math.max(range*.55,150),(por?H:W)*.55);
+  var multi=SIM.nd>1&&(aoe||(!!mv&&mv.target==='double'));
+  var R=multi?ar+dr+Math.max(12,range*.35):(self?(por?160:200):Math.max(gap+ar+dr,por?120:90));
+  return {por:por,ar:ar,dr:dr,R:R,multi:multi};
+}
+function simHome(kind,k){
+  var g=simGeo(),por=g.por,ax=por?W*.5:W*.2,ay=por?H*.74:H*.55,x,y;
+  if(kind==='a'){x=ax;y=ay}
+  else if(kind==='al'){x=ax+(por?(k?110:-110):0);y=ay+(por?-60:(k?110:-110))}
+  else{
+    var ang=[0,-.55,.55,-1.05][k]||0,R=(k>0&&!g.multi)?Math.max(g.R,130):g.R;
+    if(por){x=ax+Math.sin(ang)*R;y=ay-Math.cos(ang)*R}else{x=ax+Math.cos(ang)*R;y=ay+Math.sin(ang)*R}
+  }
+  var ab=arenaBox();return {x:clamp(x,ab.l+30,ab.r-30),y:clamp(y,ab.t+40,ab.b-30)};
+}
+function simMyMoves(){return [SIM.mv,'']}
+function simEnemyMoves(){
+  if(SIM.em&&MOVES[SIM.em])return [SIM.em,''];
+  var D=getSp(SIM.d);return D?[D.move1||'',D.move2||'']:['',''];
+}
+function simPlace(u,kind,k){var h=simHome(kind,k);u.x=h.x;u.y=h.y;simApplyPos(u)}
+function simMkMe(){
+  var g=simGeo(),a=simMk('p',simBase(getSp(SIM.a),SIM.abA),SIM.lvl,{r:g.ar},'a');
+  a.moves=simMyMoves();a.face=g.por?'back':'side';a.flip=false;a.simSlot=0;simPlace(a,'a',0);return a;
+}
+function simMkAlly(k){
+  var g=simGeo(),u=simMk('p',simBase(getSp(SIM.al)||getSp(SIM.a),SIM.abAl),SIM.lvl,{r:g.ar},'al'+k);
+  u.moves=simMyMoves();u.face=g.por?'back':'side';u.flip=false;u.simSlot=k;simPlace(u,'al',k);return u;
+}
+function simMkEnemy(k){
+  var g=simGeo(),d=simMk('c',simBase(getSp(SIM.d),SIM.abD),SIM.lvl,{r:g.dr},'d'+k);
+  d.moves=simEnemyMoves();d.face=g.por?'front':'side';d.flip=!g.por;d.simSlot=k;simPlace(d,'d',k);return d;
+}
+function simOpen(){
+  if(B)return;
+  SIM.auto=false;
+  var sps=simSpList();if(!sps.length){toast('Chưa có dữ liệu Minimon.');return}
+  var mvs=simMvList();if(!mvs.length){toast('Chưa có dữ liệu chiêu.');return}
+  var g=(typeof GAL!=='undefined'&&GAL.sel&&getSp(GAL.sel))?GAL.sel:sps[0].id;
+  if(!getSp(SIM.a))SIM.a=g;
+  if(!getSp(SIM.d))SIM.d=(sps[1]||sps[0]).id;
+  if(!MOVES[SIM.mv]){var a0=getSp(SIM.a);SIM.mv=(a0&&MOVES[a0.move1]?a0.move1:mvs[0])}
+  B={fok:1,sim:1,bg:null,pt:[],sfx:[],idx:-1,stage:simStageObj(),t:0,portrait:false,units:[],creeps:[],proj:[],fl:[],fx:[],wave:0,phase:'sim',restT:0,mark:null,over:false,endT:0,result:null,banner:'',bannerT:0,later:[]};
+  $$('.view').forEach(function(v){v.hidden=true});$('#tabs').hidden=true;$('#v-arena').hidden=false;$('#result').hidden=true;$('#prep').hidden=true;
+  document.body.style.overflow='hidden';$('#v-arena').classList.add('simmode');
+  $('#h-stage').textContent='🎬 Mô phỏng hiệu ứng';$('#h-wave').textContent='';$('#h-left').textContent='';
+  var q=$('#b-quit');if(q)q.textContent='✕ Đóng';
+  simEnsurePanels();simBuildDock();
+  var ar=$('.arena');B.portrait=ar.clientHeight>ar.clientWidth*1.05;
+  W=B.portrait?540:960;H=B.portrait?960:540;
+  cv=$('#cv');ctx=cv.getContext('2d');
+  var dpr=Math.min(2,window.devicePixelRatio||1);cv.width=W*dpr;cv.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);
+  fitCanvas();
+  cv.style.touchAction='none';
+  simPlay();
+  cancelAnimationFrame(raf);lastTs=performance.now();raf=requestAnimationFrame(loop);
+}
+function simClose(){
+  simV2Restore();      /* trả lại dữ liệu Move gốc */
+  cancelAnimationFrame(raf);SIM.drag=null;if(cv){cv.style.touchAction='';cv.style.cursor=''}B=null;$('#v-arena').hidden=true;$('#v-arena').classList.remove('simmode');$('#tabs').hidden=false;document.body.style.overflow='';
+  var d=$('#dock');if(d){d.hidden=false;d.innerHTML=''}
+  ['sim-left','sim-right'].forEach(function(id){var e=$('#'+id);if(e&&e.parentNode)e.parentNode.removeChild(e)});SIM_PL.key={};
+  var q=$('#b-quit');if(q)q.textContent='Rút lui';
+  showView('gal');
+}
+function simOpts(list,sel,txt){return list.map(function(x){return '<option value="'+esc(x.v)+'"'+(x.v===sel?' selected':'')+'>'+esc(x.t)+'</option>'}).join('')}
+function simMvOpts(){
+  var q=SIM.q.toLowerCase(),list=simMvList().filter(function(id){var m=MOVES[id];return id===SIM.mv||!q||(id+' '+m.name+' '+m.type+' '+m.cat).toLowerCase().indexOf(q)>=0});
+  return list.map(function(id){var m=MOVES[id];return '<option value="'+esc(id)+'"'+(id===SIM.mv?' selected':'')+'>'+esc(id+' · '+m.name+' ('+m.type+', '+(m.power>0?m.power:'Status')+')')+'</option>'}).join('');
+}
+function simBeSel(id,sel){return '<select id="'+id+'">'+SIM_BE.map(function(o){return '<option value="'+o[0]+'"'+(o[0]===sel?' selected':'')+'>'+o[1]+'</option>'}).join('')+'</select>'}
+function simStageObj(){
+  var st=null;try{st=(STAGES||[]).filter(function(x){return x.id===SIM.stage})[0]||(STAGES||[])[0]||null}catch(e){}
+  if(!st)return {id:'sim',name:'Mô phỏng',pool:[],waves:[]};
+  return {id:st.id,name:st.name,img:st.img||'',imgM:st.imgM||'',pool:[],waves:[]};     /* cùng id/ảnh với Stage thật nên dùng chung bộ nhớ ảnh */
+}
+function simSetStage(id){
+  SIM.stage=id;if(!B||!B.sim)return;
+  B.stage=simStageObj();B.bg=null;B.bgImg=0;B.amb2=null;
+}
+var SIM_TABS=[['me','Phe mình','#4aa3ff'],['al','Đồng minh','#46d17a'],['en','Phe địch','#ff6b6b'],['co','Chung','#ffc857'],['c','🎬 VFX V2','#b58cff'],['d','🧪 Trạng thái','#5ad1d1'],['e','🖼 Nền','#9fb0c8']];
+function simAbOpts(sel){
+  return '<option value="">(Không có Ability)</option>'+simAbList().map(function(a){return '<option value="'+esc(a.id)+'"'+(a.id===sel?' selected':'')+'>'+esc(a.id+' · '+a.ten)+'</option>'}).join('');
+}
+function simAbInfoHtml(id){
+  var a=id&&S.abil&&S.abil[id];if(!a)return '<span class="muted">Không có Ability — chọn một Ability để thử.</span>';
+  return '<b>✦ '+esc(a.ten)+'</b> — '+esc(a.mota||'')+'<code>'+esc(a.effect||'')+'</code>';
+}
+function simFld(cap,html,cls){return '<div class="fld'+(cls?' '+cls:'')+'"><span class="cap">'+cap+'</span>'+html+'</div>'}
+function simHpFld(id,val){return simFld('Máu khởi đầu','<div class="hpr"><input type="range" id="'+id+'" min="1" max="100" step="1" value="'+val+'"><output id="'+id+'-v">'+val+'%</output></div>')}
+function simBuildDock(){
+  var d=$('#dock');if(!d)return;
+  var sp=simSpList().map(function(m){return {v:m.id,t:m.id+' '+m.ten}});
+  var emo='<option value="">(theo loài: Move1/Move2)</option>'+simMvList().map(function(id){var m=MOVES[id];return '<option value="'+esc(id)+'"'+(id===SIM.em?' selected':'')+'>'+esc(id+' · '+m.name+' ('+m.type+', '+(m.power>0?m.power:'Status')+')')+'</option>'}).join('');
+  var stOpts=(STAGES||[]).map(function(x){return '<option value="'+esc(x.id)+'"'+(x.id===SIM.stage?' selected':'')+'>'+esc(x.id+' · '+x.name)+'</option>'}).join('');
+  if(!SIM_TABS.some(function(t){return t[0]===SIM.tab}))SIM.tab='me';
+  d.innerHTML='<div class="simbar" id="simbar" data-tab="'+SIM.tab+'">'+
+    '<div class="simtop"><div class="simacts"><button class="btn pri" id="sim-play">▶ Phát lại</button>'+
+    '<button class="btn'+(SIM.auto?' pri':'')+'" id="sim-auto" title="Các bên tự đánh theo Hành vi. Tắt thì về vị trí ban đầu">⚔ Auto: '+(SIM.auto?'BẬT':'TẮT')+'</button>'+
+    '<button class="btn" id="sim-reset" title="Bỏ vị trí đã kéo, về vị trí mặc định">↺ Vị trí</button>'+
+    '<button class="btn" id="sim-reload" title="Tải lại ảnh theo link và thông số Asset / AssetDuo / Stage mới nhất từ Google Sheet">🔄 Tải lại ảnh</button></div>'+
+    '<div class="simtabs">'+SIM_TABS.map(function(t){return '<button type="button" class="simtab'+(t[0]===SIM.tab?' on':'')+'" data-simtab="'+t[0]+'" style="--tc:'+t[2]+'">'+t[1]+'</button>'}).join('')+'</div></div>'+
+    /* Phe mình */
+    '<div class="simpane" data-pane="me">'+
+      simFld('⚔️ Minimon của mình','<select id="sim-a">'+simOpts(sp,SIM.a)+'</select>')+
+      simFld('✨ Chiêu','<input type="search" id="sim-q" placeholder="Lọc chiêu (tên, hệ, ID)..." value="'+esc(SIM.q)+'"><select id="sim-m">'+simMvOpts()+'</select>')+
+      simFld('✦ Ability','<select id="sim-aba">'+simAbOpts(SIM.abA)+'</select>')+
+      simFld('Hành vi (Auto)',simBeSel('sim-bm',SIM.bm))+
+      simHpFld('sim-hpa',SIM.hpA)+
+      simFld('','<div class="abbox" id="sim-abi-a"></div>','wide')+
+      simFld('','<div class="siminfo" id="sim-info"></div>','wide')+
+    '</div>'+
+    /* Đồng minh */
+    '<div class="simpane" data-pane="al">'+
+      simFld('🤝 Minimon đồng minh','<select id="sim-al"><option value="">(giống Minimon của mình)</option>'+simOpts(sp,SIM.al)+'</select>')+
+      simFld('✦ Ability','<select id="sim-abal">'+simAbOpts(SIM.abAl)+'</select>')+
+      simFld('Hành vi (Auto)',simBeSel('sim-ba',SIM.ba))+
+      simHpFld('sim-hpal',SIM.hpAl)+
+      simFld('','<div class="abbox" id="sim-abi-al"></div>','wide')+
+      simFld('','<div class="simnote">Đồng minh dùng chiêu giống phe mình. Thêm / bớt đồng minh bằng nút ＋ － ở khung <b>Phe mình</b> (tối đa 2).</div>','wide')+
+    '</div>'+
+    /* Phe địch */
+    '<div class="simpane" data-pane="en">'+
+      simFld('🎯 Minimon địch','<select id="sim-d">'+simOpts(sp,SIM.d)+'</select>')+
+      simFld('💥 Chiêu của địch','<select id="sim-em">'+emo+'</select>')+
+      simFld('✦ Ability (chỉ để thử — trong game creep không có)','<select id="sim-abd">'+simAbOpts(SIM.abD)+'</select>')+
+      simFld('Hành vi (Auto)',simBeSel('sim-be',SIM.be))+
+      simFld('Địch hết máu','<select id="sim-mode">'+SIM_MODE.map(function(o){return '<option value="'+o[0]+'"'+(o[0]===SIM.mode?' selected':'')+'>'+o[1]+'</option>'}).join('')+'</select>')+
+      simHpFld('sim-hpd',SIM.hpD)+
+      simFld('','<div class="abbox" id="sim-abi-d"></div>','wide')+
+      simFld('','<div class="simnote">Thêm / bớt địch bằng nút ＋ － ở khung <b>Phe địch</b> (tối đa 4).</div>','wide')+
+    '</div>'+
+    /* Chung */
+    '<div class="simpane" data-pane="co">'+
+      simFld('Chế độ phát','<label class="simchk"><input type="checkbox" id="sim-loop"'+(SIM.loop?' checked':'')+'> Lặp lại chiêu</label><label class="simchk"><input type="checkbox" id="sim-acc"'+(SIM.always?' checked':'')+'> Luôn trúng (bỏ qua tỉ lệ trượt)</label>')+
+      simFld('Level mọi Minimon','<input type="number" id="sim-lvl" min="1" max="100" step="1" value="'+SIM.lvl+'">')+
+      simFld('Máu tối đa mỗi con','<input type="number" id="sim-hpmax" min="50" max="1000000" step="50" value="'+SIM.hp+'">')+
+      simFld('','<div class="simnote">💡 Kéo thả Minimon trên sân để đổi vị trí. Ability trigger (tiếp xúc, trúng đòn, hạ gục…) và chỉ số hiện ở khung hai bên: bật <b>Auto</b> để hai phe tự đánh, hoặc dùng thanh <b>Máu khởi đầu</b> để thử điều kiện HP thấp.</div>','wide')+
+    '</div>'+
+    '<div class="simpane" data-pane="c">'+simV2Html()+simTlHtml()+'</div>'+
+    '<div class="simpane" data-pane="d">'+simStHtml()+simWxHtml()+'</div>'+
+    /* Nền sân + tải lại ảnh */
+    '<div class="simpane" data-pane="e">'+
+      simFld('🌄 Nền sân','<select id="sim-stage">'+stOpts+'</select>')+
+      simFld('Hiệu ứng','<label class="simchk"><input type="checkbox" id="sim-amb"'+(SIM.amb?' checked':'')+'> Nền sống động (mây, bướm, cỏ đung đưa, phấn hoa)</label>')+
+      simFld('Ảnh','<button class="btn pri" id="sim-reload2">🔄 Tải lại ảnh &amp; thông số Asset</button>')+
+      simFld('','<div id="sim-rl-msg">Dùng sau khi sửa link ảnh / Cols-Rows-FPS trong sheet Asset, AssetDuo hoặc Stage. Game đọc lại sheet (bỏ bộ nhớ đệm máy chủ), xóa ảnh đã tải rồi tải lại.</div>','wide')+
+    '</div></div>';
+  $$('#dock details').forEach(function(x){x.open=true});
+  simLabels();simInfo();simV2Info();simTlInfo();simStInfo();simAbInfos();
+}
+function simAbInfos(){[['a','abA'],['al','abAl'],['d','abD']].forEach(function(p){var e=$('#sim-abi-'+p[0]);if(e)e.innerHTML=simAbInfoHtml(SIM[p[1]])})}
+/* ---- 2 khung bên: danh sách Minimon từng phe (máu, trạng thái, ability), cập nhật trực tiếp ---- */
+var SIM_PL={t:0,key:{}};
+function simEnsurePanels(){
+  var v=$('#v-arena'),ar=$('.arena');if(!v||!ar)return;
+  if(!$('#sim-left')){
+    var l=document.createElement('aside');l.id='sim-left';l.className='simside';
+    l.innerHTML='<div class="simside-h"><b>🛡 Phe mình</b><div class="simside-btns"><button class="btn small" id="sim-aa"></button><button class="btn small" id="sim-ra"></button></div></div><div class="simside-list" id="sim-lc"></div>';
+    v.insertBefore(l,ar);
+  }
+  if(!$('#sim-right')){
+    var r=document.createElement('aside');r.id='sim-right';r.className='simside';
+    r.innerHTML='<div class="simside-h"><b>⚔ Phe địch</b><div class="simside-btns"><button class="btn small" id="sim-ad"></button><button class="btn small" id="sim-rd"></button></div></div><div class="simside-list" id="sim-rc"></div>';
+    v.insertBefore(r,ar.nextSibling);
+  }
+  SIM_PL.key={};
+}
+function simChipsHtml(u){
+  var c=[],i,k,g;
+  for(i=0;i<ST_KEYS.length;i++){k=ST_KEYS[i];if(u[k+'T']>0)c.push('<span class="chip'+(FX_DEBUFF.indexOf(k)>=0?' bad':'')+'">'+esc((FX_CFG.status[k]||{}).n||k)+'</span>')}
+  for(i=0;i<STG_KEYS.length;i++){k=STG_KEYS[i];g=u.stg&&u.stg[k];if(g&&g.n)c.push('<span class="chip '+(g.n>0?'up':'dn')+'">'+esc(k.toUpperCase())+(g.n>0?'+':'')+g.n+'</span>')}
+  return c.join('');
+}
+function simCardHtml(u,me){
+  var a=u.ab&&u.ab.id&&S.abil?S.abil[u.ab.id]:null;
+  return '<div class="sc'+(me?' me':'')+'" data-uk="'+esc(u.simKey)+'"><div class="sc-h"><b>'+esc(u.name)+'</b><span>Lv'+u.lv+'</span></div>'+
+    '<div class="sc-ab'+(a?'':' none')+'"'+(a?' title="'+esc(a.mota||'')+'"':'')+'>'+(a?'✦ '+esc(a.ten):'— không có Ability —')+'</div>'+
+    '<div class="sc-hp"><i></i><span></span></div><div class="sc-st"></div>'+
+    '<div class="sc-btn"><button data-sch="'+esc(u.simKey)+'" title="Hồi đầy máu">💚 Hồi</button>'+(me?'':'<button data-scx="'+esc(u.simKey)+'" title="Gỡ khỏi sân">✖ Gỡ</button>')+'</div></div>';
+}
+function simPanelSide(boxId,list,meKey){
+  var box=$('#'+boxId);if(!box)return;
+  var sig=list.map(function(u){return u.simKey+':'+(u.ab&&u.ab.id||'')+':'+u.name}).join('|');
+  if(SIM_PL.key[boxId]!==sig){
+    SIM_PL.key[boxId]=sig;
+    box.innerHTML=list.length?list.map(function(u){return simCardHtml(u,u.simKey===meKey)}).join(''):'<div class="simside-empty">(Chưa có Minimon — bấm ＋ ở trên)</div>';
+  }
+  list.forEach(function(u){
+    var c=box.querySelector('[data-uk="'+u.simKey+'"]');if(!c)return;
+    var pc=Math.max(0,Math.min(100,Math.round(u.hp/Math.max(1,u.maxhp)*100)));
+    c.classList.toggle('down',u.hp<=0);
+    var bar=c.querySelector('.sc-hp i'),tx=c.querySelector('.sc-hp span'),st=c.querySelector('.sc-st');
+    if(bar){bar.style.width=pc+'%';bar.className=pc<=34?'low':pc<=60?'mid':''}
+    if(tx)tx.textContent=Math.max(0,Math.round(u.hp))+' / '+Math.round(u.maxhp)+'  ('+pc+'%)';
+    var h=simChipsHtml(u);if(st&&st.getAttribute('data-h')!==h){st.setAttribute('data-h',h);st.innerHTML=h}
+  });
+}
+function simPanels(){
+  if(!B||!B.sim)return;
+  simPanelSide('sim-lc',B.units,'a');
+  simPanelSide('sim-rc',B.creeps,'');
+}
+function simRemoveUnitObj(u){
+  if(!B||!B.sim||!u||u.simKey==='a')return;
+  if(SIM.drag&&SIM.drag.u===u)SIM.drag=null;
+  simPoof(u);
+  if(u.side==='c'){B.creeps=B.creeps.filter(function(x){return x!==u});SIM.nd=B.creeps.length}
+  else{B.units=B.units.filter(function(x){return x!==u});SIM.na=B.units.length-1}
+  simLabels();
+}
+function simUnitByKey(k){return B.units.concat(B.creeps).filter(function(u){return u.simKey===k})[0]}
+function simLabels(){
+  var s=function(id,t,dis){var e=$('#'+id);if(e){e.textContent=t;e.disabled=!!dis}};
+  s('sim-ad','＋ '+SIM.nd+'/4',SIM.nd>=4);s('sim-rd','－',SIM.nd<=0);
+  s('sim-aa','＋ Đồng đội '+SIM.na+'/2',SIM.na>=2);s('sim-ra','－',SIM.na<=0);
+}
+function simInfo(){
+  var el=$('#sim-info');if(!el)return;var m=MOVES[SIM.mv];if(!m){el.textContent='';return}
+  var codes=[['Niệm',m.vfxC||(m.castId?'(ảnh cũ)':'')],['Đạn',m.vfxP||(m.projId?'(ảnh cũ)':'')],['Trúng',m.vfxH||(m.fxId?'(ảnh cũ)':'')]];
+  var tp=(m.cat!=='Status'&&typeof vfxTypeCode==='function')?{p:vfxTypeCode(m.type,'proj'),h:vfxTypeCode(m.type,'hit')}:{p:'',h:''};
+  var h='<b>'+esc(m.name)+'</b> · '+esc(m.type)+' · '+esc(m.cat||'')+' · sức mạnh '+m.power+' · tầm chiêu '+(m.range>0?'+':'')+m.range+' (cộng tầm cơ bản) · '+esc(m.target)+(m.effect?' · <code>'+esc(m.effect)+'</code>':'')+'<br>';
+  h+=codes.map(function(c,i){var auto=(i===1&&!c[1]&&tp.p&&!(m.projId))?'<i>theo hệ '+esc(tp.p)+'</i>':(i===2&&!c[1]&&tp.h&&!m.fxId)?'<i>theo hệ '+esc(tp.h)+'</i>':'—';return c[0]+': '+(c[1]?'<code>'+esc(c[1])+'</code>':auto)}).join(' · ');
+  el.innerHTML=h;
+}
+/* Dựng lại sân (mình + SIM.na đồng đội + SIM.nd địch). Auto tắt và !noCast: mình tung chiêu 1 lần vào địch đầu tiên */
+function simPlay(noCast){
+  if(!B||!B.sim)return;
+  if(SIM.auto)noCast=true;      // Auto: các bên tự đánh theo Hành vi
+  simV2Apply();      /* VFX V2: áp Flow thử (nếu bật) lên chiêu đang chọn */
+  simTlApply();      /* VFX Timeline: áp VfxTl thử (nếu bật) */
+  var mv=MOVES[SIM.mv],A=getSp(SIM.a),D=getSp(SIM.d);if(!mv||!A||!D)return;
+  B.proj=[];B.sfx=[];B.fx=[];B.fl=[];B.pt=[];B.later=[];B.flows=[];B.tls=[];B.wx=[];B.weather=null;B.mark=null;SIM.drag=null;
+  var a=simMkMe(),i;
+  B.units=[a];B.creeps=[];
+  for(i=0;i<SIM.na;i++)B.units.push(simMkAlly(i));
+  for(i=0;i<SIM.nd;i++)B.creeps.push(simMkEnemy(i));
+  a.mcd=[0,0];a.lock=0;a.cd=0;
+  B.sim=1;B.simT0=B.t;
+  var tgt=B.creeps[0];
+  if(noCast||!tgt){B.simDur=SIM.loop?1:1e9;return}
+  if(isSelfMove(mv))castSelf(a,0);else cast(a,tgt,0);
+  B.simDur=castTime(mv)+3.2;
+}
+/* Hành vi: none | tackle | skill | both. Skill sẵn sàng thì ưu tiên (đi tới tầm rồi tung), còn lại Tackle khi trong tầm đánh cơ bản */
+function simBrain(u,dt,foes,mode){
+  tick(u,dt);if(!alive(u))return;
+  if(SIM.drag&&SIM.drag.u===u)return;
+  if(u.lock>0){u.lock-=dt;return}
+  u.state='idle';
+  if(mode==='none')return;
+  var useSk=(mode==='skill'||mode==='both')&&!(u.silentT>0),useTk=(mode==='tackle'||mode==='both');
+  var en=nearest(u,foes),pend=false,i,mv;
+  if(useSk){
+    for(i=0;i<2;i++){
+      mv=MOVES[u.moves[i]];if(!mv||u.mcd[i]>0)continue;
+      if(isSelfMove(mv)){castSelf(u,i);return}
+      if(!en)continue;
+      if(edge(u,en)<=mvReach(u,mv)){cast(u,en,i);return}
+      pend=true;
+    }
+  }
+  if(!en)return;
+  var e=edge(u,en);
+  if(useTk&&e<=u.range){setFace(u,en.x-u.x,en.y-u.y);if(u.cd<=0)tackle(u,en);return}
+  if(pend||useTk){moveToward(u,en.x,en.y,dt);return}
+  setFace(u,en.x-u.x,en.y-u.y);      // Chỉ Skill mà chiêu đang hồi: đứng yên, quay mặt về địch
+}
+function simAI(dt){
+  if(SIM.auto){
+    B.units.forEach(function(u){simBrain(u,dt,B.creeps,u.simKey==='a'?SIM.bm:SIM.ba)});
+    B.creeps.forEach(function(u){simBrain(u,dt,B.units,SIM.be)});
+    return;
+  }
+  B.units.concat(B.creeps).forEach(function(u){tick(u,dt);if(u.lock>0)u.lock-=dt;else if(u.state==='attack')u.state='idle'});
+}
+/* Đứng dậy đầy máu tại chỗ */
+function simRevive(u){
+  u.hp=u.maxhp;u.state='idle';u.stateT=0;u.lock=0;u.cd=0;u.mcd=[0,0];u.queue=-1;u.goal=null;u.kbT=0;u.hurtT=0;u.died=false;
+  ring(u.x,u.y,'#6fdc8c',u.r+30,.5);floater(u.x,u.y-u.r-10,'HỒI ĐẦY','#6fdc8c',14);
+}
+function simTick(dt){
+  var _n=performance.now();if(_n-SIM_PL.t>160){SIM_PL.t=_n;simPanels()}
+  B.units.forEach(function(u){
+    if(u.hp<=0){if(u.stateT>1)simRevive(u)}
+    else if(u.hp>u.maxhp)u.hp=u.maxhp;
+  });
+  B.creeps.forEach(function(c,idx){
+    if(c.hp<=0){
+      if(c.stateT>1){
+        if(SIM.mode==='immortal')simRevive(c);
+        else if(SIM.mode==='respawn'){
+          var n=simMkEnemy(c.simSlot);B.creeps[idx]=n;
+          ring(n.x,n.y,'#ffd166',n.r+36,.5);floater(n.x,n.y-n.r-10,'XUẤT HIỆN','#ffd166',14);
+        }
+        /* die: để nguyên, bộ lọc của update() sẽ gỡ xác sau ~1,2s */
+      }
+    }else if(c.hp>c.maxhp)c.hp=c.maxhp;
+  });
+  if(SIM.loop&&!SIM.auto&&B.t-B.simT0>B.simDur)simPlay();
+}
+/* ---- Thêm / bớt Minimon ngay trên sân (không dựng lại sân) ---- */
+function simFreeKey(list,max,pre){
+  for(var k=0;k<max;k++)if(!list.some(function(u){return u.simKey===pre+k}))return k;
+  return -1;
+}
+function simPoof(u){ring(u.x,u.y,'#ffffff',u.r+30,.4)}
+function simAddUnit(kind){
+  if(!B||!B.sim)return;
+  if(kind==='d'){
+    if(B.creeps.length>=4)return;var k=simFreeKey(B.creeps,4,'d');if(k<0)return;
+    var n=simMkEnemy(k);B.creeps.push(n);simPoof(n);SIM.nd=B.creeps.length;
+  }else{
+    if(B.units.length-1>=2)return;var k2=simFreeKey(B.units,2,'al');if(k2<0)return;
+    var u=simMkAlly(k2);B.units.push(u);simPoof(u);SIM.na=B.units.length-1;
+  }
+  simLabels();
+}
+function simRemoveUnit(kind){
+  if(!B||!B.sim)return;
+  var list=kind==='d'?B.creeps:B.units.filter(function(u){return u.simKey!=='a'});
+  if(!list.length)return;
+  var u=list.reduce(function(m,x){return x.simSlot>m.simSlot?x:m});
+  if(SIM.drag&&SIM.drag.u===u)SIM.drag=null;
+  simPoof(u);
+  if(kind==='d'){B.creeps=B.creeps.filter(function(x){return x!==u});SIM.nd=B.creeps.length}
+  else{B.units=B.units.filter(function(x){return x!==u});SIM.na=B.units.length-1}
+  simLabels();
+}
+function simSetMoves(){
+  B.units.forEach(function(u){u.moves=simMyMoves();u.mcd=[0,0]});
+  B.creeps.forEach(function(u){u.moves=simEnemyMoves();u.mcd=[0,0]});
+}
+/* ---- Kéo thả Minimon (bắt ở giai đoạn capture để không chạy lệnh "đi tới" của trận thật) ---- */
+function simPt(e){var r=cv.getBoundingClientRect();return {x:(e.clientX-r.left)/r.width*W,y:(e.clientY-r.top)/r.height*H}}
+function simPick(p){
+  var best=null,bd=1e9;
+  B.units.concat(B.creeps).forEach(function(u){var d=Math.hypot(u.x-p.x,u.y-p.y);if(d<=u.r+14&&d<bd){bd=d;best=u}});
+  return best;
+}
+document.addEventListener('pointerdown',function(e){
+  if(!B||!B.sim||e.target.id!=='cv')return;
+  e.stopPropagation();
+  var p=simPt(e),u=simPick(p);if(!u)return;
+  SIM.drag={u:u,dx:u.x-p.x,dy:u.y-p.y,pid:e.pointerId};
+  u.kbT=0;try{cv.setPointerCapture(e.pointerId)}catch(x){}
+  cv.style.cursor='grabbing';e.preventDefault();
+},true);
+document.addEventListener('pointermove',function(e){
+  if(!B||!B.sim||!cv)return;
+  var p=simPt(e);
+  if(SIM.drag&&e.pointerId===SIM.drag.pid){
+    var u=SIM.drag.u,ab=arenaBox();
+    u.x=clamp(p.x+SIM.drag.dx,ab.l+30,ab.r-30);u.y=clamp(p.y+SIM.drag.dy,ab.t+40,ab.b-30);u.kbT=0;
+    return;
+  }
+  if(e.target.id==='cv')cv.style.cursor=simPick(p)?'grab':'';
+});
+function simDrop(e){
+  if(!SIM.drag||(e&&e.pointerId!==SIM.drag.pid))return;
+  var u=SIM.drag.u;SIM.drag=null;
+  try{cv.releasePointerCapture(e.pointerId)}catch(x){}
+  if(cv)cv.style.cursor='';
+  if(!SIM.auto&&u.simKey)SIM.pos[u.simKey]={fx:u.x/W,fy:u.y/H};      // lưu làm vị trí ban đầu (đang Auto thì chỉ di chuyển tạm)
+}
+document.addEventListener('pointerup',simDrop);
+document.addEventListener('pointercancel',simDrop);
+document.addEventListener('click',function(e){
+  var t=e.target.closest('#gal-sim,#sim-play,#sim-auto,#sim-reset,#sim-ad,#sim-rd,#sim-aa,#sim-ra');if(!t)return;
+  if(t.id==='gal-sim'){simOpen();return}
+  if(!B||!B.sim)return;
+  if(t.id==='sim-auto'){
+    SIM.auto=!SIM.auto;SIM.drag=null;
+    t.textContent='⚔ Auto: '+(SIM.auto?'BẬT':'TẮT');t.classList.toggle('pri',SIM.auto);
+    if(!SIM.auto)simPlay(true);      // tắt Auto: về vị trí ban đầu, đầy máu (Lặp bật thì chiêu phát lại sau ~1s)
+    return;
+  }
+  if(t.id==='sim-reset'){SIM.pos={};simPlay(SIM.auto);return}
+  if(t.id==='sim-ad'){simAddUnit('d');return}
+  if(t.id==='sim-rd'){simRemoveUnit('d');return}
+  if(t.id==='sim-aa'){simAddUnit('al');return}
+  if(t.id==='sim-ra'){simRemoveUnit('al');return}
+  simPlay();
+});
+document.addEventListener('change',function(e){
+  var t=e.target;if(!B||!B.sim||!t.id||t.id.indexOf('sim-')!==0)return;
+  if(t.id==='sim-a'){SIM.a=t.value;var s=getSp(SIM.a);if(s&&MOVES[s.move1]){SIM.mv=s.move1;SIM.q='';simBuildDock()}simPlay()}
+  else if(t.id==='sim-d'){SIM.d=t.value;simPlay()}
+  else if(t.id==='sim-m'){SIM.mv=t.value;simInfo();if(SIM.auto){simV2Apply();simSetMoves()}else simPlay()}
+  else if(t.id==='sim-em'){SIM.em=t.value;simSetMoves()}
+  else if(t.id==='sim-bm')SIM.bm=t.value;
+  else if(t.id==='sim-ba')SIM.ba=t.value;
+  else if(t.id==='sim-be')SIM.be=t.value;
+  else if(t.id==='sim-mode')SIM.mode=t.value;
+  else if(t.id==='sim-loop')SIM.loop=t.checked;
+  else if(t.id==='sim-acc')SIM.always=t.checked;
+  else if(t.id==='sim-al'){SIM.al=t.value;simPlay()}
+  else if(t.id==='sim-aba'||t.id==='sim-abal'||t.id==='sim-abd'){SIM[t.id==='sim-aba'?'abA':t.id==='sim-abal'?'abAl':'abD']=t.value;simAbInfos();simPlay()}
+  else if(t.id==='sim-lvl'){SIM.lvl=Math.max(1,Math.min(100,+t.value||30));simPlay()}
+  else if(t.id==='sim-hpmax'){SIM.hp=Math.max(50,+t.value||1000);simPlay()}
+});
+document.addEventListener('input',function(e){
+  var t=e.target;if(!B||!B.sim||!t.id)return;
+  var m={'sim-hpa':['hpA',function(u){return u.simKey==='a'}],'sim-hpal':['hpAl',function(u){return u.simKey.indexOf('al')===0}],'sim-hpd':['hpD',function(u){return u.side==='c'}]}[t.id];
+  if(!m)return;
+  var v=Math.max(1,Math.min(100,+t.value||100));SIM[m[0]]=v;var o=$('#'+t.id+'-v');if(o)o.textContent=v+'%';
+  B.units.concat(B.creeps).filter(m[1]).forEach(function(u){if(u.hp>0)u.hp=Math.max(1,Math.round(u.maxhp*v/100))});
+});
+document.addEventListener('click',function(e){
+  var h=e.target.closest?e.target.closest('[data-sch],[data-scx]'):null;if(!h||!B||!B.sim)return;
+  if(h.hasAttribute('data-sch')){var u=simUnitByKey(h.getAttribute('data-sch'));if(u)simRevive(u)}
+  else simRemoveUnitObj(simUnitByKey(h.getAttribute('data-scx')));
+});
+
+/* ===== VFX V2: bảng thử (chỉ trong bộ nhớ, KHÔNG ghi sheet; Reset/đóng Mô phỏng là trả lại dữ liệu Move gốc) ===== */
+var SIM_V2={on:false,flow:'',saved:{},open:false,asset:'F106',f:{c:'1',core:'2',trail:'3',imp:'5',col:''}};
+function simV2Code(row){return SIM_V2.asset+':1-6.'+row}
+function simV2Assets(){var l=[];for(var k in (ASSETS||{})){var a=ASSETS[k];if(a&&a.cols===6&&a.rows===9)l.push(k)}['F106','F107','F108'].forEach(function(k){if(l.indexOf(k)<0)l.push(k)});return l.sort()}
+var SIM_V2_ROWS=[['1','1 Cast Energy'],['2','2 Projectile Core'],['3','3 Projectile Trail'],['4','4 Impact Small'],['5','5 Impact Heavy'],['6','6 Slash'],['7','7 Punch'],['8','8 Heal'],['9','9 Drain']];
+var SIM_V2_COLORS=['','Red','Blue','Yellow','Cyan','Brown','Green','White','Purple'];
+function simV2Presets(){
+  var A=SIM_V2.asset,c=function(r,col){return A+':1-6.'+r+(col?'{'+col+'}':'')};
+  var nm=A==='F107'?'Fire':A==='F108'?'Water':'';
+  if(nm)return [   /* CORE 02 (Fire) / CORE 03 (Water): màu sẵn, không nhuộm */
+    [nm+'ball (nhỏ)','C='+c(1)+'>P='+c(3)+'/r&P='+c(2)+'/r>H='+c(4)],
+    [nm+' Blast (nặng)','C='+c(1)+'>P='+c(3)+'/r&P='+c(2)+'/r>H='+c(5)],
+    [nm+' Slash','C='+c(1)+'>M='+c(6)],
+    [nm+' Punch','C='+c(1)+'>M='+c(7)+'>H='+c(4)],
+    [nm+' Heal','C='+c(1)+'>E='+c(8)],
+    [nm+' Drain','C='+c(1)+'>H='+c(9)+'>V='+c(9)+'[Back]>E='+c(8)]];
+  return [
+    ['Fire Ball','C='+c(1,'Red')+'>P='+c(3,'Red')+'/r&P='+c(2,'Red')+'/r>H='+c(5,'Red')+'>S=burn'],
+    ['Water Gun','C='+c(1,'Blue')+'>P='+c(3,'Blue')+'/r&P='+c(2,'Blue')+'/r>H='+c(4,'Blue')],
+    ['Mega Punch','C='+c(1)+'>M='+c(7)+'>H='+c(5)],
+    ['Absorb','C='+c(1,'Green')+'>H='+c(4,'Green')+'>V='+c(9,'Green')+'[Back]>E='+c(8,'Green')],
+    ['Heal','C='+c(1,'Green')+'>E='+c(8,'Green')]];
+}
+/* xem riêng từng hàng của asset: 1 niệm, 2/3 đạn, 4-5 trúng, 6-7 trúng xoay theo hướng đánh, 8-9 hiện tại mục tiêu */
+function simV2RowFlow(r){var k=+r,col=SIM_V2.f.col,cc=simV2Code(r)+(col?'{'+col+'}':'');
+  if(k===1)return 'C='+cc;if(k===2||k===3)return 'P='+cc+'/r';if(k===6||k===7)return 'M='+cc;return 'H='+cc}
+function simV2Gen(){
+  var f=SIM_V2.f,c=f.col?'{'+f.col+'}':'',s=[],p=[];
+  if(f.c)s.push('C='+simV2Code(f.c)+c);
+  if(f.trail)p.push('P='+simV2Code(f.trail)+c+'/r');if(f.core)p.push('P='+simV2Code(f.core)+c+'/r');
+  if(p.length)s.push(p.join('&'));
+  if(f.imp)s.push('H='+simV2Code(f.imp)+c);
+  return s.join('>');
+}
+function simV2Restore(){for(var id in SIM_V2.saved)if(MOVES[id])MOVES[id].vfxFlow=SIM_V2.saved[id];SIM_V2.saved={}}
+function simV2Apply(){
+  simV2Restore();if(!SIM_V2.on)return;
+  var mv=MOVES[SIM.mv];if(!mv)return;
+  SIM_V2.saved[SIM.mv]=mv.vfxFlow||'';mv.vfxFlow=SIM_V2.flow;
+}
+function simV2Sel(id,key,withNone){
+  var cur=SIM_V2.f[key];
+  return '<select id="'+id+'" data-k="'+key+'">'+(withNone?'<option value="">(không)</option>':'')+SIM_V2_ROWS.map(function(r){var v=r[0];return '<option value="'+v+'"'+(v===cur?' selected':'')+'>'+r[1]+'</option>'}).join('')+'</select>';
+}
+function simV2Html(){
+  var h='<details class="simv2" id="sim-v2box"'+(SIM_V2.open?' open':'')+'><summary><b>🎬 VFX V2 – thử Flow (không ghi sheet)</b></summary>';
+  h+='<div class="simrow"><label class="chk">Cast '+simV2Sel('sim-v2-c','c',true)+'</label><label class="chk">Core '+simV2Sel('sim-v2-core','core',true)+'</label><label class="chk">Trail '+simV2Sel('sim-v2-trail','trail',true)+'</label><label class="chk">Impact '+simV2Sel('sim-v2-imp','imp',true)+'</label>'+
+    '<label class="chk">Màu <select id="sim-v2-col" data-k="col">'+SIM_V2_COLORS.map(function(c){return '<option value="'+c+'"'+(c===SIM_V2.f.col?' selected':'')+'>'+(c||'(gốc)')+'</option>'}).join('')+'</select></label></div>';
+  h+='<div class="simrow"><b class="simlb">Asset:</b><select id="sim-v2asset" data-k="asset">'+simV2Assets().map(function(k){return '<option value="'+k+'"'+(k===SIM_V2.asset?' selected':'')+'>'+k+'</option>'}).join('')+'</select>'+
+    '<b class="simlb">Mẫu:</b>'+simV2Presets().map(function(p,i){return '<button class="btn" data-v2p="'+i+'">'+esc(p[0])+'</button>'}).join('')+'</div>';
+  h+='<div class="simrow"><b class="simlb">Xem riêng hàng:</b>'+SIM_V2_ROWS.map(function(r){return '<button class="btn" data-v2r="'+r[0]+'">'+esc(r[1])+'</button>'}).join('')+'</div>';
+  h+='<div class="simrow"><input type="text" id="sim-v2flow" style="flex:1;min-width:240px" placeholder="VfxFlow, ví dụ C=F106:1-6.1{Red}>P=F106:1-6.2/r>H=F106:1-6.5" value="'+esc(SIM_V2.flow)+'"></div>';
+  h+='<div class="simrow"><label class="chk"><input type="checkbox" id="sim-v2on"'+(SIM_V2.on?' checked':'')+'> Dùng Flow thử cho chiêu đang chọn</label>'+
+    '<button class="btn pri" id="sim-v2run">▶ Chạy thử</button><button class="btn" id="sim-v2reset">↺ Reset (trả dữ liệu gốc)</button>'+
+    '<label class="chk">Ảnh thử '+SIM_V2.asset+': <input type="file" id="sim-v2img" accept="image/png"></label></div>';
+  h+='<div class="siminfo" id="sim-v2info"></div></details>';
+  return h;
+}
+function simV2Info(){
+  var el=$('#sim-v2info');if(!el)return;var m=MOVES[SIM.mv],t=[];
+  if(!ASSETS||!ASSETS[SIM_V2.asset])t.push('⚠ Chưa có asset '+SIM_V2.asset+' (đăng ký Asset/AssetDuo hoặc chọn ảnh thử bên trên).');
+  var d=vfxFlowParse(SIM_V2.flow);
+  if(SIM_V2.flow&&!d)t.push('⚠ Flow không hợp lệ (cần dạng Vai=Mã, vai: C P V H M S E W).');
+  else if(d){var n=0,miss=0;d.stages.forEach(function(st){st.forEach(function(it){n++;if(it.role!=='S'&&it.role!=='W'&&!vfxParse(it.code))miss++})});t.push('Flow: '+d.stages.length+' giai đoạn, '+n+' mục'+(d.bad?(' · <b>'+d.bad+' mục sai bị bỏ</b>'):'')+(miss?(' · <b>'+miss+' mã VFX không đọc được</b>'):''))}
+  if(m){var og=SIM_V2.saved[SIM.mv]!==undefined?SIM_V2.saved[SIM.mv]:m.vfxFlow;t.push('Chiêu gốc: VfxFlow = '+(og?'<code>'+esc(og)+'</code>':'(trống, dùng VFX cũ)'))}
+  el.innerHTML=t.join('<br>');
+}
+document.addEventListener('click',function(e){
+  var t=e.target.closest('#sim-v2run,#sim-v2reset,[data-v2p],[data-v2r]');if(!t||!B||!B.sim)return;
+  if(t.id==='sim-v2reset'){SIM_V2.on=false;simV2Restore();var cb=$('#sim-v2on');if(cb)cb.checked=false;simV2Info();simPlay();return}
+  if(t.dataset.v2r!==undefined){SIM_V2.flow=simV2RowFlow(t.dataset.v2r);SIM_V2.on=true;var fr=$('#sim-v2flow');if(fr)fr.value=SIM_V2.flow;var c4=$('#sim-v2on');if(c4)c4.checked=true}
+  if(t.dataset.v2p!==undefined){SIM_V2.flow=simV2Presets()[+t.dataset.v2p][1];SIM_V2.on=true;var fl=$('#sim-v2flow');if(fl)fl.value=SIM_V2.flow;var c2=$('#sim-v2on');if(c2)c2.checked=true}
+  if(t.id==='sim-v2run'){var fx=$('#sim-v2flow');if(fx)SIM_V2.flow=fx.value.replace(/\s+/g,'');SIM_V2.on=!!SIM_V2.flow}
+  var c3=$('#sim-v2on');if(c3)c3.checked=SIM_V2.on;
+  simV2Info();simPlay();
+});
+document.addEventListener('change',function(e){
+  var t=e.target;if(!B||!B.sim||!t.id||t.id.indexOf('sim-v2')!==0)return;
+  if(t.dataset&&t.dataset.k==='asset'){SIM_V2.asset=t.value;SIM_V2.flow=SIM_V2.on?simV2Gen():'';var bx=$('#sim-v2box');if(bx){var o=bx.open;bx.outerHTML=simV2Html();var nb=$('#sim-v2box');if(nb)nb.open=o}simV2Info()}
+  else if(t.dataset&&t.dataset.k){SIM_V2.f[t.dataset.k]=t.value;SIM_V2.flow=simV2Gen();var fl=$('#sim-v2flow');if(fl)fl.value=SIM_V2.flow;simV2Info()}
+  else if(t.id==='sim-v2on'){SIM_V2.on=t.checked;if(t.checked&&!SIM_V2.flow){SIM_V2.flow=simV2Gen();var f2=$('#sim-v2flow');if(f2)f2.value=SIM_V2.flow}simV2Info();simPlay()}
+  else if(t.id==='sim-v2img'&&t.files&&t.files[0]){      /* ảnh thử: tạo asset tạm (theo ô Asset) trong bộ nhớ (không ghi sheet) */
+    var url=URL.createObjectURL(t.files[0]),im=new Image();
+    im.onload=function(){var A=SIM_V2.asset,tn=A+'_TEST';ASSETS[A]={src:tn,cols:6,rows:9,fw:128,fh:128,frames:54,fps:A==='F106'?10:12};ASIMG[tn]={ok:true,done:true,img:im,n:0,src:tn};VFXS.cache={};simV2Info();toast('Đã nạp ảnh thử cho '+A+' (tạm).');simPlay()};
+    im.onerror=function(){toast('Không đọc được ảnh.')};im.src=url;
+  }
+});
+document.addEventListener('input',function(e){
+  var t=e.target;if(!B||!B.sim||t.id!=='sim-v2flow')return;
+  SIM_V2.flow=t.value.replace(/\s+/g,'');simV2Info();
+});
+document.addEventListener('toggle',function(e){if(e.target&&e.target.id==='sim-v2box')SIM_V2.open=e.target.open},true);
+/* ===== VFX Timeline V1: bảng thử (không ghi sheet). Áp VfxMode=tl + VfxTl + CastTime thử lên chiêu đang chọn rồi khôi phục ===== */
+var SIM_TL={on:false,code:'',ct:'',saved:null,open:false};
+/* Mẫu thử: dùng asset F106 (hàng 1 Cast, 2 Core, 3 Trail, 4 Impact nhỏ, 5 Impact nặng, 6 Slash, 7 Punch, 8 Heal, 9 Drain; 6 cột). Chọn chiêu cùng kiểu rồi bấm mẫu. */
+var SIM_TL_PRE=[
+ ['Cầu lửa (đơn, tầm xa)','C=F106:1-6.1{Red}(0-2);P=F106:1-6.2{Red}/r(2-6);T=F106:1-6.5{Red}(6-9);Dame=(6)',''],
+ ['Súng nước (đạn 2 lớp)','C=F106:1-6.1{Blue}(0-2);P=F106:1-6.3{Blue}/r&F106:1-6.2{Blue}/r(1-6);T=F106:1-6.4{Blue}(6-9);Dame=(6)',''],
+ ['Cào / cắn (cận chiến)','C=F106:1-6.1{Red}(0-2);T=F106:1-6.6{Red}(3-6);Dame=(4)','0.8'],
+ ['Chiêu nhanh (CastTime 0.5)','C=F106:1-6.1{Yellow}(0-2);P=F106:1-6.2{Yellow}/r(1-4);T=F106:1-6.4{Yellow}(4-8);Dame=(4)','0.5'],
+ ['AoE: nền + nổ từng mục tiêu','G=F106:1-6.1{Green}/loop(0-9);P=F106:1-6.2{Green}/r(1-5);T=F106:1-6.5{Green}(5-9);Dame=(5)','1.2'],
+ ['Gây trạng thái (Effect trễ)','C=F106:1-6.1{Purple}(0-2);P=F106:1-6.2{Purple}/r(2-6);T=F106:1-6.4{Purple}(6-10);Effect=(7)',''],
+ ['Hút máu','C=F106:1-6.1{Green}(0-2);P=F106:1-6.9{Green}/r(2-6);T=F106:1-6.9{Green}(6-9);Dame=(6)',''],
+ ['Hồi máu (self)','C=F106:1-6.8{Green}(0-6);T=F106:1-6.8{Green}(4-9);Effect=(5)','']
+];
+function simTlRestore(){var q=SIM_TL.saved;if(q&&MOVES[q.id]){MOVES[q.id].vfxMode=q.m;MOVES[q.id].vfxTl=q.t;MOVES[q.id].castT=q.c}SIM_TL.saved=null}
+function simTlApply(){
+  simTlRestore();if(!SIM_TL.on)return;
+  var mv=MOVES[SIM.mv];if(!mv)return;
+  SIM_TL.saved={id:SIM.mv,m:mv.vfxMode,t:mv.vfxTl,c:mv.castT};
+  mv.vfxMode='tl';mv.vfxTl=SIM_TL.code;var c=parseFloat(SIM_TL.ct);if(isFinite(c)&&c>0)mv.castT=c;
+}
+function simTlHtml(){
+  return '<details class="simv2" id="sim-tl-box"'+(SIM_TL.open?' open':'')+'><summary><b>⏱ VFX Timeline – thử VfxTl (không ghi sheet)</b></summary>'+
+    '<div class="simrow"><b class="simlb">Mẫu:</b>'+SIM_TL_PRE.map(function(p,i){return '<button class="btn" data-tlp="'+i+'">'+esc(p[0])+'</button>'}).join('')+'</div>'+
+    '<div class="simrow"><input type="text" id="sim-tl-code" style="flex:1;min-width:260px" placeholder="C=F107:1-10.1(0-2);P=F107:1-10.2/r(1-8);T=F107:1-10.3(6-9);G=F107:1-10.4(0-10);Dame=(6);Effect=(7)" value="'+esc(SIM_TL.code)+'"></div>'+
+    '<div class="simrow"><label class="chk">CastTime (giây, trống = 1): <input type="number" id="sim-tl-ct" step="0.1" min="0.2" style="width:80px" value="'+esc(SIM_TL.ct)+'"></label>'+
+    '<label class="chk"><input type="checkbox" id="sim-tl-on"'+(SIM_TL.on?' checked':'')+'> Dùng Timeline thử cho chiêu đang chọn</label>'+
+    '<button class="btn pri" id="sim-tl-run">▶ Chạy thử</button><button class="btn" id="sim-tl-reset">↺ Reset</button></div>'+
+    '<div class="siminfo" id="sim-tl-info"></div></details>';
+}
+function simTlInfo(){
+  var el=$('#sim-tl-info');if(!el)return;var t=[];
+  if(!SIM_TL.code){el.innerHTML='Cú pháp: <code>Vai=Mã(bắt đầu-kết thúc)</code> ngăn bằng <code>;</code>. Vai: C (người tung), P (bay tới từng mục tiêu), T (tại mục tiêu), G (nền cả vòng tầm). <code>Dame=(tick)</code>, <code>Effect=(tick)</code>. 1 chiêu = CastTime giây = 10 tick.';return}
+  var d=tlParse(SIM_TL.code),ct=parseFloat(SIM_TL.ct);if(!(ct>0))ct=1;
+  var miss=0;d.layers.forEach(function(L){if(!vfxParse(L.code))miss++});
+  t.push(d.layers.length+' lớp'+(d.bad.length?' · <b>bỏ '+d.bad.length+' mục sai: '+esc(d.bad.join(' | '))+'</b>':'')+(miss?' · <b>'+miss+' mã VFX không đọc được</b>':''));
+  t.push('1 tick = '+(ct/10).toFixed(3)+'s · engine gây sát thương ở tick '+tlHitTick(d)+' ('+(tlHitTick(d)*ct/10).toFixed(2)+'s)'+(d.effect!=null?' · hiệu ứng ở tick '+d.effect+(d.dame!=null&&d.effect<d.dame?' <b>(Effect trước Dame: áp cùng lúc với Dame)</b>':''):''));
+  el.innerHTML=t.join('<br>');
+}
+document.addEventListener('click',function(e){
+  var t=e.target.closest('#sim-tl-run,#sim-tl-reset,[data-tlp]');if(!t||!B||!B.sim)return;
+  if(t.dataset.tlp!==undefined){var pp=SIM_TL_PRE[+t.dataset.tlp];SIM_TL.code=pp[1];SIM_TL.ct=pp[2];SIM_TL.on=true;var q1=$('#sim-tl-code');if(q1)q1.value=pp[1];var q2=$('#sim-tl-ct');if(q2)q2.value=pp[2];var q3=$('#sim-tl-on');if(q3)q3.checked=true;simTlInfo();simPlay();return}
+  if(t.id==='sim-tl-reset'){SIM_TL.on=false;simTlRestore();var cb=$('#sim-tl-on');if(cb)cb.checked=false;simTlInfo();simPlay();return}
+  var cx=$('#sim-tl-code');if(cx)SIM_TL.code=cx.value.replace(/\s+/g,'');
+  var cc=$('#sim-tl-ct');if(cc)SIM_TL.ct=cc.value;
+  SIM_TL.on=!!SIM_TL.code;var c3=$('#sim-tl-on');if(c3)c3.checked=SIM_TL.on;
+  simTlInfo();simPlay();
+});
+document.addEventListener('change',function(e){
+  var t=e.target;if(!B||!B.sim||!t.id||t.id.indexOf('sim-tl')!==0)return;
+  if(t.id==='sim-tl-on'){SIM_TL.on=t.checked;simTlInfo();simPlay()}
+  else if(t.id==='sim-tl-ct'){SIM_TL.ct=t.value;simTlInfo()}
+});
+document.addEventListener('input',function(e){var t=e.target;if(!B||!B.sim||t.id!=='sim-tl-code')return;SIM_TL.code=t.value.replace(/\s+/g,'');simTlInfo()});
+document.addEventListener('toggle',function(e){if(e.target&&e.target.id==='sim-tl-box')SIM_TL.open=e.target.open},true);
+/* ===== VFX trạng thái V3: bảng thử (đặt thẳng bộ đếm trạng thái của Minimon trong Mô phỏng; không ghi sheet) ===== */
+var SIM_ST={code:'poison',dur:8,open:false};
+function simStUnits(w){return w==='me'?(B.units&&B.units[0]?[B.units[0]]:[]):(B.creeps||[])}
+function simStHtml(){
+  return '<details class="simv2" id="sim-st-box"'+(SIM_ST.open?' open':'')+'><summary><b>🧪 VFX trạng thái V3 – thử Intro / Loop / Outro (không ghi sheet)</b></summary>'+
+    '<div class="simrow"><label class="chk">Trạng thái <select id="sim-st-code">'+VFX_STATUS_ORDER.map(function(c){return '<option value="'+c+'"'+(c===SIM_ST.code?' selected':'')+'>'+c+'</option>'}).join('')+'</select></label>'+
+    '<label class="chk">Số giây <input type="number" id="sim-st-dur" min="1" max="60" value="'+SIM_ST.dur+'" style="width:64px"></label></div>'+
+    '<div class="simrow"><button class="btn pri" data-st="me">▶ Áp dụng: Mình</button><button class="btn pri" data-st="foe">▶ Áp dụng: Địch</button><button class="btn" data-st="renew">↻ Gia hạn (đang có)</button><button class="btn" data-st="off">■ Gỡ hết (xem Outro)</button></div>'+
+    '<div class="simrow"><label class="chk">Ảnh thử cho trạng thái này: <input type="file" id="sim-st-img" accept="image/png"></label></div>'+
+    '<div class="siminfo" id="sim-st-info"></div></details>';
+}
+function simStInfo(){
+  var el=$('#sim-st-info');if(!el)return;var code=SIM_ST.code,t=[],c3=vfxV3Cfg(code);
+  if(c3){t.push('Kiểu V3: Asset <b>'+esc(c3.id)+'</b> · Intro '+c3.nIn+' · Loop '+c3.nLp+' · Outro '+c3.nOut+' khung · fps '+c3.fi+'/'+c3.fl+'/'+c3.fo+' · Back '+(c3.back?'có':'không')+' · Front '+(c3.front?'có':'không'))}
+  else if(vfxStatusOf(code))t.push('Kiểu cũ (lặp, chỉ lớp Front): '+esc(VFXSM.m[code]||''));
+  else t.push('⚠ Chưa khai báo trong Config.VfxStatusMap (hoặc Asset chưa tải).');
+  el.innerHTML=t.join('<br>');
+}
+document.addEventListener('click',function(e){
+  var t=e.target.closest('[data-st]');if(!t||!B||!B.sim)return;
+  var k=t.dataset.st,code=SIM_ST.code,d=Math.max(1,Math.min(60,+SIM_ST.dur||8));
+  if(k==='me'||k==='foe')simStUnits(k).forEach(function(u){u[code+'T']=d});
+  else if(k==='renew')[].concat(simStUnits('me'),simStUnits('foe')).forEach(function(u){if(u[code+'T']>0)u[code+'T']=d});
+  else if(k==='off')[].concat(B.units||[],B.creeps||[]).forEach(function(u){VFX_STATUS_ORDER.forEach(function(c){u[c+'T']=0})});
+  simStInfo();
+});
+document.addEventListener('change',function(e){
+  var t=e.target;if(!B||!B.sim||!t.id||t.id.indexOf('sim-st')!==0)return;
+  if(t.id==='sim-st-code'){SIM_ST.code=t.value;simStInfo()}
+  else if(t.id==='sim-st-dur')SIM_ST.dur=+t.value||8;
+  else if(t.id==='sim-st-img'&&t.files&&t.files[0]){
+    vfxV3Sync();var id=VFXV3.m[SIM_ST.code],A=id&&ASSETS[id];if(!A){toast('Trạng thái này chưa khai báo kiểu V3 (VfxStatusMap).');return}
+    var url=URL.createObjectURL(t.files[0]),im=new Image();
+    im.onload=function(){ASIMG[A.src]={ok:true,done:true,img:im,n:0,src:A.src};VFXS.cache={};VFXV3.cfg={};simStInfo();toast('Đã nạp ảnh thử cho '+id+' (tạm).')};
+    im.onerror=function(){toast('Không đọc được ảnh.')};im.src=url;
+  }
+});
+document.addEventListener('toggle',function(e){if(e.target&&e.target.id==='sim-st-box')SIM_ST.open=e.target.open},true);
+
+/* ===== VFX thời tiết: bảng thử (không ghi sheet) ===== */
+var SIM_WX={code:'rain',dur:8,i:1,open:false};
+function simWxHtml(){
+  return '<details class="simv2" id="sim-wx-box"'+(SIM_WX.open?' open':'')+'><summary><b>🌦 Thời tiết – thử (không ghi sheet): hình + luật thật</b></summary>'+
+    '<div class="simrow"><label class="chk">Thời tiết <select id="sim-wx-code">'+WX_ORDER.map(function(c){return '<option value="'+c+'"'+(c===SIM_WX.code?' selected':'')+'>'+WX_CFG[c].name+' ('+c+')</option>'}).join('')+'</select></label>'+
+    '<label class="chk">Số giây <input type="number" id="sim-wx-dur" min="1" max="120" value="'+SIM_WX.dur+'" style="width:64px"></label>'+
+    '<label class="chk">Cường độ <input type="number" id="sim-wx-i" min="0.2" max="2" step="0.1" value="'+SIM_WX.i+'" style="width:64px"></label></div>'+
+    '<div class="simrow"><button class="btn pri" data-wx="on">▶ Bắt đầu / gia hạn</button><button class="btn" data-wx="stop">■ Dừng (Outro)</button><button class="btn" data-wx="off">✕ Tắt ngay</button></div>'+
+    '<div class="siminfo" id="sim-wx-info">Dùng trong VfxFlow: <code>W=rain(dur=8,i=1)</code> (đặt chung giai đoạn với C: <code>C=...&amp;W=rain(dur=8)&gt;P=...</code>).</div></details>';
+}
+document.addEventListener('click',function(e){
+  var t=e.target.closest('[data-wx]');if(!t||!B||!B.sim)return;
+  var k=t.dataset.wx;
+  if(k==='on'){var wr=wxRules()[SIM_WX.code];if(wr)weatherStart(B.units[0]||null,{wx:SIM_WX.code,time:Math.max(1,Math.min(120,+SIM_WX.dur||8))});else weatherSet(SIM_WX.code,{dur:Math.max(1,Math.min(120,+SIM_WX.dur||8)),i:Math.max(.2,Math.min(2,+SIM_WX.i||1))})}      /* có luật: thời tiết THẬT (đổi sát thương/chỉ số, ability phản ứng); không có luật: chỉ hình */
+  else if(k==='stop'){if(B.weather)weatherEnd(null,false);else weatherClear(false)}
+  else if(k==='off'){B.weather=null;B.wx=[]}
+});
+document.addEventListener('change',function(e){
+  var t=e.target;if(!B||!B.sim||!t.id||t.id.indexOf('sim-wx')!==0)return;
+  if(t.id==='sim-wx-code')SIM_WX.code=t.value;
+  else if(t.id==='sim-wx-dur')SIM_WX.dur=+t.value||8;
+  else if(t.id==='sim-wx-i')SIM_WX.i=+t.value||1;
+});
+document.addEventListener('toggle',function(e){if(e.target&&e.target.id==='sim-wx-box')SIM_WX.open=e.target.open},true);
+document.addEventListener('input',function(e){
+  var t=e.target;if(!B||!B.sim||t.id!=='sim-q')return;
+  SIM.q=t.value;var m=$('#sim-m');if(m)m.innerHTML=simMvOpts();
+});
+
+/* ===== Tab, nền sân, tải lại ảnh ===== */
+document.addEventListener('click',function(e){
+  var t=e.target.closest?e.target.closest('.simtab,#sim-reload,#sim-reload2,#gal-reload'):null;if(!t)return;
+  if(t.classList.contains('simtab')){
+    SIM.tab=t.getAttribute('data-simtab');var bar=$('#simbar');if(bar)bar.setAttribute('data-tab',SIM.tab);
+    $$('#simbar .simtab').forEach(function(b){b.classList.toggle('on',b===t)});return;
+  }
+  galReloadAssets();
+});
+document.addEventListener('change',function(e){
+  var t=e.target;if(!B||!B.sim||!t.id)return;
+  if(t.id==='sim-stage'){simSetStage(t.value);var h=$('#h-stage');if(h)h.textContent='🎬 Mô phỏng hiệu ứng'}
+  else if(t.id==='sim-amb')SIM.amb=t.checked;
+});
+/* Tải lại ảnh theo link + thông số asset mới nhất: máy chủ đọc lại sheet (bỏ đệm) -> xóa mọi ảnh đã tải -> tải lại khi cần */
+var RELOADING=false;
+function galReloadMsg(t,bad){
+  var m=$('#sim-rl-msg');if(m){m.textContent=t;m.style.color=bad?'#ff9a9a':'#9be3a8'}
+  try{if(typeof toast==='function')toast(t)}catch(e){}
+}
+function galResetImages(){
+  try{spritesReset()}catch(e){}
+  try{FXI={}}catch(e){}
+  try{VFXS.e=null;VFXS.cache={}}catch(e){}
+  try{VFXV3={src:null,asr:null,m:{},cfg:{}}}catch(e){}
+  try{VFXSM={src:null,m:{}}}catch(e){}
+  try{STI.sig=''}catch(e){}
+  try{ROOM.imgs={}}catch(e){}
+  try{TS_TILE.id='';TS_TILE.e=null}catch(e){}
+  try{IIC={}}catch(e){}
+  try{STG_IMG={}}catch(e){}
+  try{TI.id=''}catch(e){}
+}
+function galReloadAssets(){
+  if(RELOADING)return;RELOADING=true;
+  var btns=$$('#sim-reload,#sim-reload2,#gal-reload');btns.forEach(function(b){b.disabled=true;b.classList.add('using')});
+  galReloadMsg('⏳ Đang đọc lại Asset / AssetDuo / Stage từ Google Sheet...');
+  var done=function(ok,msg){RELOADING=false;btns.forEach(function(b){b.disabled=false;b.classList.remove('using')});galReloadMsg(msg,!ok)};
+  var finish=function(note){
+    galResetImages();
+    if(B&&B.sim){B.stage=simStageObj();B.bg=null;B.bgImg=0;B.amb2=null;simPlay(SIM.auto)}
+    else if(typeof CUR!=='undefined'&&CUR==='gal'&&typeof renderGallery==='function'){try{renderGallery()}catch(e){}}
+    done(true,'✅ Đã tải lại ảnh'+note+'.');
+  };
+  var hasGs=!!(window.google&&google.script&&google.script.run)&&!(typeof S!=='undefined'&&S.demo);
+  if(!hasGs){finish(' (chế độ demo/không có máy chủ: chỉ xóa ảnh đã tải, tải lại từ link hiện có)');return}
+  call('assetsReload',[]).then(function(r){
+    if(!r||!r.success)throw new Error((r&&r.message)||'Máy chủ không trả dữ liệu (đã dán AssetReload.gs và deploy phiên bản mới chưa?)');
+    if(r.assets)setAssets(r.assets);
+    if(r.assetDuo&&window.srvApplyData)window.srvApplyData({assetDuo:r.assetDuo,assetCfg:r.assetCfg||{}});
+    if(r.rpgCfg&&typeof S!=='undefined')S.rpgCfg=r.rpgCfg;
+    var n=0;if(r.stages&&typeof STAGES!=='undefined')r.stages.forEach(function(x){STAGES.forEach(function(st){if(st.id===x.id){st.img=x.imageId||'';st.imgM=x.imageIdMobile||'';n++}})});
+    finish(' ('+Object.keys(r.assets||{}).length+' asset, '+((r.assetDuo||[]).length)+' dòng AssetDuo, '+n+' stage'+(r.fresh===false?'; vừa tải cách đây vài giây nên dùng lại dữ liệu đó':'')+')');
+  }).catch(function(err){done(false,'❌ Không tải lại được: '+((err&&err.message)||err))});
+}
+/* ===== Nền sống động cho sân mô phỏng (đồi cỏ non): mây trôi, tia nắng, bướm, phấn hoa, cỏ đung đưa ===== */
+function simAmbInit(){
+  var r=seeded(7331),k,A={cl:[],bf:[],pl:[],gr:[]},hz=B.portrait?H*.18:H*.28;
+  for(k=0;k<6;k++)A.cl.push({x:r()*W,y:hz*(.12+r()*.6),s:.7+r()*.9,v:4+r()*9,a:.28+r()*.22});
+  var bc=['#ffd84d','#ff9ec7','#ffffff','#9fd4ff'];
+  for(k=0;k<4;k++)A.bf.push({x:r()*W,y:hz+30+r()*(H-hz-90),v:16+r()*16,p:r()*6,c:bc[k%4],s:.8+r()*.5});
+  for(k=0;k<26;k++)A.pl.push({x:r()*W,y:r()*H,v:5+r()*10,p:r()*6,s:.8+r()*1.8});
+  var n=Math.round(W/9);
+  for(k=0;k<n;k++)A.gr.push({x:(k+r())*(W/n),h:12+r()*20,p:r()*6,c:r()<.5?'#5fae3c':'#7cc84e'});
+  return A;
+}
+function simAmbient(){
+  if(!SIM.amb||!B||!B.sim)return;
+  var th=B.th&&B.th.name;if(th&&th!=='forest')return;     /* chỉ cảnh đồng cỏ; các hệ khác giữ hạt môi trường cũ */
+  if(!B.amb2)B.amb2=simAmbInit();
+  var A=B.amb2,t=performance.now()/1000,hz=B.portrait?H*.18:H*.28,i,c;
+  ctx.save();
+  /* tia nắng nhẹ từ góc phải trên */
+  var sg=ctx.createRadialGradient(W*.88,-H*.05,10,W*.88,-H*.05,W*.7);sg.addColorStop(0,'rgba(255,244,190,.34)');sg.addColorStop(1,'rgba(255,244,190,0)');ctx.fillStyle=sg;ctx.fillRect(0,0,W,H);
+  /* mây */
+  for(i=0;i<A.cl.length;i++){c=A.cl[i];var cx=((c.x+t*c.v)%(W+240))-120,cy=c.y;ctx.globalAlpha=c.a;ctx.fillStyle='#fff';
+    [[0,0,46,14],[-30,4,30,11],[32,5,34,11],[6,-9,26,12]].forEach(function(q){ctx.beginPath();ctx.ellipse(cx+q[0]*c.s,cy+q[1]*c.s,q[2]*c.s,q[3]*c.s,0,0,7);ctx.fill()})}
+  /* phấn hoa / cánh hoa lấp lánh */
+  for(i=0;i<A.pl.length;i++){c=A.pl[i];var px=(c.x+t*c.v*1.6+Math.sin(t*.9+c.p)*14)%W,py=(c.y-t*c.v*.5+Math.cos(t*.7+c.p)*8);py=((py%H)+H)%H;
+    ctx.globalAlpha=.35+.35*Math.sin(t*2+c.p);ctx.fillStyle='#fffbd0';ctx.beginPath();ctx.arc(px,py,c.s,0,7);ctx.fill()}
+  /* bướm */
+  for(i=0;i<A.bf.length;i++){c=A.bf[i];var bx=((c.x+t*c.v)%(W+80))-40,by=c.y+Math.sin(t*1.3+c.p)*26+Math.sin(t*3.1+c.p)*6,fl=Math.abs(Math.sin(t*9+c.p));
+    ctx.save();ctx.translate(bx,by);ctx.globalAlpha=.92;ctx.fillStyle=c.c;
+    ctx.beginPath();ctx.ellipse(-3*c.s,0,(2+4.5*fl)*c.s,5*c.s,-.4,0,7);ctx.fill();ctx.beginPath();ctx.ellipse(3*c.s,0,(2+4.5*fl)*c.s,5*c.s,.4,0,7);ctx.fill();
+    ctx.fillStyle='#3a2a1a';ctx.fillRect(-.6*c.s,-4*c.s,1.2*c.s,8*c.s);ctx.restore()}
+  /* cỏ đung đưa dọc mép dưới sân */
+  ctx.globalAlpha=.9;ctx.lineWidth=2;ctx.lineCap='round';
+  for(i=0;i<A.gr.length;i++){c=A.gr[i];var sw=Math.sin(t*1.8+c.p+c.x*.02)*5;ctx.strokeStyle=c.c;ctx.beginPath();ctx.moveTo(c.x,H);ctx.quadraticCurveTo(c.x+sw*.4,H-c.h*.6,c.x+sw,H-c.h);ctx.stroke()}
+  ctx.restore();
+}
+</script>

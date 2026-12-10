@@ -1,0 +1,143 @@
+<script>
+/* =====================================================================
+   VFX TIMELINE V1 (cột VfxMode = tl + cột VfxTl của sheet Move). Chỉ Đấu trường / Champion / Mô phỏng (B.fok).
+   Lớp TRÌNH BÀY thuần: không tính sát thương, không chọn mục tiêu trúng, không đổi trạng thái. Mọi mốc tính theo B.t (không dùng setTimeout).
+   Thời gian chiêu = CastTime (mặc định 1 giây khi dùng Timeline), chia 10 tick; 1 tick = CastTime/10.
+   Cú pháp VfxTl (các lớp ngăn bằng ";"):
+     Vai=MãHiệuỨng(bắt đầu-kết thúc)    Dame=(tick)    Effect=(tick)
+     C = tại người tung (bám theo)       P = đường bay từ người tung tới TỪNG mục tiêu (đi hết quãng trong cửa sổ, xa thì bay nhanh)
+     T = tại TỪNG mục tiêu               G = nền mặt đất phủ cả vòng tầm đánh (tâm = người tung)
+     Dame(s)  = tick engine gây sát thương;  Effect(s) = tick engine áp hiệu ứng (sleep, para...). Ngắt (flinch/chết) phải xảy ra TRƯỚC mốc đầu tiên.
+     Không có Dame/Effect: engine tung ở cuối chiêu (tick 10) như cũ.
+   Mã hiệu ứng dùng đúng cú pháp Asset hiện có (F107:1-10.2{Red}/r/s1.2 ...). "(2-4)" = chạy hết các khung đã chọn, chia đều từ tick 2 đến tick 4;
+   thêm /loop vào mã để lặp khung theo fps trong cửa sổ.
+   Ví dụ:  C=F107:1-10.1(0-2);P=F107:1-10.2/r(1-8);T=F107:1-10.3(6-9);G=F107:1-10.4/loop(8-12);Dame=(6);Effect=(7)
+   Lỗi tải ảnh / lỗi cú pháp: bỏ qua lớp đó, không ảnh hưởng gameplay.
+   ===================================================================== */
+var TLC={},TL_MAXTICK=30,TL_GSQ=.5,TL_MAXPLAY=14;
+function tlMode(mv){return !!(mv&&mv.vfxMode==='tl'&&typeof B!=='undefined'&&B&&B.fok)}
+function tlParse(str){
+  var out={layers:[],dame:null,effect:null,bad:[]};
+  String(str||'').replace(/\s+/g,'').split(';').forEach(function(p){
+    if(!p)return;
+    var i=p.indexOf('=');if(i<=0){out.bad.push(p);return}
+    var rl=p.slice(0,i).toUpperCase(),body=p.slice(i+1),m;
+    if(rl==='DAME'||rl==='EFFECT'){
+      m=body.match(/^\(?(\d+(?:\.\d+)?)\)?$/);
+      if(m)out[rl==='DAME'?'dame':'effect']=Math.min(10,+m[1]);else out.bad.push(p);
+      return;
+    }
+    if(rl.length!==1||'CPTG'.indexOf(rl)<0){out.bad.push(p);return}
+    m=body.match(/^(.*?)\((\d+(?:\.\d+)?)-(\d+(?:\.\d+)?)\)$/);
+    if(!m){out.bad.push(p);return}
+    var s=+m[2],e=+m[3];
+    if(!(e>s)||e>TL_MAXTICK){out.bad.push(p);return}
+    out.layers.push({role:rl,code:m[1],s:s,e:e,v:null,tries:0,dead:false});
+  });
+  return out;
+}
+function tlDef(mv){
+  if(!tlMode(mv))return null;
+  var s=mv.vfxTl||'';return TLC[s]||(TLC[s]=tlParse(s));
+}
+/* tick engine gây sát thương / áp hiệu ứng (giây = tick * CastTime / 10) */
+function tlHitTick(D){return D.dame!=null?D.dame:(D.effect!=null?D.effect:10)}
+function tlEffDelay(D,ct){return (D.effect!=null&&D.dame!=null&&D.effect>D.dame)?(D.effect-D.dame)*ct/10:0}
+function tlLayerV(L){
+  if(L.v||L.dead)return L.v;
+  try{L.v=vfxParse(L.code)}catch(e){L.v=null}
+  if(!L.v&&++L.tries>90)L.dead=true;
+  return L.v;
+}
+function tlPreload(mv){
+  try{
+    var D=TLC[mv.vfxTl||'']||(TLC[mv.vfxTl||'']=tlParse(mv.vfxTl||''));
+    D.layers.forEach(function(L){var v=tlLayerV(L);if(v){vfxImg(v);if(v.layers)v.layers.forEach(vfxImg)}});
+  }catch(e){}
+}
+/* Bắt đầu 1 lượt Timeline. tg = danh sách mục tiêu (hiển thị theo vị trí thật của chúng). */
+function tlStart(a,tg,mv,cs,ct,only,t0){
+  try{
+    var D=tlDef(mv);if(!D||!D.layers.length)return null;
+    var P={a:a,tg:tg.slice(),mv:mv,cs:cs,k:ct/10,D:D,t0:(t0==null?B.t:t0),only:only||null,ct:null,hit:false,
+      cp:{x:a.x,y:a.y,r:a.r||24},pos:tg.map(function(u){return {x:u.x,y:u.y,r:u.r||24}}),hitS:tlHitTick(D)*ct/10,
+      reach:Math.max(60,mvReach(a,mv)+(a.r||0))};
+    P.end=P.t0;D.layers.forEach(function(L){if(!only||L.role===only)P.end=Math.max(P.end,P.t0+L.e*P.k)});
+    (B.tls=B.tls||[]).push(P);
+    while(B.tls.length>TL_MAXPLAY)B.tls.shift();
+    return P;
+  }catch(e){try{console.warn('VfxTl',e)}catch(_){}return null}
+}
+/* Re: phát lại các lớp T tại mục tiêu (mỗi lần engine đánh thêm) */
+function tlRe(mv,a,d){
+  try{
+    var D=tlDef(mv);if(!D)return;
+    var mn=1e9,k=((mv.castT==null?1:mv.castT)/10);
+    D.layers.forEach(function(L){if(L.role==='T')mn=Math.min(mn,L.s)});
+    if(mn>=1e9)return;
+    tlStart(a,[d],mv,null,k*10,'T',B.t-mn*k);
+  }catch(e){}
+}
+function tlCancel(cs){
+  if(cs==null||!B||!B.tls)return;
+  B.tls.forEach(function(P){if(P.cs===cs&&P.ct==null&&!P.hit)P.ct=B.t});
+}
+function tlClear(){if(B)B.tls=[]}
+/* mỗi khung hình: cập nhật vị trí, phát hiện ngắt, dọn lượt đã xong */
+function tlUpdate(){
+  var L=B.tls;if(!L||!L.length)return;
+  for(var i=L.length-1;i>=0;i--){
+    var P=L[i];
+    if(alive(P.a)){P.cp.x=P.a.x;P.cp.y=P.a.y}
+    P.tg.forEach(function(u,j){if(alive(u)){P.pos[j].x=u.x;P.pos[j].y=u.y}});
+    if(!P.hit&&P.cs!=null){
+      if(B.t>=P.t0+P.hitS)P.hit=true;
+      else if(P.ct==null&&(!alive(P.a)||P.a.castTok!==P.cs))P.ct=B.t;      /* ngắt trước mốc Dame/Effect */
+    }
+    if(B.t>P.end+.3||(P.ct!=null&&B.t>P.ct+.3))L.splice(i,1);
+  }
+}
+function tlLift(u){return (u.r||24)*FX_LIFT}
+function tlDrawV(v,prog,t,x,y,size,al,ang,L){
+  var Ls=v.layers||[v],i,l,n,fr;
+  for(i=0;i<Ls.length;i++){
+    l=Ls[i];n=l.rects.length;if(!n)continue;
+    fr=(l.loop===true)?Math.floor(t*l.fps)%n:Math.min(n-1,Math.floor(prog*n));
+    vfxDrawFrame(ctx,l,fr,x,y,size,al,ang+(l.spin?B.t*8:0));
+  }
+}
+/* pass 'G' = nền mặt đất (vẽ dưới Minimon); pass 'F' = các lớp còn lại (vẽ trên) */
+function tlDraw(pass){
+  var Ps=B.tls;if(!Ps||!Ps.length)return;
+  for(var pi=0;pi<Ps.length;pi++){
+    var P=Ps[pi];
+    for(var li=0;li<P.D.layers.length;li++){
+      var L=P.D.layers[li];
+      if(P.only&&L.role!==P.only)continue;
+      if((L.role==='G')!==(pass==='G'))continue;
+      try{
+        var ts=P.t0+L.s*P.k,te=P.t0+L.e*P.k;
+        if(P.ct!=null){if(ts>=P.ct)continue;te=Math.min(te,P.ct+.15)}
+        if(B.t<ts||B.t>=te)continue;
+        var v=tlLayerV(L);if(!v||!vfxImg(v))continue;
+        var prog=(B.t-ts)/(te-ts),fd=Math.min(.12,(te-ts)*.3),al=Math.max(0,Math.min(1,(te-B.t)/fd)),t=B.t-ts,c=P.cp,ang0=0;
+        if(L.role==='C'){tlDrawV(v,prog,t,c.x,c.y-tlLift(c),Math.max(90,c.r*3.4),al,ang0)}
+        else if(L.role==='G'){
+          ctx.save();ctx.translate(c.x,c.y);ctx.scale(1,TL_GSQ);
+          tlDrawV(v,prog,t,0,0,P.reach*2,al,0);ctx.restore();
+        }else{
+          for(var j=0;j<P.pos.length;j++){
+            var u=P.pos[j];
+            if(L.role==='T'){tlDrawV(v,prog,t,u.x,u.y-tlLift(u),Math.max(90,u.r*3),al,0)}
+            else{      /* P: bay từ người tung tới mục tiêu trong đúng cửa sổ (xa thì nhanh) */
+              if(P.tg[j]===P.a)continue;
+              var x0=c.x,y0=c.y-tlLift(c),x1=u.x,y1=u.y-tlLift(u),ag=Math.atan2(y1-y0,x1-x0);
+              tlDrawV(v,prog,t,x0+(x1-x0)*prog,y0+(y1-y0)*prog,72,al,v.rot?ag:0);
+            }
+          }
+        }
+      }catch(e){try{console.warn('VfxTl draw',e)}catch(_){}}
+    }
+  }
+}
+</script>

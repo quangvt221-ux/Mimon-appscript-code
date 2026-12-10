@@ -1,0 +1,617 @@
+<script>
+/* =====================================================================
+   HIỆU ỨNG CHIÊU & TRẠNG THÁI (theo bảng Move.docx). Mọi con số chỉnh ở FX_CFG.
+   Cột Effect của sheet Move. Một hiệu ứng viết như sau (nhiều hiệu ứng cách nhau bằng dấu ;):
+       mã[±x][p] @đích %tỉ_lệ &giây #thứ_tự
+     @đích  : self | target (mặc định, đối phương) | ali (đồng đội gần nhất) | all (tất cả trong tầm)
+     %tỉ_lệ : % thành công, mặc định 100 (Boss luôn giảm 1 nửa)
+     &giây  : thời gian hiệu lực, bỏ trống = mặc định của mã (Boss giảm 1 nửa); &0 = mãi mãi đến hết trận
+     #thứ_tự: before (mặc định, gây dame trước) | after (hiệu ứng hết rồi mới gây dame)
+   Tăng/giảm sát thương (theo %, mặc định 10 giây, &0 = mãi mãi):
+     Dame±x  : sát thương GÂY RA của đơn vị nhận hiệu ứng, +30 tăng 30%, -30 giảm 30%
+     Hurt±x  (alias: taken, dmgtaken) : sát thương GÁNH CHỊU, -30 giảm 30% (Hurt-100 = miễn), +30 gánh thêm 30%
+     ^P ^S   : chỉ tính đòn Physical (^P) hoặc Special (^S); không ghi = cả hai
+     ~Hệ     : chỉ tính đòn thuộc hệ đó, ghi nhiều hệ ~Water~Ice; không ghi = mọi hệ (Dame: hệ của chiêu tung ra, Hurt: hệ của chiêu đánh vào)
+     @ ghi nhiều lần = nhiều đối tượng: @self@ali = bản thân và đồng đội. Không ghi @ = target (đối thủ trúng chiêu).
+     @ali: số đồng đội nhận hiệu ứng theo loại chiêu: Single 1 (gần nhất), Double 2 (gần nhất), AoE tất cả trong tầm chiêu. Áp dụng cho mọi hiệu ứng, không riêng Dame/Hurt.
+     Ví dụ: Dame30@self@ali^P~Water~Ice&5 | Dame-30^S~Fire | Hurt-100@self~Ground&0
+   Trạng thái: burn poison slow para(paralysis,stun) freeze hidden shield sleep confuse silent
+   Chỉ số   : atk def satk sdef spe acc eva crit (atk/def chỉ ảnh hưởng đòn Physical, satk/sdef chỉ ảnh hưởng đòn Special)  ± số bậc, tối đa ±6.
+              Bậc n>=0: hệ số (2+n)/2 ; n<0: 2/(2+|n|)  (+1=1,5 +2=2 +3=2,5 +6=4 | -1≈0,667 -2=0,5 -3=0,4 -6=0,25).  Áp cho atk def satk sdef spe.
+              ACC/EVA: bậc hiệu dụng s = bậc acc người đánh - bậc eva mục tiêu (±6); s>=0: (3+s)/3 ; s<0: 3/(3+|s|)  (+1≈1,33 +3=2 +6=3 | -1=0,75 -3=0,5 -6≈0,333).
+                % trúng = (Accuracy chiêu + điểm p acc người đánh - điểm p eva mục tiêu + accOut/accIn ability) x hệ số bậc x hệ số tê liệt, tối đa 100%.
+                Mục tiêu đang tê liệt / ngủ / đóng băng luôn bị trúng.
+              CRIT: mỗi bậc +10%, tối đa +6 bậc = 60% (bậc âm = bậc 0). Cộng thêm: chỉ số crit của Minimon (base, IV, ability, vật phẩm), điểm p (crit+10p)
+                (trừ FX_CFG.critRef, mặc định 0 = cộng nguyên) cộng thẳng vào %, rồi cộng movecrit của chiêu; tổng kẹp 0..100%.
+              Burn giảm 50% ATK (chỉ đòn Physical) trong lúc bỏng; hết Burn / clean / clear thì ATK về bình thường.
+              Có chữ p ở cuối (atk+10p) = cộng/trừ thẳng theo điểm chỉ số thay vì theo bậc.
+   Tức thời : heal[x] (mặc định self)  drain[x] (target)  recoil[x] (người tung chịu)  movecrit[x] (+x% chí mạng riêng cho chiêu)
+              hp+x / hp-x (x% máu hiện tại, mặc định target)  push[x] (đẩy lùi x * PushMul * độ rộng Minimon, mặc định x=1; Config PushMul, mặc định 2)
+   Khác    : re[x] clear clean ko[x] hpo[x]
+   Di chuyển: move[x] (mặc định @self, x=1): tiến x ô (Đấu trường: x * 100 px) về phía mục tiêu, x âm = lùi ra xa. @target = kéo mục tiêu lại gần
+              người tung (x âm = đẩy ra). Dừng khi chạm đối thủ / mép sân. #after = di chuyển rồi mới gây dame (mặc định gây dame rồi mới di chuyển).
+              Phiêu lưu (1 đấu 1, không có vị trí) bỏ qua move.
+   Dame có điều kiện: dame[x]by[burn/poison/para...] (mặc định x=10, @target): gây thêm x% sát thương nếu mục tiêu đang có BẤT KỲ trạng thái nào trong danh sách
+              (cộng một lần). @self = kiểm tra trạng thái của người tung. Ví dụ: dame30byburn/poison
+   Cộng dồn stack[x] (mặc định x=5): cho phép cộng dồn hiệu ứng tối đa x lần. hurt/dame: giá trị nhân theo số tầng · burn/poison: sát thương mất máu nhân theo số tầng ·
+              flinch: cộng dồn thời gian (tối đa x lần thời gian gốc) · armor: giáp cộng dồn, x = % máu tối đa giáp được cộng tới (mặc định 50). Không ghi stack = như cũ (chỉ làm mới thời gian).
+              Ví dụ: hurt20stack3 · burn%80stack5 · flinch&1stack · armor20-5stack50
+   Điều kiện by (mọi mã): <mã>by<trạng thái/hệ>[/...] chỉ áp lên người nhận nếu người đó đang có BẤT KỲ trạng thái hoặc hệ nào trong danh sách. by đặt ngay sau mã/số hoặc ở cuối:
+              hp-10bysleep · flinch&5bypara · burn%80byhidden · spe-6byblind%50 · hp-20byghost (hệ). Trạng thái được chụp NGAY LÚC chiêu trúng, trước khi áp hiệu ứng nào của chiêu đó.
+              Chiêu có byhidden xuyên qua hidden (không trượt, hiệu ứng vẫn áp lên mục tiêu đang ẩn). behind lặp nhiều lần = bay nối tiếp (Đấu trường).
+              taunt (mặc định self, 5s): kẻ địch trong tầm đánh được của chúng sẽ chỉ nhắm vào người này
+              thorn[x] (mặc định self, 10s, x mặc định 30): phản x% sát thương nhận vào cho kẻ đánh
+              mirror (mặc định self, 5s): miễn nhiễm sát thương từ mọi chiêu thức (trừ Tackle)
+   Ví dụ: hidden@self&2#after | shield@ali&5s | sleep@self; heal100 | atk+2@target; confuse&7 | acc-1&0 | crit+10p@self&0
+   Cú pháp cũ vẫn đọc được: burn@30, burn30, self:atk+1, target:def-1@50, +1DEF, -1SPE
+   ===================================================================== */
+var FX_CFG={
+  castTime:.7,                       /* giây niệm chiêu mặc định (cột CastTime của Move ghi đè) */
+  stageMax:6,stageTime:10,           /* bậc kiểu Pokémon, tối đa ±6 (xem stgMult / accMul / critChance) */
+  critTab:[0,10,20,30,40,50,60],critRef:0,   /* % chí mạng theo bậc crit 0..+6 (mỗi bậc 10%, tối đa 60%); critRef = số trừ khỏi chỉ số crit Minimon trước khi cộng vào % (0 = cộng nguyên chỉ số crit) */
+  bossTimeMul:.5,bossRateMul:.5,
+  burnDot:.03,poisonDot:.035,        /* % máu tối đa mất mỗi giây */
+  burnAtkMul:.5,                     /* bỏng: ATK x0,5 trong lúc bỏng (tính ở statEff) */
+  slowMul:.4,                        /* giảm 60% tốc chạy và tốc đánh */
+  paraAccMul:.5,paraStunChance:.3,paraStunTime:1,
+  sleepWake0:.3,sleepWakeStep:.1,    /* mỗi giây xoay: 30% thức, tăng 10% mỗi lần xoay */
+  confuseSelf:.5,confuseDmg:.1,
+  PERM:1e9,
+  status:{
+    burn:{t:3,n:'BURN',c:'#b5521a',i:'🔥',cls:'burn'},poison:{t:5,n:'PSN',c:'#7a2f78',i:'☠',cls:'dn'},
+    slow:{t:2.5,n:'SLOW',c:'#2c6f78',i:'❄',cls:'slow'},para:{t:2,n:'PAR',c:'#9c8300',i:'⚡',cls:'burn'},
+    freeze:{t:3,n:'FRZ',c:'#2f7fa8',i:'🧊',cls:'slow'},hidden:{t:2,n:'HIDE',c:'#4a4a7a',i:'👻',cls:'up'},
+    shield:{t:2,n:'SHLD',c:'#2a6fb0',i:'🛡',cls:'up'},sleep:{t:7,n:'SLP',c:'#5a4d9e',i:'💤',cls:'dn'},
+    confuse:{t:5,n:'CNF',c:'#a0522d',i:'💫',cls:'dn'},silent:{t:5,n:'SIL',c:'#6b6b6b',i:'🔇',cls:'dn'},
+    taunt:{t:5,n:'TAUNT',c:'#a33a3a',i:'📢',cls:'up'},fear:{t:2,n:'FEAR',c:'#8a6bb5',i:'💨',cls:'dn'},thorn:{t:10,n:'THORN',c:'#4f7a24',i:'🌵',cls:'up'},mirror:{t:5,n:'MIRROR',c:'#3d8fb5',i:'🪞',cls:'up'},
+    recharge:{t:2,n:'RCH',c:'#7a7a52',i:'⏳',cls:'dn'},flinch:{t:1,n:'FLINCH',c:'#8a5a2a',i:'😖',cls:'dn'},blind:{t:2,n:'ROOT',c:'#6a5a3a',i:'⛓',cls:'dn'},
+    reflect:{t:5,n:'REFLECT',c:'#7a4fb5',i:'🔁',cls:'up'},armor:{t:5,n:'ARMOR',c:'#5a7a9a',i:'🧱',cls:'up'}
+  }
+};
+var STG_KEYS=['atk','def','satk','sdef','spe','acc','eva','crit'],STG_NAME={atk:'ATK',def:'DEF',satk:'SATK',sdef:'SDEF',spe:'SPE',acc:'ACC',eva:'EVA',crit:'CRIT'};
+/* =====================================================================
+   ICON CHỈ SỐ (Config.StatIconOn / StatIconAsset / StatIconOrder / StatIconSize / StatIconArrow / StatIconBadge)
+   Ảnh icon nằm trong sheet Asset (mặc định ID "Iconstats", lưới 4x2). StatIconOrder = tên chỉ số theo thứ tự ô trong ảnh (trái sang phải, trên xuống dưới; "-" = ô bỏ qua).
+   Không có ảnh / tắt / chưa tải xong => mọi nơi tự quay về chữ ATK/DEF... như cũ.
+   Cỡ icon = cỡ chữ nơi nó đứng x StatIconSize (không to hơn chữ).
+   - stiOk(k,mode)  : có dùng được icon của chỉ số k không (mode: 'arrow' | 'badge')
+   - stiPx(fs)      : cạnh icon theo cỡ chữ fs (bỏ trống = cỡ chữ mặc định trong sân)
+   - stiDraw(c,k,x,y,px) : vẽ lên canvas (tâm x,y); trả bề rộng đã vẽ (0 nếu chưa vẽ được)
+   - stiHtml(k,txt) : icon dạng HTML cho bảng/chip (chưa sẵn sàng thì trả lại chữ txt)
+   ===================================================================== */
+var STI={sig:'',on:false,arrow:true,badge:true,size:1,asset:'',cols:1,rows:1,pos:{},cache:{},A:null};
+function stiSync(){
+  var c=(typeof S!=='undefined'&&S&&S.rpgCfg&&S.rpgCfg.statIcon)||{},asset=String(c.asset||'Iconstats'),order=String(c.order||'atk,def,satk,sdef,spe,acc,eva,crit'),A=(typeof ASSETS!=='undefined'&&ASSETS)?ASSETS[asset]:null;
+  var sz=+c.size;sz=sz>0?Math.max(.5,Math.min(2,sz)):1;
+  var sig=[asset,order,c.on,sz,c.arrow,c.badge,A?A.src+'|'+A.cols+'x'+A.rows:'-'].join('~');
+  if(sig===STI.sig)return STI;
+  STI={sig:sig,on:false,arrow:c.arrow!==0,badge:c.badge!==0,size:sz,asset:asset,cols:1,rows:1,pos:{},cache:{},A:A||null};
+  if(c.on===0||!A||!A.src)return STI;
+  var cols=A.cols|0,rows=A.rows|0;if(!(cols>0&&rows>0))return STI;      /* thiếu Cols/Rows trong sheet Asset: dùng chữ */
+  order.split(',').forEach(function(t,i){t=t.trim().toLowerCase();if(!t||t==='-')return;if(i<cols*rows)STI.pos[t]=[i%cols,Math.floor(i/cols)]});
+  STI.cols=cols;STI.rows=rows;STI.on=true;return STI;
+}
+function stiImg(){var s=stiSync();if(!s.on||typeof asLoad!=='function')return null;var e=asLoad(s.A.src);return e&&e.ok?e.img:null}
+function stiOk(k,mode){var s=stiSync();return !!(s.on&&(!mode||s[mode])&&s.pos[k]&&stiImg())}
+function stiPx(fs){
+  var s=stiSync(),base=fs||(12*((typeof B!=='undefined'&&B&&B.portrait)?1.3:1));
+  return Math.max(6,Math.round(base*s.size));
+}
+/* Bản thu nhỏ đã làm mượt (thu nhỏ từng nấc /2) để icon nhỏ không bị răng cưa; nhớ lại theo (chỉ số, cỡ thật trên màn hình) */
+function stiSprite(k,px){
+  var s=stiSync(),img=stiImg();if(!img||!s.pos[k])return null;
+  var sc=1;try{if(cv&&cv.clientWidth&&W)sc=cv.clientWidth/W}catch(e){}
+  var tgt=Math.max(4,Math.round(px*sc*Math.min(2,window.devicePixelRatio||1)/2)*2),key=k+'@'+tgt,o=s.cache[key];if(o)return o;
+  var p=s.pos[k],sw=img.naturalWidth/s.cols,sh=img.naturalHeight/s.rows,m=Math.max(sw,sh),w=Math.max(1,Math.round(sw*tgt/m)),h=Math.max(1,Math.round(sh*tgt/m));
+  var cur=document.createElement('canvas');cur.width=Math.round(sw);cur.height=Math.round(sh);
+  cur.getContext('2d').drawImage(img,p[0]*sw,p[1]*sh,sw,sh,0,0,cur.width,cur.height);
+  while(cur.width>w*2){var nx=document.createElement('canvas'),g2;nx.width=Math.max(w,Math.round(cur.width/2));nx.height=Math.max(h,Math.round(cur.height/2));g2=nx.getContext('2d');g2.imageSmoothingQuality='high';g2.drawImage(cur,0,0,nx.width,nx.height);cur=nx}
+  var fin=document.createElement('canvas'),g3;fin.width=w;fin.height=h;g3=fin.getContext('2d');g3.imageSmoothingQuality='high';g3.drawImage(cur,0,0,w,h);
+  return s.cache[key]=fin;
+}
+function stiDraw(c,k,x,y,px){
+  var sp=stiSprite(k,px);if(!sp)return 0;
+  var m=Math.max(sp.width,sp.height),dw=px*sp.width/m,dh=px*sp.height/m;
+  c.drawImage(sp,x-dw/2,y-dh/2,dw,dh);return dw;
+}
+function stiHtml(k,txt){
+  var s=stiSync();if(!s.on||!s.badge||!s.pos[k]||typeof asResolve!=='function')return esc(txt);
+  var ar=asResolve(s.asset+':'+(s.pos[k][0]+1)+'.'+(s.pos[k][1]+1));
+  if(!ar||ar.pending)return esc(txt);
+  var em=(1.15*s.size).toFixed(2);
+  return '<i class="sti" title="'+esc(txt)+'" style="'+ar.css+'background-color:transparent;width:'+em+'em;height:'+em+'em"></i>';
+}
+(function(){var st=document.createElement('style');st.textContent='.sti{display:inline-block;vertical-align:-.22em;flex:none;border-radius:0}';document.head.appendChild(st)})();
+var ST_KEYS=Object.keys(FX_CFG.status);
+var FX_ALIAS={paralysis:'para',paralyze:'para',stun:'para',silence:'silent',dmg:'dame',damage:'dame',dam:'dame',taken:'hurt',dmgtaken:'hurt'};
+var FX_SCOPES={self:'self',target:'target',foe:'target',all:'all',ali:'ali',ally:'ali'};
+var FX_DEBUFF=['burn','poison','slow','para','freeze','sleep'];   /* chỉ 1 trạng thái bất lợi cùng lúc */
+var FX_DEFSCOPE={behind:'self',weather:'self',wxclear:'self',mpow:'self',msure:'self',mtype:'self',recharge:'self',flinch:'target',blind:'target',reflect:'self',armor:'self',fix:'target',move:'self',heal:'self',drain:'target',recoil:'self',hp:'target',push:'target',taunt:'self',thorn:'self',mirror:'self'};
+var FX_DEFN={heal:50,drain:50,recoil:25,movecrit:10,hp:10,ko:10,hpo:10,push:1,thorn:30,fix:10,reflect:10,armor:10};
+
+/* ---- Đọc cú pháp ---- */
+function fxLegacy(t){
+  var m;
+  if((m=t.match(/^(self|target):(atk|def|spe|acc)([+-]\d+)(?:@(\d+))?$/)))return m[2]+m[3]+'@'+m[1]+(m[4]?'%'+m[4]:'');
+  if((m=t.match(/^([+-]\d+)(atk|def|spe|acc)$/)))return m[2]+m[1]+'@'+(parseInt(m[1],10)>0?'self':'target');
+  if((m=t.match(/^(burn|poison|slow|paralysis|para|stun|freeze)@(\d+)$/)))return m[1]+'%'+m[2];
+  if((m=t.match(/^(burn|poison|slow|paralysis|para|stun|freeze)(\d+)$/)))return m[1]+'%'+m[2];
+  return t;
+}
+function parseFx(str){
+  var out=[];
+  String(str||'').split(/[;,|]/).forEach(function(raw){
+    var tok=fxLegacy(raw.trim().toLowerCase().replace(/\s+/g,''));if(!tok)return;
+    /* stack[x]: cho phép cộng dồn hiệu ứng tối đa x lần (mặc định 5; armor: x = % máu tối đa giáp được cộng dồn tới, mặc định 50). Dùng cho hurt/dame, burn/poison, flinch, armor. Đặt ở đâu sau mã cũng được: hurt20stack3 · burn%80stack5 · armor20-5stack50 */
+    var stk=null,sm=tok.match(/stack(\d*\.?\d*)/);if(sm){stk=sm[1]===''?-1:parseFloat(sm[1]);tok=tok.replace(sm[0],'')}
+    /* dame[x]by[burn/poison/...]: tách danh sách trạng thái ra trước khi đọc cú pháp thường */
+    var by=null,bm=tok.match(/^(dame|dmg|damage|dam)([+-]?\d+(?:\.\d+)?)?by([a-z\/]+)((?:[@%&#^~?].*)?)$/);
+    if(bm){by=[];bm[3].split('/').forEach(function(b){b=FX_ALIAS[b]||b;if(FX_CFG.status[b]&&by.indexOf(b)<0)by.push(b)});if(!by.length)return;tok='dame'+(bm[2]||'')+bm[4]}
+    /* <mã>by<điều kiện>: hiệu ứng chỉ áp lên người nhận khi người đó đang có một trong các trạng thái / hệ liệt kê (a/b = HOẶC). by đặt ngay sau mã/số hoặc ở cuối: hp-10bysleep · flinch&5bypara · burn%80byhidden */
+    var cnd=null;
+    if(!by){var cm=tok.match(/^([a-z][^]*?)by([a-z]+(?:\/[a-z]+)*)((?:[@%&#^~?].*)?)$/);if(cm){cnd=fxByParse(cm[2].split('/'));if(!cnd)return;tok=cm[1]+cm[3]}}
+    /* reflect[x]-[y]-[P/S] (x giây, y %) và armor[x]-[y] (x % máu tối đa, y giây): tách tham số có dấu '-' ra trước */
+    var px=null,pm=tok.match(/^(reflect|armor)(\d*\.?\d*)(?:-(\d*\.?\d*))?(?:-([ps]))?((?:[@%&#^~?].*)?)$/);
+    if(pm){px={a:pm[2]===''?null:parseFloat(pm[2]),b:(pm[3]===undefined||pm[3]==='')?null:parseFloat(pm[3]),c:pm[4]||null};tok=pm[1]+pm[5]}
+    var m=tok.match(/^([a-z]+)([+-]?\d+(?:\.\d+)?)?(p)?((?:[@%&#^~?][^@%&#^~?]*)*)$/);if(!m)return;
+    var tcat=null,code0=m[1];
+    if(code0==='thornp'||code0==='thorns'){tcat=code0==='thornp'?'Physical':'Special';code0='thorn'}
+    var code=FX_ALIAS[code0]||code0,num=m[2]===undefined?null:parseFloat(m[2]),pts=!!m[3];
+    var f={k:'',code:code,n:num,pts:pts,scope:null,scopes:[],cat:null,types:[],rate:100,time:null,order:'before',cnd:cnd},mm,re=/([@%&#^~?])([^@%&#^~?]*)/g;
+    while((mm=re.exec(m[4]||''))){
+      if(mm[1]==='@'){var sc=FX_SCOPES[mm[2]]||null;f.scope=sc;if(sc&&f.scopes.indexOf(sc)<0)f.scopes.push(sc)}
+      else if(mm[1]==='^'){if(/^p/.test(mm[2]))f.cat=(f.cat===null||f.cat==='Physical')?'Physical':null;else if(/^s/.test(mm[2]))f.cat=(f.cat===null||f.cat==='Special')?'Special':null}
+      else if(mm[1]==='~'){if(mm[2]&&f.types.indexOf(mm[2])<0)f.types.push(mm[2])}
+      else if(mm[1]==='?')f.wxc=wxCondParse(mm[2]);      /* ?sun ?rain ?sun/rain ?!rain ?any ?none: chỉ có tác dụng khi thời tiết hiện tại khớp */
+      else if(mm[1]==='%')f.rate=clamp(parseFloat(mm[2])||0,0,100);
+      else if(mm[1]==='&')f.time=Math.max(0,parseFloat(mm[2])||0);
+      else f.order=(mm[2]==='after')?'after':(mm[2]==='pre'||mm[2]==='first')?'pre':'before';      /* #after: sát thương chờ hiệu ứng hết · #pre: hiệu ứng áp TRƯỚC khi tính sát thương (vd def-3 rồi mới đánh) */
+    }
+    if(code==='fix'){f.k='fix';f.n=Math.max(1,Math.round(f.n===null?FX_DEFN.fix:Math.abs(f.n)))}
+    else if(FX_CFG.status[code]){f.k='status';
+      if(code==='thorn')f.tc=tcat;
+      else if(code==='reflect'){var rx=px||{};f.n=clamp(rx.b===null||rx.b===undefined?FX_DEFN.reflect:rx.b,0,1000);if(f.time===null)f.time=rx.a===null||rx.a===undefined?FX_CFG.status.reflect.t:Math.max(0,rx.a);f.rc=rx.c==='p'?'Physical':rx.c==='s'?'Special':null}
+      else if(code==='armor'){var ax=px||{};f.n=clamp(ax.a===null||ax.a===undefined?FX_DEFN.armor:ax.a,1,1000);if(f.time===null)f.time=ax.b===null||ax.b===undefined?FX_CFG.status.armor.t:Math.max(0,ax.b)}
+      else if(f.time===null&&f.n!==null&&(code==='recharge'||code==='flinch'||code==='blind'||code==='fear')&&!f.pts){f.time=Math.max(0,f.n);f.n=null}
+      else if(code==='taunt'&&f.n!==null&&!f.pts){f.mult=clamp(f.n,1,3);f.n=null}
+    }
+    else if(STG_KEYS.indexOf(code)>=0){f.k='stat';if(f.n===null)f.n=1}
+    else if(code==='heal'||code==='drain'||code==='recoil'||code==='movecrit'||code==='hp'||code==='push'){f.k=code;if(f.n===null)f.n=FX_DEFN[code]||0;if(code==='hp'&&m[2]&&!/^[+-]/.test(m[2]))f.n=Math.abs(f.n);if(code==='push')f.n=clamp(Math.round(Math.abs(f.n)||1),1,10)}
+    else if(code==='re'){f.k='re';f.n=clamp(Math.round(f.n===null?1:f.n),1,10)}
+    else if(code==='ko'||code==='hpo'){f.k=code;f.n=clamp(f.n===null?FX_DEFN[code]:Math.abs(f.n),0,100)}
+    else if(code==='clear'||code==='clean')f.k=code;
+    else if(code==='weather'){f.wx=String(f.types[0]||'').toLowerCase();f.types=[];if(!f.wx)return;f.k='weather'}      /* weather~sun&30: đặt thời tiết (chỉ 1 thời tiết một lúc) */
+    else if(code==='wxclear')f.k='wxclear';
+    else if(code==='pow'||code==='power'){if(f.n===null||f.n===0)return;f.k='mpow'}      /* pow+50?sun: sức mạnh chiêu +50% */
+    else if(code==='sure'||code==='nomiss')f.k='msure';      /* sure?rain: không bao giờ trượt */
+    else if(code==='mtype'){var mt0=String(f.types[0]||'');if(!mt0)return;f.mt=mt0.charAt(0).toUpperCase()+mt0.slice(1);f.types=[];f.k='mtype'}      /* mtype~fire?sun: đổi hệ chiêu */      /* xóa sạch thời tiết đang có */
+    else if(code==='behind'||code==='flank'){f.k='behind';f.n=null}      /* behind: bay ra phía sau mục tiêu rồi mới đánh (chỉ bản thân) */
+    else if(code==='move'){f.k='move';f.n=clamp(f.n===null?1:f.n,-10,10);if(!f.n)return}
+    else if(code==='dame'&&by){f.k='dby';f.by=by;f.n=f.n===null?10:Math.abs(f.n);if(!f.n)return}
+    else if(code==='dame'||code==='hurt'){if(f.n===null||f.n===0)return;f.k='dmod'}
+    else return;
+    if(stk!==null&&(f.k==='dmod'||(f.k==='status'&&(code==='burn'||code==='poison'||code==='flinch'||code==='armor'))))f.stack=code==='armor'?clamp(stk>0?stk:50,1,1000):clamp(Math.round(stk>0?stk:5),1,99);
+    if(!f.scope)f.scope=(f.k==='status'&&FX_DEFSCOPE[f.code])||FX_DEFSCOPE[f.k]||'target';
+    if(!f.scopes.length)f.scopes=[f.scope];
+    out.push(f);
+  });
+  /* chiêu có điều kiện byhidden (vd Lightstar): xuyên qua trạng thái hidden, mọi hiệu ứng của chiêu đều chạm được mục tiêu đang ẩn */
+  if(out.some(function(f){return f.cnd&&f.cnd.st.indexOf('hidden')>=0}))out.forEach(function(f){f.pierce=true});
+  return out;
+}
+/* đọc danh sách sau 'by': tên trạng thái -> st, còn lại coi là tên hệ -> ty */
+function fxByParse(names){
+  var st=[],ty=[];
+  names.forEach(function(b){b=FX_ALIAS[b]||b;if(FX_CFG.status[b]){if(st.indexOf(b)<0)st.push(b)}else if(ty.indexOf(b)<0)ty.push(b)});
+  return (st.length||ty.length)?{st:st,ty:ty}:null;
+}
+function fxCondOk(c,u){
+  if(!c)return true;
+  if(c.st.some(function(s){return u[s+'T']>0}))return true;
+  var t1=String(u.type||'').toLowerCase(),t2=String(u.type2||'').toLowerCase();
+  return c.ty.some(function(x){return x===t1||x===t2});
+}
+function isSelfFx(f){return f.k==='movecrit'||f.scopes.every(function(s){return s==='self'||s==='ali'})}
+function isSelfMove(mv){return !!mv&&(mv.target==='self'||(mv.power<=0&&mv.fx.length>0&&mv.fx.every(isSelfFx)))}
+/* thời gian tối đa (giây) của các hiệu ứng #after, dùng để hoãn sát thương */
+function fxDefTime(f){return f.k==='status'?FX_CFG.status[f.code].t:(f.k==='stat'?FX_CFG.stageTime:0)}
+function fmtT(t){return t>=1e8?'∞':Math.ceil(t)+'s'}
+
+/* ---- Chỉ số theo bậc / điểm ---- */
+/* Bậc kiểu Pokémon: n>=0: (2+n)/2 ; n<0: 2/(2+|n|). Dùng cho atk/def/satk/sdef/spe */
+function stgMult(u,k){var n=stgN(u,k);return n>=0?(2+n)/2:2/(2+Math.abs(n))}
+function statEff(u,k){var v=(u[k]+u.stg[k].p)*(k==='crit'?1:stgMult(u,k));if(k==='atk'&&u.burnT>0)v*=FX_CFG.burnAtkMul;return Math.max(k==='crit'?0:1,v)}   /* Burn giảm 50% ATK, sau hệ số bậc */
+/* Độ trúng: bậc hiệu dụng s = bậc acc người đánh - bậc eva mục tiêu (±6); s>=0: (3+s)/3 ; s<0: 3/(3+|s|) */
+function accMul(a,d){var s=clamp(stgN(a,'acc')-(d?stgN(d,'eva'):0),-FX_CFG.stageMax,FX_CFG.stageMax);return s>=0?(3+s)/3:3/(3+Math.abs(s))}
+/* % chí mạng: bảng theo bậc crit (bậc âm = 0, mỗi bậc +10%, tối đa +6 = 60%) + điểm p + (crit Minimon - critRef) + movecrit(critB), kẹp 0..100 */
+function critChance(u,critB){var n=clamp(stgN(u,'crit'),0,6);return clamp(FX_CFG.critTab[n]+u.stg.crit.p+((u.crit||0)-FX_CFG.critRef)+(critB||0),0,100)}
+function effSpe(u){return statEff(u,'spe')}
+function rollAcc(a,acc,d){
+  if(d&&(d.paraT>0||d.freezeT>0||d.sleepT>0||d.fearT>0))return true;      /* mục tiêu tê liệt / ngủ / đóng băng: luôn bị đánh trúng */
+  var ap=((a.ab&&a.ab.accOut)||0)+((d&&d.ab&&d.ab.accIn)||0);
+  var p=clamp((acc+a.stg.acc.p-(d?d.stg.eva.p:0)+ap)*accMul(a,d)*(a.paraT>0?FX_CFG.paraAccMul:1),0,100)/100;   /* kẹp tối đa 100% */
+  return Math.random()<p;
+}
+function applyStat(u,stat,n,pts,time,quiet){
+  var s=u.stg[stat],before=s.n+s.p;
+  if(pts)s.p+=n;else s.n=clamp(s.n+n,-FX_CFG.stageMax,FX_CFG.stageMax);
+  s.t=(s.t>=1e8)?s.t:(time>=1e8?time:Math.max(s.t||0,time));
+  if(quiet)return;
+  var up=n>0;if(u.side==='p')playSfx(up?'buff':'debuff');
+  floater(u.x,u.y-u.r-14,STG_NAME[stat]+(up?' ▲':' ▼')+(s.n+s.p===before?' (tối đa)':''),up?'#6fdc8c':'#ff8e8e',15);
+}
+function healUnit(u,amt){
+  amt=Math.round(Math.min(amt,u.maxhp-u.hp));if(amt<=0)return;
+  u.hp+=amt;floater(u.x,u.y-u.r-10,'+'+amt,'#6fdc8c',17);
+  for(var i=0;i<8;i++)pt(u.x+rnd(-u.r,u.r),u.y+u.r*.4,rnd(-8,8),-rnd(30,70),.8,'dot','#8dffb0',rnd(2,4));
+}
+function stunUnit(u,t){u.stunT=Math.max(u.stunT||0,t);u.stunKind='para';u.goal=null;floater(u.x,u.y-u.r-14,'STUN','#ffe45c',15)}
+
+/* ---- Trạng thái theo thời gian ---- */
+/* Miễn nhiễm trạng thái theo hệ (giống Phiêu lưu) */
+var STATUS_IMMUNE={burn:'Fire',poison:'Poison',para:'Electric',confuse:'Psychic',slow:'Water'};
+function abImm(u,code){return !!(u&&u.ab&&u.ab.immune.indexOf(code)>=0)}
+function statusImmune(code,u){if(abImm(u,code))return true;var t=STATUS_IMMUNE[code];return !!t&&(u.type===t||u.type2===t)}
+function setStatus(u,code,time,src,n,fx){
+  if(statusImmune(code,u)){floater(u.x,u.y-u.r-14,'MIỄN NHIỄM','#ffffff',14,{bc:'#4a5568'});return}
+  if(FX_DEBUFF.indexOf(code)>=0){      /* chỉ dính 1 trạng thái bất lợi: cùng loại thì kéo dài, khác loại thì miễn nhiễm (trừ burn làm tan freeze) */
+    if(code==='burn'&&u.freezeT>0){u.freezeT=0;floater(u.x,u.y-u.r-30,'THAW','#ffd9a0',13)}
+    var oth=FX_DEBUFF.filter(function(c){return c!==code&&u[c+'T']>0})[0];
+    if(oth){floater(u.x,u.y-u.r-14,'MIỄN NHIỄM','#ffffff',14,{bc:'#4a5568'});return}
+  }
+  var f=code+'T',cur=u[f]||0,d=FX_CFG.status[code],was=cur>0;
+  u[f]=(cur>=1e8)?cur:(time>=1e8?time:Math.max(cur,time));
+  if(code==='flinch'&&fx&&fx.stack&&was&&cur<1e8&&time<1e8)u[f]=Math.min(cur+time,time*fx.stack);      /* stack: cộng dồn thời gian, tối đa x lần thời gian gốc */
+  if(code==='burn'||code==='poison'){var sk=code+'Stk';if(!was)u[sk]=1;else if(fx&&fx.stack)u[sk]=Math.min(fx.stack,(u[sk]||1)+1)}      /* stack: mỗi lần dính thêm 1 tầng, sát thương mất máu nhân theo số tầng */
+  if(code==='burn')u.burnSrc=src;
+  else if(code==='poison')u.poisonSrc=src;
+  else if(code==='taunt'){u.tauntMul=clamp((fx&&fx.mult)||2,1,3);u.tauntSrc=src}
+  else if(code==='fear'){u.fearSrc=src;u.castTok=0}
+  else if(code==='thorn'){u.thornN=(n===null||n===undefined)?FX_DEFN.thorn:Math.max(0,n);u.thornCat=(fx&&fx.tc)||null}
+  else if(code==='reflect'){u.reflN=(n===null||n===undefined)?FX_DEFN.reflect:Math.max(0,n);u.reflCat=(fx&&fx.rc)||null}
+  else if(code==='armor'){var ad=Math.round(u.maxhp*((n===null||n===undefined)?FX_DEFN.armor:Math.max(0,n))/100);u.armorHp=(fx&&fx.stack)?Math.min(Math.round(u.maxhp*fx.stack/100),((was&&u.armorHp>0)?u.armorHp:0)+ad):ad;u[f]=time}      /* stack: giáp cộng dồn, trần x% máu tối đa */
+  else if(code==='sleep'){u.sleepRolls=0;u.sleepAcc=0}
+  if(code==='freeze'||code==='sleep'||code==='hidden'||code==='flinch'||code==='recharge'||code==='blind'||code==='fear'){u.goal=null;u.queue=-1}
+  floater(u.x,u.y-u.r-14,d.n,d.c==='#4a4a7a'?'#b8b8ff':'#ffffff',15,{bc:d.c});
+  if(u.side==='p'||src&&src.side==='p')playSfx('status');
+}
+function fxMulti(f){return f.scopes.indexOf('ali')>=0||f.scopes.indexOf('all')>=0}
+function fxTime(t,f){
+  var base=f.time===null?fxDefTime(f):f.time;
+  if(base===0)return FX_CFG.PERM;
+  return t.boss?base*FX_CFG.bossTimeMul:base;
+}
+/* push[x]: quãng đẩy = x * PushMul (Config, mặc định 2) * độ rộng Minimon (2 * bán kính); Boss chỉ bị đẩy một nửa */
+function pushUnit(a,t,n){
+  if(t!==a&&abImm(t,'push')){floater(t.x,t.y-t.r-14,'MIỄN NHIỄM','#ffffff',14,{bc:'#4a5568'});return}
+  var dx=t.x-a.x,dy=t.y-a.y;
+  if(a===t){var e=nearest(a,foesOf(a));if(!e)return;dx=a.x-e.x;dy=a.y-e.y}
+  var pm=(typeof S!=='undefined'&&S.cfg&&S.cfg.pushMul>0)?S.cfg.pushMul:2;
+  var m=Math.hypot(dx,dy)||1,dist=(n||1)*pm*2*t.r*(t.boss?FX_CFG.bossTimeMul:1),dur=.35;
+  t.kbx=dx/m*dist/dur;t.kby=dy/m*dist/dur;t.kbT=dur;t.kbPush=1;t.ghostOn=0;
+  if(!t.boss&&t.state!=='die')t.lock=Math.max(t.lock,dur*.7);      // loạng choạng theo cú đẩy, không đi ngược lại ngay
+  floater(t.x,t.y-t.r-14,'PUSH','#ffffff',14);
+}
+/* move[x]: x * 100 px. @self: người tung tiến về phía mục tiêu (x<0: lùi ra xa); @target: mục tiêu bị kéo lại gần người tung (x<0: đẩy ra xa).
+   Tiến lại gần thì dừng khi chạm đối thủ. Dùng cơ chế dịch chuyển của push (kb*) nên mượt và không bị đòn thường ghi đè. */
+function moveUnit(a,t,n){
+  var ref=null;
+  if(t===a){ref=(B._fxTarget&&B._fxTarget!==a&&alive(B._fxTarget))?B._fxTarget:nearest(a,foesOf(a))}
+  else ref=a;
+  if(!ref||ref===t||t.blindT>0)return;      // đang bị blind: không bị dịch chuyển
+  var dx=ref.x-t.x,dy=ref.y-t.y,m=Math.hypot(dx,dy)||1,dist=Math.abs(n)*100*((t!==a&&t.boss)?FX_CFG.bossTimeMul:1);
+  if(n>0)dist=Math.min(dist,Math.max(0,m-t.r-ref.r-2));      // tiến lại gần: dừng khi chạm
+  var sgn=n>0?1:-1;if(dist<=0)return;
+  var dur=clamp(.15+dist/700,.18,.45);
+  t.kbx=dx/m*sgn*dist/dur;t.kby=dy/m*sgn*dist/dur;t.kbT=dur;t.kbPush=1;t.ghostOn=(t===a);
+  if(t!==a&&!t.boss&&t.state!=='die')t.lock=Math.max(t.lock,dur*.7);
+  if(t===a)setFace(t,dx*sgn,dy*sgn);
+  floater(t.x,t.y-t.r-14,n>0?(t===a?'LAO TỚI':'KÉO'):(t===a?'LÙI':'ĐẨY'),'#ffffff',14);
+}
+/* behind: bay xuyên qua mục tiêu, đáp xuống phía sau nó (đối diện chỗ đang đứng). Trong lúc bay không bị đẩy tách khỏi mục tiêu (passT). */
+function behindUnit(a,t){
+  if(t!==a||a.blindT>0)return;
+  var ref=(B._fxTarget&&B._fxTarget!==a&&alive(B._fxTarget))?B._fxTarget:nearest(a,foesOf(a));
+  if(!ref)return;
+  var dx=ref.x-a.x,dy=ref.y-a.y,m=Math.hypot(dx,dy)||1,ux=dx/m,uy=dy/m,gap=(a.r+ref.r)*.9+6;
+  var ab=arenaBox(),lx=clamp(ref.x+ux*gap,ab.l+30,ab.r-30),ly=clamp(ref.y+uy*gap,ab.t+40,ab.b-30);      /* điểm đáp; kẹt tường thì dừng ở sát tường */
+  var ex=lx-a.x,ey=ly-a.y,dist=Math.hypot(ex,ey);if(dist<4)return;
+  var dur=clamp(.15+dist/700,.18,.45);
+  a.kbx=ex/dur;a.kby=ey/dur;a.kbT=dur;a.kbPush=1;a.ghostOn=1;a.passT=dur+.05;a._dashDur=dur;
+  setFace(a,dx,dy);
+  floater(a.x,a.y-a.r-14,'ĐỘT KÍCH SAU LƯNG','#ffffff',14);
+}
+/* dame[x]by[...]: tổng % cộng thêm nếu bên được kiểm tra có trạng thái nằm trong danh sách */
+function dbyPct(a,d,fx){
+  var pct=0,names=[];
+  (fx||[]).forEach(function(f){
+    if(f.k!=='dby')return;
+    var u=(f.scopes.indexOf('self')>=0&&f.scopes.indexOf('target')<0)?a:d;
+    var hit=f.by.filter(function(c){return u[c+'T']>0});
+    if(!hit.length)return;
+    if(f.rate<100&&Math.random()*100>=f.rate)return;
+    pct+=f.n;names=names.concat(hit);
+  });
+  return {pct:pct,names:names};
+}
+function fxRecipients(a,d,scope,mv,f){
+  if(scope==='self')return [a];
+  if(scope==='target')return d?[d]:[];
+  var rng=Math.max(60,mv?mvReach(a,mv):120),mine=(a.side==='p'?B.units:B.creeps).filter(alive);
+  if(scope==='ali'){   /* đồng đội trong tầm chiêu, gần nhất trước: Single 1, Double 2, AoE tất cả */
+    var al=mine.filter(function(u){return u!==a&&!(u.hiddenT>0)&&edge(a,u)<=rng}).sort(function(x,y){return dist(a,x)-dist(a,y)}),tg=mv?mv.target:'single';
+    return tg==='aoe'?al:al.slice(0,tg==='double'?2:1);
+  }
+  return mine.concat(foesOf(a).filter(alive)).filter(function(u){return u===a||edge(a,u)<=rng});
+}
+function applyOne(a,t,f,dmg){
+  if(!alive(t))return;
+  var rate=f.rate,hostile=t.side!==a.side;
+  if(t.boss&&(f.k==='status'||f.k==='stat'))rate*=FX_CFG.bossRateMul;
+  if(rate<100&&Math.random()*100>=rate)return;
+  if(hostile&&((t.hiddenT>0&&!f.pierce)||(t.shieldT>0&&f.k!=='drain'&&f.k!=='recoil')))return;
+  if(hostile&&t.mirrorT>0&&(f.k==='ko'||f.k==='hpo'||(f.k==='hp'&&f.n<0))){floater(t.x,t.y-t.r-14,'MIRROR','#d6f0ff',14);return}
+  if(f.k==='status'){setStatus(t,f.code,fxTime(t,f),a,f.n,f);if(f.code==='flinch'&&t!==a)t.castTok=0}      /* flinch lên kẻ khác: hủy chiêu đang niệm */
+  else if(f.k==='stat'){if(t!==a&&f.n<0&&(abImm(t,'stat-')||abImm(t,f.code+'-'))){floater(t.x,t.y-t.r-14,'MIỄN NHIỄM','#ffffff',14,{bc:'#4a5568'});return}applyStat(t,f.code,f.n,f.pts,f.time===0?FX_CFG.PERM:(f.time===null?FX_CFG.stageTime:f.time*(t.boss?FX_CFG.bossTimeMul:1)));if(t!==a&&f.n<0&&alive(t))abTrig_('statdrop',t,a,{mult:1,power:0})}
+  else if(f.k==='dmod')addMod(t,f);
+  else if(f.k==='heal')healUnit(t,t.maxhp*f.n/100);
+  else if(f.k==='drain'){if(dmg>0)healUnit(a,dmg*f.n/100)}
+  else if(f.k==='recoil'){if(dmg>0){var rc=Math.round(dmg*f.n/100);if(rc>0&&a.hp>1){a.hp=Math.max(1,a.hp-rc);floater(a.x,a.y-a.r-10,'-'+rc,'#ff8e8e',15)}}}
+  else if(f.k==='hp'){
+    var ch=Math.round(t.hp*f.n/100);
+    if(ch>0)healUnit(t,ch);else if(ch<0){var loss=Math.min(-ch,t.hp-1);if(loss>0){t.hp-=loss;t.hurtT=.2;floater(t.x,t.y-t.r-10,'-'+loss,'#ff8e8e',15)}}
+  }
+  else if(f.k==='push')pushUnit(a,t,f.n);
+  else if(f.k==='move')moveUnit(a,t,f.n);
+  else if(f.k==='behind')behindUnit(a,t);
+  else if(f.k==='ko'){if(Math.random()*100<f.n*(t.boss?FX_CFG.bossRateMul:1)){floater(t.x,t.y-t.r-14,'K.O.!','#ff4d4d',20,{bc:'#7a1010'});killUnit(t,a)}}
+  else if(f.k==='hpo'){
+    var lo=Math.min(t.hp,Math.max(1,Math.round(t.hp*f.n/100)));t.hp-=lo;t.hurtT=.2;
+    if(a.side==='p'){a.dmg=(a.dmg||0)+lo;dmgBy(a,DMG_OTHER,lo)}if(t.side==='p')t.taken=(t.taken||0)+lo;
+    floater(t.x,t.y-t.r-10,'-'+lo+' ('+f.n+'% HP hiện tại)','#ff9ac8',16);if(t.hp<=0)killUnit(t,a);
+  }
+  else if(f.k==='clear'||f.k==='clean')clearUnit(t,f.k==='clean');
+}
+/* clear: xóa mọi hiệu ứng (trạng thái + tăng/giảm chỉ số + tăng/giảm sát thương); clean: chỉ xóa trạng thái, giữ chỉ số */
+function clearUnit(u,onlyStatus){
+  ST_KEYS.forEach(function(c){u[c+'T']=0});u.armorHp=0;u.stunT=0;u.sleepRolls=0;u.sleepAcc=0;
+  if(!onlyStatus){STG_KEYS.forEach(function(k){var g=u.stg[k];g.n=0;g.p=0;g.t=0});u.mods=[]}
+  floater(u.x,u.y-u.r-14,onlyStatus?'CLEAN':'CLEAR','#9fe3ff',15,{bc:'#2a5f7a'});if(u.side==='p')playSfx('buff');
+}
+/* Số đòn thêm từ hiệu ứng re (xác suất lần i = rate-10*(i-1), hỏng thì dừng chuỗi đó; nhiều token re độc lập) */
+function reCount(fx){
+  var n=0;fx.forEach(function(f){if(f.k!=='re')return;for(var i=0;i<f.n;i++){if(Math.random()*100>=Math.max(0,f.rate-10*i))break;n++}});return n;
+}
+/* cs = mã lượt tung chiêu: các hiệu ứng @ali / @all chỉ áp 1 lần dù chiêu trúng nhiều mục tiêu */
+/* ---- Tăng/giảm sát thương (Dame/Hurt) ---- */
+function modOk(x,t,c){return (!x.cat||x.cat===c)&&(!x.types.length||x.types.indexOf(t)>=0)}
+function modMul(a,d,type,cat){
+  var t=String(type||'').toLowerCase(),c=cat==='Special'?'Special':'Physical',m=1;
+  (a.mods||[]).forEach(function(x){if(x.code==='dame'&&modOk(x,t,c))m*=Math.max(0,1+x.n/100)});
+  (d.mods||[]).forEach(function(x){if(x.code==='hurt'&&modOk(x,t,c))m*=Math.max(0,1+x.n/100)});
+  return m*wxModMul(a,d,t,c);      /* + thời tiết */
+}
+function modLabel(x){return (x.code==='dame'?'DAME ':'HURT ')+(x.n>0?'+':'')+x.n+'%'+(x.c>1?' x'+x.c:'')+(x.cat==='Physical'?' ^P':x.cat==='Special'?' ^S':'')+(x.types.length?' ~'+x.types.join('~'):'')}
+function addMod(u,f){
+  var sig=f.code+f.n+'|'+(f.cat||'')+'|'+f.types.join(','),time=f.time===0?FX_CFG.PERM:(f.time===null?FX_CFG.stageTime:f.time*(u.boss?FX_CFG.bossTimeMul:1));
+  u.mods=u.mods||[];var e=u.mods.filter(function(x){return x.sig===sig})[0];
+  if(e){e.t=(e.t>=1e8)?e.t:(time>=1e8?time:Math.max(e.t,time));if(f.stack){e.c=Math.min(f.stack,(e.c||1)+1);e.n=f.n*e.c}}      /* stack: n = giá trị gốc x số tầng (hiển thị và tính toán dùng thẳng n) */
+  else{e={sig:sig,code:f.code,n:f.n,c:1,cat:f.cat,types:f.types.slice(),t:time};u.mods.push(e);if(u.mods.length>8)u.mods.shift()}
+  var good=(f.code==='dame')===(f.n>0);if(u.side==='p')playSfx(good?'buff':'debuff');
+  floater(u.x,u.y-u.r-14,modLabel(e),good?'#6fdc8c':'#ff8e8e',14);
+}
+/* =====================================================================
+   THỜI TIẾT (trạng thái toàn trận): chỉ 1 thời tiết một lúc, thời tiết sau thay thế thời tiết trước.
+   Tung bằng hiệu ứng  weather~mã&giây  (Effect của Move hoặc trigger ability; &0 = đến hết trận; bỏ trống = WXL_DUR giây).
+   Luật mỗi thời tiết (Dame/Hurt theo hệ, tăng/giảm bậc chỉ số) lấy từ sheet Weather (Code | Name | Effect | Vfx); thiếu sheet thì dùng WXL_DEF.
+   Luật được TÍNH ĐỘNG theo thời tiết hiện tại (không dán buff lên từng con) nên Minimon vào sau cũng chịu ảnh hưởng, hết thời tiết là hết ngay.
+   Ability: wximmune (miễn luật thời tiết, chỉ giữ Dame tăng) · wxmaster (nhân luật của thời tiết MÌNH gọi ra) · wx:mã=hiệu ứng · wxhp:mã=±%máu/giây · ON_*: wxclear
+   ===================================================================== */
+var WXL_DUR=30;
+var WXL_DEF=[
+  {code:'sun',name:'Nắng gắt',effect:'dame30~Fire; hurt-30~Water',vfx:'sun'},
+  {code:'rain',name:'Mưa',effect:'dame30~Water; hurt-30~Fire',vfx:'rain'},
+  {code:'storm',name:'Giông bão',effect:'dame30~Electric; dame-30~Fire',vfx:'storm'},
+  {code:'sand',name:'Bão cát',effect:'dame30~Rock~Ground; acc-1',vfx:'sand'},
+  {code:'hail',name:'Mưa đá',effect:'dame30~Ice; dame-30~Grass',vfx:'hail'},
+  {code:'snow',name:'Tuyết rơi',effect:'dame30~Ice; spe-1',vfx:'snow'},
+  {code:'fog',name:'Sương mù',effect:'dame30~Fairy~Ghost; eva+1',vfx:'fog'}
+];
+var WXL_CACHE={src:null,ok:0,map:{}};
+function wxRules(){
+  var src=(typeof S!=='undefined'&&S.weather)||null;
+  if(WXL_CACHE.ok&&WXL_CACHE.src===src)return WXL_CACHE.map;
+  var map={};
+  WXL_DEF.concat(src||[]).forEach(function(r){var c=String(r.code||'').trim().toLowerCase();if(!c)return;
+    map[c]={code:c,name:String(r.name||c),fx:parseFx(r.effect||'').filter(function(f){return (f.k==='dmod'||f.k==='stat')&&!f.pts}),vfx:String(r.vfx||c).trim().toLowerCase()}});
+  WXL_CACHE={src:src,ok:1,map:map};return map;
+}
+/* hiệu ứng riêng của ability (wx:mã=...) đang có hiệu lực với thời tiết hiện tại */
+function wxOwn(u,code){
+  var l=u&&u.ab&&u.ab.wx;if(!l||!l.length)return [];
+  var o=[];l.forEach(function(e){if(e.w.indexOf(code)>=0||e.w.indexOf('*')>=0){if(!e._p)e._p=parseFx(e.fx).filter(function(f){return (f.k==='dmod'||f.k==='stat')&&!f.pts});o=o.concat(e._p)}});
+  return o;
+}
+/* bậc chỉ số cộng thêm do thời tiết (luật thời tiết x mult, trừ khi miễn nhiễm) + ability */
+function wxStep(u,k){
+  var w0=B&&B.weather;if(!w0)return 0;
+  var n=0,imm=!!(u.ab&&u.ab.wxImmune);
+  if(!imm)w0.rule.fx.forEach(function(f){if(f.k==='stat'&&f.code===k)n+=f.n*w0.mult});
+  wxOwn(u,w0.code).forEach(function(f){if(f.k==='stat'&&f.code===k)n+=f.n});
+  return n;
+}
+function stgN(u,k){var n=u.stg[k].n,w=wxStep(u,k);return w?clamp(n+w,-FX_CFG.stageMax,FX_CFG.stageMax):n}
+/* nhân sát thương do thời tiết: Dame của người đánh (a), Hurt của người nhận (d). Miễn nhiễm: bỏ mọi luật thời tiết, trừ Dame TĂNG */
+function wxModMul(a,d,t,c){
+  var w0=B&&B.weather;if(!w0)return 1;
+  var m=1,ai=!!(a&&a.ab&&a.ab.wxImmune),di=!!(d&&d.ab&&d.ab.wxImmune);
+  w0.rule.fx.forEach(function(f){
+    if(f.k!=='dmod'||!modOk(f,t,c))return;var v=f.n*w0.mult;
+    if(f.code==='dame'){if(ai&&v<=0)return;m*=Math.max(0,1+v/100)}
+    else if(!di)m*=Math.max(0,1+v/100);
+  });
+  wxOwn(a,w0.code).forEach(function(f){if(f.k==='dmod'&&f.code==='dame'&&modOk(f,t,c))m*=Math.max(0,1+f.n/100)});
+  wxOwn(d,w0.code).forEach(function(f){if(f.k==='dmod'&&f.code==='hurt'&&modOk(f,t,c))m*=Math.max(0,1+f.n/100)});
+  return m;
+}
+/* điều kiện thời tiết ?sun ?rain/storm ?!rain ?any ?none (cho mọi hiệu ứng, và cho chiêu: pow / sure / mtype) */
+function wxCur(){return (B&&B.weather&&B.weather.code)||''}
+function wxCondOk(c){
+  if(!c)return true;var cur=wxCur(),ok;
+  if(c.list.length===1&&c.list[0]==='any')ok=cur!=='';
+  else if(c.list.length===1&&c.list[0]==='none')ok=cur==='';
+  else ok=c.list.indexOf(cur)>=0;
+  return c.neg?!ok:ok;
+}
+/* lọc hiệu ứng chiêu theo thời tiết lúc trúng; trả {fx, pow(%), sure, mt} */
+function wxMoveFx(fx){
+  var o={fx:[],pow:0,sure:false,mt:null};
+  (fx||[]).forEach(function(f){
+    if(f.wxc&&!wxCondOk(f.wxc))return;
+    if(f.k==='mpow'){o.pow+=f.n;return}
+    if(f.k==='msure'){o.sure=true;return}
+    if(f.k==='mtype'){o.mt=f.mt;return}
+    o.fx.push(f);
+  });
+  return o;
+}
+/* ability Nice Weather (wxnull:1): còn Minimon sống giữ ability này thì KHÔNG có thời tiết nào (đặt mới cũng bị chặn) */
+function wxNullHolder(){
+  var l=(B.units||[]).concat(B.creeps||[]);
+  for(var i=0;i<l.length;i++){var u=l[i];if(u&&u.hp>0&&u.ab&&u.ab.wxNull)return u}
+  return null;
+}
+function wxBanner(txt,col){floater(W/2,H*.13,txt,col||'#ffffff',22,{bc:'#2a5f7a'})}
+/* weather~mã&giây: đặt thời tiết MỚI (xóa thời tiết cũ). a = người gọi (ability wxmaster nhân đôi luật) */
+function weatherStart(a,f){
+  if(!B)return;
+  var nh=wxNullHolder();if(nh){floater(nh.x,nh.y-nh.r-30,'✦ '+((nh.ab&&nh.ab.ten)||'Nice Weather'),'#ffd86b',13);return}
+  var rule=wxRules()[f.wx];if(!rule){floater(a?a.x:W/2,a?a.y-a.r-14:H*.2,'? thời tiết "'+f.wx+'"','#ffb0b0',13);return}
+  var dur=f.time===null?WXL_DUR:f.time,mult=Math.max(1,(a&&a.ab&&a.ab.wxMaster)||1);
+  B.weather={code:rule.code,rule:rule,src:a||null,mult:mult,left:dur===0?FX_CFG.PERM:dur};
+  if(typeof weatherSet==='function')weatherSet(rule.vfx,{dur:dur===0?120:dur,i:mult>1?1.35:1});      /* VFX đồng bộ: weatherSet tự cho thời tiết cũ chạy Outro nhanh */
+  wxBanner(rule.name+(mult>1?' x'+mult:''));
+}
+/* kết thúc thời tiết (hết giờ hoặc bị xóa) */
+function weatherEnd(who,fast){
+  if(!B||!B.weather)return false;
+  var nm=B.weather.rule.name;B.weather=null;
+  if(typeof weatherClear==='function')weatherClear(!!fast);
+  wxBanner(fast?'Thời tiết bị xóa: '+nm:'Hết '+nm.toLowerCase(),'#cfe8ff');
+  return true;
+}
+function weatherTick(dt){
+  var w0=B&&B.weather;if(!w0)return;
+  if(B.over){B.weather=null;return}
+  var nh=wxNullHolder();if(nh){floater(nh.x,nh.y-nh.r-30,'✦ '+((nh.ab&&nh.ab.ten)||'Nice Weather'),'#ffd86b',13);weatherEnd(nh,true);return}
+  if(w0.left<1e8){w0.left-=dt;if(w0.left<=0)weatherEnd(null,false)}
+}
+/* ===== Thời tiết THEO MAP (sheet Stage: cột Q Weather · R WeatherOn · S WeatherOff) =====
+   Weather = danh sách ô, cách nhau dấu phẩy; mỗi chu kỳ bốc ngẫu nhiên 1 ô (đều nhau). Ô có thể là:
+     mã thời tiết (sun, rain, storm, sand, hail, snow, fog, hoặc mã tự thêm ở sheet Weather) · none = lần đó không có thời tiết · a/b = chọn ngẫu nhiên 1 trong các mã.
+   Ví dụ: "none,sun,fog" · "snow/hail,fog". Chu kỳ: nghỉ WeatherOff giây → thời tiết WeatherOn giây → nghỉ... (mặc định 10/10; cột trống = không có thời tiết map).
+   Thời tiết do chiêu/ability đang chạy thì map không đè (thử lại sau 1 giây); Nice Weather chặn như thường. */
+function stageWxPick(str){
+  var slots=String(str||'').split(',').map(function(s){return s.trim().toLowerCase()}).filter(Boolean);
+  if(!slots.length)return '';
+  var s=slots[Math.floor(Math.random()*slots.length)];
+  if(s==='none'||s==='0'||s==='-')return '';
+  var ch=s.split('/').map(function(x){return x.trim()}).filter(Boolean);
+  return ch.length?ch[Math.floor(Math.random()*ch.length)]:'';
+}
+function stageWxTick(dt){
+  var st=B&&B.stage;if(!st||!st.wx||B.over)return;
+  var sw=B.sw;if(!sw)sw=B.sw={ph:'off',t:st.wxOff};
+  sw.t-=dt;if(sw.t>0)return;
+  if(sw.ph==='on'){
+    if(B.weather&&B.weather.stage)weatherEnd(null,false);
+    sw.ph='off';sw.t=st.wxOff;return;
+  }
+  if(B.weather||wxNullHolder()){sw.t=B.weather?1:st.wxOff;return}      /* đang có thời tiết khác / Nice Weather: không đè */
+  var code=stageWxPick(st.wx);
+  if(code){
+    weatherStart(null,{wx:code,time:st.wxOn});
+    if(B.weather)B.weather.stage=1;
+  }
+  sw.ph='on';sw.t=st.wxOn;
+}
+/* ability wxhp:mã=±N : hồi / mất N% máu tối đa mỗi giây khi có thời tiết đó */
+function wxUnitTick(u,dt){
+  var w0=B&&B.weather;if(!w0||!u.ab||!u.ab.wxhp||!u.ab.wxhp.length||!(u.hp>0))return;
+  var p=0;u.ab.wxhp.forEach(function(e){if(e.w.indexOf(w0.code)>=0||e.w.indexOf('*')>=0)p+=e.pct});
+  if(!p){u.wxAcc=0;return}
+  if((p>0&&u.wxAcc<0)||(p<0&&u.wxAcc>0))u.wxAcc=0;      /* đổi chiều hồi/mất: bỏ phần dư cũ */
+  u.wxAcc=(u.wxAcc||0)+u.maxhp*p/100*dt;
+  if(u.wxAcc>0&&u.hp>=u.maxhp){u.wxAcc=0;return}
+  if(u.wxAcc>=1-1e-9){var n=Math.floor(u.wxAcc+1e-9);u.wxAcc-=n;healUnit(u,n)}
+  else if(u.wxAcc<=-1+1e-9){var l=Math.floor(-u.wxAcc+1e-9);u.wxAcc+=l;u.hp-=l;u.hurtT=.2;floater(u.x,u.y-u.r-10,'-'+l,'#ff8e8e',15);if(u.hp<=0)killUnit(u,null)}
+}
+function applyFx(a,d,fx,dmg,mv,cs){
+  B._fxTarget=d;
+  /* điều kiện by: chụp trạng thái người nhận NGAY LÚC chiêu trúng, trước khi áp hiệu ứng nào của chiêu này (clearbyhidden không làm mất điều kiện của hurt/burn byhidden) */
+  var snap=null;
+  for(var q=0;q<fx.length;q++){if(!fx[q].cnd)continue;snap=snap||{};var okl=[];fx[q].scopes.forEach(function(sc){fxRecipients(a,d,sc,mv,fx[q]).forEach(function(t){if(okl.indexOf(t)<0&&fxCondOk(fx[q].cnd,t))okl.push(t)})});snap[q]=okl}
+  for(var i=0;i<fx.length;i++){
+    var f=fx[i];if(f.k==='movecrit'||f.k==='re'||f.k==='dby'||f.k==='fix'||f.k==='mpow'||f.k==='msure'||f.k==='mtype')continue;
+    if(f.wxc&&!wxCondOk(f.wxc))continue;
+    if(f.k==='weather'){weatherStart(a,f);continue}      /* thời tiết: toàn trận, không theo người nhận */
+    if(f.k==='wxclear'){weatherEnd(a,true);continue}
+    if(fxMulti(f)&&cs){a._fxd=a._fxd||{};var key=(mv?mv.id:'')+':'+i;if(a._fxd[key]===cs)continue;a._fxd[key]=cs}
+    var seen=[];f.scopes.forEach(function(sc){fxRecipients(a,d,sc,mv,f).forEach(function(t){if(seen.indexOf(t)<0){seen.push(t);if(snap&&snap[i]&&snap[i].indexOf(t)<0)return;applyOne(a,t,f,dmg)}})});
+  }
+}
+/* Mỗi khung hình: đếm ngược trạng thái, gây sát thương theo thời gian, khóa hành động */
+function statusTick(u,dt){
+  var i,c,f,g,k;
+  wxUnitTick(u,dt);if(u.hp<=0)return;
+  for(i=0;i<ST_KEYS.length;i++){c=ST_KEYS[i];f=c+'T';if(u[f]>0&&u[f]<1e8)u[f]-=dt}
+  if(u.stunT>0)u.stunT-=dt;
+  if(u.mods&&u.mods.length){u.mods.forEach(function(x){if(x.t<1e8)x.t-=dt});u.mods=u.mods.filter(function(x){return x.t>0})}
+  for(i=0;i<STG_KEYS.length;i++){k=STG_KEYS[i];g=u.stg[k];if(g.t>0&&g.t<1e8){g.t-=dt;if(g.t<=0){g.n=0;g.p=0;g.t=0}}}
+  if(u.burnT>0){u.burnAcc=(u.burnAcc||0)+u.maxhp*FX_CFG.burnDot*(u.burnStk||1)*dt;if(u.burnAcc>=1){var n=Math.floor(u.burnAcc);u.burnAcc-=n;u.hp-=n;if(u.hp<=0){killUnit(u,u.burnSrc);return}}}
+  if(u.blindT>0){u.rootAcc=(u.rootAcc||0)+u.maxhp*.05*dt;if(u.rootAcc>=1){var rn=Math.floor(u.rootAcc);u.rootAcc-=rn;u.hp-=rn;if(u.hp<=0){killUnit(u,u.blindSrc);return}}}
+  if(u.poisonT>0){u.poisonAcc=(u.poisonAcc||0)+u.maxhp*FX_CFG.poisonDot*(u.poisonStk||1)*dt;if(u.poisonAcc>=1){var n2=Math.floor(u.poisonAcc);u.poisonAcc-=n2;u.hp-=n2;if(u.hp<=0){killUnit(u,u.poisonSrc);return}}}
+  if(u.sleepT>0){
+    u.sleepAcc=(u.sleepAcc||0)+dt;
+    if(u.sleepAcc>=1){u.sleepAcc-=1;var p=FX_CFG.sleepWake0+FX_CFG.sleepWakeStep*(u.sleepRolls||0);u.sleepRolls=(u.sleepRolls||0)+1;if(Math.random()<p){u.sleepT=0;floater(u.x,u.y-u.r-14,'WAKE','#ffffff',14)}}
+  }
+  if(u.armorT<=0&&u.armorHp)u.armorHp=0;
+  if(u.freezeT>0||u.sleepT>0||u.hiddenT>0||u.stunT>0||u.flinchT>0||u.rechargeT>0||u.fearT>0)u.lock=Math.max(u.lock||0,Math.max(.12,u.flinchT||0,u.rechargeT||0));
+}
+/* Giáp armor: hấp thụ sát thương trước khi trừ máu; trả về sát thương còn lại */
+function armorTake(d,dmg){
+  if(!(d.armorT>0)||!(d.armorHp>0)||dmg<=0)return dmg;
+  var ab=Math.min(d.armorHp,dmg);d.armorHp-=ab;floater(d.x,d.y-d.r-22,'🧱 -'+ab,'#bcd6ee',13);
+  if(d.armorHp<=0){d.armorT=0;floater(d.x,d.y-d.r-34,'ARMOR BREAK','#ffffff',12,{bc:'#5a7a9a'})}
+  return dmg-ab;
+}
+/* Chặn đòn: choáng bản thân khi đang tê liệt */
+function paraBlock(a){
+  if(a.paraT>0&&Math.random()<FX_CFG.paraStunChance){stunUnit(a,FX_CFG.paraStunTime);return true}
+  return false;
+}
+
+/* ---- Hiển thị trạng thái (bảng bên trái) ---- */
+function stgHtml(u){
+  var o='';
+  ST_KEYS.forEach(function(c){var t=u[c+'T'];if(t>0){var d=FX_CFG.status[c];o+='<span class="stg '+d.cls+'" title="'+esc(d.n)+'"><b>'+d.i+'</b><small data-tk="'+c+'"></small></span>'}});
+  STG_KEYS.forEach(function(k){var g=u.stg[k],v=g.n||g.p;if(v)o+='<span class="stg '+(v>0?'up':'dn')+'" title="'+esc(STG_NAME[k]+' '+(g.n?(g.n>0?'+':'')+g.n:(g.p>0?'+':'')+g.p+'p'))+'"><b>'+(v>0?'▲':'▼')+'</b>'+stiHtml(k,STG_NAME[k])+'<em>'+(g.n?(g.n>0?'+':'')+g.n:(g.p>0?'+':'')+g.p+'p')+'</em><small data-tk="g'+k+'"></small></span>'});
+  (u.mods||[]).forEach(function(x,i){var good=(x.code==='dame')===(x.n>0);o+='<span class="stg '+(good?'up':'dn')+'" title="'+esc(modLabel(x))+'"><b>'+(x.code==='dame'?'⚔':'🛡')+'</b><em>'+(x.n>0?'+':'')+x.n+'%</em><small data-tk="m'+i+'"></small></span>'});
+  if(B&&B.weather){var w0=B.weather,im=!!(u.ab&&u.ab.wxImmune);o+='<span class="stg '+(im?'up':'')+'" title="'+esc(w0.rule.name+(im?' (miễn nhiễm)':''))+'"><b>☁</b>'+(im?'<em>✓</em>':'')+'<small data-tk="w"></small></span>'}
+  return o;
+}
+/* Thời gian còn lại của từng chip (cập nhật riêng để chip không bị dựng lại mỗi giây -> chú thích khi rê chuột không nhấp nháy) */
+function stgTimes(u){
+  var m={};
+  ST_KEYS.forEach(function(c){var t=u[c+'T'];if(t>0)m[c]=fmtT(t)});
+  STG_KEYS.forEach(function(k){var g=u.stg[k];if((g.n||g.p))m['g'+k]=fmtT(g.t)});
+  (u.mods||[]).forEach(function(x,i){m['m'+i]=fmtT(x.t)});
+  if(B&&B.weather)m.w=fmtT(B.weather.left);
+  return m;
+}
+function stgText(u){
+  var o=[];
+  STG_KEYS.forEach(function(k){var s=u.stg[k];if(s.n!==0)o.push(STG_NAME[k]+' '+(s.n>0?'+':'')+s.n)});
+  return o.join(' · ');
+}
+</script>

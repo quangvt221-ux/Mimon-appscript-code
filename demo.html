@@ -1,0 +1,2194 @@
+<script>
+
+/*DEMO_GS_BEGIN*/
+/* ===== CHẾ ĐỘ DEMO: backend giả lập chạy trong trình duyệt =====
+ * Khối này được sinh tự động từ Code.gs + SetupSheets.gs, kèm lớp "sheet" giả lưu trong localStorage.
+ * Dùng khi nhập mật khẩu demo, hoặc khi mở trang ngoài Apps Script. Không đụng tới Google Sheet thật. */
+var DemoGS=(function(){
+  var SKEY='minimon.demo.store.v1',props={},cache={};
+  function Range(sh,r,c,nr,nc){this.sh=sh;this.r=r;this.c=c;this.nr=nr||1;this.nc=nc||1}
+  Range.prototype.getValues=function(){var o=[],i,j;for(i=0;i<this.nr;i++){var row=[],src=this.sh.d[this.r-1+i]||[];for(j=0;j<this.nc;j++){var v=src[this.c-1+j];row.push(v===undefined||v===null?'':v)}o.push(row)}return o};
+  Range.prototype.getValue=function(){return this.getValues()[0][0]};
+  Range.prototype.setValues=function(v){for(var i=0;i<v.length;i++){var R=this.r-1+i;this.sh.d[R]=this.sh.d[R]||[];for(var j=0;j<v[i].length;j++)this.sh.d[R][this.c-1+j]=v[i][j]}return this};
+  Range.prototype.setValue=function(x){return this.setValues([[x]])};
+  Range.prototype.clearContent=function(){for(var i=0;i<this.nr;i++){var row=this.sh.d[this.r-1+i];if(row)for(var j=0;j<this.nc;j++)row[this.c-1+j]=''}return this};
+  ['setFontWeight','setBackground','setFontColor'].forEach(function(n){Range.prototype[n]=function(){return this}});
+  function Sheet(n){this.n=n;this.d=[]}
+  Sheet.prototype.getName=function(){return this.n};
+  Sheet.prototype.getLastRow=function(){for(var i=this.d.length-1;i>=0;i--){var r=this.d[i];if(r&&r.some(function(c){return c!==''&&c!==undefined&&c!==null}))return i+1}return 0};
+  Sheet.prototype.getLastColumn=function(){var m=0;this.d.forEach(function(r){if(r)m=Math.max(m,r.length)});return m};
+  Sheet.prototype.getMaxColumns=function(){return Math.max(this.getLastColumn(),26)};Sheet.prototype.insertColumnsAfter=function(){};
+  Sheet.prototype.getRange=function(r,c,nr,nc){return new Range(this,r,c,nr,nc)};
+  Sheet.prototype.getDataRange=function(){return new Range(this,1,1,this.getLastRow(),this.getLastColumn())};
+  Sheet.prototype.appendRow=function(a){this.d[this.getLastRow()]=a.slice()};
+  Sheet.prototype.setFrozenRows=function(){};Sheet.prototype.setFrozenColumns=function(){};
+  var ss={s:[],getName:function(){return 'Minimon Demo'},getId:function(){return 'DEMO'},getSheets:function(){return this.s},
+    getSheetByName:function(n){return this.s.filter(function(x){return x.n===n})[0]||null},
+    insertSheet:function(n){var sh=new Sheet(n);this.s.push(sh);return sh},
+    deleteSheet:function(sh){this.s=this.s.filter(function(x){return x!==sh})}};
+  var SpreadsheetApp_={getActiveSpreadsheet:function(){return ss},openById:function(){return ss}};
+  var PropertiesService_={getScriptProperties:function(){return {getProperty:function(k){return props[k]===undefined?null:props[k]},setProperty:function(k,v){props[k]=v}}}};
+  var CacheService_={getScriptCache:function(){return {get:function(k){return cache[k]===undefined?null:cache[k]},put:function(k,v){cache[k]=v},remove:function(k){delete cache[k]}}}};
+  var LockService_={getScriptLock:function(){return {waitLock:function(){},releaseLock:function(){}}}};
+  var Logger_={log:function(){}};
+  var Utilities_={
+    getUuid:function(){return (window.crypto&&crypto.randomUUID)?crypto.randomUUID():'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,function(c){var r=Math.random()*16|0;return (c==='x'?r:(r&3|8)).toString(16)})},
+    computeDigest:function(alg,str){var h=2166136261,out=[],i;for(i=0;i<32;i++){for(var k=0;k<str.length;k++){h^=str.charCodeAt(k)+i;h=Math.imul(h,16777619)}out.push((h&255)-128)}return out},
+    DigestAlgorithm:{SHA_256:1},Charset:{UTF_8:1}};
+  function save(){try{localStorage.setItem(SKEY,JSON.stringify({s:ss.s.map(function(x){return {n:x.n,d:x.d}}),p:props}))}catch(e){}}
+  (function load(){try{var r=localStorage.getItem(SKEY);if(!r)return;var o=JSON.parse(r);ss.s=o.s.map(function(x){var sh=new Sheet(x.n);sh.d=x.d;return sh});props=o.p||{}}catch(e){}})();
+  var F=(function(SpreadsheetApp,PropertiesService,CacheService,LockService,Utilities,Logger,ContentService,HtmlService){
+/**
+ * MINIMON BATTLE v2 - Backend (Google Apps Script)
+ * File: Code.gs
+ *
+ * CÁCH DÙNG
+ *  1. Dán TẤT CẢ file trong thư mục gas/ vào dự án (*.gs và *.html), cùng appsscript.json.
+ *  2. Chạy hàm setupAllSheets() MỘT LẦN trong trình soạn thảo (cấp quyền khi được hỏi).
+ *  3. Triển khai > Ứng dụng web > Thực thi bằng: Tôi > Ai có quyền truy cập: Bất kỳ ai.
+ *  4. Mở link web app, đăng ký tài khoản. Tài khoản đầu tiên tự là Admin (được Import Minimon).
+ *
+ * THIẾT KẾ
+ *  - Mọi hàm gọi từ client đều trả về {success:boolean, ...}, không bao giờ ném lỗi ra ngoài.
+ *  - Đăng nhập trả về token (lưu CacheService 6 giờ). Các hàm ghi dữ liệu đều kiểm tra token,
+ *    nên client không thể giả mạo playerId.
+ *  - Mật khẩu lưu dạng SHA-256 + salt. Tài khoản cũ (mật khẩu thô) tự nâng cấp khi đăng nhập.
+ *  - Ghi dữ liệu dùng LockService để tránh hai yêu cầu đồng thời làm sai vàng.
+ *  - Không trả đối tượng Date về client (google.script.run sẽ làm hỏng cả phản hồi).
+ */
+
+var CFG = {
+  // Chỉ dùng khi script không gắn với bảng tính nào và chưa chạy setupAllSheets().
+  FALLBACK_SHEET_ID: '1Ql9KiPPXTg1Fq5542O3d7vOiSieX_od49AWSRY99mr0',
+  SESSION_TTL: 21600,      // giây (CacheService tối đa 6 giờ)
+  START_GOLD: 300,
+  START_LEVEL: 5,
+  STARTERS: ['M003', 'M001', 'M006'],
+  TEAM_MAX: 3,
+  GOLD_KILL_SHARE: 0.8,   // phần VangThuong chia cho creep hạ được (boss tính 5 creep); phần còn lại là thưởng thắng
+  MIN_STAGE_SECONDS: 15,   // thắng nhanh hơn mức này bị coi là không hợp lệ
+  MAX_LEVEL: 50,
+  INV_CAP: 16,             // sức chứa kho mặc định = 1 hộp 4x4
+  INV_BOX: 16,             // mỗi lần mở rộng thêm 1 hộp (16 ô)
+  INV_CAP_MAX: 2000,       // sức chứa tối đa
+  INV_BOX_PRICE: 500,      // giá hộp mở rộng đầu tiên
+  INV_BOX_STEP: 250,       // mỗi hộp sau đắt hơn hộp trước chừng này (500, 750, 1000, ...)
+  XP_CHARGE: 100,          // mặc định khi Config thiếu key XPcharge: 100 XP = 1 Kẹo lên cấp
+  XP_PER_LEVEL: 50,        // cần 50 x Level XP để lên level kế tiếp
+  LEVELUP_ITEM: 'LVUP',    // ID vật phẩm "Kẹo lên cấp" trong sheet Item
+  REST1: 3600000,          // dưỡng sức 1 giờ (ms)
+  REST2: 7200000           // dưỡng sức 2 giờ nếu bị gục trong ván
+};
+
+var SH = {
+  PLAYER: 'NguoiChoi',
+  MINIMON: 'Minimon',
+  MOVE: 'Move',
+  TYPE: 'TypeChart',
+  STAGE: 'Stage',
+  INV: 'KhoNguoiChoi',
+  ITEM: 'Item',
+  KHOITEM: 'KhoItem',
+  CONFIG: 'Config'
+};
+
+var TYPES = ['Normal', 'Fire', 'Water', 'Electric', 'Grass', 'Ice', 'Fighting', 'Poison', 'Ground',
+  'Flying', 'Psychic', 'Bug', 'Rock', 'Ghost', 'Dragon', 'Dark', 'Steel', 'Fairy'];
+var STAT_KEYS = ['hp', 'atk', 'def', 'satk', 'sdef', 'spe', 'crit'];
+var SPRITE_PLACEHOLDER = 'PASTE_DRIVE_FILE_ID_OF_PNG_HERE';
+/** Chuẩn spritesheet: 4 cột x 6 hàng, frame 256x256, sheet 1024x1536 */
+var SPRITE_STATE_ROWS = { front: 0, side: 1, back: 2, attack: 3, hurt: 4, die: 5 };
+
+/* =====================================================================
+ *  WEB APP
+ * ===================================================================== */
+
+function doGet(e) {
+  if (e && e.parameter && e.parameter.action === 'ping') {
+    return ContentService.createTextOutput(JSON.stringify(ping()))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+  return HtmlService.createTemplateFromFile('Index').evaluate()
+    .setTitle('Minimon Battle')
+    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL)
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1');
+}
+
+/** Ghép các khối giao diện (css.html, js_*.html, audio.html...) vào Index.html. */
+function include(name) {
+  return HtmlService.createHtmlOutputFromFile(name).getContent();
+}
+
+function ping() {
+  return { success: true, ok: true, time: new Date().toISOString(), message: 'Kết nối OK' };
+}
+
+/* =====================================================================
+ *  HELPER
+ * ===================================================================== */
+
+var ssCache_ = null;
+
+function getSS_() {
+  if (ssCache_) return ssCache_;
+  var id = PropertiesService.getScriptProperties().getProperty('SHEET_ID');
+  if (id) { ssCache_ = SpreadsheetApp.openById(id); return ssCache_; }
+  var ss = null;
+  try { ss = SpreadsheetApp.getActiveSpreadsheet(); } catch (e) { ss = null; }
+  if (!ss && CFG.FALLBACK_SHEET_ID) ss = SpreadsheetApp.openById(CFG.FALLBACK_SHEET_ID);
+  if (!ss) throw new Error('Chưa cấu hình bảng tính. Hãy chạy setupAllSheets() một lần trong trình soạn thảo Apps Script.');
+  ssCache_ = ss;
+  return ss;
+}
+
+function sheet_(name) {
+  var sh = getSS_().getSheetByName(name);
+  if (!sh) throw new Error('Thiếu sheet "' + name + '". Hãy chạy setupAllSheets() một lần trong trình soạn thảo Apps Script.');
+  return sh;
+}
+
+/** Trả về các dòng dữ liệu (bỏ dòng tiêu đề). */
+function table_(name) {
+  var sh = sheet_(name);
+  var last = sh.getLastRow();
+  if (last < 2) return [];
+  return sh.getRange(2, 1, last - 1, Math.max(1, sh.getLastColumn())).getValues();
+}
+
+/** Tìm số dòng (1-based) theo giá trị cột `col` (1-based), không phân biệt hoa thường. */
+function findRow_(name, col, value) {
+  var sh = sheet_(name);
+  var last = sh.getLastRow();
+  if (last < 2) return -1;
+  var vals = sh.getRange(2, col, last - 1, 1).getValues();
+  var key = String(value).trim().toLowerCase();
+  for (var i = 0; i < vals.length; i++) {
+    if (String(vals[i][0]).trim().toLowerCase() === key) return i + 2;
+  }
+  return -1;
+}
+
+/** Số hợp lệ (cho phép 0); trống hoặc sai kiểu thì dùng def. */
+function num_(v, def) {
+  if (v === '' || v === null || v === undefined) return def;
+  var n = Number(v);
+  return isFinite(n) ? n : def;
+}
+
+function str_(v, def) {
+  var s = (v === null || v === undefined) ? '' : String(v).trim();
+  return s === '' ? (def === undefined ? '' : def) : s;
+}
+
+function withLock_(fn) {
+  var lock = LockService.getScriptLock();
+  try { lock.waitLock(15000); } catch (e) { throw new Error('BUSY'); }   // máy chủ đang xử lý yêu cầu khác
+  try { return fn(); } finally { lock.releaseLock(); }
+}
+
+/** Bọc mọi hàm công khai: không bao giờ ném lỗi ra client. */
+function run_(fn) {
+  try {
+    return fn();
+  } catch (e) {
+    var m = String((e && e.message) || e);
+    if (m === 'SESSION') return { success: false, code: 'SESSION', message: 'Phiên đăng nhập đã hết hạn, hãy đăng nhập lại.' };
+    if (m === 'BUSY') return { success: false, code: 'BUSY', message: 'Máy chủ đang bận, hãy thử lại sau vài giây.' };
+    return { success: false, code: 'ERROR', message: m };
+  }
+}
+
+function hex_(bytes) {
+  return bytes.map(function (b) {
+    var v = (b < 0 ? b + 256 : b).toString(16);
+    return v.length === 1 ? '0' + v : v;
+  }).join('');
+}
+
+function hash_(salt, password) {
+  return hex_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, salt + ':' + password, Utilities.Charset.UTF_8));
+}
+
+function newSalt_() {
+  return Utilities.getUuid().replace(/-/g, '').substring(0, 12);
+}
+
+function driveViewUrl_(fileId) {
+  return 'https://drive.google.com/uc?export=view&id=' + fileId;
+}
+
+/* ---------- Phiên đăng nhập ---------- */
+
+function newToken_(playerId) {
+  var t = Utilities.getUuid().replace(/-/g, '');
+  CacheService.getScriptCache().put('s_' + t, playerId, CFG.SESSION_TTL);
+  return t;
+}
+
+function auth_(token) {
+  var cache = CacheService.getScriptCache();
+  var pid = token ? cache.get('s_' + token) : null;
+  if (!pid) throw new Error('SESSION');
+  cache.put('s_' + token, pid, CFG.SESSION_TTL);
+  return pid;
+}
+
+function isAdmin_(pid) {
+  var raw = str_(PropertiesService.getScriptProperties().getProperty('ADMIN_IDS')).toLowerCase();
+  if (!raw) return false;
+  return raw.split(',').map(function (s) { return s.trim(); }).indexOf(String(pid).toLowerCase()) >= 0;
+}
+
+/** Chạy trong trình soạn thảo: setAdmin('ten_id') để cấp quyền Admin thêm cho tài khoản. */
+function setAdmin(playerId) {
+  var props = PropertiesService.getScriptProperties();
+  var cur = str_(props.getProperty('ADMIN_IDS'));
+  var list = cur ? cur.split(',') : [];
+  if (list.indexOf(playerId) < 0) list.push(playerId);
+  props.setProperty('ADMIN_IDS', list.join(','));
+  Logger.log('ADMIN_IDS = ' + list.join(','));
+}
+
+/* =====================================================================
+ *  ĐỌC DỮ LIỆU CẤU HÌNH (Minimon / Move / TypeChart / Stage)
+ * ===================================================================== */
+
+/** "Fire/Flying", "Fire, Flying", "Fire Flying" -> ['Fire','Flying'] (tối đa 2 hệ hợp lệ, mặc định ['Normal']). */
+function parseTypes_(v) {
+  var out = [];
+  String(v == null ? '' : v).split(/[\/,;|\s]+/).forEach(function (t) {
+    t = t.trim();
+    if (!t) return;
+    t = t.charAt(0).toUpperCase() + t.slice(1).toLowerCase();
+    if (TYPES.indexOf(t) >= 0 && out.indexOf(t) < 0 && out.length < 2) out.push(t);
+  });
+  return out.length ? out : ['Normal'];
+}
+
+/** Vị trí các cột của sheet Minimon (theo TÊN tiêu đề, không phụ thuộc thứ tự cột: bạn có thể kéo cột đi đâu cũng được). Thiếu tiêu đề thì dùng vị trí cũ. */
+var MINI_LEGACY = { ID: 0, Ten: 1, He: 2, HP_base: 3, ATK_base: 4, DEF_base: 5, SPE_base: 6, CRIT_base: 7, Grow: 8, EvoLev: 9, Move1: 10, Move2: 11, Range_basic: 12, GiaMua: 13,
+  DoHiem: 14, MoTa: 15, SpriteSheetId: 16, AnimFps: 17, FrameW: 18, FrameH: 19, SheetCols: 20, SheetRows: 21, IconId: 22, SATK_base: 23, SDEF_base: 24 };
+function colIdx_(sheetName, legacy) {
+  var sh = sheet_(sheetName), map = {};
+  var n = sh.getLastColumn();
+  if (n >= 1) sh.getRange(1, 1, 1, n).getValues()[0].forEach(function (h, i) {
+    var k = String(h).trim().toLowerCase();
+    if (k && map[k] === undefined) map[k] = i;
+  });
+  return function (name) {
+    var k = name.toLowerCase();
+    if (map[k] !== undefined) return map[k];
+    return legacy && legacy[name] !== undefined ? legacy[name] : -1;
+  };
+}
+
+function minimonList_() {
+  var rows = table_(SH.MINIMON), list = [], c = colIdx_(SH.MINIMON, MINI_LEGACY);
+  function g(r, name) { var i = c(name); return i < 0 ? '' : r[i]; }
+  for (var i = 0; i < rows.length; i++) {
+    var r = rows[i];
+    if (!str_(g(r, 'ID'))) continue;
+    var sid = str_(g(r, 'SpriteSheetId'));
+    if (sid === SPRITE_PLACEHOLDER) sid = '';
+    list.push({
+      id: str_(g(r, 'ID')),
+      ten: str_(g(r, 'Ten')),
+      he: parseTypes_(g(r, 'He'))[0],
+      he2: parseTypes_(g(r, 'He'))[1] || '',
+      iconId: str_(g(r, 'IconId')),
+      hp_base: num_(g(r, 'HP_base'), 450),
+      atk_base: num_(g(r, 'ATK_base'), 40),
+      def_base: num_(g(r, 'DEF_base'), 40),
+      satk_base: num_(g(r, 'SATK_base'), num_(g(r, 'ATK_base'), 40)),   // trống thì lấy bằng ATK_base
+      sdef_base: num_(g(r, 'SDEF_base'), num_(g(r, 'DEF_base'), 40)),   // trống thì lấy bằng DEF_base
+      spe_base: num_(g(r, 'SPE_base'), 40),
+      crit_base: num_(g(r, 'CRIT_base'), 5),
+      grow: num_(g(r, 'Grow'), 7),
+      evoLev: num_(g(r, 'EvoLev'), 0),
+      move1: str_(g(r, 'Move1')),
+      move2: str_(g(r, 'Move2')),
+      range_basic: num_(g(r, 'Range_basic'), 50),
+      gia: num_(g(r, 'GiaMua'), 100),
+      doHiem: str_(g(r, 'DoHiem'), 'Common'),
+      moTa: str_(g(r, 'MoTa')),
+      spriteSheetId: sid,
+      spriteSheetUrl: sid ? driveViewUrl_(sid) : '',
+      animFps: num_(g(r, 'AnimFps'), 8),
+      frameW: num_(g(r, 'FrameW'), 256),
+      frameH: num_(g(r, 'FrameH'), 256),
+      sheetCols: num_(g(r, 'SheetCols'), 4),
+      sheetRows: num_(g(r, 'SheetRows'), 6),
+      stateRows: SPRITE_STATE_ROWS
+    });
+  }
+  return list;
+}
+
+/** Sheet "Move Pool" (hoặc MovePool): cột 1 = ID Minimon, cột 2 = danh sách Move ID có thể học (cách nhau dấu phẩy / chấm phẩy / khoảng trắng).
+ *  Không gồm chiêu cơ bản và chiêu của bản tiến hóa trước (Gallery tự lấy). Một Minimon có thể có nhiều dòng, sẽ gộp lại. Chỉ để tham khảo. */
+function movePoolMap_() {
+  var out = {};
+  try {
+    var ss = getSS_(), sh = ss.getSheetByName('Move Pool') || ss.getSheetByName('MovePool') || ss.getSheetByName('Move_Pool');
+    if (!sh || sh.getLastRow() < 2) return out;
+    sh.getRange(2, 1, sh.getLastRow() - 1, 2).getValues().forEach(function (r) {
+      var id = str_(r[0]);
+      if (!id) return;
+      var list = out[id] || (out[id] = []);
+      String(r[1] == null ? '' : r[1]).split(/[,;|\s]+/).forEach(function (m) { m = m.trim(); if (m && list.indexOf(m) < 0) list.push(m); });
+    });
+  } catch (e) {}
+  return out;
+}
+
+function moveList_() {
+  var rows = table_(SH.MOVE), list = [];
+  for (var i = 0; i < rows.length; i++) {
+    var r = rows[i];
+    if (!str_(r[0])) continue;
+    list.push({
+      id: str_(r[0]),
+      ten: str_(r[1]),
+      he: parseTypes_(r[2])[0],
+      power: num_(r[3], 0),
+      accuracy: num_(r[4], 100),
+      category: str_(r[5], 'Physical'),
+      range: num_(r[6], 50),
+      cooldown: num_(r[7], 3),
+      pp: num_(r[8], 20),
+      priority: num_(r[9], 0),
+      effect: str_(r[10]),
+      target: str_(r[11], 'Single'),
+      moTa: str_(r[12]),
+      fxSheetId: safeDriveId_(r[13]),
+      fxFrames: Math.max(1, num_(r[14], 6)),
+      fxFrameW: Math.max(16, num_(r[15], 128)),
+      fxFrameH: Math.max(16, num_(r[16], 128)),
+      castFxId: fxRef_(r[17]).id, castFxFrames: fxRef_(r[17]).frames,
+      projFxId: fxRef_(r[18]).id, projFxFrames: fxRef_(r[18]).frames,
+      castTime: (r[19] === '' || r[19] === undefined) ? null : num_(r[19], 0),
+      lvr: Math.max(0, num_(r[20], 0))
+    });
+  }
+  return list;
+}
+
+/** Ô hình chiêu: "FILEID:8" (8 khung) hoặc link Drive; bỏ số khung = 6. Trả {id, frames}. */
+function fxRef_(v) {
+  var s = str_(v), n = 6, m = s.match(/:(\d{1,3})$/);
+  if (m) { n = Math.max(1, +m[1]); s = s.slice(0, m.index).trim(); }
+  return { id: safeDriveId_(s), frames: n };
+}
+
+function typeChart_() {
+  var sh = sheet_(SH.TYPE);
+  if (sh.getLastRow() < 2) return {};
+  var data = sh.getDataRange().getValues();
+  var headers = data[0].slice(1), chart = {};
+  for (var i = 1; i < data.length; i++) {
+    var atk = str_(data[i][0]);
+    if (!atk) continue;
+    chart[atk] = {};
+    for (var j = 0; j < headers.length; j++) {
+      chart[atk][str_(headers[j])] = num_(data[i][j + 1], 1);   // 0 = miễn nhiễm được giữ nguyên
+    }
+  }
+  return chart;
+}
+
+function stageList_() {
+  var rows = table_(SH.STAGE), list = [];
+  for (var i = 0; i < rows.length; i++) {
+    var r = rows[i];
+    if (!str_(r[0])) continue;
+    list.push({
+      id: str_(r[0]),
+      ten: str_(r[1]),
+      doKho: num_(r[2], 1),
+      vangThuong: num_(r[3], 50),
+      w1_count: num_(r[4], 4), w1_lv: num_(r[5], 2),
+      w2_count: num_(r[6], 5), w2_lv: num_(r[7], 3),
+      w3_count: num_(r[8], 3), w3_lv: num_(r[9], 4),
+      enemyPool: str_(r[10]).split(',').map(function (s) { return s.trim(); }).filter(Boolean),
+      moTa: str_(r[11]),
+      imageId: safeDriveId_(r[12])
+    });
+  }
+  return list;
+}
+
+/* Các hàm công khai cũ, giữ tên để tương thích */
+function getAllMinimon() { return run_(function () { return { success: true, data: minimonList_() }; }); }
+function getAllMoves() { return run_(function () { return { success: true, data: moveList_() }; }); }
+function getTypeChart() { return run_(function () { return { success: true, data: typeChart_() }; }); }
+function getStages() { return run_(function () { return { success: true, data: stageList_() }; }); }
+
+function getSpriteMeta(minimonId) {
+  return run_(function () {
+    var list = minimonList_();
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].id === String(minimonId)) {
+        var m = list[i];
+        if (!m.spriteSheetId) return { success: false, message: 'Chưa gán SpriteSheetId cho ' + minimonId };
+        return { success: true, minimonId: m.id, spriteSheetId: m.spriteSheetId, spriteSheetUrl: m.spriteSheetUrl,
+          animFps: m.animFps, frameW: m.frameW, frameH: m.frameH, sheetCols: m.sheetCols, sheetRows: m.sheetRows, stateRows: m.stateRows };
+      }
+    }
+    return { success: false, message: 'Không tìm thấy ' + minimonId };
+  });
+}
+
+function listSheets() {
+  return run_(function () {
+    return { success: true, sheets: getSS_().getSheets().map(function (s) { return s.getName(); }) };
+  });
+}
+
+/* =====================================================================
+ *  NGƯỜI CHƠI
+ *  NguoiChoi: A ID | B MatKhau(hash) | C Ten | D Vang | E Salt | F Cap | G DoiHinh(JSON) | H NgayTao | I KhoGioiHan
+ * ===================================================================== */
+
+function getPlayer_(pid) {
+  var row = findRow_(SH.PLAYER, 1, pid);
+  if (row < 0) throw new Error('Không tìm thấy người chơi.');
+  var sh = sheet_(SH.PLAYER);
+  return { sh: sh, row: row, v: sh.getRange(row, 1, 1, 10).getValues()[0] };
+}
+
+function invCap_(v) { return clamp_(Math.floor(num_(v, CFG.INV_CAP)), CFG.INV_CAP, CFG.INV_CAP_MAX); }
+/** Giá hộp mở rộng kế tiếp theo sức chứa hiện tại: 500, 750, 1000, ... */
+function boxPrice_(cap) { return CFG.INV_BOX_PRICE + CFG.INV_BOX_STEP * Math.max(0, Math.round((cap - CFG.INV_CAP) / CFG.INV_BOX)); }
+
+function playerInfo_(pid) {
+  var p = getPlayer_(pid);
+  return { id: str_(p.v[0]), ten: str_(p.v[2], str_(p.v[0])), vang: num_(p.v[3], 0), cap: num_(p.v[5], 1), invCap: invCap_(p.v[8]), admin: isAdmin_(pid) };
+}
+
+function loginOk_(pid) {
+  return { success: true, token: newToken_(pid), player: playerInfo_(pid) };
+}
+
+function register(id, password, name) {
+  return run_(function () {
+    id = str_(id);
+    password = String(password == null ? '' : password);
+    name = str_(name, id);
+    if (!/^[A-Za-z0-9_]{3,20}$/.test(id)) throw new Error('ID chỉ gồm chữ, số, gạch dưới (3-20 ký tự).');
+    if (password.length < 4) throw new Error('Mật khẩu tối thiểu 4 ký tự.');
+    if (name.length > 24) name = name.substring(0, 24);
+    return withLock_(function () {
+      if (findRow_(SH.PLAYER, 1, id) > 0) throw new Error('ID đã tồn tại.');
+      var salt = newSalt_();
+      sheet_(SH.PLAYER).appendRow([id, hash_(salt, password), name, CFG.START_GOLD, salt, 1, '[]', new Date(), CFG.INV_CAP, 0]);
+      var mons = minimonList_(), team = [];
+      CFG.STARTERS.forEach(function (mid) {
+        for (var i = 0; i < mons.length; i++) {
+          if (mons[i].id === mid) { team.push(addInstance_(id, mons[i]).instanceId); break; }
+        }
+      });
+      var p = getPlayer_(id);
+      writeTeam_(p, team);
+      var props = PropertiesService.getScriptProperties();
+      if (!str_(props.getProperty('ADMIN_IDS'))) props.setProperty('ADMIN_IDS', id);
+      return loginOk_(id);
+    });
+  });
+}
+
+function login(id, password) {
+  return run_(function () {
+    id = str_(id);
+    password = String(password == null ? '' : password);
+    if (!id || !password) throw new Error('Nhập ID và mật khẩu.');
+    var row = findRow_(SH.PLAYER, 1, id);
+    if (row < 0) throw new Error('Sai ID hoặc mật khẩu.');
+    var sh = sheet_(SH.PLAYER);
+    var v = sh.getRange(row, 1, 1, 8).getValues()[0];
+    var stored = str_(v[1]), salt = str_(v[4]), ok = false;
+    if (salt) {
+      ok = hash_(salt, password) === stored;
+    } else if (stored === password) {          // tài khoản cũ lưu mật khẩu thô: nâng cấp sang hash
+      ok = true;
+      withLock_(function () {
+        var s = newSalt_();
+        sh.getRange(row, 2).setValue(hash_(s, password));
+        sh.getRange(row, 5).setValue(s);
+      });
+    }
+    if (!ok) throw new Error('Sai ID hoặc mật khẩu.');
+    return loginOk_(str_(v[0]));
+  });
+}
+
+function logout(token) {
+  return run_(function () {
+    if (token) CacheService.getScriptCache().remove('s_' + token);
+    return { success: true };
+  });
+}
+
+/** Một lần gọi lấy toàn bộ dữ liệu cần cho client. */
+function bootstrap(token) {
+  return run_(function () {
+    var pid = auth_(token);
+    var mons = minimonList_();
+    var inv = inventoryList_(pid, mons);
+    var p = getPlayer_(pid);
+    return {
+      success: true,
+      player: playerInfo_(pid),
+      minimon: mons,
+      moves: moveList_(),
+      typeChart: typeChart_(),
+      stages: stageList_(),
+      inventory: inv,
+      team: resolveTeam_(p.v[6], inv),
+      items: itemList_(),
+      myItems: myItems_(pid),
+      serverNow: Date.now(),
+      cfg: { maxLevel: CFG.MAX_LEVEL, xpPerLevel: CFG.XP_PER_LEVEL, levelItem: CFG.LEVELUP_ITEM, invCapMax: CFG.INV_CAP_MAX, invBox: CFG.INV_BOX, invBoxPrice: CFG.INV_BOX_PRICE, invBoxStep: CFG.INV_BOX_STEP, invBase: CFG.INV_CAP },
+      typeIcons: typeIcons_(),
+      evolutions: evoList_(mons),
+      evoBonus: evoBonus_(),
+      movePool: movePoolMap_(),
+      learnCost: learnCosts_(),
+      rpgCfg: rpgCfg_(),
+      rpgActive: (function () { var r = rpgRun_(pid); return r && r.st && !r.st.over ? r.iid : null; })()
+    };
+  });
+}
+
+/* =====================================================================
+ *  KHO
+ *  KhoNguoiChoi: A PlayerID | B InstanceID | C MinimonID | D Level | E Exp | F HP | G ATK | H DEF | I SPE | J CRIT
+ *                K Move1 | L Move2 | M HoldItem | N Nickname | O Status | P NgayNhan | Q Grow | R EvoLev | S IV
+ *                T RestUntil (ms, giờ máy chủ) | U RestSev (1 = nghỉ 1h / giảm 50%, 2 = nghỉ 2h / giảm 75%)
+ *                V CurHP | W CurHPAt | X CurPP1 | Y CurPP2 | Z CurPPAt | AA SATK | AB SDEF
+ *  Chỉ số lưu là chỉ số BASE đã cộng IV (+20% vào 2 trong 7 chỉ số); client tự nhân theo Level + Grow.
+ * ===================================================================== */
+
+function inventoryList_(pid, mons) {
+  var monMap = {};
+  (mons || minimonList_()).forEach(function (m) { monMap[m.id] = m; });
+  var rows = table_(SH.INV), list = [], key = String(pid).trim().toLowerCase();
+  for (var i = 0; i < rows.length; i++) {
+    var r = rows[i];
+    if (String(r[0]).trim().toLowerCase() !== key) continue;
+    if (str_(r[14], 'Live') === 'Gone') continue;
+    var mon = monMap[str_(r[2])];
+    if (!mon) continue;
+    list.push({
+      playerId: str_(r[0]),
+      instanceId: str_(r[1]),
+      minimonId: str_(r[2]),
+      level: num_(r[3], CFG.START_LEVEL),
+      exp: num_(r[4], 0),
+      hp: num_(r[5], mon.hp_base),
+      atk: num_(r[6], mon.atk_base),
+      def: num_(r[7], mon.def_base),
+      satk: num_(r[26], mon.satk_base),
+      sdef: num_(r[27], mon.sdef_base),
+      spe: num_(r[8], mon.spe_base),
+      crit: num_(r[9], mon.crit_base),
+      move1: str_(r[10], mon.move1),
+      move2: str_(r[11], mon.move2),
+      holdItem: str_(r[12]),
+      nickname: str_(r[13], mon.ten),
+      status: 'Live',
+      grow: num_(r[16], mon.grow),
+      evoLev: num_(r[17], mon.evoLev),
+      iv: str_(r[18]),
+      restUntil: num_(r[19], 0),
+      restSev: num_(r[20], 1),
+      curHp: (r[21] === '' || r[21] === undefined) ? null : num_(r[21], 0),
+      curHpAt: num_(r[22], 0),
+      curPp1: (r[23] === '' || r[23] === undefined) ? null : num_(r[23], 0),
+      curPp2: (r[24] === '' || r[24] === undefined) ? null : num_(r[24], 0),
+      curPpAt: num_(r[25], 0),
+      learned: str_(r[28])
+    });
+  }
+  return list;
+}
+
+/** Tạo Minimon mới cho người chơi: +20% ngẫu nhiên vào 2 trong 5 chỉ số base. */
+function addInstance_(pid, mon) {
+  var base = { hp: mon.hp_base, atk: mon.atk_base, def: mon.def_base, satk: mon.satk_base, sdef: mon.sdef_base, spe: mon.spe_base, crit: mon.crit_base };
+  var n = STAT_KEYS.length, a = Math.floor(Math.random() * n);
+  var b = (a + 1 + Math.floor(Math.random() * (n - 1))) % n;
+  var ivs = [STAT_KEYS[a], STAT_KEYS[b]];
+  ivs.forEach(function (k) { base[k] = base[k] * 1.2; });
+  base.hp = Math.round(base.hp);
+  ['atk', 'def', 'satk', 'sdef', 'spe', 'crit'].forEach(function (k) { base[k] = Math.round(base[k] * 10) / 10; });
+  var iid = pid + '_' + mon.id + '_' + Utilities.getUuid().substring(0, 6);
+  sheet_(SH.INV).appendRow([pid, iid, mon.id, CFG.START_LEVEL, 0,
+    base.hp, base.atk, base.def, base.spe, base.crit,
+    mon.move1, mon.move2, '', mon.ten, 'Live', new Date(), mon.grow, mon.evoLev, ivs.join(','), 0, 1,
+    '', '', '', '', '', base.satk, base.sdef]);
+  return { playerId: pid, instanceId: iid, minimonId: mon.id, level: CFG.START_LEVEL, exp: 0,
+    hp: base.hp, atk: base.atk, def: base.def, satk: base.satk, sdef: base.sdef, spe: base.spe, crit: base.crit,
+    move1: mon.move1, move2: mon.move2, holdItem: '', nickname: mon.ten, status: 'Live',
+    grow: mon.grow, evoLev: mon.evoLev, iv: ivs.join(','), restUntil: 0, restSev: 1 };
+}
+
+function resolveTeam_(raw, inv) {
+  var ids = [];
+  try { ids = JSON.parse(String(raw || '[]')); } catch (e) { ids = []; }
+  if (!Array.isArray(ids)) ids = [];
+  var live = {}, seen = {}, team = [];
+  inv.forEach(function (i) { live[i.instanceId] = true; });
+  ids.forEach(function (id) {
+    if (live[id] && !seen[id] && team.length < CFG.TEAM_MAX) { team.push(id); seen[id] = true; }
+  });
+  if (!team.length) inv.slice(0, CFG.TEAM_MAX).forEach(function (i) { team.push(i.instanceId); });
+  return team;
+}
+
+function writeTeam_(p, ids) {
+  p.sh.getRange(p.row, 7).setValue(JSON.stringify(ids));
+}
+
+function buyMinimon(token, minimonId) {
+  return run_(function () {
+    var pid = auth_(token);
+    return withLock_(function () {
+      var mons = minimonList_(), mon = null;
+      for (var i = 0; i < mons.length; i++) if (mons[i].id === String(minimonId)) { mon = mons[i]; break; }
+      if (!mon || mon.gia <= 0 || mon.doHiem === 'Creep') throw new Error('Minimon này không bán trong cửa hàng.');
+      var p = getPlayer_(pid), gold = num_(p.v[3], 0), cap = invCap_(p.v[8]);
+      if (inventoryList_(pid, mons).length >= cap) throw new Error('Kho đã đầy (' + cap + '/' + cap + '). Hãy thả bớt hoặc mở rộng kho.');
+      if (gold < mon.gia) throw new Error('Không đủ vàng (cần ' + mon.gia + ').');
+      var inst = addInstance_(pid, mon);
+      p.sh.getRange(p.row, 4).setValue(gold - mon.gia);
+      var inv = inventoryList_(pid, mons);
+      var team = resolveTeam_(p.v[6], inv.filter(function (x) { return x.instanceId !== inst.instanceId; }));
+      if (team.length < CFG.TEAM_MAX) team.push(inst.instanceId);
+      writeTeam_(p, team);
+      return { success: true, message: 'Đã mua ' + mon.ten + ' (IV +20% ' + inst.iv.split(',').join(' và ').toUpperCase() + ')',
+        newGold: gold - mon.gia, instance: inst, team: team };
+    });
+  });
+}
+
+/** Mở rộng kho thêm 1 hộp (16 ô). Giá 500, 750, 1000, ... (tăng 250 mỗi hộp). */
+function expandInventory(token) {
+  return run_(function () {
+    var pid = auth_(token);
+    return withLock_(function () {
+      var p = getPlayer_(pid), cap = invCap_(p.v[8]), gold = num_(p.v[3], 0);
+      if (cap >= CFG.INV_CAP_MAX) throw new Error('Kho đã đạt sức chứa tối đa (' + CFG.INV_CAP_MAX + ').');
+      var cost = boxPrice_(cap);
+      if (gold < cost) throw new Error('Không đủ vàng (cần ' + cost + ').');
+      var ncap = Math.min(CFG.INV_CAP_MAX, cap + CFG.INV_BOX);
+      p.sh.getRange(p.row, 4).setValue(gold - cost);
+      p.sh.getRange(p.row, 9).setValue(ncap);
+      return { success: true, newGold: gold - cost, invCap: ncap, cost: cost,
+        nextCost: ncap >= CFG.INV_CAP_MAX ? 0 : boxPrice_(ncap),
+        message: 'Mở thêm hộp: kho ' + ncap + ' ô (-' + cost + ' xu).' };
+    });
+  });
+}
+
+function releaseMinimon(token, instanceId) {
+  return run_(function () {
+    var pid = auth_(token);
+    return withLock_(function () {
+      var sh = sheet_(SH.INV), last = sh.getLastRow();
+      if (last < 2) throw new Error('Kho trống.');
+      var data = sh.getRange(2, 1, last - 1, 3).getValues(), row = -1, mid = '';
+      for (var i = 0; i < data.length; i++) {
+        if (String(data[i][0]).trim().toLowerCase() === String(pid).toLowerCase() && String(data[i][1]) === String(instanceId)) {
+          row = i + 2; mid = String(data[i][2]); break;
+        }
+      }
+      if (row < 0) throw new Error('Không tìm thấy Minimon trong kho.');
+      if (rpgBusy_(pid, instanceId)) throw new Error('Minimon đang trong lượt Phiêu lưu, kết thúc lượt đó trước.');
+      if (str_(sh.getRange(row, 15).getValue(), 'Live') === 'Gone') throw new Error('Minimon đã được thả.');
+      var mons = minimonList_(), refund = 0;
+      mons.forEach(function (m) { if (m.id === mid) refund = Math.floor(m.gia / 2); });
+      sh.getRange(row, 15).setValue('Gone');
+      var p = getPlayer_(pid), gold = num_(p.v[3], 0) + refund;
+      p.sh.getRange(p.row, 4).setValue(gold);
+      var team = resolveTeam_(p.v[6], inventoryList_(pid, mons));
+      writeTeam_(p, team);
+      return { success: true, refund: refund, newGold: gold, team: team };
+    });
+  });
+}
+
+function saveTeam(token, instanceIds) {
+  return run_(function () {
+    var pid = auth_(token);
+    return withLock_(function () {
+      var ids = Array.isArray(instanceIds) ? instanceIds.map(String) : [];
+      if (ids.length < 1 || ids.length > CFG.TEAM_MAX) throw new Error('Đội hình cần 1 đến ' + CFG.TEAM_MAX + ' Minimon.');
+      var inv = inventoryList_(pid), live = {}, seen = {};
+      inv.forEach(function (i) { live[i.instanceId] = true; });
+      ids.forEach(function (id) {
+        if (!live[id]) throw new Error('Có Minimon không thuộc kho của bạn.');
+        if (seen[id]) throw new Error('Đội hình bị trùng Minimon.');
+        seen[id] = true;
+      });
+      writeTeam_(getPlayer_(pid), ids);
+      return { success: true, team: ids };
+    });
+  });
+}
+
+/* =====================================================================
+ *  VẬT PHẨM
+ *  Item:    A ID | B Ten | C Loai (LVUP | XP | BUFF) | D Gia | E GiaTri | F ChiSo (hp/atk/def/satk/sdef/spe/crit) | G MoTa
+ *           LVUP : Kẹo lên cấp, dùng N kẹo để lên 1 level, N = ((level - 5) x 1,5) + 1 làm tròn lên
+ *           XP   : GiaTri = số XP cộng vĩnh viễn cho 1 Minimon (loại cũ, vẫn dùng được nếu bạn tự thêm)
+ *           BUFF : GiaTri = hệ số nhân chỉ số, chỉ có hiệu lực trong 1 ván
+ *  Cột H TyLeRoi: % rơi sau mỗi ván (tổng các item nên < 100). Mỗi ván chỉ tung 1 lần: trúng khoảng của item nào thì rơi item đó.
+ *  KhoItem: A PlayerID | B ItemID | C SoLuong
+ * ===================================================================== */
+
+function itemList_() {
+  var rows = table_(SH.ITEM), list = [];
+  for (var i = 0; i < rows.length; i++) {
+    var r = rows[i];
+    if (!str_(r[0])) continue;
+    list.push({ id: str_(r[0]), ten: str_(r[1]), loai: str_(r[2], 'XP').toUpperCase(), gia: num_(r[3], 0),
+      giaTri: num_(r[4], 0), chiSo: str_(r[5]).toLowerCase(), moTa: str_(r[6]), tyLe: pct_(r[7]), iconId: str_(r[8]) });
+  }
+  return list;
+}
+
+/** "50", "50%", 0.5 không hiểu là 0,5% — luôn là phần trăm. Rỗng/lỗi = 0. */
+function pct_(v) {
+  var n = parseFloat(String(v == null ? '' : v).replace('%', '').replace(',', '.'));
+  return isFinite(n) && n > 0 ? n : 0;
+}
+
+/** Số XP quy đổi 1 Kẹo lên cấp (Config key XPcharge), mặc định 100. */
+function xpCharge_() {
+  var n = Math.floor(pct_(configGet_('XPcharge')));
+  return n >= 1 ? n : CFG.XP_CHARGE;
+}
+
+/** Tung 1 lần 0-100: item nào có khoảng tích lũy chứa số đó thì rơi. Thua/rút lui: tỉ lệ ×0,5. */
+function rollDrop_(items, win) {
+  var f = win ? 1 : 0.5, r = Math.random() * 100, cum = 0;
+  for (var i = 0; i < items.length; i++) {
+    if (items[i].tyLe <= 0) continue;
+    cum += items[i].tyLe * f;
+    if (r < cum) return items[i];
+  }
+  return null;
+}
+
+function itemMap_() {
+  var m = {};
+  itemList_().forEach(function (i) { m[i.id] = i; });
+  return m;
+}
+
+function myItems_(pid) {
+  var rows = table_(SH.KHOITEM), out = {}, key = String(pid).trim().toLowerCase();
+  for (var i = 0; i < rows.length; i++) {
+    if (String(rows[i][0]).trim().toLowerCase() !== key) continue;
+    var n = num_(rows[i][2], 0);
+    if (n > 0) out[str_(rows[i][1])] = n;
+  }
+  return out;
+}
+
+function setItemCount_(pid, itemId, count) {
+  var sh = sheet_(SH.KHOITEM), last = sh.getLastRow();
+  if (last >= 2) {
+    var vals = sh.getRange(2, 1, last - 1, 2).getValues(), key = String(pid).trim().toLowerCase();
+    for (var i = 0; i < vals.length; i++) {
+      if (String(vals[i][0]).trim().toLowerCase() === key && String(vals[i][1]).trim() === String(itemId)) {
+        sh.getRange(i + 2, 3).setValue(count);
+        return;
+      }
+    }
+  }
+  sh.appendRow([pid, itemId, count]);
+}
+
+function buyItem(token, itemId, qty) {
+  return run_(function () {
+    var pid = auth_(token);
+    qty = (qty === undefined || qty === null) ? 1 : Math.floor(Number(qty));
+    if (!(qty >= 1 && qty <= 99)) throw new Error('Số lượng từ 1 đến 99.');
+    return withLock_(function () {
+      var it = itemMap_()[String(itemId)];
+      if (!it || it.gia <= 0) throw new Error('Vật phẩm này không bán.');
+      var p = getPlayer_(pid), gold = num_(p.v[3], 0), cost = it.gia * qty;
+      if (gold < cost) throw new Error('Không đủ vàng (cần ' + cost + ').');
+      var have = myItems_(pid)[it.id] || 0;
+      p.sh.getRange(p.row, 4).setValue(gold - cost);
+      setItemCount_(pid, it.id, have + qty);
+      return { success: true, newGold: gold - cost, myItems: myItems_(pid), message: 'Đã mua ' + qty + ' × ' + it.ten };
+    });
+  });
+}
+
+function xpNeed_(level) { return CFG.XP_PER_LEVEL * level; }
+
+/** Số Kẹo lên cấp cần để lên 1 level: ((level hiện tại - 5) x 1,5) + 1, làm tròn lên, tối thiểu 1. */
+function levelItemCost_(level) { return Math.max(1, Math.ceil((level - 5) * 1.5 + 1)); }
+
+function clamp_(v, a, b) { return Math.max(a, Math.min(b, v)); }
+
+function findInstRow_(pid, iid) {
+  var sh = sheet_(SH.INV), last = sh.getLastRow();
+  if (last < 2) return -1;
+  var vals = sh.getRange(2, 1, last - 1, 2).getValues(), key = String(pid).trim().toLowerCase();
+  for (var i = 0; i < vals.length; i++) {
+    if (String(vals[i][0]).trim().toLowerCase() === key && String(vals[i][1]) === String(iid)) {
+      if (str_(sh.getRange(i + 2, 15).getValue(), 'Live') === 'Gone') return -1;
+      return i + 2;
+    }
+  }
+  return -1;
+}
+
+/** Cộng XP, tự lên level. Trả về level/exp mới và số level đã lên. */
+function addExp_(row, xp) {
+  var sh = sheet_(SH.INV), v = sh.getRange(row, 4, 1, 2).getValues()[0];
+  var lv = num_(v[0], CFG.START_LEVEL), exp = num_(v[1], 0), gained = 0;
+  if (lv >= CFG.MAX_LEVEL) return { level: lv, exp: 0, gained: 0 };
+  exp += Math.max(0, Math.floor(xp));
+  while (lv < CFG.MAX_LEVEL && exp >= xpNeed_(lv)) { exp -= xpNeed_(lv); lv++; gained++; }
+  if (lv >= CFG.MAX_LEVEL) exp = 0;
+  sh.getRange(row, 4, 1, 2).setValues([[lv, exp]]);
+  return { level: lv, exp: exp, gained: gained };
+}
+
+/** Dùng Kẹo lên cấp: trừ đủ số kẹo theo công thức rồi tăng đúng 1 level (Exp giữ nguyên). */
+function useLevelItem(token, instanceId) {
+  return run_(function () {
+    var pid = auth_(token);
+    return withLock_(function () {
+      var it = itemMap_()[CFG.LEVELUP_ITEM];
+      if (!it) throw new Error('Chưa có vật phẩm Kẹo lên cấp (ID ' + CFG.LEVELUP_ITEM + ') trong sheet Item.');
+      var row = findInstRow_(pid, instanceId);
+      if (row < 0) throw new Error('Không tìm thấy Minimon trong kho.');
+      var sh = sheet_(SH.INV), v = sh.getRange(row, 4, 1, 2).getValues()[0];
+      var lv = num_(v[0], CFG.START_LEVEL);
+      if (lv >= CFG.MAX_LEVEL) throw new Error('Minimon đã đạt level tối đa.');
+      var need = levelItemCost_(lv), have = myItems_(pid)[it.id] || 0;
+      if (have < need) throw new Error('Cần ' + need + ' ' + it.ten + ' để lên level ' + (lv + 1) + ' (đang có ' + have + ').');
+      setItemCount_(pid, it.id, have - need);
+      lv++;
+      var exp = lv >= CFG.MAX_LEVEL ? 0 : num_(v[1], 0);
+      sh.getRange(row, 4, 1, 2).setValues([[lv, exp]]);
+      return { success: true, level: lv, exp: exp, cost: need, myItems: myItems_(pid), message: 'Lên level ' + lv + ' (dùng ' + need + ' kẹo).' };
+    });
+  });
+}
+
+function useXpItem(token, instanceId, itemId) {
+  return run_(function () {
+    var pid = auth_(token);
+    return withLock_(function () {
+      var it = itemMap_()[String(itemId)];
+      if (!it || it.loai !== 'XP') throw new Error('Đây không phải vật phẩm XP.');
+      var have = myItems_(pid)[it.id] || 0;
+      if (have < 1) throw new Error('Bạn không còn ' + it.ten + '.');
+      var row = findInstRow_(pid, instanceId);
+      if (row < 0) throw new Error('Không tìm thấy Minimon trong kho.');
+      if (num_(sheet_(SH.INV).getRange(row, 4).getValue(), 1) >= CFG.MAX_LEVEL) throw new Error('Minimon đã đạt level tối đa.');
+      setItemCount_(pid, it.id, have - 1);
+      var r = addExp_(row, it.giaTri);
+      return { success: true, level: r.level, exp: r.exp, gained: r.gained, myItems: myItems_(pid),
+        message: '+' + it.giaTri + ' XP' + (r.gained ? ', lên level ' + r.level + '!' : '') };
+    });
+  });
+}
+
+/* =====================================================================
+ *  MÀN CHƠI, DƯỠNG SỨC, THƯỞNG
+ *  startStage  : kiểm tra đội, trừ item buff, báo hệ số dưỡng sức, ghi nhận lượt chơi,
+ *                và đánh dấu nghỉ 1h ngay (đóng tab giữa chừng cũng không né được).
+ *  finishStage : nhận báo cáo thắng/thua/rút lui, tự tính XP, thưởng xu, chốt dưỡng sức.
+ *  Mọi con số (xu, XP, thời gian nghỉ) do máy chủ tính, không lấy từ trình duyệt.
+ * ===================================================================== */
+
+function findStage_(stageId) {
+  var list = stageList_();
+  for (var i = 0; i < list.length; i++) if (list[i].id === String(stageId)) return list[i];
+  throw new Error('Không tìm thấy màn chơi.');
+}
+
+function startStage(token, stageId, buffs) {
+  return run_(function () {
+    var pid = auth_(token), st = findStage_(stageId);
+    return withLock_(function () {
+      var mons = minimonList_(), inv = inventoryList_(pid, mons), p = getPlayer_(pid);
+      var team = resolveTeam_(p.v[6], inv);
+      if (!team.length) throw new Error('Đội hình trống, hãy chọn Minimon trong Kho.');
+      var byId = {}, now = Date.now(), mods = {}, prev = {};
+      inv.forEach(function (i) { byId[i.instanceId] = i; });
+      team.forEach(function (id) {
+        var it = byId[id], resting = it.restUntil > now;
+        prev[id] = { until: it.restUntil, sev: it.restSev };
+        mods[id] = { mult: resting ? (it.restSev >= 2 ? 0.25 : 0.5) : 1, resting: resting, restLeft: resting ? it.restUntil - now : 0, buffs: [] };
+      });
+      var items = itemMap_(), counts = myItems_(pid), used = {};
+      (Array.isArray(buffs) ? buffs : []).forEach(function (b) {
+        if (!b || !mods[b.iid]) throw new Error('Buff gán cho Minimon không có trong đội.');
+        var it = items[b.itemId];
+        if (!it || it.loai !== 'BUFF') throw new Error('Vật phẩm buff không hợp lệ.');
+        if (mods[b.iid].buffs.length >= 2) throw new Error('Mỗi Minimon tối đa 2 buff.');
+        used[it.id] = (used[it.id] || 0) + 1;
+        if ((counts[it.id] || 0) < used[it.id]) throw new Error('Không đủ ' + it.ten + '.');
+        mods[b.iid].buffs.push({ itemId: it.id, ten: it.ten, stat: it.chiSo, mult: it.giaTri });
+      });
+      Object.keys(used).forEach(function (id) { setItemCount_(pid, id, counts[id] - used[id]); });
+      var sh = sheet_(SH.INV);
+      team.forEach(function (id) {
+        var row = findInstRow_(pid, id);
+        if (row < 0) return;
+        var pr = prev[id], cand = now + CFG.REST1;
+        if (pr.until > cand) return;                 // đang nghỉ lâu hơn 1h: giữ nguyên
+        sh.getRange(row, 20, 1, 2).setValues([[cand, 1]]);
+      });
+      CacheService.getScriptCache().put('run_' + pid, JSON.stringify({ stage: st.id, t: now, team: team, prev: prev }), CFG.SESSION_TTL);
+      return { success: true, serverNow: now, team: team, mods: mods, myItems: myItems_(pid) };
+    });
+  });
+}
+
+function finishStage(token, stageId, report) {
+  return run_(function () {
+    var pid = auth_(token);
+    return withLock_(function () {
+      var st = findStage_(stageId), cache = CacheService.getScriptCache(), raw = cache.get('run_' + pid);
+      if (!raw) throw new Error('Lượt chơi chưa được ghi nhận hoặc đã kết thúc rồi.');
+      var run = JSON.parse(raw);
+      if (run.stage !== st.id) throw new Error('Lượt chơi không khớp với màn này.');
+      report = report || {};
+      var result = String(report.result || '');
+      if (['win', 'lose', 'quit'].indexOf(result) < 0) throw new Error('Kết quả không hợp lệ.');
+      var now = Date.now();
+      if (result === 'win' && (now - run.t) / 1000 < CFG.MIN_STAGE_SECONDS) throw new Error('Kết quả không hợp lệ (hoàn thành quá nhanh).');
+      cache.remove('run_' + pid);
+
+      var maxKills = st.w1_count + st.w2_count + st.w3_count + 1;
+      var maxLv = Math.max(st.w1_lv, st.w2_lv, st.w3_lv) + 3;
+      var rep = {};
+      (Array.isArray(report.units) ? report.units : []).forEach(function (u) {
+        if (u && run.team.indexOf(String(u.iid)) >= 0) rep[String(u.iid)] = u;
+      });
+      var share = result === 'win' ? Math.floor(120 * st.doKho / run.team.length) : 0;
+      var total = 0, bossUsed = false, sh = sheet_(SH.INV), units = [], normalKills = 0;
+
+      run.team.forEach(function (iid) {
+        var u = rep[iid] || {}, kills = Array.isArray(u.kills) ? u.kills : [], killXp = 0, kc = 0;
+        kills.forEach(function (k) {
+          if (total >= maxKills) return;
+          var boss = !!(k && k.boss);
+          if (boss) { if (bossUsed) return; bossUsed = true; }
+          total++; kc++; if (!boss) normalKills++;
+          var lv = clamp_(num_(k && k.lv, 1), 1, maxLv), x = 6 + lv * 3;
+          killXp += Math.round(boss ? x * 5 : x);
+        });
+        var died = !!u.died, row = findInstRow_(pid, iid);
+        if (row < 0) return;                          // đã bị thả giữa chừng
+        var lvv = sh.getRange(row, 4, 1, 2).getValues()[0], xr = { level: num_(lvv[0], CFG.START_LEVEL), exp: num_(lvv[1], 0), gained: 0 };   // XP không còn tự lên level
+        var cand = now + (died ? CFG.REST2 : CFG.REST1), sev = died ? 2 : 1, pr = run.prev[iid] || { until: 0, sev: 1 };
+        var until = cand, sevF = sev;
+        if (pr.until > cand) { until = pr.until; sevF = pr.sev; }
+        sh.getRange(row, 20, 1, 2).setValues([[until, sevF]]);
+        units.push({ iid: iid, kills: kc, killXp: killXp, bonusXp: share, xpGain: killXp + share, level: xr.level, exp: xr.exp,
+          levelsGained: xr.gained, died: died, restUntil: until, restSev: sevF });
+      });
+
+      // Vàng: mỗi creep hạ được đều có thưởng (kể cả khi thua/rút lui); thắng được cộng thêm phần còn lại.
+      var nCreeps = st.w1_count + st.w2_count + st.w3_count,
+          killPool = Math.round(st.vangThuong * CFG.GOLD_KILL_SHARE),          // phần chia cho creep
+          perKill = killPool / (nCreeps + 5),
+          killGold = Math.floor(normalKills * perKill) + (bossUsed ? Math.floor(perKill * 5) : 0),
+          winGold = result === 'win' ? st.vangThuong - killPool : 0,               // phần còn lại cho thắng
+          reward = killGold + winGold, p = getPlayer_(pid), gold = num_(p.v[3], 0);
+      if (reward > 0) { gold += reward; p.sh.getRange(p.row, 4).setValue(gold); }
+
+      // XP -> Kẹo lên cấp (XPcharge XP = 1 kẹo, XP lẻ cộng dồn sang ván sau) + 1 lần tung xúc xắc rơi item.
+      var xpTotal = 0; units.forEach(function (u) { xpTotal += u.xpGain; });
+      var charge = xpCharge_(), pool = Math.max(0, num_(p.v[9], 0)) + xpTotal,
+          candy = Math.floor(pool / charge), rem = pool - candy * charge;
+      p.sh.getRange(p.row, 10).setValue(rem);
+      var mine = myItems_(pid), dirty = {}, drop = rollDrop_(itemList_(), result === 'win');
+      if (candy > 0) { mine[CFG.LEVELUP_ITEM] = (mine[CFG.LEVELUP_ITEM] || 0) + candy; dirty[CFG.LEVELUP_ITEM] = 1; }
+      if (drop) { mine[drop.id] = (mine[drop.id] || 0) + 1; dirty[drop.id] = 1; }
+      Object.keys(dirty).forEach(function (k) { setItemCount_(pid, k, mine[k]); });
+      return { success: true, result: result, reward: reward, killGold: killGold, winGold: winGold, kills: total, newGold: gold, units: units, serverNow: now,
+        xpTotal: xpTotal, xpCharge: charge, candy: candy, xpRem: rem, candyId: CFG.LEVELUP_ITEM,
+        drop: drop ? { id: drop.id, ten: drop.ten } : null, myItems: mine };
+    });
+  });
+}
+
+/* =====================================================================
+ *  QUẢN LÝ MINIMON (chỉ Admin)
+ * ===================================================================== */
+
+function pick_(obj, keys) {
+  for (var i = 0; i < keys.length; i++) if (obj[keys[i]] !== undefined && obj[keys[i]] !== null) return obj[keys[i]];
+  return undefined;
+}
+
+/** Thêm mới hoặc cập nhật 1 Minimon (ID trùng thì cập nhật). Gọi bên trong withLock_. */
+function upsertMinimon_(p) {
+  var id = str_(p.id), ten = str_(p.ten);
+  if (!/^[A-Za-z0-9_]{2,20}$/.test(id)) throw new Error('ID không hợp lệ (chỉ chữ, số, gạch dưới).');
+  if (!ten) throw new Error('Thiếu tên Minimon (' + id + ').');
+  var heRaw = str_(p.he, 'Normal') + (p.he2 ? '/' + str_(p.he2) : '');
+  var heList = parseTypes_(heRaw);
+  String(heRaw).split(/[\/,;|\s]+/).forEach(function (t) {
+    t = t.trim();
+    if (t && TYPES.indexOf(t.charAt(0).toUpperCase() + t.slice(1).toLowerCase()) < 0) throw new Error(id + ': hệ "' + t + '" không nằm trong 18 hệ chuẩn.');
+  });
+  var he = heList.join('/');
+  var moveIds = {};
+  moveList_().forEach(function (m) { moveIds[m.id] = true; });
+  var m1 = str_(p.move1), m2 = str_(p.move2);
+  if (!moveIds[m1] || !moveIds[m2]) throw new Error(id + ': move1/move2 phải có trong sheet Move.');
+  var sid = str_(pick_(p, ['spriteSheetId', 'SpriteSheetId']));
+  if (sid === SPRITE_PLACEHOLDER) sid = '';
+  var vals = {
+    ID: id, Ten: ten, He: he,
+    HP_base: num_(p.hp_base, 450), ATK_base: num_(p.atk_base, 40), DEF_base: num_(p.def_base, 40),
+    SATK_base: num_(p.satk_base, num_(p.atk_base, 40)), SDEF_base: num_(p.sdef_base, num_(p.def_base, 40)),
+    SPE_base: num_(p.spe_base, 40), CRIT_base: num_(p.crit_base, 5),
+    Grow: num_(p.grow, 7), EvoLev: num_(p.evoLev, 0), Move1: m1, Move2: m2,
+    Range_basic: num_(p.range_basic, 55), GiaMua: num_(p.gia, 100), DoHiem: str_(p.doHiem, 'Common'), MoTa: str_(p.moTa),
+    SpriteSheetId: sid,
+    AnimFps: num_(pick_(p, ['animFps', 'AnimFps']), 8), FrameW: num_(pick_(p, ['frameW', 'FrameW']), 256), FrameH: num_(pick_(p, ['frameH', 'FrameH']), 256),
+    SheetCols: num_(pick_(p, ['sheetCols', 'SheetCols']), 4), SheetRows: num_(pick_(p, ['sheetRows', 'SheetRows']), 6),
+    IconId: str_(pick_(p, ['iconId', 'IconId']))
+  };
+  var sh = sheet_(SH.MINIMON), c = colIdx_(SH.MINIMON, MINI_LEGACY), existing = findRow_(SH.MINIMON, 1, id);
+  var width = Math.max(sh.getLastColumn(), 25), row = [];
+  if (existing > 0) row = sh.getRange(existing, 1, 1, width).getValues()[0];
+  else for (var k = 0; k < width; k++) row.push('');
+  Object.keys(vals).forEach(function (name) { var i = c(name); if (i >= 0 && i < width) row[i] = vals[name]; });
+  if (existing > 0) {
+    sh.getRange(existing, 1, 1, width).setValues([row]);
+    return { id: id, ten: ten, updated: true };
+  }
+  sh.appendRow(row);
+  return { id: id, ten: ten, updated: false };
+}
+
+function addMinimon(token, payload) {
+  return run_(function () {
+    var pid = auth_(token);
+    if (!isAdmin_(pid)) throw new Error('Chỉ Admin mới được thêm Minimon.');
+    var r = withLock_(function () { return upsertMinimon_(payload || {}); });
+    return { success: true, updated: r.updated, message: (r.updated ? 'Đã cập nhật ' : 'Đã thêm ') + r.ten + ' (' + r.id + ')' };
+  });
+}
+
+/** Import 1 hoặc nhiều Minimon từ JSON mẫu: {"minimon":[...]} hoặc mảng hoặc 1 object. */
+function importMinimonJson(token, jsonText) {
+  return run_(function () {
+    var pid = auth_(token);
+    if (!isAdmin_(pid)) throw new Error('Chỉ Admin mới được import Minimon.');
+    var data;
+    try { data = (typeof jsonText === 'string') ? JSON.parse(jsonText) : jsonText; }
+    catch (e) { throw new Error('JSON lỗi: ' + e.message); }
+    var list = Array.isArray(data) ? data : (data && data.minimon ? data.minimon : [data]);
+    if (!list.length) throw new Error('Không có Minimon nào để import.');
+    return withLock_(function () {
+      var added = 0, updated = 0;
+      list.forEach(function (it, idx) {
+        try {
+          var r = upsertMinimon_(it || {});
+          if (r.updated) updated++; else added++;
+        } catch (e) {
+          throw new Error('Mục #' + (idx + 1) + ': ' + e.message + ' (chưa ghi mục nào từ mục này trở đi)');
+        }
+      });
+      return { success: true, added: added, updated: updated, message: 'Đã thêm ' + added + ', cập nhật ' + updated + ' Minimon.' };
+    });
+  });
+}
+
+/* =====================================================================
+ *  CẤU HÌNH (sheet Config: Key | Value)
+ *  TypeIconsId = File ID Google Drive của 1 PNG 768x384 chứa 18 icon hệ (6 cột x 3 hàng, mỗi ô 128x128)
+ * ===================================================================== */
+
+function configGet_(key) {
+  var sh = getSS_().getSheetByName(SH.CONFIG);
+  if (!sh || sh.getLastRow() < 2) return '';
+  var rows = sh.getRange(2, 1, sh.getLastRow() - 1, 2).getValues();
+  for (var i = 0; i < rows.length; i++) if (str_(rows[i][0]) === key) return str_(rows[i][1]);
+  return '';
+}
+
+/** Nhận File ID thô hoặc link Drive; không bao giờ ném lỗi (trả '' nếu không nhận ra). */
+function safeDriveId_(text) {
+  try { return extractDriveId_(text); } catch (e) { return ''; }
+}
+
+function typeIcons_() {
+  var id = safeDriveId_(configGet_('TypeIconsId'));
+  var cols = Math.max(1, Math.floor(num_(configGet_('TypeIconsCols'), 6)) || 6);
+  var rows = Math.max(1, Math.floor(num_(configGet_('TypeIconsRows'), 3)) || 3);
+  var ord = configGet_('TypeIconsOrder').split(/[,;\n]/).map(function (s) { return s.trim(); }).filter(Boolean);
+  return { id: id, url: id ? driveViewUrl_(id) : '', cols: cols, rows: rows, order: ord.length ? ord : TYPES };
+}
+
+function extractDriveId_(text) {
+  var s = str_(text);
+  if (!s) return '';
+  var m = s.match(/\/d\/([A-Za-z0-9_-]+)/) || s.match(/[?&]id=([A-Za-z0-9_-]+)/);
+  if (m) return m[1];
+  if (/^[A-Za-z0-9_-]{10,}$/.test(s)) return s;
+  throw new Error('Không nhận ra File ID. Dán File ID hoặc link chia sẻ của Google Drive.');
+}
+
+function setConfig(token, key, value) {
+  return run_(function () {
+    var pid = auth_(token);
+    if (!isAdmin_(pid)) throw new Error('Chỉ Admin mới được đổi cấu hình.');
+    if (key !== 'TypeIconsId') throw new Error('Khóa cấu hình không hợp lệ.');
+    var v = extractDriveId_(value);
+    return withLock_(function () {
+      var sh = sheet_(SH.CONFIG), last = sh.getLastRow(), row = -1;
+      if (last >= 2) {
+        var rows = sh.getRange(2, 1, last - 1, 1).getValues();
+        for (var i = 0; i < rows.length; i++) if (str_(rows[i][0]) === key) { row = i + 2; break; }
+      }
+      if (row < 0) sh.appendRow([key, v]); else sh.getRange(row, 2).setValue(v);
+      return { success: true, typeIcons: typeIcons_(), message: v ? 'Đã lưu File ID icon hệ.' : 'Đã xóa File ID icon hệ.' };
+    });
+  });
+}
+
+/* =====================================================================
+ *  KIỂM TRA NHANH (chạy trong trình soạn thảo, xem Nhật ký thực thi)
+ * ===================================================================== */
+
+function selfTest() {
+  var out = {
+    ss: getSS_().getName(),
+    sheets: getSS_().getSheets().map(function (s) { return s.getName() + ' (' + Math.max(0, s.getLastRow() - 1) + ' dòng)'; }),
+    minimon: minimonList_().length,
+    moves: moveList_().length,
+    items: itemList_().length,
+    stages: stageList_().length,
+    typeChartRows: Object.keys(typeChart_()).length
+  };
+  Logger.log(JSON.stringify(out, null, 2));
+  return out;
+}
+/* =====================================================================
+ *  TIẾN HÓA
+ *  Điều kiện level lấy từ cột EvoLev của loài cũ trong sheet Minimon (0 = không tiến hóa được).
+ *  Sheet Evolution (đọc THEO TÊN CỘT, thứ tự cột tùy ý):
+ *    FromID | ToID | ItemRequired (ID trong sheet Item, bỏ trống = không cần) | MoTa
+ *  Một FromID có thể có nhiều dòng = nhiều nhánh, người chơi chọn.
+ *  Config: EvoBonus = cộng thêm vào chỉ số sau tiến hóa, ví dụ 10% hoặc 0.1 (mặc định 10%).
+ *
+ *  Công thức:  chỉ số mới = chỉ số cũ x max(1, base loài mới / base loài cũ) x (1 + EvoBonus)
+ *              áp cho HP, ATK, DEF, SPE. CRIT = crit base loài mới (x1.2 nếu CRIT là 1 trong 2 chỉ số IV).
+ *  Giữ nguyên: level, exp, IV, trạng thái nghỉ, ô trong đội. Đè lên: loài, chỉ số, Grow, EvoLev, 2 chiêu, tên (nếu chưa đặt tên riêng).
+ * ===================================================================== */
+
+var EVO_BONUS_DEFAULT = 0.10;
+
+function evoBonus_() {
+  var s = configGet_('EvoBonus');
+  if (s === '') return EVO_BONUS_DEFAULT;
+  var pct = /%\s*$/.test(String(s)), n = parseFloat(String(s).replace(',', '.'));
+  if (isNaN(n)) return EVO_BONUS_DEFAULT;
+  if (pct || n > 1) n = n / 100;
+  return Math.max(0, Math.min(2, n));
+}
+
+/** Đọc sheet Evolution theo tên cột. Thiếu sheet hoặc thiếu cột FromID/ToID thì trả mảng rỗng, không báo lỗi. */
+function evoTable_() {
+  var sh = getSS_().getSheetByName('Evolution');
+  if (!sh || sh.getLastRow() < 2 || sh.getLastColumn() < 2) return [];
+  var head = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(function (h) {
+    return str_(h).toLowerCase().replace(/[\s_]/g, '');
+  });
+  var cf = head.indexOf('fromid'), ct = head.indexOf('toid'), ci = head.indexOf('itemrequired'), cm = head.indexOf('mota');
+  if (cf < 0 || ct < 0) return [];
+  var rows = sh.getRange(2, 1, sh.getLastRow() - 1, sh.getLastColumn()).getValues(), out = [];
+  for (var i = 0; i < rows.length; i++) {
+    var f = str_(rows[i][cf]), t = str_(rows[i][ct]);
+    if (!f || !t) continue;
+    out.push({ from: f, to: t, item: ci >= 0 ? str_(rows[i][ci]) : '', moTa: cm >= 0 ? str_(rows[i][cm]) : '' });
+  }
+  return out;
+}
+
+/** Danh sách nhánh hợp lệ (loài đích tồn tại) gửi cho client. */
+function evoList_(mons) {
+  var map = {};
+  (mons || minimonList_()).forEach(function (m) { map[m.id] = m; });
+  return evoTable_().filter(function (e) { return map[e.from] && map[e.to] && map[e.from].evoLev > 0; });
+}
+
+function evoStat_(oldV, oldBase, newBase, bonus) {
+  var ratio = oldBase > 0 ? Math.max(1, newBase / oldBase) : 1;
+  return oldV * ratio * (1 + bonus);
+}
+
+function evolve(token, instanceId, toId, moveIds) {
+  return run_(function () {
+    var pid = auth_(token);
+    return withLock_(function () {
+      var row = findInstRow_(pid, instanceId);
+      if (row < 0) throw new Error('Không tìm thấy Minimon trong kho.');
+      var sh = sheet_(SH.INV), v = sh.getRange(row, 1, 1, 21).getValues()[0];
+      if (str_(v[14], 'Live') !== 'Live') throw new Error('Minimon này không còn trong kho.');
+      if (rpgBusy_(pid, instanceId)) throw new Error('Minimon đang trong lượt Phiêu lưu, kết thúc lượt đó trước.');
+      var mons = minimonList_(), map = {};
+      mons.forEach(function (m) { map[m.id] = m; });
+      var cur = map[str_(v[2])], nxt = map[String(toId)];
+      if (!cur) throw new Error('Loài hiện tại không còn trong sheet Minimon.');
+      if (!(cur.evoLev > 0)) throw new Error(cur.ten + ' không thể tiến hóa.');
+      var lv = num_(v[3], CFG.START_LEVEL);
+      if (lv < cur.evoLev) throw new Error('Cần đạt Lv' + cur.evoLev + ' để tiến hóa (đang Lv' + lv + ').');
+      var rule = evoTable_().filter(function (e) { return e.from === cur.id && e.to === String(toId); })[0];
+      if (!rule || !nxt) throw new Error('Không có nhánh tiến hóa này.');
+      var items = itemMap_(), have = myItems_(pid), itemName = '';
+      if (rule.item) {
+        var it = items[rule.item];
+        if (!it) throw new Error('Vật phẩm tiến hóa "' + rule.item + '" chưa có trong sheet Item.');
+        itemName = it.ten;
+        if ((have[rule.item] || 0) < 1) throw new Error('Cần 1 ' + it.ten + ' để tiến hóa.');
+      }
+      /* 2 chiêu: chọn trong 4 chiêu (2 đang có + 2 cơ bản của loài mới), không trùng */
+      var pool = [];
+      [str_(v[10]), str_(v[11]), nxt.move1, nxt.move2].forEach(function (m) { if (m && pool.indexOf(m) < 0) pool.push(m); });
+      var pick = [];
+      (Array.isArray(moveIds) ? moveIds : []).forEach(function (m) { m = str_(m); if (m && pick.indexOf(m) < 0) pick.push(m); });
+      if (pool.length >= 2) {
+        if (pick.length !== 2) throw new Error('Hãy chọn đúng 2 chiêu.');
+        pick.forEach(function (m) { if (pool.indexOf(m) < 0) throw new Error('Chiêu "' + m + '" không nằm trong danh sách được chọn.'); });
+      } else pick = pool.slice();
+      var moveA = pick[0] || '', moveB = pick[1] || pick[0] || '';
+      var bonus = evoBonus_(), iv = str_(v[18]).split(',');
+      var hp = Math.round(evoStat_(num_(v[5], cur.hp_base), cur.hp_base, nxt.hp_base, bonus));
+      function f1(x) { return Math.round(x * 10) / 10; }
+      var atk = f1(evoStat_(num_(v[6], cur.atk_base), cur.atk_base, nxt.atk_base, bonus));
+      var def = f1(evoStat_(num_(v[7], cur.def_base), cur.def_base, nxt.def_base, bonus));
+      var satk = f1(evoStat_(num_(v[26], cur.satk_base), cur.satk_base, nxt.satk_base, bonus));
+      var sdef = f1(evoStat_(num_(v[27], cur.sdef_base), cur.sdef_base, nxt.sdef_base, bonus));
+      var spe = f1(evoStat_(num_(v[8], cur.spe_base), cur.spe_base, nxt.spe_base, bonus));
+      var crit = f1(nxt.crit_base * (iv.indexOf('crit') >= 0 ? 1.2 : 1));
+      var nick = str_(v[13]);
+      if (!nick || nick === cur.ten) nick = nxt.ten;
+      var before = { minimonId: cur.id, hp: num_(v[5], cur.hp_base), atk: num_(v[6], cur.atk_base), def: num_(v[7], cur.def_base), satk: num_(v[26], cur.satk_base), sdef: num_(v[27], cur.sdef_base), spe: num_(v[8], cur.spe_base), crit: num_(v[9], cur.crit_base), grow: num_(v[16], cur.grow) };
+      sh.getRange(row, 3).setValue(nxt.id);
+      sh.getRange(row, 6, 1, 5).setValues([[hp, atk, def, spe, crit]]);
+      sh.getRange(row, 27, 1, 2).setValues([[satk, sdef]]);
+      sh.getRange(row, 11, 1, 2).setValues([[moveA, moveB]]);
+      sh.getRange(row, 24, 1, 3).clearContent();   // chiêu mới: PP làm lại từ đầy
+      sh.getRange(row, 14).setValue(nick);
+      sh.getRange(row, 17, 1, 2).setValues([[nxt.grow, nxt.evoLev]]);
+      if (rule.item) setItemCount_(pid, rule.item, (have[rule.item] || 0) - 1);
+      var inst = inventoryList_(pid, mons).filter(function (x) { return x.instanceId === instanceId; })[0];
+      return { success: true, instance: inst, before: before, level: lv, bonus: bonus, usedItem: rule.item, myItems: myItems_(pid),
+        message: cur.ten + ' đã tiến hóa thành ' + nxt.ten + '!' + (itemName ? ' (dùng 1 ' + itemName + ')' : '') };
+    });
+  });
+}
+/* =====================================================================
+ *  HUẤN LUYỆN: dạy Minimon các Move trong Move Pool (xem movePoolMap_ trong Code.gs)
+ *  - Mỗi Minimon có 2 ô chiêu (Move1, Move2). Học chiêu = đặt chiêu vào 1 trong 2 ô, thay chiêu đang có.
+ *  - Chiêu được học: nằm trong sheet "Move Pool" của loài đó; Level Minimon >= cột LvR của sheet Move (0 = mọi cấp).
+ *  - Chiêu cơ bản của loài và của các bản tiến hóa trước: luôn đặt lại được, miễn phí.
+ *  - Chiêu trong Pool: trả xu MỘT LẦN cho mỗi Minimon (lưu ở cột Learned), sau đó đổi qua lại miễn phí.
+ *  - Giá theo mã chiêu, đặt ở sheet Config: LearnCostMV (mã MV...), LearnCostSM (SM...), LearnCostUL (UL...). Mã khác mặc định giá MV.
+ *  KhoNguoiChoi: AC (cột 29) Learned = danh sách Move ID đã học, cách nhau dấu phẩy.
+ * ===================================================================== */
+
+var LEARN_COL = 29;
+
+function learnCosts_() {
+  function n(k, d) { var v = parseFloat(String(configGet_(k)).replace(',', '.')); return isFinite(v) && v >= 0 ? Math.round(v) : d; }
+  return { MV: n('LearnCostMV', 200), SM: n('LearnCostSM', 600), UL: n('LearnCostUL', 1500) };
+}
+function learnCostOf_(moveId, costs) {
+  var p = String(moveId).substr(0, 2).toUpperCase();
+  return costs[p] !== undefined ? costs[p] : costs.MV;
+}
+function learnedSet_(raw) {
+  var o = {};
+  String(raw == null ? '' : raw).split(/[,;\s]+/).forEach(function (m) { if (m) o[m] = true; });
+  return o;
+}
+/** Chiêu cơ bản của loài và của mọi bản tiến hóa trước (đi ngược sheet Evolution). */
+function freeMoves_(sid, monMap) {
+  var out = {}, cur = sid, guard = 0, evo = evoTable_();
+  while (cur && guard++ < 10) {
+    var m = monMap[cur];
+    if (m) { if (m.move1) out[m.move1] = true; if (m.move2) out[m.move2] = true; }
+    var par = evo.filter(function (e) { return e.to === cur; })[0];
+    cur = par ? par.from : '';
+  }
+  return out;
+}
+
+/** slot = 1 hoặc 2. Trả instance mới, số xu còn lại. */
+function learnMove(token, instanceId, moveId, slot) {
+  return run_(function () {
+    var pid = auth_(token);
+    return withLock_(function () {
+      moveId = str_(moveId); slot = Math.floor(Number(slot));
+      if (slot !== 1 && slot !== 2) throw new Error('Ô chiêu không hợp lệ.');
+      var row = findInstRow_(pid, instanceId);
+      if (row < 0) throw new Error('Không tìm thấy Minimon trong kho.');
+      var sh = sheet_(SH.INV), v = sh.getRange(row, 1, 1, LEARN_COL).getValues()[0];
+      if (str_(v[14], 'Live') !== 'Live') throw new Error('Minimon này không còn trong kho.');
+      if (rpgBusy_(pid, instanceId)) throw new Error('Minimon đang trong lượt Phiêu lưu, kết thúc lượt đó trước.');
+      var mons = minimonList_(), monMap = {};
+      mons.forEach(function (m) { monMap[m.id] = m; });
+      var sid = str_(v[2]), sp = monMap[sid];
+      if (!sp) throw new Error('Không tìm thấy loài Minimon.');
+      var mv = moveList_().filter(function (m) { return m.id === moveId; })[0];
+      if (!mv) throw new Error('Chiêu "' + moveId + '" không có trong sheet Move.');
+      var cur1 = str_(v[10], sp.move1), cur2 = str_(v[11], sp.move2);
+      if (moveId === cur1 || moveId === cur2) throw new Error('Minimon đang dùng chiêu này rồi.');
+      var lv = num_(v[3], CFG.START_LEVEL), free = freeMoves_(sid, monMap), learned = learnedSet_(v[LEARN_COL - 1]);
+      var pool = (movePoolMap_()[sid] || []), inPool = pool.indexOf(moveId) >= 0;
+      if (!free[moveId] && !learned[moveId] && !inPool) throw new Error(sp.ten + ' không thể học ' + mv.ten + '.');
+      var needLv = mv.lvr || 0;
+      if (!free[moveId] && !learned[moveId] && lv < needLv) throw new Error('Cần đạt Lv' + needLv + ' để học ' + mv.ten + ' (đang Lv' + lv + ').');
+      var cost = 0, gold = null;
+      if (!free[moveId] && !learned[moveId]) {
+        cost = learnCostOf_(moveId, learnCosts_());
+        var p = getPlayer_(pid), have = num_(p.v[3], 0);
+        if (have < cost) throw new Error('Không đủ xu: cần ' + cost + ', đang có ' + have + '.');
+        gold = have - cost;
+        p.sh.getRange(p.row, 4).setValue(gold);
+        learned[moveId] = true;
+        sh.getRange(row, LEARN_COL).setValue(Object.keys(learned).join(','));
+      }
+      sh.getRange(row, 10 + slot).setValue(moveId);
+      sh.getRange(row, 24, 1, 3).clearContent();   // PP Phiêu lưu của chiêu làm lại từ đầy
+      var inst = inventoryList_(pid, mons).filter(function (x) { return x.instanceId === String(instanceId); })[0];
+      return { success: true, instance: inst, gold: gold, cost: cost, message: sp.ten + ' đã học ' + mv.ten + (cost ? ' (-' + cost + ' xu)' : ' (miễn phí)') + '.' };
+    });
+  });
+}
+/* =====================================================================
+ *  PHIÊU LƯU (RPG TURN-BASED) - BỘ MÁY TÍNH LƯỢT DÙNG CHUNG
+ *  File này CHỈ chứa phép tính thuần (không đụng Sheet/DOM) và được dùng ở 2 nơi:
+ *    - máy chủ : RpgEngine.gs   (file này)
+ *    - trình duyệt: js_rpgengine.html (bản sao Y HỆT, chỉ khác dòng ghi chú đầu)
+ *  Cùng một hạt giống (seed) + cùng dãy lựa chọn => cả hai nơi ra cùng kết quả.
+ *  Vì vậy KHÔNG sửa một bên mà bỏ quên bên kia. Mọi hàm đều bắt đầu bằng rpg.
+ *
+ *  Trạng thái st (JSON thuần): { rng, floor, gold, n, over, reason, baseLv, me, foe }
+ *  Dữ liệu D: { moves:{id:{...}}, mons:{id:{...}}, ids:[...], chart:{...}, cfg:{goldBase,goldStep} }
+ *  Chiêu: mv[0] luôn là Tackle (vô hạn), mv[1], mv[2] là 2 chiêu của Minimon (có PP).
+ * ===================================================================== */
+
+var RPG_FX = {
+  stagePct: 0.2, stageMax: 6, accDownMax: 3, stageTurns: 4, secPerTurn: 2.5,
+  burnDot: 0.03, poisonDot: 0.035, burnAtkStages: -2,
+  slowMul: 0.5, paraSkip: 0.3, paraAccMul: 0.5,
+  sleepWake0: 0.3, sleepWakeStep: 0.1, confuseSelf: 0.5, confuseDmg: 0.1,
+  PERM: 999,
+  turns: { burn: 3, poison: 4, slow: 3, para: 3, freeze: 2, hidden: 1, shield: 1, sleep: 3, confuse: 3, silent: 3 }
+};
+var RPG_STG = ['atk', 'def', 'satk', 'sdef', 'spe', 'acc', 'crit'];
+var RPG_TACKLE = { id: 'TACKLE', ten: 'Tackle', he: 'Normal', power: 40, accuracy: 100, effect: '', priority: 0, pp: -1, target: 'single', category: 'Physical' };
+var RPG_ALIAS = { paralysis: 'para', paralyze: 'para', stun: 'para', silence: 'silent' };
+var RPG_SCOPES = { self: 'self', target: 'target', foe: 'target', all: 'all', ali: 'ali', ally: 'ali' };
+var RPG_DEFSCOPE = { heal: 'self', drain: 'target', recoil: 'self', hp: 'target', push: 'target' };
+var RPG_DEFN = { heal: 50, drain: 50, recoil: 25, movecrit: 10, hp: 10 };
+
+function rpgClamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+function rpgRand(st) {
+  st.rng = (st.rng + 0x6D2B79F5) | 0;
+  var t = Math.imul(st.rng ^ (st.rng >>> 15), 1 | st.rng);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+function rpgRange(st, a, b) { return a + (b - a) * rpgRand(st); }
+function rpgScaled(b, lv) {
+  var L = lv - 1;
+  return { hp: Math.round(b.hp + b.grow * 10 * L), atk: b.atk + b.grow * 0.6 * L, def: b.def + b.grow * 0.6 * L, satk: (b.satk != null ? b.satk : b.atk) + b.grow * 0.6 * L, sdef: (b.sdef != null ? b.sdef : b.def) + b.grow * 0.6 * L, spe: b.spe + b.grow * 0.2 * L, crit: b.crit };
+}
+function rpgTypeMult(chart, a, d, d2) {
+  var c = chart && chart[a], m = 1;
+  if (!c) return 1;
+  if (c[d] !== undefined) m *= c[d];
+  if (d2 && c[d2] !== undefined) m *= c[d2];
+  return m;
+}
+
+/* Hồi theo thời gian (dùng lười): cur rỗng/null = đầy. Trả {v, at}. unit = ms cho mỗi điểm hồi. */
+function rpgRegen(cur, at, max, unit, now) {
+  if (cur === null || cur === undefined || cur === '' || cur >= max) return { v: max, at: now };
+  var g = Math.max(0, Math.floor((now - (at || now)) / unit)), v = Math.min(max, cur + g);
+  return { v: v, at: v >= max ? now : (at || now) + g * unit };
+}
+/* PP: 2 chiêu dùng chung 1 mốc thời gian, mỗi lần hồi +1 PP cho mỗi chiêu chưa đầy */
+function rpgRegenPP(cur, max, at, unit, now) {
+  var out = [], g = Math.max(0, Math.floor((now - (at || now)) / unit)), full = true, i;
+  for (i = 0; i < max.length; i++) {
+    var c = cur[i];
+    if (c === null || c === undefined || c === '' || c >= max[i]) { out.push(max[i]); continue; }
+    var v = Math.min(max[i], c + g); out.push(v); if (v < max[i]) full = false;
+  }
+  return { pp: out, at: full ? now : (at || now) + g * unit };
+}
+
+/* ---- Đọc cú pháp hiệu ứng (giống js_status.html) ---- */
+function rpgLegacy(t) {
+  var m;
+  if ((m = t.match(/^(self|target):(atk|def|spe|acc)([+-]\d+)(?:@(\d+))?$/))) return m[2] + m[3] + '@' + m[1] + (m[4] ? '%' + m[4] : '');
+  if ((m = t.match(/^([+-]\d+)(atk|def|spe|acc)$/))) return m[2] + m[1] + '@' + (parseInt(m[1], 10) > 0 ? 'self' : 'target');
+  if ((m = t.match(/^(burn|poison|slow|paralysis|para|stun|freeze)@(\d+)$/))) return m[1] + '%' + m[2];
+  if ((m = t.match(/^(burn|poison|slow|paralysis|para|stun|freeze)(\d+)$/))) return m[1] + '%' + m[2];
+  return t;
+}
+function rpgParseFx(str) {
+  var out = [];
+  String(str || '').split(/[;,|]/).forEach(function (raw) {
+    var tok = rpgLegacy(raw.trim().toLowerCase().replace(/\s+/g, '')); if (!tok) return;
+    var m = tok.match(/^([a-z]+)([+-]?\d+(?:\.\d+)?)?(p)?((?:[@%&#][^@%&#]*)*)$/); if (!m) return;
+    var code = RPG_ALIAS[m[1]] || m[1], num = m[2] === undefined ? null : parseFloat(m[2]), pts = !!m[3];
+    var f = { k: '', code: code, n: num, pts: pts, scope: null, rate: 100, time: null }, mm, re = /([@%&#])([^@%&#]*)/g;
+    while ((mm = re.exec(m[4] || ''))) {
+      if (mm[1] === '@') f.scope = RPG_SCOPES[mm[2]] || null;
+      else if (mm[1] === '%') f.rate = rpgClamp(parseFloat(mm[2]) || 0, 0, 100);
+      else if (mm[1] === '&') f.time = Math.max(0, parseFloat(mm[2]) || 0);
+    }
+    if (RPG_FX.turns[code] !== undefined) f.k = 'status';
+    else if (RPG_STG.indexOf(code) >= 0) { f.k = 'stat'; if (f.n === null) f.n = 1; }
+    else if (code === 'heal' || code === 'drain' || code === 'recoil' || code === 'movecrit' || code === 'hp' || code === 'push') {
+      f.k = code; if (f.n === null) f.n = RPG_DEFN[code] || 0;
+      if (code === 'hp' && m[2] && !/^[+-]/.test(m[2])) f.n = Math.abs(f.n);
+    } else return;
+    if (!f.scope) f.scope = RPG_DEFSCOPE[f.k] || 'target';
+    out.push(f);
+  });
+  return out;
+}
+
+/* ---- Chỉ số ---- */
+function rpgStgMult(u, k) { return Math.max(0.1, 1 + RPG_FX.stagePct * u.stg[k].n); }
+function rpgEff(u, k) {
+  var v = (u[k] + u.stg[k].p) * rpgStgMult(u, k);   // atk/def chỉ cho Physical, satk/sdef chỉ cho Special
+  if (k === 'spe' && u.s.slow > 0) v *= RPG_FX.slowMul;
+  return Math.max(k === 'crit' ? 0 : 1, v);
+}
+function rpgNewStg() { return { atk: { n: 0, p: 0, t: 0 }, def: { n: 0, p: 0, t: 0 }, satk: { n: 0, p: 0, t: 0 }, sdef: { n: 0, p: 0, t: 0 }, spe: { n: 0, p: 0, t: 0 }, acc: { n: 0, p: 0, t: 0 }, crit: { n: 0, p: 0, t: 0 } }; }
+function rpgView(u) { return { sid: u.sid, ten: u.ten, lv: u.lv, type: u.type, type2: u.type2, hp: u.hp, maxhp: u.maxhp }; }
+
+/* Tạo 1 đơn vị. ids = [move1, move2]; pps = [pp1, pp2] hiện có (null = đầy). */
+function rpgMakeUnit(sp, lv, s, ids, pps, D) {
+  var mv = [{ id: 'TACKLE', slot: -1, pp: -1, max: -1 }];
+  for (var i = 0; i < ids.length; i++) {
+    var m = D.moves[ids[i]]; if (!m) continue;
+    var mx = m.pp > 0 ? m.pp : 20, cur = (pps && pps[i] !== null && pps[i] !== undefined && pps[i] !== '') ? Math.min(pps[i], mx) : mx;
+    mv.push({ id: ids[i], slot: i, pp: cur, max: mx });
+  }
+  return { sid: sp.id, ten: sp.ten, lv: lv, type: sp.he, type2: sp.he2 || '', hp: s.hp, maxhp: s.hp, atk: s.atk, def: s.def, spe: s.spe, crit: s.crit,
+    satk: s.satk, sdef: s.sdef,
+    mv: mv, stg: rpgNewStg(), s: {}, sleepRolls: 0 };
+}
+/* inst: { sid, lv, stats:{hp,atk,def,spe,crit}, curHp, move1, move2, pps:[a,b] } */
+function rpgNew(D, inst, seed) {
+  var sp = D.mons[inst.sid], me = rpgMakeUnit(sp, inst.lv, inst.stats, [inst.move1, inst.move2], inst.pps, D);
+  me.hp = rpgClamp(Math.round(inst.curHp), 1, me.maxhp);
+  var st = { dm: D.cfg.dmgMul > 0 ? D.cfg.dmgMul : 1, hm: D.cfg.healMul > 0 ? D.cfg.healMul : 1, rng: seed | 0, floor: 1, gold: 0, n: 0, over: false, reason: '', phase: 'fight', endInfo: null, baseLv: inst.lv + (D.cfg.foeLvOffset === undefined ? -2 : D.cfg.foeLvOffset), me: me, foe: null };
+  /* Mượn ngẫu nhiên 1 chiêu cùng hệ (không trùng 2 chiêu đang có, không phải Tackle), PP 5. Không có chiêu phù hợp thì thôi. */
+  var cand = Object.keys(D.moves).sort().filter(function (id) {
+    var m = D.moves[id];
+    return m && id !== 'MV000' && String(m.ten).toLowerCase() !== 'tackle' && id !== inst.move1 && id !== inst.move2 &&
+      (m.he === sp.he || (sp.he2 && m.he === sp.he2));
+  });
+  if (cand.length) me.mv.push({ id: cand[Math.floor(rpgRand(st) * cand.length)], slot: -2, pp: 5, max: 5, borrowed: true });
+  rpgSpawn(st, D);
+  return st;
+}
+function rpgSpawn(st, D) {
+  var id = D.ids[Math.floor(rpgRand(st) * D.ids.length)], sp = D.mons[id], lv = Math.max(1, Math.round(st.baseLv + st.floor));
+  var s = rpgScaled({ hp: sp.hp_base, atk: sp.atk_base, def: sp.def_base, satk: sp.satk_base, sdef: sp.sdef_base, spe: sp.spe_base, crit: sp.crit_base, grow: sp.grow }, lv);
+  st.foe = rpgMakeUnit(sp, lv, s, [sp.move1, sp.move2], null, D);
+  return { t: 'newfoe', foe: rpgView(st.foe) };
+}
+function rpgSig(st) { return [st.n, st.floor, st.gold, st.me.hp, st.foe.hp, st.over ? 1 : 0, st.phase].join('|'); }
+
+function rpgMoveOf(u, i, D) {
+  if (i <= 0 || u.s.silent > 0) return RPG_TACKLE;
+  var slot = u.mv[i]; return (slot && D.moves[slot.id]) || RPG_TACKLE;
+}
+/* Lý do không dùng được chiêu i (rỗng = dùng được), để UI khóa nút */
+function rpgBlock(st, i) {
+  var slot = st.me.mv[i];
+  if (!slot) return 'none';
+  if (st.phase !== 'fight') return 'phase';
+  if (i > 0 && st.me.s.silent > 0) return 'silent';
+  if (i > 0 && slot.pp <= 0) return 'pp';
+  return '';
+}
+
+function rpgCalc(st, D, a, d, power, type, isTackle, critB, cat) {
+  var sp_ = cat === 'Special';
+  var mult = rpgTypeMult(D.chart, type, d.type, d.type2); if (isTackle && mult === 0) mult = 0.5;
+  var crit = rpgRand(st) * 100 < rpgEff(a, 'crit') + (critB || 0);
+  var base = (rpgEff(a, sp_ ? 'satk' : 'atk') * power / Math.max(rpgEff(d, sp_ ? 'sdef' : 'def'), 1)) * (0.8 + a.lv * 0.05);
+  var dmg = base * mult * (crit ? 1.5 : 1) * rpgRange(st, 0.85, 1) * (st.dm || 1);
+  return { dmg: Math.max(mult === 0 ? 0 : 1, Math.round(dmg)), mult: mult, crit: crit };
+}
+function rpgApplyStat(u, stat, n, pts, turns) {
+  var s = u.stg[stat];
+  if (pts) s.p += n; else s.n = rpgClamp(s.n + n, stat === 'acc' ? -RPG_FX.accDownMax : -RPG_FX.stageMax, RPG_FX.stageMax);
+  s.t = (s.t >= RPG_FX.PERM) ? s.t : (turns >= RPG_FX.PERM ? turns : Math.max(s.t || 0, turns));
+}
+function rpgTurns(f) {
+  if (f.time === 0) return RPG_FX.PERM;
+  if (f.time === null) return f.k === 'status' ? RPG_FX.turns[f.code] : RPG_FX.stageTurns;
+  return Math.max(1, Math.round(f.time / RPG_FX.secPerTurn));
+}
+function rpgHeal(u, side, amt, ev) {
+  amt = Math.round(Math.min(amt, u.maxhp - u.hp)); if (amt <= 0) return;
+  u.hp += amt; ev.push({ t: 'heal', who: side, n: amt, hp: u.hp });
+}
+function rpgApplyOne(st, a, aside, t, tside, f, dmg, ev) {
+  if (t.hp <= 0) return;
+  if (f.rate < 100 && rpgRand(st) * 100 >= f.rate) return;
+  if (t !== a && (t.s.hidden > 0 || (t.s.shield > 0 && f.k !== 'drain' && f.k !== 'recoil'))) return;
+  if (f.k === 'status') {
+    var tn = rpgTurns(f); t.s[f.code] = (t.s[f.code] >= RPG_FX.PERM) ? t.s[f.code] : Math.max(t.s[f.code] || 0, tn);
+    if (f.code === 'burn') rpgApplyStat(t, 'atk', RPG_FX.burnAtkStages, false, tn);
+    else if (f.code === 'sleep') t.sleepRolls = 0;
+    ev.push({ t: 'status', who: tside, code: f.code, turns: tn });
+  } else if (f.k === 'stat') {
+    rpgApplyStat(t, f.code, f.n, f.pts, rpgTurns(f));
+    ev.push({ t: 'stat', who: tside, stat: f.code, n: f.n, pts: f.pts });
+  } else if (f.k === 'heal') rpgHeal(t, tside, t.maxhp * f.n / 100 * (st.hm || 1), ev);
+  else if (f.k === 'drain') { if (dmg > 0) rpgHeal(a, aside, dmg * f.n / 100, ev); }
+  else if (f.k === 'recoil') {
+    if (dmg > 0) { var rc = Math.round(dmg * f.n / 100); if (rc > 0 && a.hp > 1) { a.hp = Math.max(1, a.hp - rc); ev.push({ t: 'recoil', who: aside, n: rc, hp: a.hp }); } }
+  } else if (f.k === 'hp') {
+    var ch = Math.round(t.hp * f.n / 100);
+    if (ch > 0) rpgHeal(t, tside, ch * (st.hm || 1), ev);
+    else if (ch < 0) { var loss = Math.min(-ch, t.hp - 1); if (loss > 0) { t.hp -= loss; ev.push({ t: 'recoil', who: tside, n: loss, hp: t.hp }); } }
+  }
+}
+function rpgFx(st, a, aside, d, dside, fx, dmg, ev) {
+  for (var i = 0; i < fx.length; i++) {
+    var f = fx[i]; if (f.k === 'movecrit' || f.k === 'push') continue;
+    if (f.scope === 'self') rpgApplyOne(st, a, aside, a, aside, f, dmg, ev);
+    else if (f.scope === 'target') rpgApplyOne(st, a, aside, d, dside, f, dmg, ev);
+    else if (f.scope === 'all') { rpgApplyOne(st, a, aside, a, aside, f, dmg, ev); rpgApplyOne(st, a, aside, d, dside, f, dmg, ev); }
+  }
+}
+
+/* Một đòn của 1 bên */
+function rpgAct_(st, D, side, mi, ev) {
+  var oside = side === 'me' ? 'foe' : 'me', a = st[side], d = st[oside], F = RPG_FX;
+  if (a.hp <= 0 || d.hp <= 0) return;
+  if (a.s.sleep > 0) {
+    var p = F.sleepWake0 + F.sleepWakeStep * a.sleepRolls; a.sleepRolls++;
+    if (rpgRand(st) < p) { a.s.sleep = 0; ev.push({ t: 'wake', who: side }); }
+    else { ev.push({ t: 'skip', who: side, why: 'sleep' }); return; }
+  }
+  if (a.s.freeze > 0) { ev.push({ t: 'skip', who: side, why: 'freeze' }); return; }
+  if (a.s.para > 0 && rpgRand(st) < F.paraSkip) { ev.push({ t: 'skip', who: side, why: 'para' }); return; }
+  if (a.s.silent > 0 && mi > 0) { mi = 0; ev.push({ t: 'silenced', who: side }); }
+  var slot = a.mv[mi] || a.mv[0], mv = mi === 0 ? RPG_TACKLE : (D.moves[slot.id] || RPG_TACKLE);
+  if (a.s.confuse > 0 && rpgRand(st) < F.confuseSelf) {
+    var cr = rpgCalc(st, D, a, a, Math.max(mv.power, 40), mv.he, false, 0), cd = Math.max(1, Math.round(cr.dmg * F.confuseDmg));
+    a.hp = Math.max(0, a.hp - cd); ev.push({ t: 'confused', who: side, n: cd, hp: a.hp }); return;
+  }
+  if (side === 'me' && slot.pp > 0) slot.pp--;
+  ev.push({ t: 'use', who: side, mv: mv.id, name: mv.ten, type: mv.he, pp: slot.pp });
+  var fx = rpgParseFx(mv.effect), tgt = String(mv.target || '').toLowerCase();
+  var selfMv = tgt === 'self' || (mv.power <= 0 && fx.length > 0 && fx.every(function (f) { return f.scope === 'self' || f.scope === 'ali' || f.k === 'movecrit'; }));
+  if (!selfMv) {
+    if (d.s.hidden > 0) { ev.push({ t: 'miss', who: side, why: 'hidden' }); return; }
+    if (d.s.shield > 0) { ev.push({ t: 'shield', who: oside }); return; }
+    var acc = (mv.accuracy === undefined || mv.accuracy === null) ? 100 : mv.accuracy;
+    var pr = (acc + a.stg.acc.p) / 100 * rpgStgMult(a, 'acc') * (a.s.para > 0 ? F.paraAccMul : 1);
+    if (!(rpgRand(st) < pr)) { ev.push({ t: 'miss', who: side, why: 'miss' }); return; }
+  }
+  var dmg = 0;
+  if (mv.power > 0) {
+    var cb = 0; fx.forEach(function (f) { if (f.k === 'movecrit') cb += f.n; });
+    var r = rpgCalc(st, D, a, d, mv.power, mv.he, mi === 0, cb, mv.category);
+    d.hp = Math.max(0, d.hp - r.dmg); dmg = r.dmg;
+    ev.push({ t: 'dmg', who: oside, n: r.dmg, crit: r.crit, mult: r.mult, hp: d.hp });
+  }
+  // Chiêu có Target = Self: hiệu ứng ghi "mặc định" (không có @) áp lên chính người tung, giống Đấu trường
+  if (tgt === 'self') rpgFx(st, a, side, a, side, fx, dmg, ev); else rpgFx(st, a, side, d, oside, fx, dmg, ev);
+}
+function rpgFoeMove(st) {
+  var f = st.foe; if (f.s.silent > 0 || f.mv.length < 2) return 0;
+  var w = [0.6], tot = 0.6, i;
+  for (i = 1; i < f.mv.length; i++) { w.push(1); tot += 1; }
+  var r = rpgRand(st) * tot;
+  for (i = 0; i < w.length; i++) { r -= w[i]; if (r < 0) return i; }
+  return 0;
+}
+function rpgEndRound_(st, ev) {
+  var F = RPG_FX, sides = ['me', 'foe'];
+  sides.forEach(function (side) {
+    var u = st[side]; if (u.hp <= 0) return;
+    ['burn', 'poison'].forEach(function (c) {
+      if (u.s[c] > 0 && u.hp > 0) {
+        var n = Math.max(1, Math.round(u.maxhp * (c === 'burn' ? F.burnDot : F.poisonDot) * F.secPerTurn));
+        u.hp = Math.max(0, u.hp - n); ev.push({ t: 'dot', who: side, code: c, n: n, hp: u.hp });
+      }
+    });
+  });
+  sides.forEach(function (side) {
+    var u = st[side]; if (u.hp <= 0) return;
+    Object.keys(u.s).forEach(function (c) { if (u.s[c] > 0 && u.s[c] < F.PERM) { u.s[c]--; if (u.s[c] <= 0) { delete u.s[c]; ev.push({ t: 'cure', who: side, code: c }); } } });
+    RPG_STG.forEach(function (k) { var g = u.stg[k]; if (g.t > 0 && g.t < F.PERM) { g.t--; if (g.t <= 0) { g.n = 0; g.p = 0; g.t = 0; } } });
+  });
+}
+
+/* act: {k:'move', i:0|1|2} hoặc {k:'retire'}. Trả {ev:[...]} hoặc {error:'...'} (lỗi thì st không đổi). */
+function rpgStep(st, D, act) {
+  var ev = [];
+  if (st.over) return { error: 'Lượt phiêu lưu đã kết thúc.' };
+  if (!act || (act.k !== 'move' && act.k !== 'retire' && act.k !== 'next')) return { error: 'Hành động không hợp lệ.' };
+  if (act.k === 'next') {
+    if (st.phase !== 'cont') return { error: 'Chưa thể sang tầng kế.' };
+    st.n++; st.phase = 'fight'; ev.push(rpgSpawn(st, D));
+    return { ev: ev };
+  }
+  if (act.k === 'retire') {
+    st.n++;
+    var info = { fled: false, pct: 0, loss: 0 };
+    if (st.phase === 'fight') {            // trốn khi đối thủ còn sống: bị đánh lén 0..fleeMax% máu tối đa (không xuống dưới 1)
+      var fc = D.cfg, safe = rpgRand(st) * 100 < (fc.fleeSafe || 0), mx = fc.fleeMax == null ? 20 : fc.fleeMax;
+      var pct = safe ? 0 : Math.floor(rpgRand(st) * (mx + 1)), loss = Math.min(Math.round(st.me.maxhp * pct / 100), st.me.hp - 1);
+      st.me.hp -= loss; info = { fled: true, pct: pct, loss: loss };
+      ev.push({ t: 'flee', pct: pct, loss: loss, hp: st.me.hp });
+    }
+    st.over = true; st.reason = 'retire'; st.endInfo = info;
+    ev.push({ t: 'end', reason: 'retire', floor: st.floor - 1, gold: st.gold });
+    return { ev: ev };
+  }
+  if (st.phase !== 'fight') return { error: 'Hãy chọn tiếp tục hoặc thoát.' };
+  var mi = Math.floor(Number(act.i));
+  if (!(mi >= 0 && mi < st.me.mv.length)) return { error: 'Chiêu không tồn tại.' };
+  if (mi > 0 && st.me.s.silent <= 0 && st.me.mv[mi].pp <= 0) return { error: 'Chiêu đã hết PP.' };
+  st.n++;
+  var fi = rpgFoeMove(st), mm = rpgMoveOf(st.me, mi, D), fm = rpgMoveOf(st.foe, fi, D);
+  var mePri = mm.priority || 0, foePri = fm.priority || 0, meFirst;
+  if (mePri !== foePri) meFirst = mePri > foePri; else meFirst = rpgEff(st.me, 'spe') >= rpgEff(st.foe, 'spe');
+  var order = meFirst ? ['me', 'foe'] : ['foe', 'me'];
+  ev.push({ t: 'order', first: order[0] });
+  for (var k = 0; k < 2; k++) {
+    if (st.me.hp <= 0 || st.foe.hp <= 0) break;
+    rpgAct_(st, D, order[k], order[k] === 'me' ? mi : fi, ev);
+  }
+  if (st.me.hp > 0 && st.foe.hp > 0) rpgEndRound_(st, ev);
+  var foeDead = st.foe.hp <= 0;
+  if (foeDead) {
+    var g = D.cfg.goldBase + D.cfg.goldStep * st.floor; st.gold += g;
+    ev.push({ t: 'faint', who: 'foe' });
+    ev.push({ t: 'floor', floor: st.floor, gold: g, total: st.gold });
+    st.floor++;
+    st.me.s = {}; st.me.stg = rpgNewStg(); st.me.sleepRolls = 0;
+    st.phase = 'cont';
+  }
+  if (st.me.hp <= 0) {
+    if (!foeDead) ev.push({ t: 'faint', who: 'me' });
+    st.over = true; st.reason = 'faint'; st.endInfo = { fled: false, pct: 0, loss: 0 };
+    ev.push({ t: 'end', reason: 'faint', floor: st.floor - 1, gold: st.gold });
+  }
+  return { ev: ev };
+}
+/* =====================================================================
+ *  PHIÊU LƯU (RPG TURN-BASED) - MÁY CHỦ
+ *  rpgStart(token, instanceId) : mở (hoặc tiếp tục) 1 lượt phiêu lưu cho 1 Minimon; trả trạng thái + dữ liệu để trình duyệt tự tính lượt.
+ *  rpgAct(token, n0, actions)  : trình duyệt gửi NGẦM các lượt đã chơi; máy chủ tính lại bằng cùng bộ máy (RpgEngine.gs),
+ *                                là bên quyết định cuối cùng về vàng, CurHP và PP.
+ *  KhoNguoiChoi: V CurHP | W CurHPAt | X CurPP1 | Y CurPP2 | Z CurPPAt   (CurHP/CurPPx rỗng = đầy)
+ *          RpgBgId (File ID ảnh nền Phiêu lưu; nhiều ảnh cách nhau dấu phẩy, đổi ảnh mỗi 5 tầng)
+ *          RpgDmgMul (2, nhân sát thương) | RpgHealMul (2, nhân hồi máu từ chiêu) | RpgFleeMax (20, % máu tối đa mất khi trốn lúc đối thủ còn sống) | RpgFleeSafe (0, % cơ hội thoát an toàn)
+ *          RpgMinHp (30, %) | RpgHpMin (1 HP mỗi N phút) | RpgPpMin (1 PP mỗi N phút) | RpgGoldBase (10) | RpgGoldStep (4) | RpgFoeLvOffset (-2)
+ *  Hồi máu/PP tính lười theo giờ, không có tiến trình chạy nền.
+ * ===================================================================== */
+
+var RPG_COL = 22;            // cột V
+var RPG_TTL = 21600;         // 6 giờ
+
+function rpgCfg_() {
+  var sh = getSS_().getSheetByName(SH.CONFIG), m = {};
+  if (sh && sh.getLastRow() >= 2) sh.getRange(2, 1, sh.getLastRow() - 1, 2).getValues().forEach(function (r) { m[str_(r[0])] = r[1]; });
+  function n(k, d, min) {
+    var v = parseFloat(String(m[k] === undefined ? '' : m[k]).replace('%', '').replace(',', '.'));
+    return isFinite(v) && v >= min ? v : d;
+  }
+  return { minHpPct: n('RpgMinHp', 30, 0), hpMin: n('RpgHpMin', 1, 0.01), ppMin: n('RpgPpMin', 15, 0.01),
+    goldBase: n('RpgGoldBase', 10, 0), goldStep: n('RpgGoldStep', 4, 0), foeLvOffset: n('RpgFoeLvOffset', -2, -1000),
+    fleeMax: n('RpgFleeMax', 20, 0), fleeSafe: n('RpgFleeSafe', 0, 0),
+    dmgMul: n('RpgDmgMul', 2, 0.1), healMul: n('RpgHealMul', 2, 0.1),
+    bgId: String(m.RpgBgId === undefined ? '' : m.RpgBgId).replace(/[^A-Za-z0-9_,;\s-]/g, '').trim() };
+}
+
+/** Dữ liệu cho bộ máy (loài, chiêu, bảng hệ, cấu hình). Chia 3 khóa đệm (mỗi khóa < 100KB) sống 5 phút để mỗi lượt không phải đọc lại nhiều sheet. */
+function rpgData_() {
+  var cache = CacheService.getScriptCache(), got = {};
+  try { got = (cache.getAll ? cache.getAll(['rpg_dm', 'rpg_dn', 'rpg_dc']) : {}) || {}; } catch (e) { got = {}; }
+  try {
+    if (got.rpg_dm && got.rpg_dn && got.rpg_dc) {
+      var c1 = JSON.parse(got.rpg_dc), n1 = JSON.parse(got.rpg_dn);
+      return { moves: JSON.parse(got.rpg_dm), mons: n1.mons, ids: n1.ids, chart: c1.chart, cfg: c1.cfg };
+    }
+  } catch (e) {}
+  var moves = {}, mons = {}, ids = [];
+  moveList_().forEach(function (m) {
+    moves[m.id] = { id: m.id, ten: m.ten, he: m.he, power: m.power, accuracy: m.accuracy, effect: m.effect, pp: m.pp, priority: m.priority, target: m.target, category: m.category };
+  });
+  minimonList_().forEach(function (s) {
+    mons[s.id] = { id: s.id, ten: s.ten, he: s.he, he2: s.he2, hp_base: s.hp_base, atk_base: s.atk_base, def_base: s.def_base, satk_base: s.satk_base, sdef_base: s.sdef_base, spe_base: s.spe_base,
+      crit_base: s.crit_base, grow: s.grow, move1: s.move1, move2: s.move2 };
+    ids.push(s.id);
+  });
+  ids.sort();
+  var c = rpgCfg_(), D = { moves: moves, mons: mons, ids: ids, chart: typeChart_(),
+    cfg: { goldBase: c.goldBase, goldStep: c.goldStep, foeLvOffset: c.foeLvOffset, minHpPct: c.minHpPct, fleeMax: c.fleeMax, fleeSafe: c.fleeSafe, dmgMul: c.dmgMul, healMul: c.healMul } };
+  try { cache.putAll({ rpg_dm: JSON.stringify(moves), rpg_dn: JSON.stringify({ mons: mons, ids: ids }), rpg_dc: JSON.stringify({ chart: D.chart, cfg: D.cfg }) }, 300); } catch (e) {}
+  return D;
+}
+
+function rpgRun_(pid) {
+  var raw = CacheService.getScriptCache().get('rpg_' + pid);
+  if (!raw) return null;
+  try { return JSON.parse(raw); } catch (e) { return null; }
+}
+/** Minimon đang trong lượt phiêu lưu thì không được thả / tiến hóa. */
+function rpgBusy_(pid, iid) {
+  var r = rpgRun_(pid);
+  return !!(r && String(r.iid) === String(iid) && r.st && !r.st.over);
+}
+
+function rpgPersist_(row, st, now) {
+  var pp = [null, null];
+  st.me.mv.forEach(function (m) { if (m.slot >= 0) pp[m.slot] = m.pp; });
+  sheet_(SH.INV).getRange(row, RPG_COL, 1, 5).setValues([[st.me.hp, now, pp[0] === null ? '' : pp[0], pp[1] === null ? '' : pp[1], now]]);
+}
+
+function rpgStart(token, instanceId) {
+  return run_(function () {
+    var pid = auth_(token);
+    return withLock_(function () {
+      var cache = CacheService.getScriptCache(), key = 'rpg_' + pid, now = Date.now(), D = rpgData_(), old = rpgRun_(pid);
+      if (old && old.st && !old.st.over) return { success: true, resumed: true, iid: old.iid, state: old.st, data: D, serverNow: now };
+      var row = findInstRow_(pid, instanceId);
+      if (row < 0) throw new Error('Không tìm thấy Minimon trong kho.');
+      var v = sheet_(SH.INV).getRange(row, 1, 1, RPG_COL + 6).getValues()[0];
+      if (str_(v[14], 'Live') === 'Gone') throw new Error('Minimon đã được thả.');
+      var sp = D.mons[str_(v[2])];
+      if (!sp) throw new Error('Không tìm thấy loài Minimon.');
+      var cfg = rpgCfg_(), lv = num_(v[3], CFG.START_LEVEL), grow = num_(v[16], sp.grow);
+      var stats = rpgScaled({ hp: num_(v[5], sp.hp_base), atk: num_(v[6], sp.atk_base), def: num_(v[7], sp.def_base), satk: num_(v[26], sp.satk_base), sdef: num_(v[27], sp.sdef_base), spe: num_(v[8], sp.spe_base), crit: num_(v[9], sp.crit_base), grow: grow }, lv);
+      var m1 = str_(v[10], sp.move1), m2 = str_(v[11], sp.move2);
+      var curHp = (v[RPG_COL - 1] === '' || v[RPG_COL - 1] === null) ? null : num_(v[RPG_COL - 1], 0);
+      var hg = rpgRegen(curHp, num_(v[RPG_COL], now), stats.hp, cfg.hpMin * 60000, now);
+      var need = Math.ceil(stats.hp * cfg.minHpPct / 100);
+      if (hg.v < need) {
+        var wait = Math.ceil((need - hg.v) * cfg.hpMin);
+        throw new Error('HP quá thấp (' + hg.v + '/' + stats.hp + '). Cần ít nhất ' + need + ' HP, còn khoảng ' + wait + ' phút nữa.');
+      }
+      var mx = [m1, m2].map(function (id) { var mv = D.moves[id]; return mv && mv.pp > 0 ? mv.pp : 20; });
+      var pg = rpgRegenPP([v[RPG_COL + 1] === '' ? null : num_(v[RPG_COL + 1], 0), v[RPG_COL + 2] === '' ? null : num_(v[RPG_COL + 2], 0)], mx, num_(v[RPG_COL + 3], now), cfg.ppMin * 60000, now);
+      var st = rpgNew(D, { sid: sp.id, lv: lv, stats: stats, curHp: hg.v, move1: m1, move2: m2, pps: pg.pp }, Math.floor(Math.random() * 4294967296));
+      cache.put(key, JSON.stringify({ iid: String(instanceId), st: st }), RPG_TTL);
+      rpgPersist_(row, st, now);
+      return { success: true, resumed: false, iid: String(instanceId), state: st, data: D, serverNow: now };
+    });
+  });
+}
+
+/** n0 = số lượt trình duyệt đã gửi trước đó (khớp st.n của máy chủ). actions = [{k:'move',i}|{k:'retire'}] */
+function rpgAct(token, n0, actions) {
+  return run_(function () {
+    var pid = auth_(token), D = rpgData_();      // đọc dữ liệu NGOÀI khóa để giữ khóa thật ngắn
+    return withLock_(function () {
+      var run = rpgRun_(pid);
+      if (!run) return { success: false, code: 'NORUN', message: 'Lượt phiêu lưu không còn (đã kết thúc hoặc hết hạn).' };
+      var st = run.st, now = Date.now();
+      actions = Array.isArray(actions) ? actions.slice(0, 40) : [];
+      n0 = Math.floor(Number(n0)) || 0;
+      if (n0 > st.n) return { success: true, resync: true, state: st, sig: rpgSig(st), n: st.n, over: st.over };
+      var skip = st.n - n0, gold0 = st.gold, hp0 = st.me.hp, n1 = st.n, err = '';
+      for (var i = skip; i < actions.length; i++) {
+        var r = rpgStep(st, D, actions[i]);
+        if (r.error) { err = r.error; break; }
+      }
+      var changed = st.n !== n1, gain = st.gold - gold0, gold = null;
+      if (changed) {
+        var row = findInstRow_(pid, run.iid);
+        if (row > 0) rpgPersist_(row, st, now);
+      }
+      if (gain > 0) { var p = getPlayer_(pid); gold = num_(p.v[3], 0) + gain; p.sh.getRange(p.row, 4).setValue(gold); }
+      var cache = CacheService.getScriptCache();
+      if (st.over) cache.remove('rpg_' + pid); else if (changed) cache.put('rpg_' + pid, JSON.stringify({ iid: run.iid, st: st }), RPG_TTL);
+      var out = { success: !err, message: err, sig: rpgSig(st), n: st.n, over: st.over, floor: st.floor, gold: st.gold, newGold: gold, hp: st.me.hp, serverNow: now };
+      if (err) out.state = st;
+      return out;
+    });
+  });
+}
+
+/**
+ * MINIMON BATTLE v2 - Khởi tạo Sheet
+ * File: SetupSheets.gs
+ *
+ * Chạy setupAllSheets() MỘT LẦN. Chạy lại an toàn:
+ *  - Sheet đã có dữ liệu thì không bị ghi đè.
+ *  - Chỉ thêm các dòng mẫu còn thiếu (theo ID) vào Minimon / Move / Stage.
+ *  - Sheet NguoiChoi cũ (mật khẩu thô, 6 cột) được giữ nguyên và bổ sung tiêu đề cột mới.
+ * Dùng resetSampleData() nếu muốn nạp lại toàn bộ dữ liệu mẫu (xóa Minimon/Move/Stage/TypeChart hiện có).
+ */
+
+var HEADERS = {
+  NguoiChoi: ['ID', 'MatKhau', 'Ten', 'Vang', 'Salt', 'Cap', 'DoiHinh', 'NgayTao', 'KhoGioiHan', 'XpDu'],
+  Minimon: ['ID', 'Ten', 'He', 'HP_base', 'ATK_base', 'DEF_base', 'SATK_base', 'SDEF_base', 'SPE_base', 'CRIT_base', 'Grow', 'EvoLev',
+    'Move1', 'Move2', 'Range_basic', 'GiaMua', 'DoHiem', 'MoTa',
+    'SpriteSheetId', 'AnimFps', 'FrameW', 'FrameH', 'SheetCols', 'SheetRows', 'IconId'],
+  Move: ['ID', 'Ten', 'He', 'Power', 'Accuracy', 'Category', 'Range', 'Cooldown', 'PP', 'Priority', 'Effect', 'Target', 'MoTa', 'FxSheetId', 'FxFrames', 'FxFrameW', 'FxFrameH', 'CastFxId', 'ProjFxId', 'CastTime', 'LvR'],
+  TypeChart: null,   // tạo động: cột đầu là hệ tấn công, hàng đầu là hệ phòng thủ
+  Stage: ['ID', 'Ten', 'DoKho', 'VangThuong',
+    'W1_Count', 'W1_Lv', 'W2_Count', 'W2_Lv', 'W3_Count', 'W3_Lv', 'EnemyPool', 'MoTa', 'ImageId'],
+  KhoNguoiChoi: ['PlayerID', 'InstanceID', 'MinimonID', 'Level', 'Exp', 'HP', 'ATK', 'DEF', 'SPE', 'CRIT',
+    'Move1', 'Move2', 'HoldItem', 'Nickname', 'Status', 'NgayNhan', 'Grow', 'EvoLev', 'IV', 'RestUntil', 'RestSev', 'CurHP', 'CurHPAt', 'CurPP1', 'CurPP2', 'CurPPAt', 'SATK', 'SDEF', 'Learned'],
+  Item: ['ID', 'Ten', 'Loai', 'Gia', 'GiaTri', 'ChiSo', 'MoTa', 'TyLeRoi', 'IconId'],
+  KhoItem: ['PlayerID', 'ItemID', 'SoLuong'],
+  Evolution: ['FromID', 'ToID', 'ItemRequired', 'MoTa'],
+  Config: ['Key', 'Value']
+};
+
+/* ---------------- Dữ liệu mẫu ---------------- */
+
+var SEED_MOVES = [
+  ['MV000', 'Tackle', 'Normal', 40, 100, 'Physical', 50, 0.7, 99, 0, '', 'Single', 'Đòn thường, tự động.'],
+  ['MV001', 'Ember', 'Fire', 70, 100, 'Special', 150, 4, 25, 0, 'burn', 'Single', 'Có thể gây bỏng.'],
+  ['MV002', 'Fire Fang', 'Fire', 90, 100, 'Physical', 70, 6, 15, 0, '', 'Single', ''],
+  ['MV003', 'Water Gun', 'Water', 65, 100, 'Special', 160, 4, 25, 0, '', 'Single', ''],
+  ['MV004', 'Aqua Tail', 'Water', 95, 100, 'Physical', 75, 6, 15, 0, '', 'Single', ''],
+  ['MV005', 'Vine Whip', 'Grass', 70, 100, 'Physical', 110, 4, 25, 0, '', 'Single', ''],
+  ['MV006', 'Razor Leaf', 'Grass', 85, 100, 'Special', 170, 6, 20, 0, '', 'Single', ''],
+  ['MV007', 'Ice Shard', 'Ice', 65, 100, 'Physical', 140, 4, 25, 0, 'slow', 'Single', 'Làm chậm mục tiêu.'],
+  ['MV008', 'Frost Beam', 'Ice', 100, 100, 'Special', 180, 7, 10, 0, 'slow', 'Single', 'Làm chậm mục tiêu.'],
+  ['MV009', 'Thunder Shock', 'Electric', 70, 100, 'Special', 160, 4, 25, 0, '', 'Single', ''],
+  ['MV010', 'Spark', 'Electric', 90, 100, 'Physical', 85, 6, 15, 0, '', 'Single', ''],
+  ['MV011', 'Rock Throw', 'Rock', 75, 100, 'Physical', 160, 5, 15, 0, '', 'Single', ''],
+  ['MV012', 'Stone Edge', 'Rock', 110, 100, 'Physical', 100, 8, 5, 0, '', 'Single', ''],
+  // Chiêu trạng thái (Power = 0). Cột Effect theo cú pháp mới: mã[±x][p]@đích%tỉ_lệ&giây#thứ_tự, nhiều hiệu ứng cách nhau bằng dấu ;
+  // Bậc chỉ số: mỗi bậc 20%, tối đa ±6 (acc giảm tối đa 3 bậc), mặc định 10 giây. Xem Huong_Dan_Sheet_Minimon_Move.md. Accuracy (cột E) là % trúng.
+  ['MV013', 'Grow', 'Normal', 0, 100, 'Status', 50, 8, 20, 0, 'atk+1@self', 'Self', 'Tăng ATK bản thân 1 bậc trong 10 giây.'],
+  ['MV014', 'Leer', 'Normal', 0, 100, 'Status', 140, 6, 30, 0, 'def-1', 'Single', 'Giảm DEF mục tiêu 1 bậc trong 10 giây.'],
+  ['MV015', 'Sand Attack', 'Ground', 0, 100, 'Status', 120, 6, 15, 0, 'acc-1', 'Single', 'Giảm accuracy mục tiêu 1 bậc trong 10 giây.'],
+  // Mẫu cho các hiệu ứng mới (chưa gán cho Minimon nào, tự gán ở cột Move1/Move2 của sheet Minimon)
+  ['MV016', 'Hypnosis', 'Psychic', 0, 80, 'Status', 140, 8, 15, 0, 'sleep&6', 'Single', 'Ru ngủ mục tiêu 6 giây (mỗi giây có cơ hội tỉnh).'],
+  ['MV017', 'Protect', 'Normal', 0, 100, 'Status', 50, 10, 10, 0, 'shield@self&2', 'Self', 'Miễn nhiễm sát thương 2 giây.'],
+  ['MV018', 'Confuse Ray', 'Ghost', 0, 100, 'Status', 150, 8, 10, 0, 'confuse', 'Single', 'Mục tiêu 50% đánh trúng chính mình trong 5 giây.'],
+  ['MV019', 'Screech', 'Normal', 0, 85, 'Status', 140, 8, 10, 0, 'silent&5; def-1', 'Single', 'Khóa chiêu 5 giây, giảm DEF 1 bậc.'],
+  ['MV020', 'Shadow Dive', 'Ghost', 70, 100, 'Physical', 60, 9, 10, 0, 'hidden@self&2#after', 'Single', 'Ẩn thân 2 giây rồi mới gây sát thương.'],
+  ['MV021', 'Whirlwind', 'Flying', 30, 100, 'Special', 120, 7, 15, 0, 'push', 'Single', 'Đẩy lùi mục tiêu.'],
+  ['MV022', 'Absorb', 'Grass', 45, 100, 'Special', 130, 5, 25, 0, 'drain50', 'Single', 'Hút 50% sát thương gây ra.'],
+  ['MV023', 'Recover', 'Normal', 0, 100, 'Status', 50, 12, 10, 0, 'heal50', 'Self', 'Hồi 50% máu tối đa.']
+];
+
+var SEED_ITEMS = [
+  ['LVUP', 'Kẹo lên cấp', 'LVUP', 80, 1, '', 'Dùng N kẹo để lên 1 level. N = ((level hiện tại − 5) × 1,5) + 1, làm tròn lên.'],
+  ['BF_ATK', 'Nước tăng lực', 'BUFF', 45, 1.3, 'atk', 'ATK ×1.3 trong 1 ván.', 8],
+  ['BF_DEF', 'Giáp tạm thời', 'BUFF', 45, 1.3, 'def', 'DEF ×1.3 trong 1 ván.', 8],
+  ['BF_SPE', 'Giày gió', 'BUFF', 45, 1.3, 'spe', 'SPE ×1.3 trong 1 ván.', 8],
+  ['BF_HP', 'Thuốc bổ', 'BUFF', 45, 1.3, 'hp', 'HP tối đa ×1.3 trong 1 ván.', 8],
+  ['BF_CRIT', 'Kính ngắm', 'BUFF', 45, 1.5, 'crit', 'Tỉ lệ chí mạng ×1.5 trong 1 ván.', 8]
+];
+
+var SPR = ['', 8, 256, 256, 4, 6];   // SpriteSheetId trống, AnimFps, FrameW, FrameH, Cols, Rows
+
+/** a = [ID, Ten, He, HP, ATK, DEF, SPE, CRIT, Grow, EvoLev, ...]: chèn SATK_base/SDEF_base (copy ATK/DEF) ngay sau DEF_base, thêm cột sprite và IconId. */
+function monRow_(a) { return a.slice(0, 6).concat([a[4], a[5]], a.slice(6), SPR, ['']); }
+
+var SEED_MINIMON = [
+  monRow_(['M001', 'Embit', 'Fire', 430, 56, 36, 46, 6, 7, 0, 'MV001', 'MV002', 50, 120, 'Common', 'Tiểu hỏa thú, đánh nhanh, dễ gây bỏng.']),
+  monRow_(['M002', 'Aquapup', 'Water', 470, 46, 42, 42, 6, 6.5, 0, 'MV003', 'MV004', 55, 125, 'Common', 'Chó con nước, cân bằng công thủ.']),
+  monRow_(['M003', 'Leafkit', 'Grass', 450, 50, 40, 45, 6, 7.5, 0, 'MV005', 'MV006', 50, 115, 'Common', 'Grass mon – spritesheet 1024x1536 (4x6, frame 256)']),
+  monRow_(['M004', 'Zapkit', 'Electric', 400, 52, 34, 56, 8, 6, 0, 'MV009', 'MV010', 50, 140, 'Uncommon', 'Mèo điện nhanh nhẹn, máu giấy.']),
+  monRow_(['M005', 'Pebblo', 'Rock', 520, 48, 52, 30, 4, 6, 0, 'MV011', 'MV012', 45, 135, 'Uncommon', 'Đá lì lợm, chậm nhưng rất trâu.']),
+  monRow_(['M006', 'Frostpup', 'Ice', 480, 44, 42, 38, 7, 6.5, 0, 'MV007', 'MV008', 55, 130, 'Common', 'Cún băng, chiêu làm chậm kẻ địch.']),
+  // Creep: không bán trong cửa hàng (GiaMua = 0), chỉ dùng cho EnemyPool của Stage
+  monRow_(['M008', 'Growly', 'Normal', 440, 48, 42, 44, 6, 6.5, 0, 'MV013', 'MV014', 50, 100, 'Common', 'Minimon thử chiêu trạng thái: Grow, Leer.']),
+  monRow_(['M009', 'Sandkit', 'Ground', 460, 50, 44, 40, 6, 6.5, 0, 'MV015', 'MV011', 50, 100, 'Common', 'Minimon thử Sand Attack.']),
+  monRow_(['C001', 'Budbug', 'Bug', 380, 44, 36, 40, 5, 6, 0, 'MV000', 'MV000', 45, 0, 'Creep', 'Creep Rừng Lá.']),
+  monRow_(['C002', 'Sproutle', 'Grass', 400, 42, 38, 36, 5, 6, 0, 'MV000', 'MV000', 45, 0, 'Creep', 'Creep Rừng Lá.']),
+  monRow_(['C003', 'Furrowl', 'Normal', 420, 44, 34, 42, 5, 6, 0, 'MV000', 'MV000', 45, 0, 'Creep', 'Creep Rừng Lá.']),
+  monRow_(['C004', 'Gravlet', 'Rock', 440, 46, 46, 32, 5, 6, 0, 'MV000', 'MV000', 45, 0, 'Creep', 'Creep Hang Đá.']),
+  monRow_(['C005', 'Dustmole', 'Ground', 420, 50, 40, 38, 5, 6, 0, 'MV000', 'MV000', 45, 0, 'Creep', 'Creep Hang Đá.']),
+  monRow_(['C006', 'Sparkbat', 'Flying', 360, 48, 34, 52, 5, 6, 0, 'MV000', 'MV000', 45, 0, 'Creep', 'Creep Hang Đá.']),
+  monRow_(['C007', 'Chillix', 'Ice', 430, 48, 42, 40, 5, 6, 0, 'MV000', 'MV000', 45, 0, 'Creep', 'Creep Đỉnh Băng.']),
+  monRow_(['C008', 'Spookle', 'Ghost', 380, 50, 36, 46, 5, 6, 0, 'MV000', 'MV000', 45, 0, 'Creep', 'Creep Đỉnh Băng.']),
+  monRow_(['C009', 'Drakelet', 'Dragon', 450, 52, 42, 42, 5, 6, 0, 'MV000', 'MV000', 45, 0, 'Creep', 'Creep Đỉnh Băng.'])
+];
+
+var SEED_STAGES = [
+  ['S1', 'Rừng Lá', 1, 60, 3, 3, 4, 4, 4, 5, 'C001,C002,C003', 'Màn nhập môn.'],
+  ['S2', 'Hang Đá', 2, 120, 4, 5, 5, 6, 5, 7, 'C004,C005,C006', 'Creep cứng, cần hệ Nước hoặc Cỏ.'],
+  ['S3', 'Đỉnh Băng', 3, 200, 5, 7, 6, 8, 6, 9, 'C007,C008,C009', 'Boss wave 3, nên mang chiêu hệ Lửa.']
+];
+
+/** Bảng khắc hệ chuẩn: s = x2, h = x0.5, z = x0 */
+var TYPE_RULES = {
+  Normal: { h: ['Rock', 'Steel'], z: ['Ghost'] },
+  Fire: { s: ['Grass', 'Ice', 'Bug', 'Steel'], h: ['Fire', 'Water', 'Rock', 'Dragon'] },
+  Water: { s: ['Fire', 'Ground', 'Rock'], h: ['Water', 'Grass', 'Dragon'] },
+  Electric: { s: ['Water', 'Flying'], h: ['Electric', 'Grass', 'Dragon'], z: ['Ground'] },
+  Grass: { s: ['Water', 'Ground', 'Rock'], h: ['Fire', 'Grass', 'Poison', 'Flying', 'Bug', 'Dragon', 'Steel'] },
+  Ice: { s: ['Grass', 'Ground', 'Flying', 'Dragon'], h: ['Fire', 'Water', 'Ice', 'Steel'] },
+  Fighting: { s: ['Normal', 'Ice', 'Rock', 'Dark', 'Steel'], h: ['Poison', 'Flying', 'Psychic', 'Bug', 'Fairy'], z: ['Ghost'] },
+  Poison: { s: ['Grass', 'Fairy'], h: ['Poison', 'Ground', 'Rock', 'Ghost'], z: ['Steel'] },
+  Ground: { s: ['Fire', 'Electric', 'Poison', 'Rock', 'Steel'], h: ['Grass', 'Bug'], z: ['Flying'] },
+  Flying: { s: ['Grass', 'Fighting', 'Bug'], h: ['Electric', 'Rock', 'Steel'] },
+  Psychic: { s: ['Fighting', 'Poison'], h: ['Psychic', 'Steel'], z: ['Dark'] },
+  Bug: { s: ['Grass', 'Psychic', 'Dark'], h: ['Fire', 'Fighting', 'Poison', 'Flying', 'Ghost', 'Steel', 'Fairy'] },
+  Rock: { s: ['Fire', 'Ice', 'Flying', 'Bug'], h: ['Fighting', 'Ground', 'Steel'] },
+  Ghost: { s: ['Psychic', 'Ghost'], h: ['Dark'], z: ['Normal'] },
+  Dragon: { s: ['Dragon'], h: ['Steel'], z: ['Fairy'] },
+  Dark: { s: ['Psychic', 'Ghost'], h: ['Fighting', 'Dark', 'Fairy'] },
+  Steel: { s: ['Ice', 'Rock', 'Fairy'], h: ['Fire', 'Water', 'Electric', 'Steel'] },
+  Fairy: { s: ['Fighting', 'Dragon', 'Dark'], h: ['Fire', 'Poison', 'Steel'] }
+};
+
+function typeChartRows_() {
+  var rows = [['ATK \\ DEF'].concat(TYPES)];
+  TYPES.forEach(function (a) {
+    var r = TYPE_RULES[a] || {};
+    rows.push([a].concat(TYPES.map(function (d) {
+      if (r.z && r.z.indexOf(d) >= 0) return 0;
+      if (r.s && r.s.indexOf(d) >= 0) return 2;
+      if (r.h && r.h.indexOf(d) >= 0) return 0.5;
+      return 1;
+    })));
+  });
+  return rows;
+}
+
+/* ---------------- Hàm chính ---------------- */
+
+function setupAllSheets() {
+  var ss;
+  try { ss = SpreadsheetApp.getActiveSpreadsheet(); } catch (e) { ss = null; }
+  if (!ss) {
+    var id = PropertiesService.getScriptProperties().getProperty('SHEET_ID') || CFG.FALLBACK_SHEET_ID;
+    if (!id) throw new Error('Script chưa gắn với bảng tính. Hãy mở Apps Script từ menu Tiện ích mở rộng > Apps Script trong Google Sheet, hoặc gọi setSheetId("ID_BẢNG_TÍNH").');
+    ss = SpreadsheetApp.openById(id);
+  }
+  // Ghi nhớ bảng tính để web app (không có "active spreadsheet") luôn tìm thấy.
+  PropertiesService.getScriptProperties().setProperty('SHEET_ID', ss.getId());
+  ssCache_ = ss;
+
+  var log = [];
+  var p = ensureSheet_(ss, 'NguoiChoi', HEADERS.NguoiChoi, log);
+  migratePlayerSheet_(p);
+  seedRows_(ensureSheet_(ss, 'Minimon', HEADERS.Minimon, log), SEED_MINIMON, log, 'Minimon', HEADERS.Minimon);
+  seedRows_(ensureSheet_(ss, 'Move', HEADERS.Move, log), SEED_MOVES, log, 'Move');
+  if (!ss.getSheetByName('Move Pool') && !ss.getSheetByName('MovePool') && !ss.getSheetByName('Move_Pool')) {
+    var mp = ensureSheet_(ss, 'Move Pool', ['MinimonID', 'Moves'], log);
+    mp.getRange(2, 1, 3, 2).setValues([['M001', 'MV003, MV005'], ['M002', 'MV001, MV009'], ['M003', 'MV002, MV011']]);
+    log.push('Move Pool: đã tạo sheet mẫu (cột 1 = ID Minimon, cột 2 = các Move ID có thể học, cách nhau dấu phẩy).');
+  }
+  seedRows_(ensureSheet_(ss, 'Stage', HEADERS.Stage, log), SEED_STAGES, log, 'Stage');
+  seedRows_(ensureSheet_(ss, 'Item', HEADERS.Item, log), SEED_ITEMS, log, 'Item');
+  ensureSheet_(ss, 'KhoItem', HEADERS.KhoItem, log);
+  seedRows_(ensureSheet_(ss, 'Config', HEADERS.Config, log), [['TypeIconsId', ''], ['TypeIconsCols', 6], ['TypeIconsRows', 3], ['TypeIconsOrder', ''], ['EvoBonus', '10%'], ['XPcharge', 100], ['LearnCostMV', 200], ['LearnCostSM', 600], ['LearnCostUL', 1500], ['RpgMinHp', 30], ['RpgHpMin', 1], ['RpgPpMin', 15], ['RpgGoldBase', 10], ['RpgGoldStep', 4], ['RpgFoeLvOffset', -2], ['RpgFleeMax', 20], ['RpgFleeSafe', 0], ['RpgDmgMul', 2], ['RpgHealMul', 2], ['RpgBgId', '']], log, 'Config');
+  ensureSheet_(ss, 'Evolution', HEADERS.Evolution, log);
+  ensureSheet_(ss, 'KhoNguoiChoi', HEADERS.KhoNguoiChoi, log);
+  migrateInventorySheet_(ss.getSheetByName('KhoNguoiChoi'));
+  migrateSpecialStats_(ss, log);
+
+  var tc = ss.getSheetByName('TypeChart');
+  if (!tc) tc = ss.insertSheet('TypeChart');
+  if (tc.getLastRow() < 2) {
+    var rows = typeChartRows_();
+    tc.getRange(1, 1, rows.length, rows[0].length).setValues(rows);
+    tc.setFrozenRows(1); tc.setFrozenColumns(1);
+    tc.getRange(1, 1, 1, rows[0].length).setFontWeight('bold').setBackground('#202839').setFontColor('#ffffff');
+    log.push('TypeChart: đã tạo bảng 18 hệ.');
+  }
+
+  var def = ss.getSheetByName('Sheet1') || ss.getSheetByName('Trang tính1');
+  if (def && def.getLastRow() === 0 && ss.getSheets().length > 1) ss.deleteSheet(def);
+
+  log.push('Bảng tính: ' + ss.getName() + ' (' + ss.getId() + ')');
+  log.push('Xong. Bước tiếp theo: Triển khai > Ứng dụng web, rồi đăng ký tài khoản đầu tiên (tự là Admin).');
+  Logger.log(log.join('\n'));
+  return { success: true, log: log };
+}
+
+/** Dùng khi Apps Script là dự án độc lập (không mở từ Google Sheet). */
+function setSheetId(id) {
+  SpreadsheetApp.openById(id);   // báo lỗi ngay nếu ID sai hoặc chưa có quyền
+  PropertiesService.getScriptProperties().setProperty('SHEET_ID', id);
+  Logger.log('Đã lưu SHEET_ID. Giờ hãy chạy setupAllSheets().');
+}
+
+/** Giữ lại tên cũ để mã cũ không lỗi. */
+function createNguoiChoiSheet() { return setupAllSheets(); }
+
+/** Nạp lại dữ liệu mẫu: xóa Minimon / Move / Stage / TypeChart hiện có. KHÔNG đụng vào NguoiChoi và Kho. */
+function resetSampleData() {
+  setupAllSheets();
+  var ss = getSS_();
+  ['Minimon', 'Move', 'Stage', 'Item', 'TypeChart'].forEach(function (n) {
+    var sh = ss.getSheetByName(n);
+    if (sh && sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, sh.getLastColumn()).clearContent();
+  });
+  var tc = ss.getSheetByName('TypeChart');
+  if (tc) tc.clearContents();
+  return setupAllSheets();
+}
+
+/* ---------------- Tiện ích ---------------- */
+
+function ensureSheet_(ss, name, headers, log) {
+  var sh = ss.getSheetByName(name);
+  var created = false;
+  if (!sh) { sh = ss.insertSheet(name); created = true; }
+  if (headers) {
+    var cur = sh.getLastRow() >= 1 ? sh.getRange(1, 1, 1, headers.length).getValues()[0] : [];
+    var empty = cur.every(function (c) { return c === '' || c === null; });
+    if (empty || created) {
+      sh.getRange(1, 1, 1, headers.length).setValues([headers]);
+      log.push((created ? 'Đã tạo sheet ' : 'Đã thêm tiêu đề cho sheet ') + name + '.');
+    } else {
+      // Bổ sung tiêu đề còn thiếu ở các cột cuối (sheet cũ có ít cột hơn)
+      for (var i = 0; i < headers.length; i++) {
+        if (cur[i] === '' || cur[i] === undefined || cur[i] === null) sh.getRange(1, i + 1).setValue(headers[i]);
+      }
+    }
+    sh.setFrozenRows(1);
+    sh.getRange(1, 1, 1, headers.length).setFontWeight('bold').setBackground('#202839').setFontColor('#ffffff');
+  }
+  return sh;
+}
+
+/** headers (tùy chọn): thứ tự cột của dữ liệu mẫu. Có thì xếp lại theo tiêu đề THẬT của sheet (bạn đổi thứ tự cột vẫn đúng). */
+function seedRows_(sh, rows, log, label, headers) {
+  var have = {}, idCol = 1;
+  if (headers && sh.getLastColumn() >= 1) {
+    var hr = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(function (h) { return String(h).trim().toLowerCase(); });
+    if (hr.indexOf('id') >= 0) idCol = hr.indexOf('id') + 1;
+  }
+  if (sh.getLastRow() > 1) {
+    sh.getRange(2, idCol, sh.getLastRow() - 1, 1).getValues().forEach(function (r) { have[String(r[0]).trim()] = true; });
+  }
+  var add = rows.filter(function (r) { return !have[String(r[0])]; });
+  if (add.length && headers) {
+    var cur = sh.getRange(1, 1, 1, Math.max(sh.getLastColumn(), headers.length)).getValues()[0].map(function (h) { return String(h).trim().toLowerCase(); });
+    var pos = headers.map(function (h) { return cur.indexOf(h.toLowerCase()); });
+    var width = Math.max(cur.length, headers.length);
+    add = add.map(function (r) { var o = []; for (var i = 0; i < width; i++) o.push(''); pos.forEach(function (p, j) { if (p >= 0 && j < r.length) o[p] = r[j]; }); return o; });
+  }
+  if (add.length) {
+    sh.getRange(sh.getLastRow() + 1, 1, add.length, add[0].length).setValues(add);
+    log.push(label + ': đã thêm ' + add.length + ' dòng mẫu.');
+  }
+}
+
+/** NguoiChoi cũ: cột 6 từng là "Cap". Bảo đảm có Salt (E), DoiHinh (G), NgayTao (H). */
+function migratePlayerSheet_(sh) {
+  if (sh.getLastRow() < 2) return;
+  var n = sh.getLastRow() - 1;
+  var rng = sh.getRange(2, 1, n, 9), vals = rng.getValues(), changed = false;
+  for (var i = 0; i < vals.length; i++) {
+    if (!vals[i][0]) continue;
+    if (vals[i][3] === '' || vals[i][3] === null) { vals[i][3] = CFG.START_GOLD; changed = true; }
+    if (vals[i][5] === '' || vals[i][5] === null) { vals[i][5] = 1; changed = true; }
+    if (vals[i][6] === '' || vals[i][6] === null) { vals[i][6] = '[]'; changed = true; }
+    if (vals[i][8] === '' || vals[i][8] === null) { vals[i][8] = CFG.INV_CAP; changed = true; }
+  }
+  if (changed) rng.setValues(vals);
+}
+
+/** KhoNguoiChoi cũ chỉ có 16 cột: điền Grow / EvoLev / IV từ sheet Minimon. */
+function migrateInventorySheet_(sh) {
+  if (!sh || sh.getLastRow() < 2) return;
+  var mons = {};
+  var msh = getSS_().getSheetByName('Minimon');
+  if (msh && msh.getLastRow() > 1) {
+    minimonList_().forEach(function (s) { mons[s.id] = [0, 0, 0, 0, 0, 0, 0, 0, s.grow, s.evoLev]; });
+  }
+  var n = sh.getLastRow() - 1;
+  var rng = sh.getRange(2, 1, n, 21), vals = rng.getValues(), changed = false;
+  for (var i = 0; i < vals.length; i++) {
+    var m = mons[String(vals[i][2])];
+    if (!m) continue;
+    if (vals[i][16] === '' || vals[i][16] === null) { vals[i][16] = m[8]; changed = true; }
+    if (vals[i][17] === '' || vals[i][17] === null) { vals[i][17] = m[9]; changed = true; }
+    if (vals[i][19] === '' || vals[i][19] === null) { vals[i][19] = 0; changed = true; }
+    if (vals[i][20] === '' || vals[i][20] === null) { vals[i][20] = 1; changed = true; }
+  }
+  if (changed) rng.setValues(vals);
+}
+
+/** Cột SATK_base / SDEF_base (Minimon) và SATK / SDEF (KhoNguoiChoi): ô trống thì tự copy từ ATK / DEF. Chạy lại nhiều lần vẫn an toàn (không đè ô đã có số). */
+function migrateSpecialStats_(ss, log) {
+  var fixed = 0;
+  var msh = ss.getSheetByName('Minimon');
+  if (msh && msh.getLastRow() > 1) {
+    var c = colIdx_('Minimon', MINI_LEGACY), iS = c('SATK_base'), iD = c('SDEF_base'), iA = c('ATK_base'), iF = c('DEF_base'), iId = c('ID');
+    var need = Math.max(iS, iD, iA, iF, iId) + 1;
+    if (msh.getMaxColumns() < need) msh.insertColumnsAfter(msh.getMaxColumns(), need - msh.getMaxColumns());
+    var n = msh.getLastRow() - 1, rng = msh.getRange(2, 1, n, need), v = rng.getValues(), ch = false;
+    for (var i = 0; i < n; i++) {
+      if (!String(v[i][iId]).trim()) continue;
+      if (v[i][iS] === '' || v[i][iS] === null) { v[i][iS] = v[i][iA]; ch = true; fixed++; }
+      if (v[i][iD] === '' || v[i][iD] === null) { v[i][iD] = v[i][iF]; ch = true; fixed++; }
+    }
+    if (ch) rng.setValues(v);
+  }
+  var ish = ss.getSheetByName('KhoNguoiChoi');
+  if (ish && ish.getMaxColumns() < 28) ish.insertColumnsAfter(ish.getMaxColumns(), 28 - ish.getMaxColumns());
+  if (ish && ish.getLastRow() > 1) {
+    var m = ish.getLastRow() - 1, r2 = ish.getRange(2, 1, m, 28), w = r2.getValues(), c2 = false;
+    for (var j = 0; j < m; j++) {
+      if (!String(w[j][1]).trim()) continue;
+      if (w[j][26] === '' || w[j][26] === null) { w[j][26] = w[j][6]; c2 = true; fixed++; }
+      if (w[j][27] === '' || w[j][27] === null) { w[j][27] = w[j][7]; c2 = true; fixed++; }
+    }
+    if (c2) r2.setValues(w);
+  }
+  if (fixed) log.push('Đã copy ' + fixed + ' ô SATK/SDEF từ ATK/DEF.');
+}
+
+  /* Dữ liệu mẫu CHỈ có ở bản demo: 3 loài tiến hóa, 1 đá tiến hóa. Không đụng tới Google Sheet thật. */
+  function demoSeed_(){
+    CFG.START_GOLD=1500;   /* demo: đủ xu để thử Đá tiến hóa */
+    if(findRow_(SH.MINIMON,1,'M101')>0)return {success:true};
+    var mh=sheet_(SH.MINIMON);
+    [monRow_(['M101','Embeast','Fire',560,74,50,60,7,8,0,'MV002','MV011',60,0,'Evo','Dạng tiến hóa của Embit (miễn phí).']),
+     monRow_(['M104','Embolt','Electric',540,70,46,70,9,8,0,'MV009','MV010',60,0,'Evo','Nhánh điện của Embit (cần Đá tiến hóa).']),
+     monRow_(['M102','Leafgarde','Grass',580,66,62,52,6,8,0,'MV006','MV022',60,0,'Evo','Dạng tiến hóa của Leafkit.'])].forEach(function(r){mh.appendRow(r)});
+    ['M001','M003'].forEach(function(id){mh.getRange(findRow_(SH.MINIMON,1,id),10).setValue(6)});
+    sheet_(SH.ITEM).appendRow(['EVO_STONE','Đá tiến hóa','EVO',300,1,'','Cần cho một số nhánh tiến hóa, tự trừ khi tiến hóa.']);
+    var es=getSS_().getSheetByName('Evolution');
+    es.appendRow(['M001','M101','','Embit lên Embeast, không cần vật phẩm.']);
+    es.appendRow(['M001','M104','EVO_STONE','Embit lên Embolt, cần 1 Đá tiến hóa.']);
+    es.appendRow(['M003','M102','','Leafkit lên Leafgarde.']);
+    return {success:true};
+  }
+  return {login:login,register:register,logout:logout,bootstrap:bootstrap,buyMinimon:buyMinimon,releaseMinimon:releaseMinimon,saveTeam:saveTeam,
+    startStage:startStage,finishStage:finishStage,buyItem:buyItem,useXpItem:useXpItem,useLevelItem:useLevelItem,addMinimon:addMinimon,
+    importMinimonJson:importMinimonJson,expandInventory:expandInventory,setConfig:setConfig,setup:setupAllSheets,evolve:evolve,learnMove:learnMove,rpgStart:rpgStart,rpgAct:rpgAct,demoSeed:demoSeed_};
+  })(SpreadsheetApp_,PropertiesService_,CacheService_,LockService_,Utilities_,Logger_,undefined,undefined);
+  function clone(r){return JSON.parse(JSON.stringify(r===undefined?{success:true}:r))}
+  return {
+    enter:function(id,name){F.setup();F.demoSeed();var r=F.login(id,'123456');if(!r.success)r=F.register(id,'123456',name||(id==='demo'?'Demo':id));save();return clone(r)},
+    call:function(fn,args){var f=F[fn];if(!f)return {success:false,message:'Hàm demo không tồn tại: '+fn};var r=f.apply(null,args||[]);save();return clone(r)},
+    reset:function(){try{localStorage.removeItem(SKEY)}catch(e){}ss.s=[];props={};cache={}}
+  };
+})();
+/*DEMO_GS_END*/
+</script>

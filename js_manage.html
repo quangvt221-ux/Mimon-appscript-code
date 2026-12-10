@@ -1,0 +1,135 @@
+<script>
+/* =====================================================================
+   QUẢN LÝ MINIMON: chế độ List (mỗi con 1 dòng), so sánh 2 con, gợi ý đội hình.
+   Dùng chung S, getSp, instStats, restLeft/restMult, rgInfo (từ js_rpg), MOVES.
+   ===================================================================== */
+var MG={cmp:[],ls:{k:'pow',d:-1}};
+(function(){
+  var st=document.createElement('style');
+  st.textContent=
+  '.mgbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}.mgbar .seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}'+
+  '.mgbar .seg button{background:var(--panel2);border:0;padding:6px 12px;color:var(--mute);font-weight:800;cursor:pointer}.mgbar .seg button.on{background:var(--accent);color:var(--accent-ink)}'+
+  '.mid{opacity:.45;font-size:.72em;font-weight:600;margin-left:4px;letter-spacing:.02em}'+
+  '.mgsort{display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap}'+
+  '.mglist{display:grid;gap:10px;margin-top:10px}'+
+  '.mgc{position:relative;display:grid;grid-template-columns:190px minmax(260px,1fr) minmax(220px,300px);gap:16px;align-items:center;padding:12px 14px 12px 40px;background:var(--panel);border:1px solid var(--line);border-radius:14px}'+
+  '.mgc.sel{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,var(--panel))}.mgc.inteam{box-shadow:inset 4px 0 0 var(--gold)}'+
+  '.mgk{position:absolute;left:10px;top:10px;display:flex;flex-direction:column;align-items:center;font-size:12px;color:var(--mute);cursor:pointer;gap:2px}'+
+  '.mgh{display:flex;gap:12px;align-items:center;cursor:pointer}.mgh .avatar{width:84px;height:84px;font-size:40px;border-radius:18px}.mgn{font-size:1.1rem}.mgt{font-size:12.5px;color:var(--mute);margin-top:3px}'+
+  '.mgstats{display:grid;gap:2px}.mgs{display:grid;grid-template-columns:52px 40px 1fr;align-items:center;gap:8px;font-size:13px;border-bottom:1px solid #ffffff0d;padding:1px 0}'+
+  '.mgs b{text-align:right;color:var(--mute);font-weight:700}.mgs .v{font-weight:800;font-variant-numeric:tabular-nums}.mgs .bar{height:9px;border-radius:5px;background:#ffffff12;overflow:hidden}.mgs .bar i{display:block;height:100%;border-radius:5px}'+
+  '.mgs.tot{border:0;margin-top:2px}.mgs.tot .v{color:var(--gold)}.mgs.tot .mgp{grid-column:3;font-size:12px;color:var(--mute)}'+
+  '.mgi{display:grid;gap:4px;align-content:center}.mgmv{background:var(--panel2);border-radius:8px;padding:4px 8px;font-size:13px;display:flex;gap:6px;align-items:center}'+
+  '.mghp{display:inline-block;width:56px;height:6px;background:#ffffff1c;border-radius:3px;vertical-align:middle;margin-left:6px;overflow:hidden}.mghp i{display:block;height:100%;background:var(--good)}.bad{color:var(--bad)}'+
+  '@media (max-width:760px){.mgc{grid-template-columns:1fr;padding:12px 12px 12px 12px}.mgk{position:static;flex-direction:row;gap:6px}.mgh .avatar{width:72px;height:72px}}'+
+  '.cmpbox{position:relative;width:min(640px,100%);background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}'+
+  '.cmpbox .x{position:absolute;top:8px;right:8px}.cmph{display:grid;grid-template-columns:1fr 84px 1fr;gap:8px;align-items:center;text-align:center}'+
+  '.cmph .who{display:grid;justify-items:center;gap:4px}.cmph .avatar{width:64px;height:64px}'+
+  '.cmpr{display:grid;grid-template-columns:1fr 84px 1fr;gap:8px;align-items:center;padding:4px 0;border-bottom:1px solid #ffffff10;font-variant-numeric:tabular-nums}'+
+  '.cmpr .lb{text-align:center;color:var(--mute);font-size:11px;font-weight:800;letter-spacing:.06em}'+
+  '.cmpr .c{display:flex;align-items:center;gap:6px;position:relative;height:24px}.cmpr .c.a{justify-content:flex-end}.cmpr .c.b{justify-content:flex-start}'+
+  '.cmpr .c i{position:absolute;top:3px;bottom:3px;background:#ffffff16;border-radius:4px}.cmpr .c.a i{right:0}.cmpr .c.b i{left:0}.cmpr .c span{position:relative;z-index:1;padding:0 6px;font-weight:700}'+
+  '.cmpr .c.win span{color:var(--good)}.cmpr .c.win i{background:#6fdc8c33}.cmpr .c.lose span{color:var(--mute)}'+
+  '.cmpm{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;font-size:12px}.cmpm div{background:var(--panel2);border-radius:8px;padding:6px 8px}'+
+  '.mgtag{font-size:11px;color:var(--mute)}.sugg{display:inline-flex;gap:6px;align-items:center}';
+  document.head.appendChild(st);
+})();
+
+/* Điểm sức mạnh: chỉ tính chỉ số gốc của Minimon, KHÔNG tính ảnh hưởng của dưỡng sức (tham số thứ 2 giữ lại cho tương thích) */
+function mgPow(it,ignoreRest){
+  var s=instStats(it),m=1;
+  return Math.round(m*(s.hp/8+(s.atk+s.satk)*0.75+(s.def+s.sdef)*0.5+s.spe));
+}
+function mgBase(it){return mgPow(it,true)}
+
+/* ---------- Gợi ý đội hình ---------- */
+function mgSuggest(){
+  /* Thứ tự ưu tiên giảm dần: (1) không ở phòng tập, (2) không dưỡng sức (hết thì lấy con mạnh nhất đang dưỡng sức), (3) chỉ số tổng thể cao nhất */
+  var live=S.inv.filter(function(i){return i.status==='Live'&&!i.pending&&getSp(i.sid)});
+  if(!live.length){toast('Chưa có Minimon nào để gợi ý.');return}
+  var rank=live.map(function(i){return {it:i,p:mgPow(i),room:inRoom(i.iid)?1:0,rest:restLeft(i)>0?1:0}})
+    .sort(function(a,b){return (a.room-b.room)||(a.rest-b.rest)||(b.p-a.p)}).slice(0,3);
+  ensureDraft();S.draft=[rank[0]&&rank[0].it.iid||null,rank[1]&&rank[1].it.iid||null,rank[2]&&rank[2].it.iid||null];
+  renderTeamEd();playSfx('select');
+  var warn=rank.filter(function(r){return r.room}).length,rst=rank.filter(function(r){return r.rest}).length;
+  toast('Gợi ý: '+rank.map(function(r){var sp=getSp(r.it.sid);return monName(r.it,sp)+' ('+r.p+(r.room?', đang ở phòng tập':'')+(r.rest?', đang dưỡng sức':'')+')'}).join(' · ')+'.'+(warn?' Có Minimon đang ở phòng tập.':'')+(rst?' Minimon dưỡng sức bị giảm chỉ số.':'')+' Bấm Lưu đội hình để áp dụng.');
+}
+
+/* ---------- Danh sách ---------- */
+var MG_COLS=[
+  {k:'name',t:'MINIMON (mã kho)',l:1,sticky:1,v:function(c){return monName(c.it,c.sp)+' '+iidTag(c.it)}},
+  {k:'he',t:'HỆ',l:1,v:function(c){return c.sp.he+(c.sp.he2||'')}},
+  {k:'lv',t:'LV',v:function(c){return c.it.level}},
+  {k:'pow',t:'SỨC MẠNH',v:function(c){return mgPow(c.it)}},
+  {k:'hp',t:'HP',v:function(c){return c.s.hp}},{k:'atk',t:'ATK',v:function(c){return c.s.atk}},{k:'def',t:'DEF',v:function(c){return c.s.def}},
+  {k:'satk',t:'SATK',v:function(c){return c.s.satk}},{k:'sdef',t:'SDEF',v:function(c){return c.s.sdef}},{k:'spe',t:'SPE',v:function(c){return c.s.spe}},{k:'crit',t:'CRIT',v:function(c){return c.s.crit}},
+  {k:'m1',t:'MOVE 1',l:1,v:function(c){return (MOVES[c.it.move1]||{}).name||''}},{k:'m2',t:'MOVE 2',l:1,v:function(c){return (MOVES[c.it.move2]||{}).name||''}},
+  {k:'rest',t:'DƯỠNG SỨC',v:function(c){return restLeft(c.it)}},
+  {k:'rhp',t:'HP PHIÊU LƯU',v:function(c){return c.r.hp/c.r.max}},{k:'rpp',t:'PP PHIÊU LƯU',v:function(c){return c.r.pp[0]/c.r.mx[0]+c.r.pp[1]/c.r.mx[1]}}
+];
+function mgCtx(it){var sp=getSp(it.sid);return {it:it,sp:sp,s:instStats(it),r:(typeof rgInfo==='function')?rgInfo(it):{hp:0,max:1,pp:[0,0],mx:[1,1],ids:[]}}}
+function mgMove(id){var m=MOVES[id];return m?chip(m.type)+' <span title="Sức mạnh '+m.power+' · '+m.acc+'% · '+m.cd+'s">'+esc(m.name)+'</span>':'<span class="muted">'+esc(id||'-')+'</span>'}
+var MG_STATS=[['HP','hp','#ef6a6a'],['ATK','atk','#ff9a4d'],['DEF','def','#f4d35e'],['SATK','satk','#c77dff'],['SDEF','sdef','#6fb0ff'],['SPE','spe','#6fdc8c'],['CRIT','crit','#ffe45c']];
+function mgMax(){var m={};MG_STATS.forEach(function(k){m[k[1]]=1});S.inv.forEach(function(i){if(i.status!=='Live'||!getSp(i.sid))return;var s=instStats(i);MG_STATS.forEach(function(k){m[k[1]]=Math.max(m[k[1]],s[k[1]])})});return m}
+function mgCard(c,mx){
+  var it=c.it,sp=c.sp,s=c.s,r=c.r,rl=restLeft(it),inT=S.team.indexOf(it.iid)>=0,sel=MG.cmp.indexOf(it.iid)>=0,pct=Math.max(0,Math.min(100,Math.round(100*r.hp/r.max)));
+  var bars=MG_STATS.map(function(k){var v=s[k[1]],w=Math.max(3,Math.round(100*v/mx[k[1]]));
+    return '<div class="mgs"><b>'+k[0]+'</b><span class="v">'+(k[1]==='crit'?(Math.round(v*10)/10)+'%':Math.round(v))+'</span><div class="bar"><i style="width:'+w+'%;background:'+k[2]+'"></i></div></div>'}).join('');
+  var t5=Math.round(s.atk+s.def+s.satk+s.sdef+s.spe),pp=(r.ids||[]).map(function(id,i){return r.pp[i]+'/'+r.mx[i]}).join(' · ');
+  return '<div class="mgc'+(sel?' sel':'')+(inT?' inteam':'')+'">'+
+    '<label class="mgk" title="Chọn để so sánh"><input type="checkbox" data-mgcmp="'+it.iid+'"'+(sel?' checked':'')+'> ⇄</label>'+
+    '<div class="mgh" data-open="'+it.iid+'">'+avatar(sp)+'<div><b class="mgn">'+esc(monName(it,sp))+'<span class="tidtag">'+iidTag(it)+'</span></b><div>'+chips(sp)+'</div><div class="mgt">Lv '+it.level+(inT?' · <span class="pill ok" style="padding:0 6px">ĐỘI</span>':'')+'</div></div></div>'+
+    '<div class="mgstats">'+bars+'<div class="mgs tot"><b>Total</b><span class="v">'+t5+'</span><span class="mgp">Sức mạnh '+mgPow(it)+(rl?' (đã trừ dưỡng sức)':'')+'</span></div></div>'+
+    '<div class="mgi"><div class="mgmv">'+mgMove(it.move1)+'</div><div class="mgmv">'+mgMove(it.move2)+'</div>'+
+    '<div class="mgt">Dưỡng sức: '+(rl?'<b class="bad">'+fmtDur(rl)+' ×'+restMult(it)+'</b>':'<span class="muted">không</span>')+'</div>'+
+    '<div class="mgt">HP Phiêu lưu: <b class="'+(r.hp<r.need?'bad':'')+'">'+r.hp+'/'+r.max+'</b><span class="mghp"><i style="width:'+pct+'%"></i></span></div>'+
+    '<div class="mgt">PP Phiêu lưu: '+(pp||'-')+'</div></div></div>';
+}
+function mgDrawList(){
+  var f=S.f.inv,list=invList(),ctx=list.map(mgCtx),col=MG_COLS.filter(function(c){return c.k===MG.ls.k})[0]||MG_COLS[3];
+  ctx.sort(function(a,b){var x=col.v(a),y=col.v(b),r=(typeof x==='string')?x.localeCompare(y):(x-y);return r*MG.ls.d||(b.it.level-a.it.level)});
+  var mx=mgMax(),opts=MG_COLS.map(function(c){return '<option value="'+c.k+'"'+(c.k===MG.ls.k?' selected':'')+'>'+c.t+'</option>'}).join('');
+  var h='<div class="mgsort"><span class="muted small">Sắp xếp theo</span><select id="mg-sort">'+opts+'</select><button class="btn small" id="mg-dir" title="Đảo chiều">'+(MG.ls.d<0?'▼ Giảm dần':'▲ Tăng dần')+'</button></div>';
+  h+=ctx.length?'<div class="mglist">'+ctx.map(function(c){return mgCard(c,mx)}).join('')+'</div>':'<div class="panel muted" style="margin-top:10px">'+(S.inv.length?'Không có Minimon nào khớp bộ lọc.':'Kho trống. Ghé Cửa hàng để mua Minimon.')+'</div>';
+  $('#inv-grid').innerHTML=h;
+  var n=$('#inv-count');if(n)n.textContent=list.length+' con';
+  mgCmpBtn();
+}
+function mgCmpBtn(){
+  var b=$('#mg-cmp');if(!b)return;b.disabled=MG.cmp.length!==2;b.textContent='⚖️ So sánh ('+MG.cmp.length+'/2)';
+  var c=$('#mg-clr');if(c)c.hidden=!MG.cmp.length;
+}
+
+/* ---------- So sánh 2 Minimon ---------- */
+function mgCompare(){
+  var a=instById(MG.cmp[0]),b=instById(MG.cmp[1]);if(!a||!b){toast('Chọn đúng 2 Minimon (tích ô ⇄) để so sánh.');return}
+  var A=mgCtx(a),B=mgCtx(b),rows=[['pow','SỨC MẠNH',mgPow(a),mgPow(b)],['lv','LEVEL',a.level,b.level],['hp','HP',A.s.hp,B.s.hp],['atk','ATK',A.s.atk,B.s.atk],['def','DEF',A.s.def,B.s.def],['satk','SATK',A.s.satk,B.s.satk],['sdef','SDEF',A.s.sdef,B.s.sdef],['spe','SPE',A.s.spe,B.s.spe],['crit','CRIT %',A.s.crit,B.s.crit]];
+  function head(C){var sp=C.sp;return '<div class="who">'+avatar(sp)+'<b>'+esc(monName(C.it,sp))+'<span class="tidtag">'+iidTag(C.it)+'</span></b><div>'+chips(sp)+'</div>'+(restLeft(C.it)?'<span class="chip" style="background:var(--bad);color:#fff">Dưỡng sức ×'+restMult(C.it)+'</span>':'')+'</div>'}
+  var h='<div class="cmpbox"><button class="btn small x" data-mgclose="1">✕</button><h2 style="margin:0 0 10px">So sánh Minimon</h2><div class="cmph">'+head(A)+'<b class="muted">VS</b>'+head(B)+'</div>';
+  rows.forEach(function(r){
+    var x=Math.round(r[2]*10)/10,y=Math.round(r[3]*10)/10,mx=Math.max(x,y,1),w=x>y?1:(y>x?-1:0),pa=Math.round(100*x/mx),pb=Math.round(100*y/mx);
+    var d=x-y,dt=w===0?'=':(w>0?'+':'')+(Math.round(d*10)/10);
+    h+='<div class="cmpr"><div class="c a '+(w>0?'win':(w<0?'lose':''))+'"><i style="width:'+pa+'%"></i><span>'+Math.round(x*10)/10+'</span></div><div class="lb">'+r[1]+'<br><span style="font-weight:600;color:'+(w>0?'var(--good)':(w<0?'var(--bad)':'var(--mute)'))+'">'+dt+'</span></div><div class="c b '+(w<0?'win':(w>0?'lose':''))+'"><i style="width:'+pb+'%"></i><span>'+Math.round(y*10)/10+'</span></div></div>';
+  });
+  function mv(C){return '<div>'+mgMove(C.it.move1)+'<br>'+mgMove(C.it.move2)+'<br><span class="mgtag">HP PL '+C.r.hp+'/'+C.r.max+'</span></div>'}
+  h+='<div class="cmpm">'+mv(A)+mv(B)+'</div><p class="hint" style="margin:8px 0 0">Điểm sức mạnh = HP/8 + 0,75·(ATK+SATK) + 0,5·(DEF+SDEF) + SPE, đã nhân hệ số dưỡng sức nếu có. Xanh = bên cao hơn.</p></div>';
+  var m=document.createElement('div');m.className='dmodal';m.id='mg-modal';m.innerHTML=h;document.body.appendChild(m);playSfx('select');
+}
+function mgCloseCmp(){var m=document.getElementById('mg-modal');if(m)m.remove()}
+
+document.addEventListener('click',function(e){
+  var t=e.target.closest('[data-mgview],[data-mgsort],[data-mgcmp],#mg-cmp,#mg-clr,#mg-dir,[data-mgclose],#mg-modal,#tsuggest');if(!t)return;
+  if(t.dataset.mgview){S.f.inv.view=t.dataset.mgview;try{localStorage.setItem('minimon.invview',S.f.inv.view)}catch(x){}renderInv();return}
+  if(t.dataset.mgsort){var k=t.dataset.mgsort;MG.ls=MG.ls.k===k?{k:k,d:-MG.ls.d}:{k:k,d:(k==='name'||k==='he'||k==='m1'||k==='m2')?1:-1};mgDrawList();return}
+  if(t.dataset.mgcmp!==undefined&&t.tagName==='INPUT'){
+    var id=t.dataset.mgcmp,i=MG.cmp.indexOf(id);
+    if(i>=0)MG.cmp.splice(i,1);else{if(MG.cmp.length>=2){MG.cmp.shift()}MG.cmp.push(id)}
+    mgDrawList();return}
+  if(t.id==='mg-dir'){MG.ls.d=-MG.ls.d;mgDrawList();return}
+  if(t.id==='mg-cmp'){mgCompare();return}
+  if(t.id==='mg-clr'){MG.cmp=[];mgDrawList();return}
+  if(t.id==='tsuggest'){mgSuggest();return}
+  if(t.dataset.mgclose||t.id==='mg-modal'){if(t.id==='mg-modal'&&e.target!==t)return;mgCloseCmp()}
+});
+document.addEventListener('change',function(e){if(e.target.id==='mg-sort'){var k=e.target.value;MG.ls={k:k,d:(k==='name'||k==='he'||k==='m1'||k==='m2')?1:-1};mgDrawList()}});
+</script>
