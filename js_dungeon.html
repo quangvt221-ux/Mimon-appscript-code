@@ -294,7 +294,7 @@ var DG=(function(){
         if(e){if(cfg.pri==='pick'&&cfg.tgt===e){cfg.pri='near';cfg.tgt=null}else{cfg.pri='pick';cfg.tgt=e}ui()}else if(dist({x:x,y:y},P)===1)act(x-P.x,y-P.y)}});
     document.addEventListener('keydown',function(ev){if(CUR!=='dungeon'||ST!=='play'||!D)return;var tg=ev.target&&ev.target.tagName;if(tg==='INPUT'||tg==='TEXTAREA'||tg==='SELECT')return;var k=ev.key,mp={ArrowUp:[0,-1],w:[0,-1],ArrowDown:[0,1],s:[0,1],ArrowLeft:[-1,0],a:[-1,0],ArrowRight:[1,0],d:[1,0],' ':[0,0]};
       if(k.length===1&&'12345'.indexOf(k)>=0){cfg.mode=['walk','tk',1,2,'both'][+k-1];ui()}else if(k.length===1&&'zxcvb'.indexOf(k)>=0){cfg.pri=['near','far','low','high','pick'][ 'zxcvb'.indexOf(k)];ui()}else if(mp[k]&&!busy){ev.preventDefault();act(mp[k][0],mp[k][1])}})}
-  function render(){wire();host=document.getElementById('v-dungeon');if(!host)return;if(ST==='loading')return;if(ST==='play'&&!over){draw();return}ST='menu';D=null;P=null;over=false;draw();loadInfo()}
+  function render(){wire();host=document.getElementById('v-dungeon');if(!host)return;if(ST==='loading')return;if(ST==='play'&&cv&&host.contains(cv)){startLoop();return}ST='menu';D=null;P=null;over=false;draw();loadInfo()}
   function leave(){stopLoop()}
   return {render:render,leave:leave,get state(){return ST}}
 })();
