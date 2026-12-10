@@ -6,6 +6,7 @@
  *  Config (sheet Config, tất cả tùy chọn):
  *    DungeonEnable 1 | DungeonCoinFloor 20 (xu mỗi tầng đã vượt, tăng 8%/tầng) | DungeonCoinKill 2 | DungeonDeathKeep 0.5 (chết giữ 50%, rút lui giữ 100%)
  *    DungeonMinFloorSec 12 | DungeonDayCap 6000 (vàng tối đa/ngày) | DungeonDailyRunLimit 10 | DungeonDailyMinimonLimit 1 | DungeonMaxFloor 60
+ *    DungeonEnemyLvBase 5 (quái tầng 1 mạnh cỡ level này) | DungeonEnemyLvStep 2 (mỗi tầng thêm bấy nhiêu level, tối đa 50)
  *  Các giới hạn ngày được đọc từ sheet Config.
  *  Lưu ý: vì luật chạy ở client nên máy chủ chỉ chặn được số liệu phi lý, không phát lại được ván chơi.
  * ===================================================================== */
@@ -21,7 +22,8 @@ function dgCfg_() {
   function n(k, dv, mn) { var v = parseFloat(String(m[k] === undefined ? '' : m[k]).replace(',', '.')); return isFinite(v) && v >= mn ? v : dv; }
   return { on: n('DungeonEnable', 1, 0) > 0, coinFloor: n('DungeonCoinFloor', 20, 0), coinKill: n('DungeonCoinKill', 2, 0), deathKeep: Math.min(1, n('DungeonDeathKeep', 0.5, 0)),
     minFloorSec: n('DungeonMinFloorSec', 12, 1), dayCap: n('DungeonDayCap', 6000, 0), maxFloor: Math.round(n('DungeonMaxFloor', 60, 1)),
-    dailyRunLimit: Math.floor(n('DungeonDailyRunLimit', 10, 1)), dailyMinimonLimit: Math.floor(n('DungeonDailyMinimonLimit', 1, 1)) };
+    dailyRunLimit: Math.floor(n('DungeonDailyRunLimit', 10, 1)), dailyMinimonLimit: Math.floor(n('DungeonDailyMinimonLimit', 1, 1)),
+    enemyLvBase: n('DungeonEnemyLvBase', 5, 1), enemyLvStep: n('DungeonEnemyLvStep', 2, 0) };
 }
 function dgRows_(pid) {
   var sh = dgSheet_(), last = sh.getLastRow(), key = String(pid).trim().toLowerCase(), out = [];
