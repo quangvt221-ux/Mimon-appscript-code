@@ -68,3 +68,8 @@ alter table public.player_minimon enable row level security;
 alter table public.player_team enable row level security;
 alter table public.player_items enable row level security;
 alter table public.dungeon_runs enable row level security;
+
+-- API server dùng khóa Secret/service_role; RLS vẫn bật cho các vai trò client.
+grant usage on schema public to service_role;
+grant all privileges on table public.players, public.player_minimon, public.player_team,
+  public.player_sessions, public.player_items, public.dungeon_runs to service_role;
