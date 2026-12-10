@@ -1,0 +1,21 @@
+import { NextResponse } from 'next/server';
+
+export const revalidate = 300;
+
+export async function GET() {
+  const source = process.env.GAS_CATALOG_URL;
+  if (!source) return NextResponse.json({ success: false, message: 'Thiếu GAS_CATALOG_URL.' }, { status: 503 });
+
+  try {
+    const url = new URL(source);
+    url.searchParams.set('action', 'catalog');
+    const response = await fetch(url, { next: { revalidate: 300 } });
+    if (!response.ok) throw new Error(`Catalog trả HTTP ${response.status}.`);
+    const data = await response.json();
+    if (!data?.success) throw new Error(data?.message || 'Apps Script không trả catalog hợp lệ.');
+    return NextResponse.json(data, { headers: { 'Cache-Control': 's-maxage=300, stale-while-revalidate=3600' } });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Không kết nối được catalog.';
+    return NextResponse.json({ success: false, message }, { status: 502 });
+  }
+}

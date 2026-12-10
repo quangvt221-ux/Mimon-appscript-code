@@ -70,6 +70,7 @@ function call(fn,args){
 function call0(fn,args){
   return new Promise(function(res,rej){
     if(S.demo){try{res(DemoGS.call(fn,args))}catch(e){rej(e)}return}
+    if(window.MinimonVercel&&typeof window.MinimonVercel.call==='function'){window.MinimonVercel.call(fn,args).then(res,rej);return}
     if(!(window.google&&google.script&&google.script.run)){rej(new Error('Trang này chỉ chạy khi mở bằng link Web App của Apps Script.'));return}
     var r=google.script.run.withSuccessHandler(function(x){res(x||{success:false,message:'Máy chủ không phản hồi.'})}).withFailureHandler(function(e){rej(e)});
     r[fn].apply(r,args||[]);
@@ -238,7 +239,7 @@ function enterGame(){
   }
   showAuthLoader('Đang tải dữ liệu','Kết nối máy chủ...');
   return api('bootstrap',[S.token]).then(function(r){
-    if(!r.success){hideAuthLoader();if(r.code!=='SESSION')showLogin(r.message);return}
+    if(!r.success){hideAuthLoader();if(r.code==='SESSION'){try{localStorage.removeItem(TKEY);localStorage.removeItem(BKEY)}catch(e){}S.token='';showLogin(r.message||'Phiên đăng nhập đã hết hạn.')}else showLogin(r.message);return}
     saveBootCache(r);applyBoot(r);hideLogin();refreshCoins();hideAuthLoader();showView('battle');playSfx('welcome');
   }).catch(function(e){hideAuthLoader();showLogin('Lỗi kết nối: '+((e&&e.message)||e))});
 }
@@ -247,7 +248,7 @@ function doAuth(kind){
   var lb=$(kind==='reg'?'#l-reg':'#l-login');
   if($('#l-login').disabled||$('#l-reg').disabled)return;      /* đang gửi: bỏ qua lần bấm lặp */
   if(DEMO_ENABLED&&pw===DEMO_PASS){enterDemo(id,nm);return}
-  if(!(window.google&&google.script&&google.script.run)){lMsg('Chưa nối Google Sheet. Nhập mật khẩu demo '+DEMO_PASS+' để vào chơi thử.');return}
+  if(!(window.MinimonVercel||window.google&&google.script&&google.script.run)){lMsg('Chưa nối máy chủ.');return}
   lClear();lb.classList.add('loading');document.body.classList.add('logging');
   if(typeof auUnlock==='function')auUnlock();playSfx('login');
   $('#l-login').disabled=$('#l-reg').disabled=true;
@@ -331,7 +332,7 @@ function submitAuth(kind){
 function boot(){
   if(hubBgm())playMusic('menu');   /* AudioHub tự chờ lần chạm đầu tiên rồi mới phát */
   var tok='';try{tok=localStorage.getItem(TKEY)||''}catch(e){}
-  var hasGas=!!(window.google&&google.script&&google.script.run);
+  var hasGas=!!(window.google&&google.script&&google.script.run)||!!window.MinimonVercel;
   if(!hasGas){S.lHint0='Chạy ngoài Apps Script: nhập ID bất kỳ + mật khẩu '+DEMO_PASS+' để chơi thử.';loginMode('login',true)}
   if(DEMO_ENABLED&&tok.indexOf('DEMO:')===0){enterDemo(tok.slice(5));return}
   if(!tok||!hasGas){showLogin('');return}

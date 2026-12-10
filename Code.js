@@ -68,14 +68,24 @@ var SPRITE_STATE_ROWS = { front: 0, side: 1, back: 2, attack: 3, hurt: 4, die: 5
  * ===================================================================== */
 
 function doGet(e) {
-  if (e && e.parameter && e.parameter.action === 'ping') {
-    return ContentService.createTextOutput(JSON.stringify(ping()))
-      .setMimeType(ContentService.MimeType.JSON);
-  }
+  var action = e && e.parameter ? e.parameter.action : '';
+  if (action === 'ping') return jsonOutput_(ping());
+  // Chỉ xuất catalog game dùng chung; không bao giờ đưa dữ liệu người chơi vào endpoint công khai.
+  if (action === 'catalog') return jsonOutput_(gameCatalog_());
   return HtmlService.createTemplateFromFile('Index').evaluate()
     .setTitle('Minimon Battle')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL)
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
+}
+
+function jsonOutput_(data) {
+  return ContentService.createTextOutput(JSON.stringify(data)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function gameCatalog_() {
+  return run_(function () {
+    return { success: true, catalog: { minimon: minimonList_(), moves: moveList_(), typeChart: typeChart_(), stages: stageList_(), items: itemList_() } };
+  });
 }
 
 /** Ghép các khối giao diện (css.html, js_*.html, audio.html...) vào Index.html. */
