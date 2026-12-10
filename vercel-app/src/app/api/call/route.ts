@@ -9,6 +9,8 @@ async function loadCatalog() {
   if (!source) throw new Error('Thiếu GAS_CATALOG_URL.');
   const url = new URL(source);
   url.searchParams.set('action', 'catalog');
+  // Dùng cache key riêng cho endpoint JSON mới, tránh tái sử dụng HTML đã cache trước khi Apps Script được cập nhật.
+  url.searchParams.set('catalogVersion', 'vercel-v1');
   const response = await fetch(url, { next: { revalidate: 300 } });
   const result = await response.json();
   if (!response.ok || !result?.success) throw new Error(result?.message || 'Không tải được catalog.');
