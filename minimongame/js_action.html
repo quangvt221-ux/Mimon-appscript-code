@@ -90,7 +90,7 @@ var AC=(function(){
   /* Đòn thường: tầm gần đánh ngay trong tầm (hụt nếu xa), tầm xa (>=SNIPER_R) bắn đạn bay thẳng */
   function basic(u,t){
     if(!alive(u)||!alive(t)||u.cd>0||busy(u)||u.fearT>0)return false;
-    u.cd=tackleSec(u)*cdScale(u);u.state='attack';u.anim=.28;u.lunge=.25;u.lx=t.x-u.x;u.ly=t.y-u.y;setFace(u,u.lx,u.ly);
+    u.cd=tackleSec(u);u.state='attack';u.anim=.28;u.lunge=.25;u.lx=t.x-u.x;u.ly=t.y-u.y;setFace(u,u.lx,u.ly);
     if(paraBlock(u))return true;
     playSfx('tackle');
     if(u.range>=SNIPER_R)B.act.shots.push(aim({from:u,x:u.x,y:u.y,color:tcol(tkl().type),basic:1},u,t));
@@ -104,14 +104,14 @@ var AC=(function(){
     if(u.silentT>0){floater(u.x,u.y-u.r-14,'SILENT','#c8c8c8',14);return false}
     var tok=u.castTok,self=isSelfMove(mv),ct=castTime(mv);
     if(self)castSelf(u,i);else cast(u,t,i);
-    if(u.castTok!==tok&&ct>.05)u.acCast={tok:u.castTok,t:0,dur:ct,mv:mv,self:self,shot:!self&&mv.range>=PROJ_R&&mv.target!=='aoe'&&!tlDef(mv),to:t};
+    if(u.castTok!==tok&&ct>.05){var mode=String(mv.actionType||'').toLowerCase();u.acCast={tok:u.castTok,t:0,dur:ct,mv:mv,self:self,position:mode==='position',x:t&&t.x,y:t&&t.y,radius:mv.actionRadius||Math.max(36,mvReach(u,mv)*.25),shot:!self&&(mode==='projectile'||(!mode&&mv.range>=PROJ_R))&&mv.target!=='aoe'&&mode!=='position'&&!tlDef(mv),to:t}}
     return true;
   }
   /* Đạn bay thẳng về phía mục tiêu lúc bắn (bot khó: đón trước một phần), né được */
   function aim(p,a,t){
-    var lead=a.side==='c'?lvCfg().lead:0,d=Math.hypot(t.x-p.x,t.y-p.y),tm=d/CFG.shot;
+    var speed=p.actionSpeed||CFG.shot,lead=a.side==='c'?lvCfg().lead:0,d=Math.hypot(t.x-p.x,t.y-p.y),tm=d/speed;
     var tx=t.x+(t.vx||0)*tm*lead,ty=t.y+(t.vy||0)*tm*lead,m=Math.hypot(tx-p.x,ty-p.y)||1;
-    p.vx=(tx-p.x)/m*CFG.shot;p.vy=(ty-p.y)/m*CFG.shot;p.tgt=t;p.run=0;p.trail=p.trail||[];
+    p.vx=(tx-p.x)/m*speed;p.vy=(ty-p.y)/m*speed;p.tgt=t;p.run=0;p.trail=p.trail||[];
     p.max=(p.basic?a.range:mvReach(a,p.mv))+a.r+t.r+90;
     p.to={x:p.x+p.vx*20,y:p.y+p.vy*20,r:t.r};      /* điểm ảo phía trước: hàm vẽ đạn lấy hướng từ đây */
     return p;
@@ -119,7 +119,8 @@ var AC=(function(){
   /* Gọi từ hit() trong js_battle: đang lướt né, hoặc đòn không phải đạn mà mục tiêu đã ra khỏi tầm */
   function blocked(a,d,mv,fl){
     if(a===d)return false;
-    if(d.dodgeT>0){floater(d.x,d.y-d.r-8,'NÉ!','#7fe7ff',17);return true}
+    var mode=B.act&&mv?String(mv.actionType||'').toLowerCase():'';
+    if(d.dodgeT>0&&mode!=='sure'&&mode!=='melee'&&!fl.sure&&!fl.undodgeable){floater(d.x,d.y-d.r-8,'NÉ!','#7fe7ff',17);return true}
     if(mv&&!fl.pj&&!fl.re&&!fl.late&&edge(a,d)>mvReach(a,mv)+20){floater(d.x,d.y-d.r-8,'HỤT','#9aa5b8',15);return true}
     return false;
   }
@@ -275,7 +276,11 @@ var AC=(function(){
     var c=u.acCast;if(!c||c.self||!alive(u))return;
     var k=clamp(c.t/c.dur,0,1),col=u.side==='p'?'90,209,255':'255,90,90';
     ctx.save();
-    if(c.shot){
+    if(c.position){
+      var R=c.radius;ctx.fillStyle='rgba('+col+',.10)';ell(c.x,c.y,R,R);ctx.fill();
+      ctx.fillStyle='rgba('+col+',.22)';ell(c.x,c.y,R*k,R*k);ctx.fill();
+      ctx.strokeStyle='rgba('+col+',.85)';ctx.lineWidth=2;ctx.setLineDash([7,5]);ell(c.x,c.y,R,R);ctx.stroke();
+    }else if(c.shot){
       var a=Math.atan2(o.y-u.y,o.x-u.x),L=mvReach(u,c.mv)+u.r+o.r+90;
       ctx.strokeStyle='rgba('+col+','+(.25+.5*k)+')';ctx.lineWidth=3;ctx.setLineDash([10,8]);ctx.beginPath();ctx.moveTo(u.x,u.y);ctx.lineTo(u.x+Math.cos(a)*L,u.y+Math.sin(a)*L);ctx.stroke();
     }else{
@@ -301,9 +306,9 @@ var AC=(function(){
     var left=Math.max(0,Math.ceil(CFG.limit-B.t));els.time.textContent=Math.floor(left/60)+':'+('0'+(left%60)).slice(-2);
     els.btns.forEach(function(b){
       var w=b.dataset.act,cd=0,near=false;
-      if(w==='atk'){cd=me.cd>0?clamp(me.cd/(tackleSec(me)*cdScale(me)),0,1):0;near=edge(me,foe)<=me.range}
+      if(w==='atk'){cd=me.cd>0?clamp(me.cd/tackleSec(me),0,1):0;near=edge(me,foe)<=me.range}
       else if(w==='dash')cd=me.dashCd>0?clamp(me.dashCd/CFG.dashCd,0,1):0;
-      else{var i=+w,mv=MOVES[me.moves[i]];if(mv){cd=me.mcd[i]>0?clamp(me.mcd[i]/(mv.cd*cdScale(me)),0,1):0;near=!isSelfMove(mv)&&edge(me,foe)<=mvReach(me,mv)}}
+      else{var i=+w,mv=MOVES[me.moves[i]];if(mv){cd=me.mcd[i]>0?clamp(me.mcd[i]/moveCd(me,mv),0,1):0;near=!isSelfMove(mv)&&edge(me,foe)<=mvReach(me,mv)}}
       b.style.setProperty('--cd',cd);b.classList.toggle('off',cd>0);b.classList.toggle('near',near&&cd===0);
     });
   }

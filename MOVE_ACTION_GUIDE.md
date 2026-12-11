@@ -1,0 +1,51 @@
+# Cấu hình thi triển chiêu cho Đấu trực tiếp (1vs1)
+
+Đấu trực tiếp đang chạy mô phỏng phía trình duyệt, dùng engine chiến đấu chung. Người chơi Apps Script và Vercel dùng chung catalog Move từ Google Sheet; dữ liệu tài khoản và kho Minimon vẫn tách riêng.
+
+## Cấu hình trong tab `Config`
+
+| Key | Mặc định | Ý nghĩa |
+|---|---:|---|
+| `ActionMoveCdMul` | `0.35` | Nhân cooldown trong Đấu trực tiếp: `Move.Cooldown × hệ số × điều chỉnh theo SPE`. Giới hạn hợp lệ 0.1–1.0. |
+| `ActionTackleSec` | `1.5` | Cooldown riêng cho đòn Đánh/Tackle của hai bên trong Đấu trực tiếp, giới hạn 1–2 giây. |
+
+Hai key này chỉ áp dụng khi `B.act` đang hoạt động; các mode chiến đấu khác tiếp tục dùng `ArenaMoveCdMul`, `ArenaTackleSec` và `ArenaFoeTackleSec`.
+
+## Metadata mới trong tab `Move`
+
+| Cột | Giá trị | Ý nghĩa trong Đấu trực tiếp |
+|---|---|---|
+| `ActionType` | `aoe` | Đánh tất cả đối thủ trong tầm; có thể kết hợp `Target=AoE` để dùng logic diện rộng chuẩn. |
+|  | `sure` | Tự chọn mục tiêu đang đấu và chắc chắn trúng, bỏ qua né và Accuracy. |
+|  | `projectile` | Bắn theo hướng mục tiêu tại lúc phóng; có thể né. Tốc độ lấy từ `ActionSpeed`, mặc định 430 px/giây. |
+|  | `position` | Niệm tại vị trí mục tiêu khi bắt đầu; mục tiêu có thể chạy/né khỏi vùng trước lúc nổ. |
+|  | `melee` | Đòn cận chiến trong tầm; không bị né bằng Dash. |
+|  | `special` | Dùng các hiệu ứng sẵn có như `hidden`, `move` và `push`. |
+| `ActionSpeed` | số dương | Tốc độ bay px/giây cho `projectile`; để trống dùng tốc độ mặc định. |
+| `ActionRadius` | số dương | Bán kính vùng nổ px cho `position`; để trống thì dùng 25% tầm chiêu, tối thiểu 36 px. |
+
+## Giá trị đã đề xuất cho catalog Move
+
+Ba cột đã được điền cho 191 move bằng công thức trong hàng đầu của mỗi cột metadata; công thức tự lan theo các dòng move hiện có và mới. Không nhập đè từng ô ở dưới nếu vẫn muốn giữ tự động phân loại. Kết quả hiện tại:
+
+| `ActionType` | Số move | Quy tắc gán |
+|---|---:|---|
+| `melee` | 52 | Mặc định cho mục tiêu đơn có `Range < 30`; gồm các move tầm 0. |
+| `aoe` | 40 | `Target=AoE`. |
+| `projectile` | 55 | Move đơn có `Range >= 30`, trừ move được nhận diện là `special` hoặc `position`. |
+| `position` | 1 | `CastTime >= 1`, `Range <= 60`, không có `ProjFxId`/`VfxProj`, không phải Self/AoE. Slow Cut dùng bán kính 50 px. |
+| `special` | 14 | `Effect` có `hidden`, `push`, `behind` hoặc mã di chuyển dạng `move<number>`. |
+| để trống | 29 | `Target=Self`; dùng nhánh hỗ trợ Self vốn có. |
+
+Không tự gán `sure`: metadata hiện có không đủ bằng chứng để khẳng định move nào bỏ qua Accuracy và né. Chỉ dùng `sure` khi thiết kế gameplay xác nhận move đó chắc chắn trúng. Tốc độ đạn gán theo `Range`: đến 60 là 550 px/s, 61–150 là 430 px/s, trên 150 là 350 px/s. `ActionRadius` chỉ điền cho move `position`; các kiểu khác để trống.
+
+Đây là phân loại khởi điểm dựa vào Target, Range, Effect, CastTime và VFX; hãy rà lại các move có mô tả đặc biệt trước khi đổi quy tắc hoặc thêm ngoại lệ. Các công thức được Sheet tính và API đọc dưới dạng giá trị đã tính; code nhận các chuỗi enum viết thường trong bảng trên.
+
+Để giữ tương thích, chiêu chưa có `ActionType` tiếp tục dùng luật cũ: `Target=AoE`, đạn theo `Range`, thời gian niệm theo `CastTime` và hiệu ứng theo `Effect`. `ActionType` không làm thay đổi mode khác.
+
+## Files thực thi
+
+- `minimongame/js_action.html`: input, né, bot, telegraph và đạn của trận 1vs1.
+- `minimongame/js_battle.html`: nhánh hit/cast chỉ áp metadata mới khi trận 1vs1 chạy.
+- `minimongame/Code.js`, `minimongame/Players.js`, `minimongame/SetupSheet.js`: đọc cột Move và cấu hình Apps Script.
+- `vercel-app/src/lib/google-sheets.ts`, `vercel-app/src/app/api/call/route.ts`: đưa catalog/config chung vào frontend Vercel.

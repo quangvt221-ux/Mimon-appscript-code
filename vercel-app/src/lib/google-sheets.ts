@@ -177,6 +177,7 @@ function buildCatalog(sheets: Record<string, unknown[][]>) {
       lvr: Math.max(0, number(field(row, 'LvR'))), vfxCast: cleanCode(field(row, 'VfxCast'), 160), vfxProj: cleanCode(field(row, 'VfxProj'), 160),
       vfxHit: cleanCode(field(row, 'VfxHit'), 160), vfxFlow: cleanCode(field(row, 'VfxFlow'), 400),
       vfxMode: ['tl', 'timeline'].includes(text(field(row, 'VfxMode')).toLowerCase().replace(/\s+/g, '')) ? 'tl' : '',
+      actionType: text(field(row, 'ActionType')).toLowerCase(), actionSpeed: Math.max(0, number(field(row, 'ActionSpeed'))), actionRadius: Math.max(0, number(field(row, 'ActionRadius'))),
       vfxTl: cleanCode(field(row, 'VfxTl'), 600), srange: text(field(row, 'StaticRange')) };
   });
 
@@ -235,8 +236,24 @@ function buildCatalog(sheets: Record<string, unknown[][]>) {
     dailyRunLimit: Math.floor(cfgNum('DungeonDailyRunLimit', 10, 1)), dailyMinimonLimit: Math.floor(cfgNum('DungeonDailyMinimonLimit', 1, 1)),
     maxFloor: Math.floor(cfgNum('DungeonMaxFloor', 60, 1)), enemyLvBase: cfgNum('DungeonEnemyLvBase', 5, 1), enemyLvStep: cfgNum('DungeonEnemyLvStep', 2),
     grow: { hp: growValue('GrowHp'), off: growValue('GrowOff'), spe: growValue('GrowSpe') } };
+  const trainingCfg = { ivCost: cfgNum('IvChangeCost', 500), danPct: cfgNum('DanPct', 10, 1), danPerStat: Math.floor(cfgNum('DanPerStat', 10, 1)),
+    danTotal: Math.floor(cfgNum('DanTotal', 20, 1)), hpMinMinutes: cfgNum('RpgHpMin', 1, 0.01),
+    learnCost: { MV: cfgNum('LearnCostMV', 200), SM: cfgNum('LearnCostSM', 600), UL: cfgNum('LearnCostUL', 1500) } };
+  const evoPct = (name: string, fallback: number, max: number) => {
+    const raw = text(config[name]);
+    if (!raw) return fallback;
+    let value = number(raw, fallback);
+    if (/%\s*$/.test(raw) || value > 1) value /= 100;
+    return Math.max(0, Math.min(max, value));
+  };
+  const evolutionCfg = { bonus: evoPct('EvoBonus', 0.1, 2), recover: evoPct('EvoRecover', 0.5, 1),
+    recoverSpe: evoPct('EvoRecoverSpe', 0.75, 1), recoverCrit: evoPct('EvoRecoverCrit', 1, 1), zeroRefund: cfgNum('GachaZeroRefund', 250) };
+  const gachaTicketId = text(config.GachaTicketId, 'GachaTicket');
+  const gachaCfg = { level: Math.max(1, Math.min(50, Math.round(cfgNum('GachaLevel', 3, 1)))),
+    zeroWeight: cfgNum('GachaZeroWeight', 500, 1), power: cfgNum('GachaPow', 1, 0.1), ticketId: gachaTicketId };
+  const actionCfg = { tackleSec: Math.max(1, Math.min(2, cfgNum('ActionTackleSec', 1.5))), moveCdMul: Math.max(0.1, Math.min(1, cfgNum('ActionMoveCdMul', 0.35))) };
   return { minimon, moves, typeChart: chart, stages, items, evolutions, movePool, assets, assetDuo,
-    dungeonCfg,
+    dungeonCfg, trainingCfg, evolutionCfg, gachaCfg, actionCfg,
     assetCfg: { server: ['github', 'lh3', 'drive'].includes(duoServer) ? duoServer : 'github', mode: text(config.AssetMode).toLowerCase(),
       base: text(config.AssetGithubBase), timeoutMs: Math.max(1000, number(config.AssetTimeoutMs, 6000)) },
     typeIcons: { id: iconRef, url: iconRef ? `https://drive.google.com/uc?export=view&id=${encodeURIComponent(iconRef)}` : '',

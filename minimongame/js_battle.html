@@ -27,8 +27,8 @@ function speedOf(u){if(u.blindT>0)return 0;var k=spdCfg(),v=clamp(k.mvRef*Math.p
 /* Chống tỉa chạy nhanh: (1) cận chiến (tầm cơ bản <= ArenaMeleeRange) lao vào mục tiêu nhanh hơn ArenaChaseMul; (2) tỉa lùi chậm hơn bản thân ArenaKiteMul và không quá ArenaKiteCap x tốc độ kẻ đuổi; (3) lùi liên tục quá ArenaKiteSec giây thì phải đứng ArenaKiteRest giây */
 function chaseMul(u){var k=spdCfg();return (u.range||0)<=k.melee?k.chase:1}
 /* Thời gian hồi (giây thật): Tackle = ArenaTackleSec (người chơi) / ArenaFoeTackleSec (địch); chiêu = Cooldown sheet x ArenaMoveCdMul; cả hai nhân cdScale(tốc độ) */
-function tackleSec(u){var c=S.cfg||{};return u.side==='p'?(c.tackleSec>0?c.tackleSec:.7):(c.foeTackleSec>0?c.foeTackleSec:1)}
-function moveCd(u,mv){var c=S.cfg||{};return mv.cd*(c.moveCdMul>0?c.moveCdMul:1)*cdScale(u)}
+function tackleSec(u){var c=S.cfg||{};if(B&&B.act)return clamp(c.actionTackleSec||1.5,1,2);return u.side==='p'?(c.tackleSec>0?c.tackleSec:.7):(c.foeTackleSec>0?c.foeTackleSec:1)}
+function moveCd(u,mv){var c=S.cfg||{},mul=B&&B.act?(c.actionMoveCdMul||.35):(c.moveCdMul>0?c.moveCdMul:1);return mv.cd*mul*cdScale(u)}
 /* Hệ số hồi theo SPE: (Ref/SPE)^p, p tính để SPE = Top cho đúng sàn Min (Ref=50, Top=430 ≈ Lv100 base 60 buff +6, Min=0.6, Max=1.6; chỉnh ở Config ArenaSpe*) */
 function spdCfg(){var c=S.cfg||{},ref=c.speRef>0?c.speRef:50,top=c.speTop>ref?c.speTop:430,mn=c.speMinCd>0&&c.speMinCd<1?c.speMinCd:.6,mx=c.speMaxCd>1?c.speMaxCd:1.6;var mr=c.moveRef>0?c.moveRef:110,mm=c.moveMin>0?c.moveMin:60,mM=c.moveMax>mr?c.moveMax:170;
   return {ref:ref,mn:mn,mx:mx,p:Math.log(1/mn)/Math.log(top/ref),mvRef:mr,mvMin:mm,mvMax:mM,q:Math.log(mM/mr)/Math.log(top/ref),
@@ -453,7 +453,7 @@ function tackle(a,d){
 function foesOf(a){return a.side==='p'?B.creeps:B.units}
 /* Single: 1 mục tiêu gần nhất. Double: 2 mục tiêu gần nhất trong tầm. AoE: mọi mục tiêu trong tầm (tính từ người tung chiêu). */
 function targetsFor(a,mv,primary){
-  if(mv.target!=='double'&&mv.target!=='aoe')return [primary];
+  if(mv.target!=='double'&&mv.target!=='aoe'&&!(B&&B.act&&mv.actionType==='aoe'))return [primary];
   var pc=!!(mv.fx&&mv.fx.some(function(f){return f.pierce})),list=foesOf(a).filter(function(u){return alive(u)&&(pc||!(u.hiddenT>0))&&edge(a,u)<=mvReach(a,mv)}).sort(function(x,y){return dist(a,x)-dist(a,y)});
   if(!list.length)return [primary];
   return mv.target==='double'?list.slice(0,2):list;
@@ -471,7 +471,9 @@ function castLabel(a,mv){floater(a.x,a.y-a.r-30,mv.name,'#ffffff',13,{kind:'cast
 function laterCast(ct,fn){if(ct>.05)(B.later=B.later||[]).push({at:B.t+ct,fn:fn});else fn()}
 function cast(a,d,i){
   var mv=MOVES[a.moves[i]];if(!mv)return;
-  var ct=castTime(mv),TL=tlDef(mv);
+  var action=B&&B.act?String(mv.actionType||'').toLowerCase():'';
+  var ct=castTime(mv),TL=tlDef(mv);if(action==='position')ct=Math.max(.5,ct);
+  var position=action==='position',tx=d.x,ty=d.y,radius=mv.actionRadius>0?mv.actionRadius:Math.max(36,mvReach(a,mv)*.25);
   a.mcd[i]=moveCd(a,mv);a.state='attack';a.lock=Math.max(.35,ct);a.lunge=.3;a.lx=d.x-a.x;a.ly=d.y-a.y;
   setFace(a,d.x-a.x,d.y-a.y);
   if(paraBlock(a))return;
@@ -483,13 +485,19 @@ function cast(a,d,i){
   laterCast(TL?tlHitTick(TL)*ct/10:ct,function(){
     if(!alive(a)||a.castTok!==cs){flowCancelCs(cs);tlCancel(cs);return}      // bị flinch: chiêu bị hủy
     var tgt=alive(d)?d:nearest(a,foesOf(a));if(!tgt){flowCancelCs(cs);tlCancel(cs);return}
-    var tg=targetsFor(a,mv,tgt),aoe=mv.target==='aoe';
+    var tg=targetsFor(a,mv,tgt),aoe=mv.target==='aoe'||action==='aoe';
     if(TL){var tl2=tg0.filter(alive);if(tl2.length)tg=tl2}
     if(aoe&&!TL)aoeFx(a,mv);
     var hfl={cs:cs};if(TL){hfl.tl=1;hfl.efxD=tlEffDelay(TL,ct)}
+    if(action==='sure'){hit(a,tgt,mv.power,mv.type,mv.fx,false,100,mv,{cs:cs,noAcc:true,sure:true});return}
+    if(position){
+      B.fx.push({x:tx,y:ty,color:tcol(mv.type),r0:radius,r1:radius,t:0,dur:.25});
+      if(dist(tgt,{x:tx,y:ty})>radius+tgt.r){floater(tx,ty,'HỤT','#9aa5b8',15);return}
+      hit(a,tgt,mv.power,mv.type,mv.fx,false,mv.acc,mv,{cs:cs,late:true});return;
+    }
     tg.forEach(function(t,ti){
       var F=FL?flowTarget(FL,t,ti):null;
-      if(mv.range>=PROJ_R&&!aoe&&!TL){var P={x:a.x,y:a.y,from:a,to:t,mv:mv,color:tcol(mv.type),trail:[],cs:cs};if(F){P.fc=1;P.fv=flowProjV(mv)}B.proj.push(P);if(F)flowLaunch(F,P)}      /* Core+Trail... là các lớp của CÙNG 1 đạn thật */
+      if((action==='projectile'||(!action&&mv.range>=PROJ_R))&&!aoe&&!TL){var P={x:a.x,y:a.y,from:a,to:t,mv:mv,color:tcol(mv.type),trail:[],cs:cs,actionSpeed:mv.actionSpeed||0};if(F){P.fc=1;P.fv=flowProjV(mv)}B.proj.push(P);if(F)flowLaunch(F,P)}      /* Core+Trail... là các lớp của CÙNG 1 đạn thật */
       else{if(F)flowLaunch(F,null);hit(a,t,mv.power,mv.type,mv.fx,false,mv.acc,mv,hfl)}
     });
   });

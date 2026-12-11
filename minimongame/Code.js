@@ -434,7 +434,7 @@ function movePoolRead_() {
 
 /** Sheet Move: đọc theo TÊN cột (kéo/chèn cột ở đâu cũng được). Thiếu tiêu đề thì dùng vị trí cũ. */
 var MOVE_LEGACY = { ID: 0, Ten: 1, He: 2, Power: 3, Accuracy: 4, Category: 5, Range: 6, Cooldown: 7, PP: 8, Priority: 9, Effect: 10, Target: 11, MoTa: 12, FxSheetId: 13, FxFrames: 14,
-  FxFrameW: 15, FxFrameH: 16, CastFxId: 17, ProjFxId: 18, CastTime: 19, LvR: 20, VfxCast: 21, VfxProj: 22, VfxHit: 23 };
+  FxFrameW: 15, FxFrameH: 16, CastFxId: 17, ProjFxId: 18, CastTime: 19, LvR: 20, VfxCast: 21, VfxProj: 22, VfxHit: 23, StaticRange: 24, VfxFlow: 25, VfxMode: 26, VfxTl: 27, ActionType: 28, ActionSpeed: 29, ActionRadius: 30 };
 function moveRead_() {
   var rows = table_(SH.MOVE), list = [], cm = colIdx_(SH.MOVE, MOVE_LEGACY);
   function g(r, name) { var i = cm(name); return i < 0 ? '' : r[i]; }
@@ -464,7 +464,8 @@ function moveRead_() {
       castTime: (g(r, 'CastTime') === '' || g(r, 'CastTime') === undefined) ? null : num_(g(r, 'CastTime'), 0),
       lvr: Math.max(0, num_(g(r, 'LvR'), 0)),
       vfxCast: vfxCode_(g(r, 'VfxCast')), vfxProj: vfxCode_(g(r, 'VfxProj')), vfxHit: vfxCode_(g(r, 'VfxHit')), vfxFlow: vfxFlow_(g(r, 'VfxFlow')), vfxMode: vfxMode_(g(r, 'VfxMode')), vfxTl: vfxTl_(g(r, 'VfxTl')),
-      srange: str_(g(r, 'StaticRange'))      // chế độ Chiến thuật: [Loại A-G][R 1-10], trống = A1
+      srange: str_(g(r, 'StaticRange')),      // chế độ Chiến thuật: [Loại A-G][R 1-10], trống = A1
+      actionType: str_(g(r, 'ActionType')).toLowerCase(), actionSpeed: Math.max(0, num_(g(r, 'ActionSpeed'), 0)), actionRadius: Math.max(0, num_(g(r, 'ActionRadius'), 0))
     });
   }
   return list;
