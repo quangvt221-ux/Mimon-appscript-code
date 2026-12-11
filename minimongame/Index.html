@@ -19,6 +19,7 @@
     <button class="tab" role="tab" data-v="gc" style="--tc:#ffb020"><i class="ti">🏆</i><span>Global Champion</span></button>
     <button class="tab" role="tab" data-v="raid" style="--tc:#d8663a"><i class="ti">🧭</i><span>Raid</span></button>
     <button class="tab" role="tab" data-v="dungeon" style="--tc:#8a6cff"><i class="ti">🕳️</i><span>Dungeon</span></button>
+    <button class="tab" role="tab" data-v="action" style="--tc:#ff4d6d"><i class="ti">🎮</i><span>Đấu trực tiếp</span></button>
   </div></div>
   <div class="tgrp mng" role="tablist" aria-label="Quản lý Minimon"><span class="tgl">Quản lý Minimon</span><div class="tgr">
     <button class="tab" role="tab" data-v="gacha" style="--tc:#ff5cc8"><i class="ti">🎰</i><span>Gacha</span></button>
@@ -47,6 +48,7 @@
   <section id="v-room" class="view" hidden></section>
   <section id="v-raid" class="view" hidden></section>
   <section id="v-dungeon" class="view" hidden></section>
+  <section id="v-action" class="view" hidden></section>
   <section id="v-gal" class="view" hidden></section>
   <section id="v-manage" class="view" hidden></section>
 
@@ -121,5 +123,6 @@
 <?!= include('js_battle'); ?>
 <?!= include('js_simfx'); ?>
 <?!= include('js_draw'); ?>
+<?!= include('js_action'); ?>
 <?!= include('js_events'); ?>
 <script>boot();</script>

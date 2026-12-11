@@ -84,7 +84,8 @@ function jsonOutput_(data) {
 
 function gameCatalog_() {
   return run_(function () {
-    return { success: true, catalog: { minimon: minimonList_(), moves: moveList_(), typeChart: typeChart_(), stages: stageList_(), items: itemList_() } };
+    var mons = minimonList_();
+    return { success: true, catalog: { minimon: mons, moves: moveList_(), typeChart: typeChart_(), stages: stageList_(), items: itemList_(), evolutions: evoList_(mons), movePool: movePoolMap_() } };
   });
 }
 

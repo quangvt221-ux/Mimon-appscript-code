@@ -9,6 +9,7 @@ export async function GET() {
   try {
     const url = new URL(source);
     url.searchParams.set('action', 'catalog');
+    url.searchParams.set('catalogVersion', 'vercel-v2');
     const response = await fetch(url, { next: { revalidate: 300 } });
     if (!response.ok) throw new Error(`Catalog trả HTTP ${response.status}.`);
     const data = await response.json();

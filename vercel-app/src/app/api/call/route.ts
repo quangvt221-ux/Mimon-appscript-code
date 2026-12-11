@@ -10,7 +10,7 @@ async function loadCatalog() {
   const url = new URL(source);
   url.searchParams.set('action', 'catalog');
   // Dùng cache key riêng cho endpoint JSON mới, tránh tái sử dụng HTML đã cache trước khi Apps Script được cập nhật.
-  url.searchParams.set('catalogVersion', 'vercel-v1');
+  url.searchParams.set('catalogVersion', 'vercel-v2');
   const response = await fetch(url, { next: { revalidate: 300 } });
   const result = await response.json();
   if (!response.ok || !result?.success) throw new Error(result?.message || 'Không tải được catalog.');
@@ -53,7 +53,8 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: true, player: { id: player.id, ten: player.display_name, vang: player.gold, admin: false },
       minimon: catalog.minimon || [], moves: catalog.moves || [], typeChart: catalog.typeChart || {}, stages: catalog.stages || [],
       inventory, team, items: catalog.items || [], myItems: Object.fromEntries((items || []).map((row) => [row.item_id, row.quantity])),
-      serverNow: Date.now(), assets: {}, evolutions: [], movePool: {}, abilities: [], cfg: { maxLevel: 50, startLevel: 5 } });
+      evolutions: catalog.evolutions || [], movePool: catalog.movePool || {},
+      serverNow: Date.now(), assets: {}, abilities: [], cfg: { maxLevel: 50, startLevel: 5 } });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Lỗi máy chủ.';
     return NextResponse.json({ success: false, message }, { status: 500 });
