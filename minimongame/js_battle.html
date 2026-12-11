@@ -118,7 +118,7 @@ function startBattle(idx,buffs){
     if(!r.success){L.stop(false);$('#bload').hidden=true;if(r.code!=='SESSION')toast(r.message);return}
     S.myItems=r.myItems||S.myItems;S.off=r.serverNow-Date.now();
     var left=Math.max(0,L.min-(Date.now()-L.t0));
-    setTimeout(function(){L.stop(true);setTimeout(function(){$('#bload').hidden=true;startBattleNow(idx,r.mods||{},r.lvAdd,r.arenaLv,r.cfg);if(st.endless)S.endInfo={cdLeft:r.cdLeft,at:Date.now(),best:r.best,on:true}},300)},left);
+    setTimeout(function(){L.stop(true);setTimeout(function(){$('#bload').hidden=true;startBattleNow(idx,r.mods||{},r.lvAdd,r.arenaLv,r.cfg);if(B)B.runId=r.runId||'';if(st.endless)S.endInfo={cdLeft:r.cdLeft,at:Date.now(),best:r.best,on:true}},300)},left);
   }).catch(function(e){L.stop(false);$('#bload').hidden=true;netErr(e)});
 }
 /* Creep cộng thêm: A = làm tròn lên (level TB đội - StageLvBase), tối thiểu 0 (máy chủ tính chính thức khi vào trận) */
@@ -409,13 +409,14 @@ function hit(a,d,power,type,fx,isTackle,acc,mv,fl){
   }
   var fixF=fx.filter(function(f){return f.k==='fix'})[0];
   if(power<=0&&!fixF){playSfx('status');applyFxT(fl,a,d,fx,0,mv);statusFx(d,type,mv,false,fl.cs);return}
-  var cb=0,pow0=power;fx.forEach(function(f){if(f.k==='movecrit')cb+=f.n});
+  var cb=0,pow0=power,actionMul=B.act&&typeof AC!=='undefined'&&AC.damageMultiplier?AC.damageMultiplier():1;fx.forEach(function(f){if(f.k==='movecrit')cb+=f.n});
+  power*=actionMul;
   if(mv){if(mv.target==='aoe')power*=COMBAT.aoeMult;else if(mv.target==='double')power*=COMBAT.doubleMult}
   if(d.mirrorT>0&&!isTackle&&a!==d){floater(d.x,d.y-d.r-8,'MIRROR','#d6f0ff',15);ring(d.x,d.y,'#bfe6ff',d.r+16,.3);playSfx('miss');if(FLW)flowMiss(mv,fl.cs,d);applyFxT(fl,a,d,fx,0,mv);return}      // mirror: miễn nhiễm sát thương chiêu (trừ Tackle), hiệu ứng khác vẫn áp
   var dcat=(mv?mv.cat==='Special':(isTackle&&tkl().cat==='Special'))?'Special':'Physical';
   var preF=fx.filter(function(f){return f.order==='pre'});      /* #pre: áp hiệu ứng trước khi tính sát thương (đòn chỉ đến khi đã trúng) */
   if(preF.length){applyFx(a,d,preF,0,mv,fl.cs);fx=fx.filter(function(f){return f.order!=='pre'})}
-  var r=fixF?{dmg:fixF.n,crit:false,mult:1}:calcDamage(a,d,power,type,isTackle,cb,mv?mv.cat:(isTackle?tkl().cat:undefined),mv&&mv.tags),dby=fixF?{pct:0,names:[]}:dbyPct(a,d,fx);      // fix[x]: sát thương cố định tuyệt đối
+  var r=fixF?{dmg:Math.round(fixF.n*actionMul),crit:false,mult:1}:calcDamage(a,d,power,type,isTackle,cb,mv?mv.cat:(isTackle?tkl().cat:undefined),mv&&mv.tags),dby=fixF?{pct:0,names:[]}:dbyPct(a,d,fx);      // fix[x]: sát thương cố định tuyệt đối
   if(dby.pct>0&&r.dmg>0){r.dmg=Math.max(1,Math.round(r.dmg*(1+dby.pct/100)));floater(d.x,d.y-d.r-32,'+'+dby.pct+'% '+dby.names.join('/').toUpperCase(),'#ff9ac8',12)}
   var rawDmg=r.dmg;      // sát thương trước khi giáp hấp thụ: thorn / reflect tính theo đây
   r.dmg=armorTake(d,r.dmg);
@@ -811,7 +812,7 @@ function runReport(mode){
   /* Hiện ngay phần client đã biết (hạ, sát thương, gục...). Xu/XP/rơi đồ/lên cấp do trung tâm tính, báo về bằng thông báo */
   $('#r-sub').innerHTML=esc(base)+'<br><span class="synsend" id="syn-s"><i></i><i></i><i></i>Đang gửi thông tin về trung tâm</span>';
   $('#r-sum').innerHTML=resultTable(null)+'<div class="rgain"><span>Xu <b>…</b></span><span>XP <b>…</b></span><span class="muted">Có thể về sảnh ngay · kết quả chi tiết báo về bằng thông báo</span></div>';
-  var p=syncRun({kind:'arena',fn:stg.endless?'finishEndless':'finishStage',rest:stg.endless?[buildReport(mode==='quit'?'quit':'lose')]:[stg.id,buildReport(win?'win':(mode==='quit'?'quit':'lose'))],iids:team,gold:true,meta:{stage:stg.id,name:stg.name,mode:mode,total:total,base:base,endless:stg.endless?1:0,cleared:B.cleared||0}});
+  var p=syncRun({kind:'arena',fn:stg.endless?'finishEndless':'finishStage',rest:stg.endless?[buildReport(mode==='quit'?'quit':'lose'),B.runId||'']:[stg.id,buildReport(win?'win':(mode==='quit'?'quit':'lose')),B.runId||''],iids:team,gold:true,meta:{stage:stg.id,name:stg.name,mode:mode,total:total,base:base,endless:stg.endless?1:0,cleared:B.cleared||0}});
   var done=p.then(function(){if(SYNC.arenaP===done)SYNC.arenaP=null});SYNC.arenaP=done;
   p.then(function(x){
     if(!B||B.stage!==stg)return;

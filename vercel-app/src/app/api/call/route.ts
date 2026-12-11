@@ -2,10 +2,18 @@ import { createHash } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase-admin';
 import { loadGameCatalog } from '@/lib/google-sheets';
+import RaidEngine from '@/lib/raid-engine.js';
 
 export const runtime = 'nodejs';
 
 const GAME_TZ = 'Asia/Ho_Chi_Minh';
+function epochMillis(value: unknown) {
+  const numeric = Number(value);
+  if (Number.isFinite(numeric) && numeric > 0) return numeric;
+  const parsed = Date.parse(String(value || ''));
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
 function localDayBounds(now = new Date()) {
   const parts = new Intl.DateTimeFormat('en-CA', { timeZone: GAME_TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(now);
   const get = (type: string) => Number(parts.find((part) => part.type === type)?.value || 0);
@@ -21,10 +29,239 @@ function growStats(base: Record<string, any>, level: number, growCfg: Record<str
     sdef: up(Number(base.sdef ?? base.def ?? 0), .6, 'off'), spe: up(Number(base.spe || 0), .2, 'spe'), crit: Number(base.crit ?? 5) };
 }
 
+function arenaKillReward(level: number, rarity: string, boss: boolean, cfg: Record<string, any>) {
+  const lv = Math.max(1, Math.floor(level)), rarityMul = Number(cfg.rarityMul?.[String(rarity || 'common').toLowerCase()] ?? 1);
+  const mult = rarityMul * (boss ? Number(cfg.killBossMul ?? 5) : 1);
+  return { xp: Math.round(Number(cfg.killXpBase ?? 20) * Math.pow(1 + Number(cfg.killXpGrowth ?? 25) / 100, Math.max(0, lv - Number(cfg.startLevel ?? 5))) * mult),
+    gold: Math.round((Number(cfg.killGoldBase ?? 8) + Number(cfg.killGoldPerLv ?? 2.5) * lv) * mult) };
+}
+
+function arenaAbilityGain(ability: Record<string, any> | undefined, kind: 'xp' | 'gold', mode = 'arena') {
+  if (!ability) return 1;
+  const override = String(ability.modes?.[mode] || ''), values: Record<string, number> = {};
+  override.split(/[;,]/).forEach((part) => { const [key, value] = part.split('=').map((text) => text.trim().toLowerCase()); if (key) values[key] = Number(value); });
+  if (values.off) return 1;
+  const gainScale = Number.isFinite(values.gainx) ? values.gainx : 1;
+  let pct = 0;
+  String(ability.effect || '').split(';').forEach((part) => {
+    const match = /^\s*gain\s*:\s*(gold|xp)\s*([+-]\s*[\d.]+)\s*(?:@([a-z]+))?\s*$/i.exec(part);
+    if (match && match[1].toLowerCase() === kind && (!match[3] || match[3].toLowerCase() === mode)) pct += Number(match[2].replace(/\s/g, '')) * gainScale;
+  });
+  return Math.max(0, 1 + pct / 100);
+}
+
+function raidRunView(catalog: Record<string, any>, run: Record<string, any>, now: number, since = 0) {
+  const started = epochMillis(run.started_at), recallAt = epochMillis(run.recall_at);
+  const result = RaidEngine.run(catalog.raidData, { seed: run.seed, squad: run.squad || [], durationSec: run.duration_sec,
+    autoRecallHpPct: run.auto_pct, elapsedSec: Math.max(0, (now - started) / 1000), recallSec: recallAt ? (recallAt - started) / 1000 : null });
+  const from = Math.max(0, Math.min(result.log.length, Math.floor(Number(since) || 0)));
+  return { id: run.run_id, startAt: started, durationSec: run.duration_sec, autoPct: run.auto_pct, recallAt, serverNow: now,
+    status: result.status, endReason: result.endReason, returnAtSec: result.returnAtSec, plannedEndSec: result.plannedEndSec,
+    logTotal: result.log.length, logFrom: from, log: result.log.slice(from), lootList: result.lootList, exp: result.exp,
+    squad: result.squad, lostOnWipe: result.lostOnWipe, stats: result.stats,
+    members: (run.squad || []).map((unit: Record<string, any>) => ({ id: unit.id, sid: unit.sid, name: unit.name, level: unit.level, maxHp: unit.maxHp })),
+    canClaim: result.status === 'ended' && run.status === 'Active' };
+}
+
 function dungeonCoins(cfg: Record<string, number>, cleared: number, kills: number) {
   let total = 0;
   for (let floor = 1; floor <= cleared; floor++) total += cfg.coinFloor * (1 + .08 * (floor - 1));
   return Math.round(total + kills * cfg.coinKill);
+}
+
+async function assertNotBusyInRoom(db: ReturnType<typeof supabaseAdmin>, playerId: string, instanceIds: string[]) {
+  const [{ data: raid, error: raidError }, { data: rooms, error: roomError }] = await Promise.all([
+    db.from('raid_runs').select('squad').eq('player_id', playerId).eq('status', 'Active').maybeSingle(),
+    db.from('training_rooms').select('slots,transport').eq('player_id', playerId),
+  ]);
+  if (raidError || roomError) throw new Error(raidError?.message || roomError?.message);
+  const raidIds = new Set<string>((raid?.squad || []).map((unit: Record<string, any>) => String(unit.id)));
+  if (instanceIds.some((id) => raidIds.has(id))) throw new Error('Minimon này đang đi Raid. Hãy gọi đội về và nhận thưởng trước.');
+  const inRoom = new Set<string>(), inTransit = new Set<string>();
+  (rooms || []).forEach((room: Record<string, any>) => {
+    (Array.isArray(room.slots) ? room.slots : []).forEach((slot: any) => { if (slot?.iid) inRoom.add(String(slot.iid)); });
+    (Array.isArray(room.transport) ? room.transport : []).forEach((entry: any) => { if (entry?.i) inTransit.add(String(entry.i)); });
+  });
+  if (instanceIds.some((id) => inTransit.has(id))) throw new Error('Minimon đang vận chuyển về từ Phòng tập. Hãy nhận thu hoạch trước.');
+  if (instanceIds.some((id) => inRoom.has(id))) throw new Error('Minimon đang tập trong Phòng huấn luyện. Hãy cho ra khỏi phòng trước.');
+}
+
+const ROOM_FURNITURE = [
+  { id: 'F_TA', ten: 'Tạ', icon: '🏋️', stats: ['atk', 'def'] },
+  { id: 'F_TV', ten: 'Tivi', icon: '📺', stats: ['satk', 'sdef'] },
+  { id: 'F_RUN', ten: 'Máy chạy bộ', icon: '🏃', stats: ['spe', 'hp'] },
+];
+function roomMul(pct: number, level: number) { return 1 + pct * (Math.max(1, level) - 1) / 100; }
+function roomEff(cfg: Record<string, any>, level: number) {
+  const lv = Math.max(1, Math.min(Number(cfg.maxLv || 5), Number(level || 1)));
+  return { lv, speed: Number(cfg.speed) + Number(cfg.upSpeed) * (lv - 1), itemPct: Math.min(100, Number(cfg.itemPct) + Number(cfg.upItem) * (lv - 1)),
+    goldMul: 1 + Number(cfg.upGold) * (lv - 1) / 100, maxHours: Number(cfg.maxHours) + Number(cfg.upHours) * (lv - 1),
+    slots: lv >= Number(cfg.slot3Lv) ? 3 : 2 };
+}
+function roomXpAward(instanceId: string, earned: number, owned: any, species: Record<string, any>, cfg: Record<string, any>) {
+  const xp = Math.max(0, Math.floor(earned)), fromLevel = Number(owned.level || 5), fromExp = Number(owned.experience || 0);
+  let level = fromLevel, exp = fromExp, gained = 0;
+  const maxLevel = Number(cfg.maxLevel || 50);
+  if (level >= maxLevel) exp = 0;
+  else {
+    exp += xp;
+    while (level < maxLevel) {
+      const need = Math.max(1, Math.round(Number(cfg.xpBase || 100) * Math.pow(1 + Number(cfg.xpGrowth ?? 30) / 100, Math.max(0, level - Number(cfg.startLevel || 5)))));
+      if (exp < need) break;
+      exp -= need; level++; gained++;
+    }
+    if (level >= maxLevel) exp = 0;
+  }
+  const bonus = cfg.levelBonus || {}, keys = ['hp', 'atk', 'def', 'satk', 'sdef', 'spe'];
+  const gains: Record<string, number> = Object.fromEntries(keys.map((key) => [key, 0]));
+  for (let lv = fromLevel + 1; lv <= level; lv++) {
+    const start = Number(bonus.start || 20), step = Math.max(1, Number(bonus.step || 10));
+    const high = lv <= start ? 1 : 2 + Math.floor((lv - start - 1) / step);
+    keys.forEach((key) => { gains[key] += Math.floor(Math.random() * (high + 1)); });
+  }
+  gains.hp *= Number(bonus.hpMul ?? 10);
+  if (Number(bonus.mul ?? 1) !== 1) keys.forEach((key) => { gains[key] = key === 'hp' ? Math.round(gains[key] * Number(bonus.mul)) : Math.round(gains[key] * Number(bonus.mul) * 10) / 10; });
+  const hasBonus = keys.some((key) => gains[key] !== 0), stats: Record<string, number> = {};
+  if (hasBonus) keys.forEach((key) => { stats[key] = key === 'hp' ? Math.round(Number(owned.state?.[key] ?? species[key === 'hp' ? 'hp_base' : `${key}_base`] ?? 0) + gains[key])
+    : Math.round((Number(owned.state?.[key] ?? species[`${key}_base`] ?? 0) + gains[key]) * 1e6) / 1e6; });
+  return { iid: instanceId, xp, from: { level: fromLevel, exp: fromExp }, level, exp, gained,
+    gains: gained > 0 ? gains : null, stats: hasBonus ? stats : null };
+}
+function roomRecover(state: Record<string, any>, species: Record<string, any>, level: number, extraMs: number, leftAt: number,
+  catalog: Record<string, any>, cfg: Record<string, any>) {
+  const summary: Record<string, any> = { hpGain: 0, hp: null, hpMax: null, ppGain: 0, restCutMs: 0 }, save: Record<string, any> = {};
+  if (extraMs > 0) {
+    const stats = growStats({ hp: state.hp ?? species.hp_base, atk: state.atk ?? species.atk_base, def: state.def ?? species.def_base,
+      satk: state.satk ?? species.satk_base, sdef: state.sdef ?? species.sdef_base, spe: state.spe ?? species.spe_base,
+      crit: state.crit ?? species.crit_base, grow: state.grow ?? species.grow }, level, catalog.dungeonCfg?.grow || {});
+    const held = (catalog.items || []).find((item: Record<string, any>) => item.id === state.holdItem && item.hold?.k === 'stat' && item.hold?.stat === 'hp');
+    if (held) stats.hp = Math.round(stats.hp * (1 + Number(held.hold.pct || 0) / 100));
+    const regen = (current: number, at: number, max: number, unit: number, now: number) => {
+      const gained = Math.max(0, Math.floor((now - (at || now)) / unit)), value = Math.min(max, current + gained);
+      return { value, at: value >= max ? now : (at || now) + gained * unit };
+    };
+    if (state.curHp != null && Number(state.curHp) < stats.hp) {
+      const at = Number(state.curHpAt || leftAt), unit = Number(catalog.trainingCfg?.hpMinMinutes || 1) * 60000;
+      const before = regen(Number(state.curHp), at, stats.hp, unit, leftAt), after = regen(Number(state.curHp), at - extraMs, stats.hp, unit, leftAt);
+      summary.hpGain = after.value - before.value; summary.hp = after.value; summary.hpMax = stats.hp;
+      save.curHp = after.value; save.curHpAt = after.at;
+    }
+    const moves = new Map<string, Record<string, any>>((catalog.moves || []).map((move: Record<string, any>) => [String(move.id), move]));
+    const moveIds = [String(state.move1 || species.move1 || ''), String(state.move2 || species.move2 || '')];
+    const maxPp = moveIds.map((id) => Number(moves.get(id)?.pp || 20) > 0 ? Number(moves.get(id)?.pp || 20) : 20);
+    const currentPp = [state.curPp1, state.curPp2];
+    if (currentPp.some((value) => value != null)) {
+      const at = Number(state.curPpAt || leftAt), unit = Number(catalog.trainingCfg?.ppMinMinutes || 15) * 60000;
+      const regenPp = (stamp: number) => {
+        const ticks = Math.max(0, Math.floor((leftAt - (stamp || leftAt)) / unit));
+        const values = maxPp.map((max, index) => currentPp[index] == null ? max : Math.min(max, Number(currentPp[index]) + ticks));
+        return { values, at: values.every((value, index) => value >= maxPp[index]) ? leftAt : (stamp || leftAt) + ticks * unit };
+      };
+      const before = regenPp(at), after = regenPp(at - extraMs);
+      summary.ppGain = after.values.reduce((total, value, index) => total + value - before.values[index], 0);
+      save.curPp1 = after.values[0]; save.curPp2 = after.values[1]; save.curPpAt = after.at;
+    }
+    const restUntil = Number(state.restUntil || 0);
+    if (restUntil > leftAt) {
+      const cut = Math.min(extraMs, restUntil - leftAt), next = restUntil - extraMs;
+      if (cut > 0) {
+        summary.restCutMs = cut; save.restUntil = next > leftAt + 1000 ? next : 0;
+        save.restSev = next > leftAt + 1000 ? Number(state.restSev || 1) : 1;
+      }
+    }
+  }
+  return { summary, save };
+}
+function roomPowerPerSecond(mon: any, species: Record<string, any>, catalog: Record<string, any>, cfg: Record<string, any>) {
+  const state = mon.state || {}, stats: Record<string, number> = growStats({ hp: state.hp ?? species.hp_base, atk: state.atk ?? species.atk_base,
+    def: state.def ?? species.def_base, satk: state.satk ?? species.satk_base, sdef: state.sdef ?? species.sdef_base,
+    spe: state.spe ?? species.spe_base, crit: state.crit ?? species.crit_base, grow: state.grow ?? species.grow }, Number(mon.level || 5), catalog.dungeonCfg?.grow || {});
+  const held = (catalog.items || []).find((item: Record<string, any>) => item.id === state.holdItem && item.hold?.k === 'stat');
+  if (held && stats[held.hold.stat] != null) stats[held.hold.stat] *= 1 + Number(held.hold.pct || 0) / 100;
+  const speedScale = Math.max(Number(cfg.spdMin || .8), Math.min(Number(cfg.spdMax || 1.25), 50 / Math.max(stats.spe, 10)));
+  const moves = new Map<string, Record<string, any>>((catalog.moves || []).map((move: Record<string, any>) => [String(move.id), move]));
+  const tacklePower = Number(moves.get('MV000')?.power || 40), tackleCd = Number(cfg.tackleSec || .9) * speedScale;
+  let pps = tacklePower / tackleCd;
+  [String(state.move1 || species.move1 || ''), String(state.move2 || species.move2 || '')].forEach((id) => {
+    const move = moves.get(id);
+    if (move && Number(move.power) > 0 && String(move.category || '').toLowerCase() !== 'status')
+      pps += Number(move.power) / (Math.max(Number(move.cooldown || 0), .5) * Number(cfg.cdMul || .6) * speedScale);
+  });
+  return pps;
+}
+async function syncTrainingRobots(db: ReturnType<typeof supabaseAdmin>, playerId: string, catalog: Record<string, any>) {
+  const { data: rooms, error: roomError } = await db.from('training_rooms').select('*').eq('player_id', playerId).order('room_no');
+  const { data: owned, error: ownedError } = await db.from('player_minimon').select('*').eq('player_id', playerId);
+  if (roomError || ownedError) throw new Error(roomError?.message || ownedError?.message);
+  const cfg = catalog.trainingRoomCfg || {}, byId = new Map<string, any>((owned || []).map((mon) => [String(mon.instance_id), mon]));
+  const species = new Map<string, Record<string, any>>((catalog.minimon || []).map((mon: Record<string, any>) => [String(mon.id), mon]));
+  const events: Record<string, any>[] = [], now = Date.now();
+  for (const room of rooms || []) {
+    const robot = room.robot;
+    if (!robot) continue;
+    const cap = roomEff(cfg, Number(room.level || 1)).maxHours * 3600000, slots = Array.isArray(room.slots) ? room.slots : [];
+    let totalDamage = 0, rate = 0;
+    const parts: { iid: string; damage: number }[] = [], nextSlots = slots.map((slot: any) => slot ? { ...slot } : null);
+    nextSlots.forEach((slot: any, index: number) => {
+      if (!slot?.iid) return;
+      const mon = byId.get(String(slot.iid)), monSpecies = mon && species.get(String(mon.minimon_id));
+      if (!(Number(slot.pps) > 0) && mon && monSpecies) slot.pps = roomPowerPerSecond(mon, monSpecies, catalog, cfg);
+      const pps = Number(slot.pps || 0), since = Number(slot.since || 0), robotSince = Number(robot.since || 0);
+      if (!pps) return;
+      if (since + cap > now) rate += pps * Number(cfg.dmgPer || .1);
+      const from = Math.max(since, robotSince), until = Math.min(now, since + cap), damage = pps * Number(cfg.dmgPer || .1) * Math.max(0, until - from) / 1000;
+      if (damage > 0) { parts.push({ iid: String(slot.iid), damage }); totalDamage += damage; }
+    });
+    const hp = Number(robot.hp || 0), dealt = Math.min(totalDamage, hp), scale = totalDamage > 0 ? dealt / totalDamage : 0;
+    const damageMap: Record<string, number> = { ...(room.damage || {}) };
+    parts.forEach((part) => { damageMap[part.iid] = Number(damageMap[part.iid] || 0) + part.damage * scale; });
+    const left = Math.max(0, hp - dealt), destroyed = left <= .5;
+    if (destroyed) {
+      const min = Math.min(Number(cfg.rGMin || 0), Number(cfg.rGMax || 0)), max = Math.max(Number(cfg.rGMin || 0), Number(cfg.rGMax || 0));
+      const gold = Math.round((min + Math.floor(Math.random() * (max - min + 1))) * roomMul(Number(cfg.upRGold || 0), Number(robot.lv || room.level || 1)) * Number(cfg.goldMul || 0));
+      const xpTotal = Number(cfg.robotXp || 0) * roomMul(Number(cfg.upRXp || 0), Number(robot.lv || room.level || 1)) * Number(cfg.xpMul || 0);
+      const awards = Object.entries(damageMap).flatMap(([iid, contribution]) => {
+        const mon = byId.get(iid); if (!mon) return [];
+        const xp = Math.floor(xpTotal * Number(contribution) / Math.max(1, Number(robot.max || 1)));
+        return xp > 0 ? [roomXpAward(iid, xp, mon, species.get(String(mon.minimon_id)) || {}, catalog.battleRewardCfg || {})] : [];
+      });
+      events.push({ roomNo: room.room_no, expectedSince: Number(robot.since || 0), expectedHp: hp, robot: null, damage: {}, slots: nextSlots,
+        gold, awards, report: { room: room.room_no, gold, xp: awards.reduce((sum, award) => sum + award.xp, 0), max: Number(robot.max || 0), minis: awards.length } });
+    } else events.push({ roomNo: room.room_no, expectedSince: Number(robot.since || 0), expectedHp: hp,
+      robot: { ...robot, hp: left, since: now }, damage: damageMap, slots: nextSlots, rate });
+  }
+  if (!events.length) return { robotReports: [], awards: [] };
+  const { data, error } = await db.rpc('room_robot_sync_once', { p_player_id: playerId, p_events: events });
+  if (error) throw new Error(error.message);
+  return data || { robotReports: [], awards: [] };
+}
+async function getTrainingRoomState(db: ReturnType<typeof supabaseAdmin>, playerId: string, catalog: Record<string, any>) {
+  const { error: ensureError } = await db.rpc('room_ensure_once', { p_player_id: playerId });
+  if (ensureError) throw new Error(ensureError.message);
+  const { data: rooms, error } = await db.from('training_rooms').select('*').eq('player_id', playerId).order('room_no');
+  if (error) throw new Error(error.message);
+  const cfg = catalog.trainingRoomCfg || {}, templates = cfg.templates || [];
+  const rows = rooms || [];
+  const view = rows.map((room: Record<string, any>, index: number) => {
+    const level = Number(room.level || 1), eff = roomEff(cfg, level), cost = level >= cfg.maxLv ? 0 : Math.round(cfg.upBase + cfg.upStep * (level - 1));
+    const template = templates[Math.min(index, Math.max(0, templates.length - 1))] || {};
+    const slots = Array.isArray(room.slots) ? room.slots : [null, null, null];
+    const trans = Array.isArray(room.transport) ? room.transport : [];
+    const robotLevel = Number(room.robot?.level || level);
+    const robot = room.robot ? { hp: Math.round(Number(room.robot.hp || 0)), max: Number(room.robot.max || 0), lv: robotLevel, done: false,
+      rate: slots.reduce((total: number, slot: any) => total + (slot && Number(slot.since || 0) + eff.maxHours * 3600000 > Date.now() ? Number(slot.pps || 0) * Number(cfg.dmgPer || .1) : 0), 0) } : null;
+    return { no: room.room_no, trans: trans.map((entry: Record<string, any>) => ({ iid: entry.i, since: entry.s, left: entry.l, ready: entry.sum ? 1 : 0, sum: entry.sum || null })),
+      ten: template.ten || `Phòng ${index + 1}`, imageId: template.imageId || '', biaId: template.biaId || '', moTa: template.moTa || '',
+      slots: slots.slice(0, eff.slots).map((slot: any) => slot ? { iid: slot.iid, since: slot.since, pps: slot.pps || 0 } : null),
+      robot, robotShop: { price: Math.round(cfg.robotPrice * roomMul(cfg.upRPrice, robotLevel)), hp: Math.round(cfg.robotHp * roomMul(cfg.upRHp, robotLevel)),
+        goldMin: Math.round(cfg.rGMin * roomMul(cfg.upRGold, robotLevel) * cfg.goldMul), goldMax: Math.round(cfg.rGMax * roomMul(cfg.upRGold, robotLevel) * cfg.goldMul),
+        xp: Math.round(cfg.robotXp * roomMul(cfg.upRXp, robotLevel) * cfg.xpMul) },
+      furn: room.furniture || [], xpHour: Math.round(cfg.xpHour * roomMul(cfg.upRXp, level) * cfg.xpMul), lv: eff.lv, maxLv: cfg.maxLv,
+      speed: eff.speed, itemPct: eff.itemPct, goldMul: eff.goldMul, maxHours: eff.maxHours, nslots: eff.slots, upCost: cost,
+      next: cost ? roomEff(cfg, level + 1) : null };
+  });
+  return { rooms: view, furnCat: ROOM_FURNITURE.map((furniture) => ({ ...furniture, price: cfg.furnPrice, pct: cfg.furnPct })),
+    nextCost: Math.round(cfg.base + cfg.step * rows.length), cfg: { speed: cfg.speed, itemPct: cfg.itemPct, maxHours: cfg.maxHours, slots: 2, syncMin: cfg.syncMin }, now: Date.now() };
 }
 
 async function changeGold(db: ReturnType<typeof supabaseAdmin>, playerId: string, delta: number, reason: string) {
@@ -61,7 +298,7 @@ function mapInventory(owned: any[], playerId: string, catalog: Record<string, an
       satk: state.satk ?? mon.satk_base, sdef: state.sdef ?? mon.sdef_base, spe: state.spe ?? mon.spe_base,
       crit: state.crit ?? mon.crit_base, move1: state.move1 || mon.move1 || '', move2: state.move2 || mon.move2 || '',
       grow: state.grow ?? mon.grow ?? '', evoLev: state.evoLev || mon.evoLev || 0, iv: state.iv || '', holdItem: state.holdItem || '',
-      ability: state.ability || '', dan: state.dan || '', restUntil: state.restUntil || 0, restSev: state.restSev || 1,
+      ability: state.ability || '', dan: state.dan || '', restUntil: epochMillis(state.restUntil), restSev: state.restSev || 1,
       curHp: state.curHp ?? null, curHpAt: state.curHpAt || 0, curPp1: state.curPp1 ?? null, curPp2: state.curPp2 ?? null,
       curPpAt: state.curPpAt || 0, learned: state.learned || '', trainBuff: state.trainBuff || '' };
   });
@@ -119,7 +356,7 @@ function swappedIvState(state: Record<string, any>, mon: Record<string, any>, tr
 export async function POST(request: NextRequest) {
   try {
     const { fn, args = [] } = await request.json();
-    if (!['bootstrap', 'dungeonInfo', 'dungeonStart', 'dungeonFinish', 'saveTeam', 'goldLog', 'renameMinimon', 'releaseMinimon', 'buyMinimon', 'buyItem', 'expandInventory', 'holdSet', 'learnMove', 'changeIv', 'useConsumable', 'evolve', 'gachaStatus', 'gachaRoll'].includes(fn)) {
+    if (!['bootstrap', 'dungeonInfo', 'dungeonStart', 'dungeonFinish', 'startStage', 'finishStage', 'endlessInfo', 'startEndless', 'finishEndless', 'gcStatus', 'gcJoin', 'gcStart', 'gcFinish', 'gcWithdraw', 'raidInfo', 'raidStart', 'raidRecall', 'raidClaim', 'roomState', 'roomEnter', 'roomLeave', 'roomPrepare', 'roomCollect', 'roomSync', 'roomBuyRobot', 'roomBuy', 'roomUpgrade', 'roomBuyFurn', 'actionInfo', 'actionStart', 'actionFinish', 'saveTeam', 'goldLog', 'renameMinimon', 'releaseMinimon', 'buyMinimon', 'buyItem', 'expandInventory', 'holdSet', 'learnMove', 'changeIv', 'useConsumable', 'evolve', 'gachaStatus', 'gachaRoll'].includes(fn)) {
       return NextResponse.json({ success: false, message: `Chức năng “${String(fn)}” chưa được chuyển sang máy chủ Vercel.` }, { status: 501 });
     }
 
@@ -129,6 +366,183 @@ export async function POST(request: NextRequest) {
     const tokenHash = createHash('sha256').update(token).digest('hex');
     const { data: session } = await db.from('player_sessions').select('player_id,expires_at').eq('token_hash', tokenHash).maybeSingle();
     if (!session || new Date(session.expires_at).getTime() <= Date.now()) return NextResponse.json({ success: false, code: 'SESSION', message: 'Phiên đăng nhập đã hết hạn.' });
+    if (['actionStart','dungeonStart','gcJoin','gcStart','releaseMinimon','holdSet','learnMove','changeIv','useConsumable','evolve'].includes(fn)) {
+      const instanceId = String(args[1] || '');
+      if (instanceId) await assertNotBusyInRoom(db, session.player_id, [instanceId]);
+    }
+    if (fn === 'saveTeam' && Array.isArray(args[1])) await assertNotBusyInRoom(db, session.player_id, args[1].map(String));
+    if (fn === 'roomState') {
+      const catalog = await loadGameCatalog(), robotSync = await syncTrainingRobots(db, session.player_id, catalog), state = await getTrainingRoomState(db, session.player_id, catalog);
+      return NextResponse.json({ success: true, ...state, ...robotSync });
+    }
+    if (fn === 'roomEnter') {
+      const roomNo = Math.floor(Number(args[1])), instanceId = String(args[2] || ''), catalog = await loadGameCatalog(), robotSync = await syncTrainingRobots(db, session.player_id, catalog);
+      const cfg = catalog.trainingRoomCfg || {};
+      const [{ data: mon, error: monError }, { data: room, error: roomError }] = await Promise.all([
+        db.from('player_minimon').select('*').eq('player_id', session.player_id).eq('instance_id', instanceId).maybeSingle(),
+        db.from('training_rooms').select('level').eq('player_id', session.player_id).eq('room_no', roomNo).maybeSingle(),
+      ]);
+      if (monError || roomError) throw new Error(monError?.message || roomError?.message);
+      const species = (catalog.minimon || []).find((item: Record<string, any>) => item.id === mon?.minimon_id);
+      if (!mon || !species || !room) throw new Error('Không tìm thấy Minimon hoặc phòng.');
+      const pps = roomPowerPerSecond(mon, species, catalog, cfg);
+      const { error } = await db.rpc('room_enter_once', { p_player_id: session.player_id, p_room_no: roomNo, p_instance_id: instanceId, p_slot3_level: Number(cfg.slot3Lv || 3), p_pps: pps });
+      if (error) throw new Error(error.message);
+      return NextResponse.json({ success: true, ...await getTrainingRoomState(db, session.player_id, catalog), ...robotSync, message: 'Đã cho Minimon vào phòng.' });
+    }
+    if (fn === 'roomLeave') {
+      const instanceId = String(args[1] || ''), catalog = await loadGameCatalog(), robotSync = await syncTrainingRobots(db, session.player_id, catalog);
+      const { error } = await db.rpc('room_leave_once', { p_player_id: session.player_id, p_instance_id: instanceId });
+      if (error) throw new Error(error.message);
+      return NextResponse.json({ success: true, ...await getTrainingRoomState(db, session.player_id, catalog), ...robotSync, message: 'Minimon đang vận chuyển về. Bấm “Nhận thu hoạch” để nhận kết quả.' });
+    }
+    if (fn === 'roomSync') {
+      const catalog = await loadGameCatalog(), robotSync = await syncTrainingRobots(db, session.player_id, catalog), state = await getTrainingRoomState(db, session.player_id, catalog);
+      return NextResponse.json({ success: true, ...state, ...robotSync });
+    }
+    if (fn === 'roomBuyRobot') {
+      const roomNo = Math.floor(Number(args[1])), catalog = await loadGameCatalog(), cfg = catalog.trainingRoomCfg || {};
+      const { data: room, error: roomError } = await db.from('training_rooms').select('level').eq('player_id', session.player_id).eq('room_no', roomNo).maybeSingle();
+      if (roomError || !room) throw new Error(roomError?.message || 'Không tìm thấy phòng.');
+      const level = Math.min(Number(room.level || 1), Number(cfg.maxLv || 5));
+      const price = Math.round(Number(cfg.robotPrice || 100) * roomMul(Number(cfg.upRPrice || 0), level));
+      const hp = Math.round(Number(cfg.robotHp || 195000) * roomMul(Number(cfg.upRHp || 0), level));
+      const { data, error } = await db.rpc('room_buy_robot_once', { p_player_id: session.player_id, p_room_no: roomNo, p_price: price, p_hp: hp, p_level: level });
+      if (error || !data) throw new Error(error?.message || 'Không lắp được Robot luyện tập.');
+      return NextResponse.json({ success: true, ...await getTrainingRoomState(db, session.player_id, catalog), gold: data.gold,
+        message: `Đã lắp Robot luyện tập (${hp} máu) vào phòng ${roomNo} (-${price} xu).` });
+    }
+    if (fn === 'roomPrepare') {
+      const catalog = await loadGameCatalog(), cfg = catalog.trainingRoomCfg || {};
+      const { data: rooms, error } = await db.from('training_rooms').select('room_no,level,transport,furniture').eq('player_id', session.player_id);
+      if (error) throw new Error(error.message);
+      const [{ data: owned, error: ownedError }, { data: player, error: playerError }] = await Promise.all([
+        db.from('player_minimon').select('*').eq('player_id', session.player_id),
+        db.from('players').select('gold').eq('id', session.player_id).single(),
+      ]);
+      if (ownedError || playerError) throw new Error(ownedError?.message || playerError?.message);
+      const ownedById = new Map<string, any>((owned || []).map((entry) => [String(entry.instance_id), entry]));
+      const speciesById = new Map<string, Record<string, any>>((catalog.minimon || []).map((mon: Record<string, any>) => [String(mon.id), mon]));
+      const prepared: Record<string, any>[] = [], now = Date.now(); let expectedGold = Number(player?.gold || 0);
+      for (const room of rooms || []) {
+        const effect = roomEff(cfg, Number(room.level || 1));
+        for (const entry of Array.isArray(room.transport) ? room.transport : []) {
+          if (entry.sum) { expectedGold += Number(entry.sum.gold || 0); continue; }
+          const elapsedMs = Math.max(0, Number(entry.l || now) - Number(entry.s || now));
+          const effectiveMs = Math.min(elapsedMs, effect.maxHours * 3600000), rolls = Math.floor(effectiveMs / 3600000);
+          const mon = ownedById.get(String(entry.i)), species = mon ? speciesById.get(String(mon.minimon_id)) || {} : {};
+          const recovered = mon ? roomRecover(mon.state || {}, species, Number(mon.level || 5), effectiveMs * (effect.speed - 1), Number(entry.l || now), catalog, cfg) : { summary: {}, save: {} };
+          const sum: Record<string, any> = { elapsedMs, effectiveMs, capped: elapsedMs > effectiveMs, speed: effect.speed,
+            ...recovered.summary, rolls, pct: effect.itemPct, items: [], gold: Number(entry.rg || 0), goldTotal: null, awards: [], iid: String(entry.i) };
+          if (Object.keys(recovered.save).length) sum.recovery = recovered.save;
+          if (rolls > 0 && effect.itemPct > 0) {
+            const pool = (catalog.items || []).filter((item: Record<string, any>) => Number(item.tyLe || 0) > 0), total = pool.reduce((n: number, item: Record<string, any>) => n + Number(item.tyLe), 0), got = new Map<string, any>();
+            for (let i = 0; i < rolls; i++) if (Math.random() * 100 < effect.itemPct && total > 0) {
+              let pick = Math.random() * total, chosen = pool[pool.length - 1];
+              for (const item of pool) { pick -= Number(item.tyLe); if (pick < 0) { chosen = item; break; } }
+              const previous = got.get(String(chosen.id)) || { id: String(chosen.id), ten: chosen.ten || chosen.id, n: 0 };
+              previous.n++; got.set(previous.id, previous);
+            }
+            sum.items = [...got.values()];
+          }
+          if (rolls > 0 && Number(cfg.goldMax || 0) > 0) {
+            const low = Math.min(Number(cfg.goldMin || 0), Number(cfg.goldMax)), high = Math.max(Number(cfg.goldMin || 0), Number(cfg.goldMax));
+            for (let i = 0; i < rolls; i++) sum.gold += Math.round((low + Math.floor(Math.random() * (high - low + 1))) * effect.goldMul * Number(cfg.goldMul || 0));
+          }
+          if (rolls > 0 && Number(cfg.xpHour || 0) > 0) sum.xpHour = Math.round(Number(cfg.xpHour) * roomMul(Number(cfg.upRXp || 0), Number(entry.lv || room.level || 1)) * Number(cfg.xpMul || 0)) * rolls;
+          if (sum.xpHour > 0 && mon) sum.awards = [roomXpAward(String(entry.i), sum.xpHour, mon, species, catalog.battleRewardCfg || {})];
+          if (effectiveMs >= 3600000 && Array.isArray(room.furniture) && room.furniture.length) {
+            const furniture = room.furniture.map((id: string) => ROOM_FURNITURE.find((item) => item.id === id)).filter(Boolean) as typeof ROOM_FURNITURE;
+            sum.furn = furniture.map((item) => ({ ten: item.ten, icon: item.icon, stats: item.stats })); sum.furnPct = Number(cfg.furnPct || 0);
+          }
+          sum.goldTotal = expectedGold + sum.gold; expectedGold = sum.goldTotal;
+          prepared.push({ i: String(entry.i), sum });
+        }
+      }
+      const { error: saveError } = await db.rpc('room_prepare_once', { p_player_id: session.player_id, p_sums: prepared });
+      if (saveError) throw new Error(saveError.message);
+      return NextResponse.json({ success: true, ...await getTrainingRoomState(db, session.player_id, catalog) });
+    }
+    if (fn === 'roomCollect') {
+      const catalog = await loadGameCatalog(), rewardCfg = catalog.battleRewardCfg || {};
+      const { data, error } = await db.rpc('room_collect_once', { p_player_id: session.player_id,
+        p_xp_base: Number(rewardCfg.xpBase || 100), p_xp_growth: Number(rewardCfg.xpGrowth || 30),
+        p_start_level: Number(rewardCfg.startLevel || 5), p_max_level: Number(rewardCfg.maxLevel || 50),
+        p_bonus: rewardCfg.levelBonus || { start: 20, step: 10, hpMul: 10, mul: 1 },
+        p_base_stats: Object.fromEntries((catalog.minimon || []).map((mon: Record<string, any>) => [String(mon.id), { hp: mon.hp_base, atk: mon.atk_base,
+          def: mon.def_base, satk: mon.satk_base, sdef: mon.sdef_base, spe: mon.spe_base }])) });
+      if (error || !data) throw new Error(error?.message || 'Không nhận được thu hoạch.');
+      const [{ data: player }, { data: owned, error: ownedError }, { data: items, error: itemsError }] = await Promise.all([
+        db.from('players').select('gold').eq('id', session.player_id).single(),
+        db.from('player_minimon').select('*').eq('player_id', session.player_id).order('acquired_at'),
+        db.from('player_items').select('item_id,quantity').eq('player_id', session.player_id),
+      ]);
+      if (ownedError || itemsError) throw new Error(ownedError?.message || itemsError?.message);
+      return NextResponse.json({ success: true, ...data, inventory: mapInventory(owned || [], session.player_id, catalog),
+        myItems: Object.fromEntries((items || []).map((item) => [item.item_id, item.quantity])), gold: player?.gold ?? 0,
+        ...await getTrainingRoomState(db, session.player_id, catalog) });
+    }
+    if (fn === 'roomBuy') {
+      const catalog = await loadGameCatalog(), cfg = catalog.trainingRoomCfg || {};
+      const { data, error } = await db.rpc('room_buy_once', { p_player_id: session.player_id, p_base: Number(cfg.base || 500), p_step: Number(cfg.step || 200) });
+      if (error || !data) throw new Error(error?.message || 'Không mua được phòng tập.');
+      const state = await getTrainingRoomState(db, session.player_id, catalog);
+      return NextResponse.json({ success: true, ...state, gold: data.gold, message: `Đã mua phòng thứ ${data.roomNo} (-${data.cost} xu).` });
+    }
+    if (fn === 'roomUpgrade') {
+      const roomNo = Math.floor(Number(args[1])), catalog = await loadGameCatalog(), cfg = catalog.trainingRoomCfg || {};
+      const { data, error } = await db.rpc('room_upgrade_once', { p_player_id: session.player_id, p_room_no: roomNo,
+        p_up_base: Number(cfg.upBase || 400), p_up_step: Number(cfg.upStep || 400), p_max_level: Number(cfg.maxLv || 5) });
+      if (error || !data) throw new Error(error?.message || 'Không nâng cấp được phòng.');
+      const state = await getTrainingRoomState(db, session.player_id, catalog);
+      return NextResponse.json({ success: true, ...state, gold: data.gold, message: `Phòng ${roomNo} lên cấp ${data.level} (-${data.cost} xu).` });
+    }
+    if (fn === 'roomBuyFurn') {
+      const roomNo = Math.floor(Number(args[1])), furnitureId = String(args[2] || ''), catalog = await loadGameCatalog();
+      const furniture = ROOM_FURNITURE.find((entry) => entry.id === furnitureId);
+      if (!furniture) throw new Error('Nội thất không hợp lệ.');
+      const { data, error } = await db.rpc('room_buy_furn_once', { p_player_id: session.player_id, p_room_no: roomNo,
+        p_furn_id: furnitureId, p_price: Number(catalog.trainingRoomCfg?.furnPrice || 1500) });
+      if (error || !data) throw new Error(error?.message || 'Không lắp được nội thất.');
+      const state = await getTrainingRoomState(db, session.player_id, catalog);
+      return NextResponse.json({ success: true, ...state, gold: data.gold, message: `Đã lắp ${furniture.ten} vào phòng ${roomNo} (-${catalog.trainingRoomCfg?.furnPrice || 1500} xu).` });
+    }
+    if (fn.startsWith('action')) {
+      const now = new Date();
+      const tierInfo: Record<string, { rarity: string; reward: number }> = {
+        easy: { rarity: 'Common', reward: 20 }, medium: { rarity: 'Rare', reward: 50 },
+        hard: { rarity: 'Ultra', reward: 100 }, terror: { rarity: 'Legend', reward: 150 },
+      };
+      if (fn === 'actionInfo') {
+        const { data: player, error } = await db.from('players').select('action_tickets,action_ticket_at').eq('id', session.player_id).single();
+        if (error || !player) throw new Error(error?.message || 'Không tìm thấy người chơi.');
+        let tickets = Math.max(0, Math.min(5, Number(player.action_tickets ?? 5)));
+        let anchor = Date.parse(player.action_ticket_at || '') || now.getTime();
+        if (tickets < 5) {
+          const gained = Math.floor(Math.max(0, now.getTime() - anchor) / 7200_000);
+          tickets = Math.min(5, tickets + gained);
+          anchor = tickets === 5 ? now.getTime() : anchor + gained * 7200_000;
+        } else anchor = now.getTime();
+        return NextResponse.json({ success: true, tickets, maxTickets: 5, regenMs: 7200_000,
+          nextAt: tickets < 5 ? anchor + 7200_000 : 0, serverNow: now.getTime() });
+      }
+      if (fn === 'actionStart') {
+        const instanceId = String(args[1] || ''), tierKey = String(args[2] || ''), tier = tierInfo[tierKey];
+        if (!tier) throw new Error('Mức đấu không hợp lệ.');
+        const catalog = await loadGameCatalog();
+        const pool = (catalog.minimon || []).filter((mon: Record<string, any>) => String(mon.doHiem || '').toLowerCase() === tier.rarity.toLowerCase());
+        if (!pool.length) throw new Error(`Chưa có đối thủ hạng ${tier.rarity} trong catalog.`);
+        const foe = pool[Math.floor(Math.random() * pool.length)];
+        const { data, error } = await db.rpc('action_battle_start', { p_player_id: session.player_id, p_instance_id: instanceId,
+          p_tier: tierKey, p_foe_minimon_id: String(foe.id) });
+        if (error || !data) throw new Error(error?.message || 'Không thể bắt đầu trận 1vs1.');
+        return NextResponse.json({ ...data, foeId: foe.id });
+      }
+      const runId = String(args[1] || ''), outcome = String(args[2] || '').toLowerCase();
+      const { data, error } = await db.rpc('action_battle_finish', { p_player_id: session.player_id, p_run_id: runId, p_outcome: outcome });
+      if (error || !data) throw new Error(error?.message || 'Không thể kết thúc trận 1vs1.');
+      return NextResponse.json(data);
+    }
     if (fn === 'saveTeam') {
       const ids = Array.isArray(args[1]) ? args[1].map(String) : [];
       if (!ids.length || ids.length > 3) throw new Error('Đội hình cần 1 đến 3 Minimon.');
@@ -184,6 +598,497 @@ export async function POST(request: NextRequest) {
         p_ticket_id: ticket.id, p_instance_id: instanceId, p_minimon_id: mon.id, p_level: level, p_state: state, p_nickname: mon.ten, p_response: response });
       if (rollError || !result) throw new Error(rollError?.message || 'Không quay được.');
       return NextResponse.json(result);
+    }
+    if (fn === 'endlessInfo') {
+      const catalog = await loadGameCatalog(), cfg = catalog.endlessCfg || { on: true, cdMin: 60 };
+      const { data: profile, error } = await db.from('endless_profiles').select('last_start,best_wave,runs').eq('player_id', session.player_id).maybeSingle();
+      if (error) throw new Error(error.message);
+      const now = Date.now(), cdLeft = Math.max(0, epochMillis(profile?.last_start) + Number(cfg.cdMin || 0) * 60000 - now);
+      return NextResponse.json({ success: true, on: cfg.on, serverNow: now, cdLeft, best: Number(profile?.best_wave || 0), runs: Number(profile?.runs || 0), cfg });
+    }
+    if (fn === 'gcStatus') {
+      const catalog = await loadGameCatalog(), cfg = catalog.globalChampionCfg || {};
+      const [{ data: pool, error: poolError }, { data: latestFight, error: fightError }, { data: itemRows, error: itemError }] = await Promise.all([
+        db.from('gc_pool').select('*').eq('status', 'Active').order('joined_at'),
+        db.from('gc_fights').select('started_at').eq('player_id', session.player_id).order('started_at', { ascending: false }).limit(1).maybeSingle(),
+        db.from('player_items').select('item_id,quantity').eq('player_id', session.player_id),
+      ]);
+      if (poolError || fightError || itemError) throw new Error(poolError?.message || fightError?.message || itemError?.message);
+      const mine = (pool || []).filter((entry) => entry.owner_id === session.player_id).map((entry) => ({ id: entry.pool_id, iid: entry.instance_id,
+        sid: entry.minimon_id, lv: entry.level, style: entry.style, buff: entry.buff_item_id || '', buffUsed: entry.buff_used ? 1 : 0,
+        joinedAt: new Date(entry.joined_at).getTime(), fights: entry.fights, wins: entry.wins, losses: entry.losses,
+        gold: entry.gold_acc, xp: entry.xp_acc, hourFights: entry.hour_fights, nick: entry.nickname || '' }));
+      const itemCounts = Object.fromEntries((itemRows || []).map((row) => [row.item_id, Number(row.quantity)]));
+      const buffs = (catalog.items || []).filter((item: Record<string, any>) => item.kind === 'buff' && /^(hp|atk|def|satk|sdef|spe|crit)$/.test(item.chiSo) && Number(itemCounts[item.id] || 0) > 0)
+        .map((item: Record<string, any>) => ({ id: item.id, ten: item.ten, n: itemCounts[item.id], k: item.chiSo, m: item.giaTri }));
+      const cdMin = Number(cfg.cdMin || 60), readyAt = epochMillis(latestFight?.started_at) + cdMin * 60000;
+      return NextResponse.json({ success: true, enabled: cfg.on !== false, cfg: { maxPool: cfg.maxPool || 3, cdMin, gap: cfg.gap || 3, hourCap: cfg.hourCap || 6 },
+        mine, poolSize: (pool || []).length, readyAt, buffs, styles: { atk: 'Tấn công toàn lực', run: 'Đánh rồi rút', spell: 'Pháp sư' }, serverNow: Date.now() });
+    }
+    if (fn === 'gcJoin') {
+      const instanceId = String(args[1] || ''), styleRaw = String(args[2] || 'atk'), buffId = String(args[3] || '');
+      const style = ['atk', 'run', 'spell'].includes(styleRaw) ? styleRaw : 'atk';
+      const catalog = await loadGameCatalog(), cfg = catalog.globalChampionCfg || { on: true, maxPool: 3 };
+      if (!cfg.on) throw new Error('Global Champion đang tắt.');
+      const [{ data: minimon, error: monError }, { data: pool, error: poolError }] = await Promise.all([
+        db.from('player_minimon').select('instance_id,minimon_id,level,nickname').eq('player_id', session.player_id).eq('instance_id', instanceId).maybeSingle(),
+        db.from('gc_pool').select('instance_id').eq('owner_id', session.player_id).eq('status', 'Active'),
+      ]);
+      if (monError || poolError) throw new Error(monError?.message || poolError?.message);
+      if (!minimon) throw new Error('Không tìm thấy Minimon.');
+      if ((pool || []).length >= cfg.maxPool) throw new Error(`Mỗi người chỉ đưa tối đa ${cfg.maxPool} Minimon vào Global Champion.`);
+      if ((pool || []).some((entry) => entry.instance_id === instanceId)) throw new Error('Minimon này đã ở trong pool.');
+      if (buffId) {
+        const buff = (catalog.items || []).find((entry: Record<string, any>) => entry.id === buffId && entry.kind === 'buff');
+        if (!buff) throw new Error('Vật phẩm BUFF không hợp lệ.');
+      }
+      const poolId = crypto.randomUUID();
+      const { error: joinError } = await db.rpc('gc_join_once', { p_pool_id: poolId, p_player_id: session.player_id, p_instance_id: instanceId,
+        p_minimon_id: minimon.minimon_id, p_level: minimon.level, p_style: style, p_buff_id: buffId, p_nickname: minimon.nickname || '', p_max_pool: cfg.maxPool });
+      if (joinError) throw new Error(joinError.message);
+      const { data: itemRows, error: itemsError } = await db.from('player_items').select('item_id,quantity').eq('player_id', session.player_id);
+      if (itemsError) throw new Error(itemsError.message);
+      return NextResponse.json({ success: true, id: poolId, myItems: Object.fromEntries((itemRows || []).map((row) => [row.item_id, Number(row.quantity)])) });
+    }
+    if (fn === 'gcStart') {
+      const instanceId = String(args[1] || ''), catalog = await loadGameCatalog(), cfg = catalog.globalChampionCfg || {};
+      if (!cfg.on) throw new Error('Global Champion đang tắt.');
+      const [{ data: challenger, error: challengerError }, { data: allPool, error: poolError }] = await Promise.all([
+        db.from('player_minimon').select('*').eq('player_id', session.player_id).eq('instance_id', instanceId).maybeSingle(),
+        db.from('gc_pool').select('*').eq('status', 'Active').neq('owner_id', session.player_id),
+      ]);
+      if (challengerError || poolError) throw new Error(challengerError?.message || poolError?.message);
+      if (!challenger) throw new Error('Không tìm thấy Minimon.');
+      const ownPool = await db.from('gc_pool').select('pool_id').eq('owner_id', session.player_id).eq('instance_id', instanceId).eq('status', 'Active').maybeSingle();
+      if (ownPool.error) throw new Error(ownPool.error.message);
+      if (ownPool.data) throw new Error('Minimon này đang ở trong pool Global Champion.');
+      const level = Number(challenger.level || 1), candidates = (allPool || []).filter((entry) => Number(entry.level || 1) >= level - Number(cfg.gap || 0));
+      const record = candidates.length ? candidates[Math.floor(Math.random() * candidates.length)] : null;
+      let opponent: any, lv = level, style = 'atk', poolId: string | null = null, buffInfo: any = null, owner = '';
+      const species = new Map<string, Record<string, any>>((catalog.minimon || []).map((mon: Record<string, any>) => [String(mon.id), mon]));
+      if (record) {
+        const { data: enemy, error: enemyError } = await db.from('player_minimon').select('*').eq('player_id', record.owner_id).eq('instance_id', record.instance_id).maybeSingle();
+        if (enemyError) throw new Error(enemyError.message);
+        if (!enemy) throw new Error('Đối thủ vừa rời pool. Hãy thử lại.');
+        const sp = species.get(enemy.minimon_id) || {};
+        const mapped = mapInventory([enemy], record.owner_id, catalog)[0];
+        opponent = { ...mapped, nickname: enemy.nickname || sp.ten || enemy.minimon_id };
+        lv = Math.min(Number(enemy.level || record.level), level + Number(cfg.gap || 0));
+        style = record.style; poolId = record.pool_id; owner = record.owner_id;
+        if (record.buff_item_id && !record.buff_used) {
+          const buff = (catalog.items || []).find((item: Record<string, any>) => item.id === record.buff_item_id && item.kind === 'buff');
+          if (buff) buffInfo = { stat: buff.chiSo, mult: buff.giaTri, ten: buff.ten };
+        }
+      } else {
+        const eligible = (catalog.minimon || []).filter((mon: Record<string, any>) => mon.id && mon.hp_base);
+        if (!eligible.length) throw new Error('Chưa có Minimon nào để tạo đối thủ NPC.');
+        const sp = eligible[Math.floor(Math.random() * eligible.length)];
+        style = ['atk', 'run', 'spell'][Math.floor(Math.random() * 3)];
+        opponent = { instanceId: 'gc-npc', playerId: '', minimonId: sp.id, level, exp: 0, nickname: sp.ten,
+          hp: sp.hp_base, atk: sp.atk_base, def: sp.def_base, satk: sp.satk_base, sdef: sp.sdef_base, spe: sp.spe_base,
+          crit: sp.crit_base, grow: sp.grow, evoLev: sp.evoLev, move1: sp.move1, move2: sp.move2, holdItem: '', ability: '' };
+      }
+      const runId = crypto.randomUUID(), snapshot = { opponent: { poolId, instanceId: opponent.instanceId, minimonId: opponent.minimonId, level: lv, poolLevel: Number(record?.level || lv), style, owner, buff: buffInfo },
+        challengerLevel: level, instanceId };
+      const { data: started, error: startError } = await db.rpc('gc_start_once', { p_player_id: session.player_id, p_run_id: runId,
+        p_instance_id: instanceId, p_pool_id: poolId, p_snapshot: snapshot, p_cd_min: Number(cfg.cdMin || 60),
+        p_limit_sec: Number(cfg.limitSec || 150), p_use_buff: Boolean(buffInfo) });
+      if (startError || !started) throw new Error(startError?.message || 'Không thể bắt đầu trận Global Champion.');
+      return NextResponse.json({ ...started, opp: { inst: opponent, lv, realLv: Number(opponent.level || lv), style,
+        styleName: ({ atk: 'Tấn công toàn lực', run: 'Đánh rồi rút', spell: 'Pháp sư' } as Record<string, string>)[style],
+        npc: !record, buff: buffInfo, owner } });
+    }
+    if (fn === 'gcFinish') {
+      const report = args[1] || {}, runId = String(args[2] || '');
+      if (!/^[0-9a-f-]{36}$/i.test(runId)) throw new Error('Không tìm thấy mã lượt Global Champion.');
+      const { data: run, error: runError } = await db.from('arena_runs').select('*').eq('player_id', session.player_id).eq('run_id', runId).maybeSingle();
+      if (runError || !run || run.stage_id !== 'GC') throw new Error(runError?.message || 'Lượt Global Champion không tồn tại.');
+      if (run.status !== 'Active' && run.finish_response) return NextResponse.json({ ...run.finish_response, duplicate: true });
+      if (run.status !== 'Active') throw new Error('Lượt Global Champion đã kết thúc.');
+      let result = ['win', 'quit'].includes(String(report.result)) ? String(report.result) : 'lose';
+      const now = new Date(), elapsed = (now.getTime() - new Date(run.started_at).getTime()) / 1000;
+      const [catalog, { data: mon, error: monError }] = await Promise.all([
+        loadGameCatalog(), db.from('player_minimon').select('*').eq('player_id', session.player_id).eq('instance_id', run.snapshot?.instanceId).maybeSingle(),
+      ]);
+      if (monError || !mon) throw new Error(monError?.message || 'Không tìm thấy Minimon thách đấu.');
+      const gcCfg = catalog.globalChampionCfg || {}, opponent = run.snapshot?.opponent || {};
+      if (result === 'win' && elapsed < Number(gcCfg.minSec ?? 6)) result = 'lose';
+      const won = result === 'win', level = Math.max(1, Number(mon.level || 1));
+      const gold = Math.round(Number(won ? gcCfg.atkGW : gcCfg.atkGL) * level);
+      const ability = (catalog.abilities || []).find((item: Record<string, any>) => item.id === mon.state?.ability);
+      const xpGain = Math.round((Number(won ? gcCfg.atkXW : gcCfg.atkXL) + level) * arenaAbilityGain(ability, 'xp', 'ts'));
+      const rewardCfg = catalog.battleRewardCfg || {}, species = (catalog.minimon || []).find((item: Record<string, any>) => item.id === mon.minimon_id) || {};
+      const fromLevel = Number(mon.level || 1), fromExp = Number(mon.experience || 0);
+      let newLevel = fromLevel, exp = fromExp + xpGain, levelsGained = 0;
+      while (newLevel < Number(rewardCfg.maxLevel || 50)) {
+        const need = Math.max(1, Math.round(Number(rewardCfg.xpBase || 100) * Math.pow(1 + Number(rewardCfg.xpGrowth || 30) / 100, Math.max(0, newLevel - Number(rewardCfg.startLevel || 5)))));
+        if (exp < need) break;
+        exp -= need; newLevel++; levelsGained++;
+      }
+      if (newLevel >= Number(rewardCfg.maxLevel || 50)) exp = 0;
+      const bonusCfg = rewardCfg.levelBonus || { start: 20, step: 10, hpMul: 10, mul: 1 };
+      const gains: Record<string, number> = { hp: 0, atk: 0, def: 0, satk: 0, sdef: 0, spe: 0 };
+      for (let lv = fromLevel + 1; lv <= newLevel; lv++) {
+        const max = lv <= bonusCfg.start ? 1 : 1 + Math.floor((lv - bonusCfg.start - 1) / bonusCfg.step) + 1;
+        Object.keys(gains).forEach((key) => { gains[key] += Math.floor(Math.random() * (max + 1)); });
+      }
+      gains.hp *= Number(bonusCfg.hpMul || 10);
+      if (Number(bonusCfg.mul ?? 1) !== 1) Object.keys(gains).forEach((key) => { gains[key] = key === 'hp' ? Math.round(gains[key] * Number(bonusCfg.mul)) : Math.round(gains[key] * Number(bonusCfg.mul) * 10) / 10; });
+      const state = { ...(mon.state || {}) }, stats: Record<string, number> = {};
+      for (const key of Object.keys(gains)) {
+        const base = Number(state[key] ?? species[`${key}_base`] ?? 0);
+        stats[key] = key === 'hp' ? Math.round(base + gains[key]) : Math.round((base + gains[key]) * 1e6) / 1e6;
+        if (gains[key]) state[key] = stats[key];
+      }
+      const units = [{ iid: mon.instance_id, kills: won ? 1 : 0, dealt: 0, taken: 0, xpGain, level: newLevel, exp,
+        from: { level: fromLevel, exp: fromExp }, levelsGained, gains, stats, state }];
+      const poolLevel = Math.max(1, Number(opponent.poolLevel || opponent.level || 1));
+      const ownerWon = !won;
+      const ownerGold = opponent.poolId ? Math.round(Number(ownerWon ? gcCfg.ownGW : gcCfg.ownGL) * poolLevel) : 0;
+      const ownerXp = opponent.poolId ? Math.round(Number(ownerWon ? gcCfg.ownXW : gcCfg.ownXL) + poolLevel) : 0;
+      const candy = (catalog.items || []).find((item: Record<string, any>) => item.kind === 'lvup');
+      const { data: settled, error: settleError } = await db.rpc('arena_finish_once', { p_player_id: session.player_id, p_run_id: runId,
+        p_gold_delta: gold, p_xp_total: xpGain, p_xp_charge: Number(rewardCfg.xpCharge || 200), p_candy_id: candy?.id || 'LVUP', p_drop_id: '',
+        p_response: { success: true, result, reward: gold, killGold: gold, winGold: 0, abGold: 0, kills: won ? 1 : 0, units,
+          serverNow: now.getTime(), xpTotal: xpGain, xpCharge: Number(rewardCfg.xpCharge || 200), drop: null, turns: Math.round(elapsed), gc: true,
+          gcHourCap: Number(gcCfg.hourCap || 6), ownerGold, ownerXp } });
+      if (settleError || !settled) throw new Error(settleError?.message || 'Không chốt được kết quả Global Champion.');
+      return NextResponse.json(settled);
+    }
+    if (fn === 'gcWithdraw') {
+      const poolId = String(args[1] || '');
+      if (!/^[0-9a-f-]{36}$/i.test(poolId)) throw new Error('Không tìm thấy Minimon trong pool.');
+      const [catalog, { data: pool, error: poolError }] = await Promise.all([
+        loadGameCatalog(), db.from('gc_pool').select('minimon_id').eq('pool_id', poolId).eq('owner_id', session.player_id).eq('status', 'Active').maybeSingle(),
+      ]);
+      if (poolError || !pool) throw new Error(poolError?.message || 'Không thấy Minimon này trong pool hoặc đã được gỡ.');
+      const species = (catalog.minimon || []).find((item: Record<string, any>) => item.id === pool.minimon_id) || {};
+      const rewardCfg = catalog.battleRewardCfg || {}, candy = (catalog.items || []).find((item: Record<string, any>) => item.kind === 'lvup');
+      const { data: result, error: withdrawError } = await db.rpc('gc_withdraw_once', { p_player_id: session.player_id, p_pool_id: poolId,
+        p_xp_base: Number(rewardCfg.xpBase || 100), p_xp_growth: Number(rewardCfg.xpGrowth || 30),
+        p_start_level: Number(rewardCfg.startLevel || 5), p_max_level: Number(rewardCfg.maxLevel || 50),
+        p_bonus: rewardCfg.levelBonus || {}, p_base_stats: { hp: species.hp_base, atk: species.atk_base, def: species.def_base,
+          satk: species.satk_base, sdef: species.sdef_base, spe: species.spe_base },
+        p_xp_charge: Number(rewardCfg.xpCharge || 200), p_candy_id: candy?.id || 'LVUP' });
+      if (withdrawError || !result) throw new Error(withdrawError?.message || 'Không gỡ được Minimon khỏi pool.');
+      return NextResponse.json(result);
+    }
+    if (fn === 'raidInfo') {
+      const catalog = await loadGameCatalog(), cfg = catalog.raidCfg || {};
+      const { data: run, error } = await db.from('raid_runs').select('*').eq('player_id', session.player_id).eq('status', 'Active').maybeSingle();
+      if (error) throw new Error(error.message);
+      const now = Date.now();
+      return NextResponse.json({ success: true, on: cfg.on !== false, cfg, serverNow: now,
+        active: run ? raidRunView(catalog, run, now, args[1]) : null, probs: null });
+    }
+    if (fn === 'raidStart') {
+      const [catalog, { data: owned, error: ownedError }] = await Promise.all([
+        loadGameCatalog(), db.from('player_minimon').select('*').eq('player_id', session.player_id),
+      ]);
+      if (ownedError) throw new Error(ownedError.message);
+      const cfg = catalog.raidCfg || {};
+      if (!cfg.on) throw new Error('Raid đang tắt.');
+      const ids = Array.isArray(args[1]) ? [...new Set(args[1].map(String).filter(Boolean))] : [];
+      const needed = Math.min(Number(cfg.squad || 3), (owned || []).length);
+      if (ids.length !== needed) throw new Error(`Hãy chọn đúng ${needed} Minimon cho chuyến raid.`);
+      const ownedById = new Map<string, any>((owned || []).map((entry) => [String(entry.instance_id), entry]));
+      const species = new Map<string, Record<string, any>>((catalog.minimon || []).map((entry: Record<string, any>) => [String(entry.id), entry]));
+      const items = new Map<string, Record<string, any>>((catalog.items || []).map((entry: Record<string, any>) => [String(entry.id), entry]));
+      const now = Date.now();
+      const squad = ids.map((id) => {
+        const entry = ownedById.get(id);
+        if (!entry) throw new Error('Minimon không có trong kho của bạn.');
+        const state = entry.state || {}, sp = species.get(entry.minimon_id) || {};
+        const stats: Record<string, any> = growStats({ hp: state.hp ?? sp.hp_base, atk: state.atk ?? sp.atk_base, def: state.def ?? sp.def_base,
+          satk: state.satk ?? sp.satk_base, sdef: state.sdef ?? sp.sdef_base, spe: state.spe ?? sp.spe_base,
+          crit: state.crit ?? sp.crit_base, grow: sp.grow }, Number(entry.level || 1), catalog.dungeonCfg?.grow || {});
+        const held = items.get(String(state.holdItem || ''))?.hold;
+        if (held?.k === 'stat' && stats[held.stat] !== undefined) {
+          stats[held.stat] *= 1 + Number(held.pct || 0) / 100;
+          if (held.stat === 'hp') stats.hp = Math.round(stats.hp);
+        }
+        const resting = epochMillis(state.restUntil) > now, restMult = resting ? (Number(state.restSev || 1) >= 2 ? .25 : .5) : 1;
+        return { id, sid: entry.minimon_id, name: entry.nickname || sp.ten || id, level: Number(entry.level || 1),
+          maxHp: Math.max(1, Math.round(stats.hp * Number(cfg.hpMul || 1) * restMult)),
+          atk: Math.max(1, Math.round((stats.atk + stats.satk) / 2 * Number(cfg.atkMul || 1) * restMult)),
+          def: Math.max(0, Math.round((stats.def + stats.sdef) / 2 * Number(cfg.defMul || 1) * restMult)) };
+      });
+      const durationSec = Math.round(Math.max(Number(cfg.minSec || 600), Math.min(Number(cfg.maxSec || 28800), Number(args[2]) || Number(cfg.minSec || 600))));
+      const autoPct = Math.round(Math.max(0, Math.min(90, Number(args[3]) || 0)));
+      const runId = crypto.randomUUID(), seed = crypto.randomUUID();
+      const { error: startError } = await db.rpc('raid_start_once', { p_player_id: session.player_id, p_run_id: runId, p_seed: seed,
+        p_duration_sec: durationSec, p_auto_pct: autoPct, p_squad: squad });
+      if (startError) throw new Error(startError.message);
+      const { data: run, error: runError } = await db.from('raid_runs').select('*').eq('player_id', session.player_id).eq('run_id', runId).single();
+      if (runError || !run) throw new Error(runError?.message || 'Không thể đọc chuyến Raid vừa tạo.');
+      const startedAtNow = Date.now();
+      return NextResponse.json({ success: true, serverNow: startedAtNow, active: raidRunView(catalog, run, startedAtNow), cfg });
+    }
+    if (fn === 'raidRecall') {
+      const catalog = await loadGameCatalog();
+      const { data: run, error: runError } = await db.from('raid_runs').select('*').eq('player_id', session.player_id).eq('status', 'Active').maybeSingle();
+      if (runError || !run) throw new Error(runError?.message || 'Không có chuyến raid nào đang chạy.');
+      const now = Date.now(), before = raidRunView(catalog, run, now);
+      if (before.status === 'running' && !run.recall_at) {
+        const { error: recallError } = await db.rpc('raid_recall_once', { p_player_id: session.player_id, p_run_id: run.run_id });
+        if (recallError) throw new Error(recallError.message);
+      }
+      const { data: updated, error: updatedError } = await db.from('raid_runs').select('*').eq('player_id', session.player_id).eq('run_id', run.run_id).single();
+      if (updatedError || !updated) throw new Error(updatedError?.message || 'Không thể đọc chuyến Raid.');
+      const current = Date.now();
+      return NextResponse.json({ success: true, serverNow: current, active: raidRunView(catalog, updated, current) });
+    }
+    if (fn === 'raidClaim') {
+      const [catalog, { data: run, error: runError }] = await Promise.all([
+        loadGameCatalog(), db.from('raid_runs').select('*').eq('player_id', session.player_id).eq('status', 'Active').maybeSingle(),
+      ]);
+      if (runError) throw new Error(runError.message);
+      if (!run) {
+        const { data: previous, error: previousError } = await db.from('raid_runs').select('finish_response').eq('player_id', session.player_id).eq('status', 'Claimed').order('started_at', { ascending: false }).limit(1).maybeSingle();
+        if (previousError || !previous?.finish_response) throw new Error(previousError?.message || 'Không có chuyến raid nào để nhận.');
+        return NextResponse.json({ ...previous.finish_response, duplicate: true });
+      }
+      const now = Date.now(), raid = raidRunView(catalog, run, now);
+      if (!raid.canClaim) throw new Error('Chuyến raid chưa kết thúc. Hãy bấm Gọi về hoặc chờ hết giờ.');
+      const ids: string[] = (run.squad || []).map((unit: Record<string, any>) => String(unit.id));
+      const { data: owned, error: ownedError } = await db.from('player_minimon').select('*').eq('player_id', session.player_id).in('instance_id', ids);
+      if (ownedError) throw new Error(ownedError.message);
+      const ownedById = new Map<string, any>((owned || []).map((entry) => [String(entry.instance_id), entry]));
+      const species = new Map<string, Record<string, any>>((catalog.minimon || []).map((entry: Record<string, any>) => [String(entry.id), entry]));
+      const rewardCfg = catalog.battleRewardCfg || {}, share = Math.floor(Number(raid.exp || 0) / Math.max(1, ids.length));
+      const aliveById = new Map<string, boolean>((raid.squad || []).map((unit: Record<string, any>) => [String(unit.id), Boolean(unit.alive)]));
+      const units: Record<string, any>[] = [];
+      let xpTotal = 0;
+      for (const iid of ids) {
+        const entry = ownedById.get(iid);
+        if (!entry) continue;
+        const state = entry.state || {}, xpGain = share, fromLevel = Number(entry.level || 1), fromExp = Number(entry.experience || 0);
+        let level = fromLevel, exp = fromExp + xpGain, levelsGained = 0;
+        while (level < Number(rewardCfg.maxLevel || 50)) {
+          const need = Math.max(1, Math.round(Number(rewardCfg.xpBase || 100) * Math.pow(1 + Number(rewardCfg.xpGrowth || 30) / 100, Math.max(0, level - Number(rewardCfg.startLevel || 5)))));
+          if (exp < need) break;
+          exp -= need; level++; levelsGained++;
+        }
+        if (level >= Number(rewardCfg.maxLevel || 50)) exp = 0;
+        const bonusCfg = rewardCfg.levelBonus || { start: 20, step: 10, hpMul: 10, mul: 1 };
+        const gains: Record<string, number> = { hp: 0, atk: 0, def: 0, satk: 0, sdef: 0, spe: 0 };
+        for (let lv = fromLevel + 1; lv <= level; lv++) {
+          const max = lv <= bonusCfg.start ? 1 : 2 + Math.floor((lv - bonusCfg.start - 1) / bonusCfg.step);
+          Object.keys(gains).forEach((key) => { gains[key] += Math.floor(Math.random() * (max + 1)); });
+        }
+        gains.hp *= Number(bonusCfg.hpMul || 10);
+        if (Number(bonusCfg.mul ?? 1) !== 1) Object.keys(gains).forEach((key) => { gains[key] = key === 'hp' ? Math.round(gains[key] * Number(bonusCfg.mul)) : Math.round(gains[key] * Number(bonusCfg.mul) * 10) / 10; });
+        const updatedState = { ...state }, stats: Record<string, number> = {}, sp = species.get(entry.minimon_id) || {};
+        for (const key of Object.keys(gains)) {
+          const base = Number(state[key] ?? sp[`${key}_base`] ?? 0);
+          stats[key] = key === 'hp' ? Math.round(base + gains[key]) : Math.round((base + gains[key]) * 1e6) / 1e6;
+          if (gains[key]) updatedState[key] = stats[key];
+        }
+        const died = !aliveById.get(iid), restMs = Number(died ? catalog.arenaCfg?.rest2Ms ?? 7200000 : catalog.arenaCfg?.rest1Ms ?? 3600000);
+        const previousUntil = epochMillis(state.restUntil), proposedUntil = now + restMs;
+        const restUntil = Math.max(previousUntil, proposedUntil), restSev = previousUntil > proposedUntil ? Number(state.restSev || 1) : died ? 2 : 1;
+        updatedState.restUntil = restUntil; updatedState.restSev = restSev;
+        xpTotal += xpGain;
+        units.push({ iid, xpGain, level, exp, from: { level: fromLevel, exp: fromExp }, levelsGained, gains, stats, died, restUntil, restSev, state: updatedState });
+      }
+      const caps: Record<string, number> = {};
+      Object.values(catalog.raidData?.items || {}).flat().forEach((item: any) => { if (Number(item.cap) > 0 && caps[item.id] === undefined) caps[item.id] = Number(item.cap); });
+      const gold = (raid.lootList || []).filter((item: Record<string, any>) => item.id === 'GOLD').reduce((sum: number, item: Record<string, any>) => sum + Number(item.qty || 0), 0);
+      const candy = (catalog.items || []).find((item: Record<string, any>) => item.kind === 'lvup');
+      const day = new Intl.DateTimeFormat('en-CA', { timeZone: GAME_TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+      const response = { reason: raid.endReason, lostOnWipe: raid.lostOnWipe, gold, exp: raid.exp, expEach: share,
+        lootList: raid.lootList, squad: raid.squad, stats: raid.stats, units };
+      const { data: settled, error: claimError } = await db.rpc('raid_claim_once', { p_player_id: session.player_id, p_run_id: run.run_id,
+        p_gold: gold, p_xp_total: xpTotal, p_xp_charge: Number(rewardCfg.xpCharge || 200), p_candy_id: candy?.id || 'LVUP',
+        p_game_day: day, p_caps: caps, p_response: response });
+      if (claimError || !settled) throw new Error(claimError?.message || 'Không nhận được thưởng Raid.');
+      return NextResponse.json(settled);
+    }
+    if (fn === 'startStage' || fn === 'startEndless') {
+      const endless = fn === 'startEndless', stageId = endless ? 'ENDLESS' : String(args[1] || ''), buffs = Array.isArray(args[endless ? 1 : 2]) ? args[endless ? 1 : 2] : [];
+      const [catalog, { data: teamRows, error: teamError }, { data: owned, error: ownedError }, { data: itemRows, error: itemError }] = await Promise.all([
+        loadGameCatalog(),
+        db.from('player_team').select('instance_id,slot').eq('player_id', session.player_id).order('slot'),
+        db.from('player_minimon').select('*').eq('player_id', session.player_id).order('acquired_at'),
+        db.from('player_items').select('item_id,quantity').eq('player_id', session.player_id),
+      ]);
+      if (teamError || ownedError || itemError) throw new Error(teamError?.message || ownedError?.message || itemError?.message);
+      const stage = endless ? null : (catalog.stages || []).find((entry: Record<string, any>) => entry.id === stageId);
+      if (!endless && !stage) throw new Error('Không tìm thấy màn chơi.');
+      const endlessCfg = catalog.endlessCfg || {};
+      let profile: any = null;
+      if (endless) {
+        if (!endlessCfg.on) throw new Error('Endless đang tắt.');
+        const { data, error } = await db.from('endless_profiles').select('last_start,best_wave,runs').eq('player_id', session.player_id).maybeSingle();
+        if (error) throw new Error(error.message);
+        profile = data;
+        const left = epochMillis(profile?.last_start) + Number(endlessCfg.cdMin || 0) * 60000 - Date.now();
+        if (left > 0) throw new Error(`Endless đang hồi: còn ${Math.ceil(left / 60000)} phút.`);
+      }
+      const team = (teamRows?.length ? teamRows : (owned || []).slice(0, 3).map((entry) => ({ instance_id: entry.instance_id })))
+        .slice(0, 3).map((row) => String(row.instance_id));
+      if (!team.length) throw new Error('Đội hình trống, hãy chọn Minimon trong Kho.');
+      await assertNotBusyInRoom(db, session.player_id, team);
+      const ownedById = new Map<string, any>((owned || []).map((entry) => [String(entry.instance_id), entry]));
+      if (team.some((id) => !ownedById.has(id))) throw new Error('Đội hình có Minimon không thuộc kho của bạn.');
+      const speciesById = new Map<string, Record<string, any>>((catalog.minimon || []).map((mon: Record<string, any>) => [String(mon.id), mon]));
+      const itemsById = new Map<string, Record<string, any>>((catalog.items || []).map((item: Record<string, any>) => [String(item.id), item]));
+      const itemCounts: Record<string, number> = Object.fromEntries((itemRows || []).map((row) => [row.item_id, Number(row.quantity)]));
+      const now = Date.now(), prev: Record<string, any> = {}, mods: Record<string, any> = {}, restUpdates: Record<string, any> = {}, itemUse: Record<string, number> = {};
+      for (const iid of team) {
+        const entry = ownedById.get(iid), state = entry.state || {}, until = epochMillis(state.restUntil), sev = Number(state.restSev || 1), resting = until > now;
+        prev[iid] = { until, sev };
+        mods[iid] = { mult: resting ? (sev >= 2 ? .25 : .5) : 1, resting, restLeft: resting ? until - now : 0, buffs: [] };
+      }
+      for (const buff of buffs) {
+        const iid = String(buff?.iid || ''), itemId = String(buff?.itemId || ''), item = itemsById.get(itemId);
+        if (!mods[iid]) throw new Error('Buff gán cho Minimon không có trong đội.');
+        if (!item || item.kind !== 'buff' || !(item.modes || []).includes('arena')) throw new Error('Vật phẩm buff không hợp lệ cho Đấu trường.');
+        if (mods[iid].buffs.length >= 2) throw new Error('Mỗi Minimon tối đa 2 buff.');
+        itemUse[itemId] = (itemUse[itemId] || 0) + 1;
+        if ((itemCounts[itemId] || 0) < itemUse[itemId]) throw new Error(`Không đủ ${item.ten || itemId}.`);
+        mods[iid].buffs.push({ itemId, ten: item.ten, stat: item.chiSo, mult: Number(item.giaTri || 1) });
+      }
+      for (const iid of team) {
+        const state = ownedById.get(iid).state || {}, trainBuff = state.trainBuff;
+        if (!trainBuff?.s || Number(trainBuff.a || 0) <= 0) continue;
+        Object.entries(trainBuff.s).forEach(([stat, pct]) => {
+          if (/^(hp|atk|def|satk|sdef|spe)$/.test(stat)) mods[iid].buffs.push({ itemId: 'TRAIN', ten: 'Nội thất phòng tập', stat, mult: 1 + Number(pct || 0) / 100 });
+        });
+        restUpdates[iid] = { ...(restUpdates[iid] || {}), trainBuff: Number(trainBuff.r || 0) > 0 ? { ...trainBuff, a: 0 } : '' };
+      }
+      const arenaCfg = catalog.arenaCfg || {};
+      const levels = team.map((iid) => Number(ownedById.get(iid).level || 1));
+      const lvAdd = Math.max(0, Math.ceil((levels.reduce((sum, level) => sum + level, 0) / levels.length - Number(arenaCfg.stageLvBase ?? 5)) * Number(arenaCfg.stageLvRate ?? .6)));
+      const stageIndex = endless ? 0 : (catalog.stages || []).findIndex((entry: Record<string, any>) => entry.id === stageId);
+      const sorted = [...levels].sort((a, b) => b - a), bossTop = sorted.slice(0, Math.min(Number(arenaCfg.bossTop || 2), sorted.length));
+      const stageStep = Math.max(0, stageIndex) * Number(arenaCfg.stageStep ?? 1);
+      const arenaLv = { creep: Math.max(1, Math.round(levels.reduce((sum, level) => sum + level, 0) / levels.length + Number(arenaCfg.creepOff ?? -3) + stageStep)),
+        boss: Math.max(1, Math.round(bossTop.reduce((sum, level) => sum + level, 0) / bossTop.length + Number(arenaCfg.bossOff || 0) + stageStep)), ramp: Number(arenaCfg.ramp || 0) };
+      team.forEach((iid) => {
+        const state = ownedById.get(iid).state || {}, until = epochMillis(state.restUntil);
+        if (until <= now + Number(arenaCfg.rest1Ms ?? 3600000)) restUpdates[iid] = { restUntil: Math.max(until, now + Number(arenaCfg.rest1Ms ?? 3600000)), restSev: until > now ? Number(state.restSev || 1) : 1 };
+      });
+      const runId = crypto.randomUUID();
+      const { error: startError } = await db.rpc('arena_start_once', { p_player_id: session.player_id, p_run_id: runId, p_stage_id: stageId,
+        p_snapshot: { team, prev, lvAdd, arenaLv }, p_item_use: itemUse, p_rest_updates: restUpdates });
+      if (startError) throw new Error(startError.message);
+      Object.entries(itemUse).forEach(([itemId, count]) => { itemCounts[itemId] -= count; });
+      return NextResponse.json({ success: true, runId, serverNow: now, team, mods, myItems: itemCounts, lvAdd, arenaLv,
+        ...(endless ? { cfg: endlessCfg, best: Number(profile?.best_wave || 0), cdLeft: Number(endlessCfg.cdMin || 0) * 60000 } : {}) });
+    }
+    if (fn === 'finishStage' || fn === 'finishEndless') {
+      const endless = fn === 'finishEndless', stageId = endless ? 'ENDLESS' : String(args[1] || ''), report = args[endless ? 1 : 2] || {}, runId = String(args[endless ? 2 : 3] || '');
+      if (!/^[0-9a-f-]{36}$/i.test(runId)) throw new Error('Không tìm thấy mã lượt trận. Hãy bắt đầu ván mới.');
+      const { data: run, error: runError } = await db.from('arena_runs').select('*').eq('player_id', session.player_id).eq('run_id', runId).maybeSingle();
+      if (runError || !run) throw new Error(runError?.message || 'Lượt Đấu trường không tồn tại.');
+      if (run.stage_id !== stageId) throw new Error('Lượt chơi không khớp với màn này.');
+      if (run.status !== 'Active' && run.finish_response) return NextResponse.json({ ...run.finish_response, duplicate: true });
+      if (run.status !== 'Active') throw new Error('Lượt Đấu trường đã kết thúc.');
+      const result = String(report.result || ''), now = new Date(), elapsed = (now.getTime() - new Date(run.started_at).getTime()) / 1000;
+      if (!(endless ? ['lose', 'quit'].includes(result) : ['win', 'lose', 'quit'].includes(result))) throw new Error('Kết quả không hợp lệ.');
+      const catalog = await loadGameCatalog(), stage = endless ? null : (catalog.stages || []).find((entry: Record<string, any>) => entry.id === stageId);
+      const endlessCfg = catalog.endlessCfg || {};
+      if (!endless && !stage) throw new Error('Không tìm thấy màn chơi.');
+      if (!endless && result === 'win' && elapsed < Number(catalog.arenaCfg?.minStageSeconds ?? 15)) throw new Error('Kết quả không hợp lệ (hoàn thành quá nhanh).');
+      const snapshot = run.snapshot || {}, team: string[] = Array.isArray(snapshot.team) ? snapshot.team.map(String) : [];
+      if (!team.length) throw new Error('Lượt Đấu trường bị thiếu đội hình.');
+      const [{ data: owned, error: ownedError }] = await Promise.all([
+        db.from('player_minimon').select('*').eq('player_id', session.player_id).in('instance_id', team),
+      ]);
+      if (ownedError) throw new Error(ownedError.message);
+      const byIid = new Map<string, any>((owned || []).map((entry) => [String(entry.instance_id), entry]));
+      if (team.some((iid) => !byIid.has(iid))) throw new Error('Đội hình trong lượt không còn đủ Minimon.');
+      const species = new Map<string, Record<string, any>>((catalog.minimon || []).map((mon: Record<string, any>) => [String(mon.id), mon]));
+      const abilityMap = new Map<string, Record<string, any>>((catalog.abilities || []).map((ability: Record<string, any>) => [String(ability.id), ability]));
+      const reportByIid = new Map<string, any>();
+      (Array.isArray(report.units) ? report.units : []).forEach((unit: any) => { if (unit && team.includes(String(unit.iid))) reportByIid.set(String(unit.iid), unit); });
+      const arenaLv = snapshot.arenaLv || { creep: 1, boss: 1, ramp: 0 };
+      const cleared = endless ? Math.max(0, Math.min(Math.floor(Number(report.cleared || 0)), endlessCfg.minWaveSec > 0 ? Math.floor(elapsed / endlessCfg.minWaveSec) : 500)) : 0;
+      let maxKills = 0, maxBoss = 1, maxEnemyLv = 1, waveGold = 0;
+      if (endless) {
+        maxBoss = Math.floor((cleared + 1) / Math.max(1, endlessCfg.bossEvery)); maxKills = 1;
+        for (let wave = 1; wave <= cleared + 1; wave++) maxKills += Math.min(endlessCfg.maxCreep, endlessCfg.base + Math.floor((wave - 1) * endlessCfg.grow)) + (wave % endlessCfg.bossEvery === 0 ? 1 : 0);
+        maxEnemyLv = Math.max(Number(arenaLv.creep || 1), Number(arenaLv.boss || 1)) + Math.ceil(cleared * Number(endlessCfg.lvPer || 0)) + 4;
+        for (let wave = 1; wave <= cleared; wave++) waveGold += Number(endlessCfg.waveGold || 0) * (1 + (wave - 1) * Number(endlessCfg.waveGoldGrow || 0));
+      } else {
+        maxKills = Number(stage!.w1_count || 0) + Number(stage!.w2_count || 0) + Number(stage!.w3_count || 0) + 1;
+        const rampTop = Math.max(0, Math.max(Number(stage!.w1_lv || 1), Number(stage!.w2_lv || 1), Number(stage!.w3_lv || 1)) - Number(stage!.w1_lv || 1)) * Number(arenaLv.ramp || 0);
+        maxEnemyLv = Math.max(Number(arenaLv.creep || 1) + Math.ceil(rampTop), Number(arenaLv.boss || 1)) + 3;
+      }
+      const cfg = catalog.battleRewardCfg || {}, units: Record<string, any>[] = [];
+      let totalKills = 0, killGold = 0, bossUsed = 0, xpTotal = 0;
+      const share = endless ? Math.floor(Number(endlessCfg.waveXp || 0) * cleared / team.length) : result === 'win' ? Math.floor(120 * Number(stage!.doKho || 1) / team.length) : 0;
+      for (const iid of team) {
+        const entry = byIid.get(iid), state = entry.state || {}, unit = reportByIid.get(iid) || {};
+        let killXp = 0, acceptedKills = 0;
+        for (const kill of Array.isArray(unit.kills) ? unit.kills : []) {
+          if (totalKills >= maxKills) break;
+          const boss = Boolean(kill?.boss);
+          if (boss && (endless ? bossUsed >= maxBoss : bossUsed >= 1)) continue;
+          if (boss) bossUsed++;
+          totalKills++; acceptedKills++;
+          const lv = Math.max(1, Math.min(maxEnemyLv, Math.floor(Number(kill?.lv) || 1)));
+          const enemy = species.get(String(kill?.sid || ''));
+          const reward = arenaKillReward(lv, String(enemy?.doHiem || 'Common'), boss, cfg);
+          killXp += reward.xp; killGold += reward.gold;
+        }
+        const ability = abilityMap.get(String(state.ability || ''));
+        const xpMultiplier = arenaAbilityGain(ability, 'xp'), xpGain = Math.round((killXp + share) * xpMultiplier);
+        xpTotal += xpGain;
+        const fromLevel = Number(entry.level || 1), fromExp = Number(entry.experience || 0);
+        let level = fromLevel, exp = fromExp + xpGain, levelsGained = 0;
+        while (level < Number(cfg.maxLevel || 50)) {
+          const need = Math.max(1, Math.round(Number(cfg.xpBase || 100) * Math.pow(1 + Number(cfg.xpGrowth || 30) / 100, Math.max(0, level - Number(cfg.startLevel || 5)))));
+          if (exp < need) break;
+          exp -= need; level++; levelsGained++;
+        }
+        if (level >= Number(cfg.maxLevel || 50)) exp = 0;
+        const bonusCfg = cfg.levelBonus || { start: 20, step: 10, hpMul: 10, mul: 1 };
+        const gains: Record<string, number> = { hp: 0, atk: 0, def: 0, satk: 0, sdef: 0, spe: 0 };
+        for (let lv = fromLevel + 1; lv <= level; lv++) {
+          const max = lv <= bonusCfg.start ? 1 : 1 + Math.floor((lv - bonusCfg.start - 1) / bonusCfg.step) + 1;
+          Object.keys(gains).forEach((key) => { gains[key] += Math.floor(Math.random() * (max + 1)); });
+        }
+        gains.hp *= Number(bonusCfg.hpMul || 10);
+        if (Number(bonusCfg.mul ?? 1) !== 1) Object.keys(gains).forEach((key) => { gains[key] = key === 'hp' ? Math.round(gains[key] * Number(bonusCfg.mul)) : Math.round(gains[key] * Number(bonusCfg.mul) * 10) / 10; });
+        const updatedState = { ...state }, stats: Record<string, number> = {};
+        for (const key of Object.keys(gains)) {
+          const base = Number(state[key] ?? species.get(entry.minimon_id)?.[`${key}_base`] ?? 0);
+          stats[key] = key === 'hp' ? Math.round(base + gains[key]) : Math.round((base + gains[key]) * 1e6) / 1e6;
+          if (gains[key]) updatedState[key] = stats[key];
+        }
+        const died = Boolean(unit.died), prev = snapshot.prev?.[iid] || { until: 0, sev: 1 };
+        const restDuration = Number(died ? catalog.arenaCfg?.rest2Ms ?? 7200000 : catalog.arenaCfg?.rest1Ms ?? 3600000);
+        const proposedRest = now.getTime() + restDuration, restUntil = Math.max(Number(prev.until || 0), proposedRest);
+        const restSev = Number(prev.until || 0) > proposedRest ? Number(prev.sev || 1) : died ? 2 : 1;
+        updatedState.restUntil = restUntil; updatedState.restSev = restSev;
+        units.push({ iid, kills: acceptedKills, killXp, bonusXp: share, xpGain, abXp: xpMultiplier > 1 ? Math.round((xpMultiplier - 1) * 100) : 0,
+          level, exp, from: { level: fromLevel, exp: fromExp }, levelsGained, gains, stats, died, restUntil, restSev, state: updatedState });
+      }
+      const goldMultiplier = Math.max(0, 1 + team.reduce((sum, iid) => sum + arenaAbilityGain(abilityMap.get(String(byIid.get(iid).state?.ability || '')), 'gold') - 1, 0));
+      const killPool = endless ? 0 : Math.round(Number(stage!.vangThuong || 0) * Number(cfg.goldKillShare ?? .8));
+      const winGold = endless ? waveGold : result === 'win' ? Number(stage!.vangThuong || 0) - killPool : 0;
+      const winGoldDisplay = endless ? Math.round(waveGold) : winGold;
+      const reward = Math.round((killGold + winGold) * goldMultiplier), dropFactor = result === 'win' ? 1 : .5;
+      const drops: Record<string, any>[] = [], dropRolls = endless ? Math.min(endlessCfg.dropMax, Math.floor(cleared / endlessCfg.dropEvery) + (cleared > 0 ? 1 : 0)) : 1;
+      for (let rollIndex = 0; rollIndex < dropRolls; rollIndex++) {
+        let roll = Math.random() * 100, cumulative = 0;
+        for (const item of catalog.items || []) {
+          if (Number(item.tyLe || 0) <= 0) continue;
+          cumulative += Number(item.tyLe) * (endless ? 1 : dropFactor);
+          if (roll < cumulative) { drops.push({ id: item.id, ten: item.ten }); break; }
+        }
+      }
+      const drop = drops[0] || null;
+      const candyItem = (catalog.items || []).find((item: Record<string, any>) => item.kind === 'lvup');
+      const { data: settled, error: settleError } = await db.rpc('arena_finish_once', { p_player_id: session.player_id, p_run_id: runId,
+        p_gold_delta: reward, p_xp_total: xpTotal, p_xp_charge: Number(cfg.xpCharge || 200), p_candy_id: candyItem?.id || 'LVUP', p_drop_id: drop?.id || '',
+        p_response: { success: true, result, reward, abGold: goldMultiplier > 1 ? Math.round((goldMultiplier - 1) * 100) : 0,
+          killGold, winGold: winGoldDisplay, kills: totalKills, units, serverNow: now.getTime(), xpTotal, xpCharge: Number(cfg.xpCharge || 200), drop,
+          ...(endless ? { endless: true, cleared, drops } : {}) } });
+      if (settleError || !settled) throw new Error(settleError?.message || 'Không chốt được kết quả Đấu trường.');
+      return NextResponse.json(settled);
     }
     if (fn === 'goldLog') {
       const [{ data: player, error: playerError }, { data: log, error: logError }] = await Promise.all([
@@ -610,22 +1515,31 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: true, coins, rawCoins, floor, kills, dead, cleared, newGold, best: newBest,
         newBest: floor > best, todayCoins: todayCoins + coins, dayCap: cfg.dayCap, dayLimited, capped, serverNow: now.getTime() });
     }
-    const [{ data: player }, catalog, { data: owned, error: ownedError }, { data: items }, { data: teamRows }] = await Promise.all([
+    const [{ data: player }, catalog, { data: owned, error: ownedError }, { data: items }, { data: teamRows }, { data: roomRows, error: roomError }] = await Promise.all([
       db.from('players').select('id,player_id,display_name,gold,inventory_capacity,created_at').eq('id', session.player_id).single(),
       loadGameCatalog(),
       db.from('player_minimon').select('*').eq('player_id', session.player_id).order('acquired_at'),
       db.from('player_items').select('item_id,quantity').eq('player_id', session.player_id),
       db.from('player_team').select('instance_id,slot').eq('player_id', session.player_id).order('slot'),
+      db.from('training_rooms').select('slots,transport').eq('player_id', session.player_id),
     ]);
     if (!player) throw new Error('Không tìm thấy người chơi.');
     if (ownedError) throw new Error(ownedError.message);
+    if (roomError) throw new Error(roomError.message);
 
     const inventory = mapInventory(owned || [], player.id, catalog);
     const savedTeam = (teamRows || []).map((row) => row.instance_id).filter((id) => inventory.some((mon) => mon.instanceId === id));
     const team = savedTeam.length ? savedTeam : inventory.slice(0, 3).map((mon) => mon.instanceId);
+    const { data: activeRaid, error: raidError } = await db.from('raid_runs').select('squad').eq('player_id', player.id).eq('status', 'Active').maybeSingle();
+    if (raidError) throw new Error(raidError.message);
+    const raidLocks = (activeRaid?.squad || []).map((unit: Record<string, any>) => String(unit.id));
+    const roomLocks = (roomRows || []).flatMap((room) => [
+      ...(Array.isArray(room.slots) ? room.slots.filter((slot: any) => slot?.iid).map((slot: any) => String(slot.iid)) : []),
+      ...(Array.isArray(room.transport) ? room.transport.filter((entry: any) => entry?.i).map((entry: any) => String(entry.i)) : []),
+    ]);
     return NextResponse.json({ success: true, player: { id: player.id, ten: player.display_name, vang: player.gold, invCap: player.inventory_capacity || 16, admin: false },
       minimon: catalog.minimon || [], moves: catalog.moves || [], typeChart: catalog.typeChart || {}, stages: catalog.stages || [],
-      inventory, team, items: catalog.items || [], myItems: Object.fromEntries((items || []).map((row) => [row.item_id, row.quantity])),
+      inventory, team, roomIids: [...raidLocks, ...roomLocks], items: catalog.items || [], myItems: Object.fromEntries((items || []).map((row) => [row.item_id, row.quantity])),
       evolutions: catalog.evolutions || [], movePool: catalog.movePool || {},
       serverNow: Date.now(), assets: catalog.assets || {}, assetDuo: catalog.assetDuo || [], assetCfg: catalog.assetCfg || {},
       typeIcons: catalog.typeIcons || null, abilities: catalog.abilities || [], weather: catalog.weather || null,
@@ -633,7 +1547,11 @@ export async function POST(request: NextRequest) {
       danCfg: catalog.trainingCfg ? { pct: catalog.trainingCfg.danPct, per: catalog.trainingCfg.danPerStat, total: catalog.trainingCfg.danTotal } : null,
       evoBonus: catalog.evolutionCfg?.bonus ?? 0.1,
       cfg: { maxLevel: 50, startLevel: 5, xpBase: 100, xpGrowth: 30, invCapMax: 2000, invBox: 16, invBoxPrice: 500, invBoxStep: 250, invBase: 16,
-        actionTackleSec: catalog.actionCfg?.tackleSec ?? 1.5, actionMoveCdMul: catalog.actionCfg?.moveCdMul ?? 0.35 } });
+        actionTackleSec: catalog.actionCfg?.tackleSec ?? 1.5, actionMoveCdMul: catalog.actionCfg?.moveCdMul ?? 0.35,
+        stageLvBase: catalog.arenaCfg?.stageLvBase ?? 5, stageLvRate: catalog.arenaCfg?.stageLvRate ?? .6,
+        arenaCreepOff: catalog.arenaCfg?.creepOff ?? -3, arenaBossTop: catalog.arenaCfg?.bossTop ?? 2,
+        arenaBossOff: catalog.arenaCfg?.bossOff ?? 0, arenaStageStep: catalog.arenaCfg?.stageStep ?? 1, arenaLvRamp: catalog.arenaCfg?.ramp ?? 0,
+        killCfg: catalog.battleRewardCfg ?? null } });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Lỗi máy chủ.';
     return NextResponse.json({ success: false, message }, { status: 500 });

@@ -5,13 +5,114 @@
 
 function getPlayer_(pid) {
   var sh = sheet_(SH.PLAYER), key = String(pid).trim().toLowerCase(), ck = 'rw_' + SH.PLAYER + '_1_' + key, hit = rowHint_(ck);
+  ensureActionCols_(sh);
   if (hit > 1 && hit <= sh.getLastRow()) {        // đường nhanh: đọc đúng 1 dòng, 1 lần gọi
-    var v0 = sh.getRange(hit, 1, 1, 10).getValues()[0];
+    var v0 = sh.getRange(hit, 1, 1, 20).getValues()[0];
     if (String(v0[0]).trim().toLowerCase() === key) return { sh: sh, row: hit, v: v0 };
   }
   var row = findRow_(SH.PLAYER, 1, pid);
   if (row < 0) throw new Error('Không tìm thấy người chơi.');
-  return { sh: sh, row: row, v: sh.getRange(row, 1, 1, 10).getValues()[0] };
+  return { sh: sh, row: row, v: sh.getRange(row, 1, 1, 20).getValues()[0] };
+}
+
+function ensureActionCols_(sh) {
+  var labels = ['ActionTickets', 'ActionTicketAt', 'ActionRun', 'ActionRunAt', 'ActionTier', 'ActionLastRun', 'ActionLastResult', 'ActionLastReward', 'ActionRunInstance'];
+  if (sh.getMaxColumns() < 20) sh.insertColumnsAfter(sh.getMaxColumns(), 20 - sh.getMaxColumns());
+  var head = sh.getRange(1, 12, 1, labels.length).getValues()[0];
+  labels.forEach(function (name, i) { if (!String(head[i] || '').trim()) sh.getRange(1, 12 + i).setValue(name); });
+}
+
+var ACTION_MAX_TICKETS = 5, ACTION_REGEN_MS = 7200000;
+var ACTION_MON_LOCK_MS = 86400000, ACTION_RUN_TIMEOUT_MS = 600000, ACTION_LOCK_SHEET = 'ActionLock';
+var ACTION_TIERS = { easy: { rarity: 'Common', reward: 20 }, medium: { rarity: 'Rare', reward: 50 }, hard: { rarity: 'Ultra', reward: 100 }, terror: { rarity: 'Legend', reward: 150 } };
+function actionLockSheet_() {
+  var ss = getPS_(), sh = ss.getSheetByName(ACTION_LOCK_SHEET);
+  if (!sh) { sh = ss.insertSheet(ACTION_LOCK_SHEET); sh.getRange(1, 1, 1, 4).setValues([['PlayerID', 'InstanceID', 'LockedUntil', 'UpdatedAt']]); }
+  return sh;
+}
+function actionCooldowns_(pid) {
+  var sh = actionLockSheet_(), last = sh.getLastRow(), now = Date.now(), out = [];
+  if (last < 2) return out;
+  sh.getRange(2, 1, last - 1, 4).getValues().forEach(function (r) {
+    var until = num_(r[2], 0);
+    if (String(r[0]).trim().toLowerCase() === String(pid).trim().toLowerCase() && until > now) out.push({ iid: String(r[1]), until: until });
+  });
+  return out;
+}
+function actionCooldownUntil_(pid, instanceId) {
+  var id = String(instanceId), found = 0;
+  actionCooldowns_(pid).forEach(function (x) { if (x.iid === id) found = x.until; });
+  return found;
+}
+function actionLockMon_(pid, instanceId, now) {
+  var sh = actionLockSheet_(), last = sh.getLastRow(), pkey = String(pid).trim().toLowerCase(), iid = String(instanceId), row = 0;
+  if (last >= 2) {
+    var vals = sh.getRange(2, 1, last - 1, 2).getValues();
+    for (var i = 0; i < vals.length; i++) if (String(vals[i][0]).trim().toLowerCase() === pkey && String(vals[i][1]) === iid) { row = i + 2; break; }
+  }
+  if (row) sh.getRange(row, 3, 1, 2).setValues([[now + ACTION_MON_LOCK_MS, now]]);
+  else sh.appendRow([pid, iid, now + ACTION_MON_LOCK_MS, now]);
+  return now + ACTION_MON_LOCK_MS;
+}
+function actionTicketState_(p, consume) {
+  var now = Date.now(), sh = p.sh, tickets = p.v[11] === '' || p.v[11] == null ? ACTION_MAX_TICKETS : clamp_(Math.floor(num_(p.v[11], ACTION_MAX_TICKETS)), 0, ACTION_MAX_TICKETS), anchor = num_(p.v[12], now);
+  if (tickets < ACTION_MAX_TICKETS) {
+    var gained = Math.floor(Math.max(0, now - anchor) / ACTION_REGEN_MS);
+    if (gained) { tickets = Math.min(ACTION_MAX_TICKETS, tickets + gained); anchor = tickets === ACTION_MAX_TICKETS ? now : anchor + gained * ACTION_REGEN_MS; }
+  } else anchor = now;
+  if (consume) { if (tickets < 1) throw new Error('Bạn đã hết lượt 1vs1. Lượt tiếp theo sẽ hồi sau.'); if (tickets === ACTION_MAX_TICKETS) anchor = now; tickets--; }
+  p.v[11] = tickets; p.v[12] = anchor;
+  sh.getRange(p.row, 12, 1, 2).setValues([[tickets, anchor]]);
+  return { tickets: tickets, maxTickets: ACTION_MAX_TICKETS, regenMs: ACTION_REGEN_MS, nextAt: tickets < ACTION_MAX_TICKETS ? anchor + ACTION_REGEN_MS : 0, serverNow: now };
+}
+
+function actionInfo(token) {
+  return run_(function () { var pid = auth_(token); return withLock_(function () { var p = getPlayer_(pid); return Object.assign({ success: true, cooldowns: actionCooldowns_(pid) }, actionTicketState_(p, false)); }); });
+}
+
+function actionStart(token, instanceId, tierKey) {
+  return run_(function () {
+    var pid = auth_(token), tier = ACTION_TIERS[String(tierKey || '')]; if (!tier) throw new Error('Mức đấu không hợp lệ.');
+    return withLock_(function () {
+      var p = getPlayer_(pid), mons = minimonList_(), inv = inventoryList_(pid, mons), own = inv.filter(function (x) { return x.instanceId === String(instanceId) && x.status === 'Live'; })[0];
+      if (!own) throw new Error('Không tìm thấy Minimon trong kho của bạn.');
+      var activeRun = String(p.v[13] || ''), now = Date.now();
+      if (activeRun && now - num_(p.v[14], now) < ACTION_RUN_TIMEOUT_MS) throw new Error('Bạn đang có trận 1vs1 chưa kết thúc.');
+      if (activeRun) {
+        if (p.v[19]) actionLockMon_(pid, p.v[19], now);
+        p.sh.getRange(p.row, 17, 1, 3).setValues([[activeRun, 'quit', 0]]);
+        p.sh.getRange(p.row, 14, 1, 3).clearContent(); p.sh.getRange(p.row, 20).clearContent();
+        p.v[13] = p.v[14] = p.v[15] = ''; p.v[16] = activeRun; p.v[17] = 'quit'; p.v[18] = 0; p.v[19] = '';
+      }
+      var lockUntil = actionCooldownUntil_(pid, own.instanceId);
+      if (lockUntil > now) throw new Error('Minimon đang hồi sau trận 1vs1. Có thể đấu lại sau ' + Math.ceil((lockUntil - now) / 60000) + ' phút.');
+      var candidates = mons.filter(function (m) { return String(m.doHiem || '').toLowerCase() === tier.rarity.toLowerCase(); });
+      if (!candidates.length) throw new Error('Chưa có đối thủ hạng ' + tier.rarity + ' trong catalog.');
+      var foe = candidates[Math.floor(Math.random() * candidates.length)], state = actionTicketState_(p, true), runId = Utilities.getUuid().replace(/-/g, '');
+      p.sh.getRange(p.row, 14, 1, 3).setValues([[runId, Date.now(), String(tierKey)]]);
+      p.sh.getRange(p.row, 20).setValue(own.instanceId);
+      return Object.assign({ success: true, runId: runId, foeId: foe.id, tier: tierKey, reward: tier.reward, playerLevel: own.level, cooldowns: actionCooldowns_(pid) }, state);
+    });
+  });
+}
+
+function actionFinish(token, runId, outcome) {
+  return run_(function () {
+    var pid = auth_(token), result = String(outcome || '').toLowerCase(); if (['win', 'lose', 'quit'].indexOf(result) < 0) throw new Error('Kết quả trận không hợp lệ.');
+    return withLock_(function () {
+      var p = getPlayer_(pid), id = String(runId || '');
+      if (String(p.v[16] || '') === id && id) return { success: true, duplicate: true, result: String(p.v[17] || ''), reward: num_(p.v[18], 0), newGold: num_(p.v[3], 0), cooldowns: actionCooldowns_(pid) };
+      if (!id || String(p.v[13] || '') !== id) throw new Error('Trận 1vs1 không tồn tại hoặc đã kết thúc.');
+      var tier = ACTION_TIERS[String(p.v[15] || '')], reward = result === 'win' && tier ? tier.reward : 0, gold = num_(p.v[3], 0);
+      var iid = String(p.v[19] || ''), cooldownUntil = iid ? actionLockMon_(pid, iid, Date.now()) : 0;
+      if (reward) gold = setGold_(p, gold + reward, 'Thưởng thắng 1vs1 (' + tier.rarity + ')');
+      p.sh.getRange(p.row, 17, 1, 3).setValues([[id, result, reward]]);
+      p.sh.getRange(p.row, 14, 1, 3).clearContent();
+      p.sh.getRange(p.row, 20).clearContent();
+      p.v[13] = p.v[14] = p.v[15] = ''; p.v[16] = id; p.v[17] = result; p.v[18] = reward; p.v[19] = '';
+      return { success: true, duplicate: false, result: result, reward: reward, newGold: gold, iid: iid, cooldownUntil: cooldownUntil, cooldowns: actionCooldowns_(pid) };
+    });
+  });
 }
 
 function invCap_(v) { return clamp_(Math.floor(num_(v, CFG.INV_CAP)), CFG.INV_CAP, CFG.INV_CAP_MAX); }

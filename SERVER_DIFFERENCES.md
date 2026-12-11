@@ -30,11 +30,17 @@ Tài liệu này là bản tóm tắt chung để hai người cùng phát tri�
 | Gacha | `Gacha.js` | Đã có `gachaStatus` / `gachaRoll`; trừ vé và thêm Minimon qua giao dịch Supabase có chống gửi lặp theo mã yêu cầu |
 | Đấu trực tiếp | Giao diện và xử lý trận client; workspace hiện có thay đổi chưa commit về ActionType/tốc độ/vùng đánh | Build dùng chung giao diện; Vercel đọc các trường chiêu/config này từ Google Sheets; chưa phải đấu online giữa hai người |
 | Dungeon | Backend `Dungeon.gs`; giới hạn ngày lấy từ Config sheet | API `dungeonInfo`, `dungeonStart`, `dungeonFinish`; dùng cùng Config sheet và lưu run / vàng vào Supabase |
+| Đấu trường | `Stages.js`: kiểm tra đội/buff, ghi lượt, dưỡng sức và tính thưởng khi kết thúc | Đã có `startStage` / `finishStage`, run và thưởng lưu trong Supabase; cần chạy migration cập nhật và xác nhận trận thực tế trên preview |
+| Endless Đấu trường | `Endless.js`: cooldown, cấp phát lượt, kiểm tra số wave/quái và thưởng cuối run | Đã có `endlessInfo`, `startEndless`, `finishEndless`; cooldown/kỷ lục và run ghi Supabase; cần migration và xác nhận thực tế |
+| Global Champion | `GlobalChampion.js`: pool chung, buff, trận thách đấu, thưởng theo giờ | Đã chuyển API pool, start/finish trận pool hoặc NPC, cooldown, BUFF dùng một lần, thưởng tích lũy theo giờ và gỡ pool/nhận thưởng. Pool Vercel độc lập với pool trong PlayerInfo của Apps Script; cần chạy migration và kiểm tra luồng trên preview |
+| Raid | `Raid.js` + `Raidengine.js`: mô phỏng seed, sự kiện nền, gọi về, claim XP/vàng/vật phẩm và cap ngày | Đã chuyển `raidInfo`, `raidStart`, `raidRecall`, `raidClaim`; Raid data đọc từ cùng các sheet game. Run và claim lưu ở Supabase, có cap đồ theo ngày và chống claim lặp. Engine được chép sang `vercel-app/src/lib/raid-engine.js`, cần đồng bộ thay đổi luật giữa hai bản; chưa migration/test preview |
+| Phòng tập | `TrainingRoom.js`: phòng, cấp/nội thất, Minimon vào/ra, thu hoạch, Robot chạy nền | Đã chuyển trạng thái/mua/nâng cấp/nội thất, vào/ra, thu hoạch XP/vàng/vật phẩm, hồi HP/PP/nghỉ, Robot ngoại tuyến và buff nội thất dùng một lần ở Đấu trường. Dùng buff trong Phiêu lưu còn lại. Cần chạy migration cập nhật trước deploy |
 | Quản lý / huấn luyện Minimon | Apps Script | Vercel đã có đội hình, mua/thả, biệt danh, gắn vật phẩm, học chiêu, đổi IV, tiến hóa và dùng vật phẩm tiêu hao |
 | Các mode khác | Có mã nguồn trong project Apps Script; trạng thái vận hành theo bản deploy Apps Script | Giao diện có thể xuất hiện nhưng backend của nhiều mode chưa chuyển, sẽ báo chưa hỗ trợ |
 | Asset | Đọc theo logic Apps Script | Đang dùng catalog chung; cơ chế load asset Vercel còn phần cần hoàn thiện |
 
 ### Đấu trực tiếp 1vs1
+Mỗi tài khoản có tối đa 5 lượt, hồi 1 lượt sau mỗi 2 giờ; Apps Script lưu trên sheet người chơi, Vercel lưu trong Supabase. Mức Common/Rare/Ultra/Legend tương ứng Dễ/Vừa/Khó/Khủng bố; thắng lần lượt nhận 20/50/100/150 vàng. Đối thủ được ghép ngẫu nhiên theo rarity.
 
 - Logic trận chạy tại trình duyệt trong nguồn `minimongame/`; cả Apps Script và build Vercel dùng chung frontend này.
 - Thông số thi triển chiêu nằm trong các cột `ActionType`, `ActionSpeed`, `ActionRadius` của tab `Move`; cooldown trận lấy `ActionTackleSec` và `ActionMoveCdMul` từ `Config`.

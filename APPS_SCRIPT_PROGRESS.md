@@ -33,6 +33,26 @@ Cập nhật lần cuối: 2026-12-11
 - Vercel đọc Google Sheet trực tiếp bằng service account; Apps Script không phụ thuộc kết nối đó.
 - Các lần sửa backend trong `vercel-app/src/` không tự cập nhật bất kỳ file `.gs` nào.
 
+## Cơ chế chơi: việc đã xử lý và audit
+
+### Chiến đấu 1vs1
+
+- Đã đưa nút **Bắt đầu trận** lên trên danh sách Minimon.
+- Đã thêm tăng sát thương cho cả hai bên: còn 60 giây ×2, còn 30 giây ×5.
+- Đã thêm vòng lửa thu hẹp trong 15 giây cuối; mỗi giây Minimon đứng ngoài vòng mất 1% máu tối đa.
+- Mỗi Minimon bị khóa 24 giờ tính từ khi trận kết thúc (thắng, thua hoặc rút lui); danh sách khóa lưu trong tab `ActionLock` của PlayerInfo, icon bị mờ và không thể chọn/đấu lại. Trận bị bỏ dở quá 10 phút được chốt như rút lui và cũng khóa Minimon 24 giờ để tránh kẹt lượt.
+
+### Dungeon
+
+- Đã làm mờ và khóa chọn Minimon đang dùng ở mode khác (phòng huấn luyện, Global Champion, Raid, Phiêu lưu), đang xử lý, hoặc đã đi Dungeon hôm nay. Backend cũng chặn bắt đầu với Minimon đang Phiêu lưu.
+- Đã thêm overlay tầm trên ô lưới: đòn thường viền đỏ, chiêu 1 xanh, chiêu 2 vàng; biểu tượng nút chiêu dùng màu xanh. Tầm hiển thị theo ô Manhattan như luật đánh hiện tại.
+- Audit tab Move (191 dòng): 52 chiêu Status/Power 0 bị loại khỏi Dungeon (ví dụ String Shot, Sleep Powder, Dragon Dance); 28 chiêu AoE có sát thương chỉ đánh một mục tiêu (ví dụ Powder Beam, Sticky Web, Drake Smoke); 7 chiêu Double cũng bị xử lý như một mục tiêu (ví dụ Double Kick, Confusion). Có 182 chiêu có Effect nhưng Dungeon chưa áp dụng chuỗi hiệu ứng (status, hồi máu, buff/debuff, đẩy lùi, v.v.). 14 chiêu ActionType=special (ví dụ Bite Behind, Dark Pull, Backstab) và chiêu position Slow Cut chưa có cách thi triển riêng; projectile hiện chủ yếu dùng tầm đánh, chưa mô phỏng tốc độ bay của Move.
+- Các mục trên mới xử lý khóa Minimon và hiển thị tầm. Phần triển khai hiệu ứng Move chưa nằm trong thay đổi này.
+
+## Còn chờ quyết định / triển khai
+
+- Phát triển từng nhóm hiệu ứng Move của Dungeon dựa trên audit trên; hiện chiêu gây sát thương cơ bản đã dùng Power, Accuracy, Category, Type, Range và Cooldown.
+
 ## Nhật ký thay đổi
 
 | Ngày | Thay đổi | File / khu vực | Trạng thái |

@@ -1,8 +1,9 @@
 import { createSign } from 'node:crypto';
+import RaidEngine from './raid-engine.js';
 
 const SHEET_ID = process.env.GAME_SPREADSHEET_ID || '1Ql9KiPPXTg1Fq5542O3d7vOiSieX_od49AWSRY99mr0';
 const SCOPE = 'https://www.googleapis.com/auth/spreadsheets.readonly';
-const SHEETS = ['Config', 'Minimon', 'Move', 'TypeChart', 'Stage', 'Item', 'Evolution', 'Movesheet', 'Asset', 'AssetDuo', 'Ability', 'Weather'];
+const SHEETS = ['Config', 'Minimon', 'Move', 'TypeChart', 'Stage', 'Item', 'Evolution', 'Movesheet', 'Asset', 'AssetDuo', 'Ability', 'Weather', 'RaidConfig', 'RaidEvents', 'RaidItems', 'RaidEnemies', 'PhongHuanLuyen'];
 const TYPES = ['Normal', 'Fire', 'Water', 'Electric', 'Grass', 'Ice', 'Fighting', 'Poison', 'Ground', 'Flying', 'Psychic', 'Bug', 'Rock', 'Ghost', 'Dragon', 'Dark', 'Steel', 'Fairy'];
 
 let tokenCache: { value: string; expiresAt: number } | null = null;
@@ -236,8 +237,23 @@ function buildCatalog(sheets: Record<string, unknown[][]>) {
     dailyRunLimit: Math.floor(cfgNum('DungeonDailyRunLimit', 10, 1)), dailyMinimonLimit: Math.floor(cfgNum('DungeonDailyMinimonLimit', 1, 1)),
     maxFloor: Math.floor(cfgNum('DungeonMaxFloor', 60, 1)), enemyLvBase: cfgNum('DungeonEnemyLvBase', 5, 1), enemyLvStep: cfgNum('DungeonEnemyLvStep', 2),
     grow: { hp: growValue('GrowHp'), off: growValue('GrowOff'), spe: growValue('GrowSpe') } };
+  const arenaCfg = { stageLvBase: cfgNum('StageLvBase', 5), stageLvRate: cfgNum('StageLvRate', .6),
+    creepOff: number(config.ArenaCreepOff, -3), bossTop: Math.max(1, Math.round(cfgNum('ArenaBossTop', 2, 1))),
+    bossOff: number(config.ArenaBossOff, 0), stageStep: number(config.ArenaStageStep, 1), ramp: cfgNum('ArenaLvRamp', 0),
+    minStageSeconds: cfgNum('MinStageSeconds', 15, 1), rest1Ms: cfgNum('ArenaRest1Ms', 3600000, 0), rest2Ms: cfgNum('ArenaRest2Ms', 7200000, 0) };
+  const goldKillShareValue = cfgNum('GoldKillShare', 80);
+  const battleRewardCfg = { xpBase: cfgNum('XpBase', 100, 1), xpGrowth: cfgNum('XpGrowth', 30), killXpBase: cfgNum('KillXpBase', 20),
+    killXpGrowth: cfgNum('KillXpGrowth', 25), killGoldBase: cfgNum('KillGoldBase', 8), killGoldPerLv: cfgNum('KillGoldPerLv', 2.5),
+    killBossMul: cfgNum('KillBossMul', 5), goldKillShare: Math.max(0, Math.min(1, goldKillShareValue > 1 ? goldKillShareValue / 100 : goldKillShareValue)),
+    xpCharge: cfgNum('XPcharge', 200, 1), maxLevel: 50, startLevel: 5 };
+  const levelBonusCfg = { start: cfgNum('LvBonusStartLv', 20), step: cfgNum('LvBonusStep', 10, 1), hpMul: cfgNum('LvBonusHpMul', 10), mul: cfgNum('LvBonusMul', 1) };
+  const rarityMul: Record<string, number> = { creep: 1, common: 1, uncommon: 1.25, rare: 1.5, epic: 2, legendary: 3 };
+  text(config.KillRarityMul).split(/[,;]/).forEach((part) => {
+    const match = /^\s*([A-Za-z]+)\s*[:=]\s*([0-9.,]+)\s*$/.exec(part);
+    if (match) { const value = number(match[2], -1); if (value >= 0) rarityMul[match[1].toLowerCase()] = value; }
+  });
   const trainingCfg = { ivCost: cfgNum('IvChangeCost', 500), danPct: cfgNum('DanPct', 10, 1), danPerStat: Math.floor(cfgNum('DanPerStat', 10, 1)),
-    danTotal: Math.floor(cfgNum('DanTotal', 20, 1)), hpMinMinutes: cfgNum('RpgHpMin', 1, 0.01),
+    danTotal: Math.floor(cfgNum('DanTotal', 20, 1)), hpMinMinutes: cfgNum('RpgHpMin', 1, 0.01), ppMinMinutes: cfgNum('RpgPpMin', 15, 0.01),
     learnCost: { MV: cfgNum('LearnCostMV', 200), SM: cfgNum('LearnCostSM', 600), UL: cfgNum('LearnCostUL', 1500) } };
   const evoPct = (name: string, fallback: number, max: number) => {
     const raw = text(config[name]);
@@ -251,9 +267,38 @@ function buildCatalog(sheets: Record<string, unknown[][]>) {
   const gachaTicketId = text(config.GachaTicketId, 'GachaTicket');
   const gachaCfg = { level: Math.max(1, Math.min(50, Math.round(cfgNum('GachaLevel', 3, 1)))),
     zeroWeight: cfgNum('GachaZeroWeight', 500, 1), power: cfgNum('GachaPow', 1, 0.1), ticketId: gachaTicketId };
+  const endlessCfg = { on: cfgNum('EndlessEnable', 1) > 0, cdMin: cfgNum('EndlessCooldownMin', 60), bossEvery: Math.max(1, Math.round(cfgNum('EndlessBossEvery', 4, 1))),
+    base: Math.max(1, Math.round(cfgNum('EndlessBaseCreep', 4, 1))), grow: cfgNum('EndlessCreepGrow', .5), maxCreep: Math.max(1, Math.round(cfgNum('EndlessMaxCreep', 14, 1))),
+    lvPer: cfgNum('EndlessLvPerWave', .5), waveGold: cfgNum('EndlessWaveGold', 20), waveGoldGrow: cfgNum('EndlessWaveGoldGrow', .1),
+    waveXp: cfgNum('EndlessWaveXp', 30), minWaveSec: cfgNum('EndlessMinWaveSec', 6), dropEvery: Math.max(1, Math.round(cfgNum('EndlessDropEvery', 4, 1))),
+    dropMax: Math.max(0, Math.round(cfgNum('EndlessDropMax', 6))) };
+  const globalChampionCfg = { on: cfgNum('GcEnable', 1) > 0, maxPool: Math.max(1, Math.round(cfgNum('GcMaxPool', 3, 1))),
+    cdMin: cfgNum('GcCooldownMin', 60), gap: Math.max(0, Math.round(cfgNum('GcLvGap', 3))), hourCap: Math.max(1, Math.round(cfgNum('GcHourCap', 6, 1))),
+    minSec: cfgNum('GcMinSec', 6), limitSec: cfgNum('GcLimitSec', 150, 20),
+    ownGW: cfgNum('GcOwnGoldWin', 30), ownGL: cfgNum('GcOwnGoldLose', 10), ownXW: cfgNum('GcOwnXpWin', 40), ownXL: cfgNum('GcOwnXpLose', 15),
+    atkGW: cfgNum('GcAtkGoldWin', 20), atkGL: cfgNum('GcAtkGoldLose', 5), atkXW: cfgNum('GcAtkXpWin', 40), atkXL: cfgNum('GcAtkXpLose', 12) };
   const actionCfg = { tackleSec: Math.max(1, Math.min(2, cfgNum('ActionTackleSec', 1.5))), moveCdMul: Math.max(0.1, Math.min(1, cfgNum('ActionMoveCdMul', 0.35))) };
+  const raidData: any = RaidEngine.parseSheets({ config: sheets.RaidConfig, events: sheets.RaidEvents, items: sheets.RaidItems, enemies: sheets.RaidEnemies });
+  const raidCfg = { on: cfgNum('RaidEnable', 1) > 0, minSec: cfgNum('RaidMinSec', 600, 60), maxSec: raidData.cfg.maxDurationSec,
+    squad: Math.max(1, Math.round(cfgNum('RaidSquad', 3, 1))), hpMul: cfgNum('RaidHpMul', 1, 0.01),
+    atkMul: cfgNum('RaidAtkMul', 1, 0.01), defMul: cfgNum('RaidDefMul', 1, 0.01),
+    intervalSec: raidData.cfg.eventIntervalSec, keepOnWipe: raidData.cfg.lootKeepOnWipe };
+  const trainingRoomCfg = { base: cfgNum('TrainRoomBase', 500), step: cfgNum('TrainRoomStep', 200), speed: cfgNum('TrainRoomSpeed', 2, 1),
+    itemPct: Math.min(100, cfgNum('TrainRoomItemPct', 40)), maxHours: cfgNum('TrainRoomMaxHours', 24, 1),
+    goldMin: Math.round(cfgNum('TrainRoomGoldMin', 3)), goldMax: Math.round(cfgNum('TrainRoomGoldMax', 8)),
+    maxLv: Math.max(1, Math.round(cfgNum('RoomMaxLevel', 5, 1))), upBase: cfgNum('RoomUpBase', 400), upStep: cfgNum('RoomUpStep', 400),
+    upSpeed: cfgNum('RoomUpSpeed', .5), upItem: cfgNum('RoomUpItemPct', 5), upGold: cfgNum('RoomUpGold', 25), upHours: cfgNum('RoomUpHours', 6),
+    slot3Lv: Math.max(1, Math.round(cfgNum('RoomSlot3Level', 5, 1))), robotHp: cfgNum('RobotHp', 195000, 1),
+    dmgPer: cfgNum('RobotDmgPerPower', .1, .0001), robotPrice: cfgNum('RobotPrice', 100), rGMin: Math.round(cfgNum('RobotGoldMin', 150)),
+    rGMax: Math.round(cfgNum('RobotGoldMax', 200)), robotXp: cfgNum('RobotXp', 400), spdMin: cfgNum('RobotSpdMin', .8, .1),
+    spdMax: cfgNum('RobotSpdMax', 1.25, .1), xpHour: cfgNum('RoomXpHour', 40), xpMul: cfgNum('RoomXpMul', .4), goldMul: cfgNum('RoomGoldMul', .4),
+    upRPrice: cfgNum('RoomUpRobotPrice', 20), upRHp: cfgNum('RoomUpRobotHp', 20), upRGold: cfgNum('RoomUpRobotGold', 20), upRXp: cfgNum('RoomUpXp', 20),
+    tackleSec: cfgNum('ArenaTackleSec', .9, .1), cdMul: cfgNum('ArenaMoveCdMul', .6, .05), syncMin: cfgNum('RoomSyncMin', 10, 1),
+    furnPrice: Math.round(cfgNum('FurnPrice', 1500)), furnPct: cfgNum('FurnPct', 10),
+    templates: records(sheets.PhongHuanLuyen).filter((row) => text(field(row, 'ID'))).map((row) => ({ id: text(field(row, 'ID')), ten: text(field(row, 'Ten')),
+      imageId: text(field(row, 'ImageId')), biaId: text(field(row, 'BiaId')), moTa: text(field(row, 'MoTa')) })) };
   return { minimon, moves, typeChart: chart, stages, items, evolutions, movePool, assets, assetDuo,
-    dungeonCfg, trainingCfg, evolutionCfg, gachaCfg, actionCfg,
+    dungeonCfg, arenaCfg, battleRewardCfg: { ...battleRewardCfg, rarityMul, levelBonus: levelBonusCfg }, trainingCfg, trainingRoomCfg, evolutionCfg, gachaCfg, endlessCfg, globalChampionCfg, actionCfg, raidData, raidCfg,
     assetCfg: { server: ['github', 'lh3', 'drive'].includes(duoServer) ? duoServer : 'github', mode: text(config.AssetMode).toLowerCase(),
       base: text(config.AssetGithubBase), timeoutMs: Math.max(1000, number(config.AssetTimeoutMs, 6000)) },
     typeIcons: { id: iconRef, url: iconRef ? `https://drive.google.com/uc?export=view&id=${encodeURIComponent(iconRef)}` : '',

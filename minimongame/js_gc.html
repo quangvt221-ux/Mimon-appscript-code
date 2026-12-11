@@ -81,7 +81,7 @@ function gcJoinDlg(){
   document.body.appendChild(o);
 }
 function gcWithdraw(id){
-  if(GCP.busy)return;if(!confirm('Gỡ Minimon này khỏi pool? Thưởng tích luỹ sẽ gửi về Trung tâm để bạn nhận.'))return;
+  if(GCP.busy)return;if(!confirm('Gỡ Minimon này khỏi pool? Thưởng tích luỹ sẽ được trả cho bạn; BUFF chưa dùng sẽ được hoàn lại.'))return;
   GCP.busy=true;
   api('gcWithdraw',[S.token,id]).then(function(r){
     GCP.busy=false;
@@ -124,7 +124,7 @@ function startGcBattle(x,it){
   var ob=instToBase(oi,mod);ob.name=(oi.nick&&osp&&oi.nick!==osp.ten?oi.nick:(osp?osp.ten:'Đối thủ'));
   var cu=mkUnit('c',ob,x.opp.lv,{gcStyle:x.opp.style,face:'side',flip:true,gcRet:0});
   B={fok:1,bg:null,pt:[],sfx:[],idx:-1,stage:{id:'GC',name:'Global Champion',waves:[],pool:[]},t:0,portrait:false,units:[pu],creeps:[cu],proj:[],fl:[],fx:[],wave:3,phase:'gc',restT:0,mark:null,over:false,endT:0,result:null,banner:'GLOBAL CHAMPION',bannerT:1.6,
-     gc:{limit:x.limitSec||150,opp:x.opp,iid:it.iid,name:ob.name}};
+     gc:{limit:x.limitSec||150,opp:x.opp,iid:it.iid,name:ob.name,runId:x.runId||''}};
   $$('.view').forEach(function(v){v.hidden=true});$('#tabs').hidden=true;$('#v-arena').hidden=false;$('#result').hidden=true;$('#prep').hidden=true;
   document.body.style.overflow='hidden';
   $('#h-stage').textContent='Global Champion';
@@ -187,7 +187,7 @@ function gcRunReport(mode){
   var base=(win?'Bạn đã hạ ':mode==='quit'?'Bạn đã rút lui trước ':'Bạn đã thua ')+esc(g.name)+' ('+esc(g.opp.styleName)+') sau '+sec+' giây.';
   $('#r-sub').innerHTML=base+'<br><span class="synsend" id="syn-s"><i></i><i></i><i></i>Đang gửi thông tin về trung tâm</span>';
   $('#r-sum').innerHTML=resultTable(null)+'<div class="rgain"><span>Xu <b>…</b></span><span>XP <b>…</b></span></div>';
-  var p=syncRun({kind:'gc',fn:'gcFinish',rest:[{result:win?'win':(mode==='quit'?'quit':'lose'),sec:sec}],iids:[g.iid],gold:true,meta:{mode:mode,name:g.name}});
+  var p=syncRun({kind:'gc',fn:'gcFinish',rest:[{result:win?'win':(mode==='quit'?'quit':'lose'),sec:sec},g.runId||''],iids:[g.iid],gold:true,meta:{mode:mode,name:g.name}});
   var done=p.then(function(){if(SYNC.gcP===done)SYNC.gcP=null});SYNC.gcP=done;
   p.then(function(x){
     if(!B||B.stage!==stg)return;

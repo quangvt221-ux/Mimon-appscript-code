@@ -68,6 +68,7 @@ function dungeonStart(token, iid) {
       if (daily.usedIids.indexOf(id) >= 0) throw new Error('Minimon này đã tham gia Dungeon hôm nay.');
       inv.forEach(function (i) { if (i.instanceId === id) it = i; });
       if (!it) throw new Error('Minimon không có trong kho của bạn.');
+      if (typeof rpgBusy_ === 'function' && rpgBusy_(pid, id)) throw new Error('Minimon này đang trong lượt Phiêu lưu.');
       assertNotInRoom_(pid, id); hubGuard_(pid, id);
       if (typeof raidLocked_ === 'function' && raidLocked_(pid, id)) throw new Error('Minimon này đang đi Raid.');
       mons.forEach(function (m) { monMap[m.id] = m; });

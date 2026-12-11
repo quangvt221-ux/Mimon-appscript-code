@@ -41,6 +41,14 @@ Không tự gán `sure`: metadata hiện có không đủ bằng chứng để k
 
 Đây là phân loại khởi điểm dựa vào Target, Range, Effect, CastTime và VFX; hãy rà lại các move có mô tả đặc biệt trước khi đổi quy tắc hoặc thêm ngoại lệ. Các công thức được Sheet tính và API đọc dưới dạng giá trị đã tính; code nhận các chuỗi enum viết thường trong bảng trên.
 
+## Điều khiển 1vs1
+
+- Đang niệm hoặc tung chiêu thì không bị hủy bởi hướng di chuyển; hướng bàn phím được giữ và tiếp tục sau khi chiêu hoàn tất. Click di chuyển bị bỏ qua trong lúc đang niệm.
+- Máy tính: WASD/mũi tên để di chuyển, click trái lên sân để chạy tới điểm đó, `U` bật/tắt `Auto Skill`, `K`/`L` dùng hai chiêu, `J` đánh thường, `Space` né.
+- `Auto Skill` dùng chiêu đã hồi khi mục tiêu nằm trong tầm; với `melee`, `sure`, `position`, tự áp sát trước nếu ngoài tầm. Nếu cả hai chiêu đều sẵn sàng, ưu tiên ô chiêu thứ nhất.
+- Khi người chơi yêu cầu một chiêu `melee`, `sure` hoặc `position` ngoài tầm, nhân vật khóa thao tác khác và tự đuổi theo mục tiêu. Đếm tối đa 3 giây; nếu vẫn chưa vào tầm, thao tác áp sát tự kết thúc, không tiêu hao cooldown chiêu. Có thể bấm lại để thử tiếp. Nếu vào tầm nhưng đang bị hiệu ứng chặn, vẫn chờ trong giới hạn 3 giây.
+- Việc áp sát không thể hủy bằng di chuyển, né hoặc lệnh chiêu khác; nút thoát trận vẫn hoạt động. Cooldown chỉ bắt đầu khi thực sự tung chiêu trong tầm.
+
 Để giữ tương thích, chiêu chưa có `ActionType` tiếp tục dùng luật cũ: `Target=AoE`, đạn theo `Range`, thời gian niệm theo `CastTime` và hiệu ứng theo `Effect`. `ActionType` không làm thay đổi mode khác.
 
 ## Files thực thi
