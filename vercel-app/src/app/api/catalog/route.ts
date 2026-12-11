@@ -12,6 +12,9 @@ export async function GET() {
     url.searchParams.set('catalogVersion', 'vercel-v2');
     const response = await fetch(url, { next: { revalidate: 300 } });
     if (!response.ok) throw new Error(`Catalog trả HTTP ${response.status}.`);
+    if (!(response.headers.get('content-type') || '').includes('application/json')) {
+      throw new Error('Apps Script catalog không trả JSON. Kiểm tra GAS_CATALOG_URL và deployment Apps Script.');
+    }
     const data = await response.json();
     if (!data?.success) throw new Error(data?.message || 'Apps Script không trả catalog hợp lệ.');
     return NextResponse.json(data, { headers: { 'Cache-Control': 's-maxage=300, stale-while-revalidate=3600' } });

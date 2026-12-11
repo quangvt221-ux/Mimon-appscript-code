@@ -12,6 +12,9 @@ async function loadCatalog() {
   // Dùng cache key riêng cho endpoint JSON mới, tránh tái sử dụng HTML đã cache trước khi Apps Script được cập nhật.
   url.searchParams.set('catalogVersion', 'vercel-v2');
   const response = await fetch(url, { next: { revalidate: 300 } });
+  if (!(response.headers.get('content-type') || '').includes('application/json')) {
+    throw new Error('Apps Script catalog không trả JSON. Kiểm tra GAS_CATALOG_URL và deployment Apps Script.');
+  }
   const result = await response.json();
   if (!response.ok || !result?.success) throw new Error(result?.message || 'Không tải được catalog.');
   return result.catalog;
