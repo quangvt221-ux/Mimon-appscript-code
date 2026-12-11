@@ -224,7 +224,19 @@ function buildCatalog(sheets: Record<string, unknown[][]>) {
   const duoServer = text(config.AssetServer).toLowerCase();
   const iconRef = assetRef(config.TypeIconsId, assetNames);
   const items = mapItems(sheets.Item, assetNames);
+  const cfgNum = (name: string, fallback: number, min = 0) => Math.max(min, number(config[name], fallback) >= min ? number(config[name], fallback) : fallback);
+  const growValue = (name: string) => {
+    const raw = text(config[name]);
+    const value = number(raw, 0);
+    return value > 0 ? (/%\s*$/.test(raw) ? value / 100 : value) : 0;
+  };
+  const dungeonCfg = { on: cfgNum('DungeonEnable', 1) > 0, coinFloor: cfgNum('DungeonCoinFloor', 20), coinKill: cfgNum('DungeonCoinKill', 2),
+    deathKeep: Math.min(1, cfgNum('DungeonDeathKeep', 0.5)), minFloorSec: cfgNum('DungeonMinFloorSec', 12, 1), dayCap: cfgNum('DungeonDayCap', 6000),
+    dailyRunLimit: Math.floor(cfgNum('DungeonDailyRunLimit', 10, 1)), dailyMinimonLimit: Math.floor(cfgNum('DungeonDailyMinimonLimit', 1, 1)),
+    maxFloor: Math.floor(cfgNum('DungeonMaxFloor', 60, 1)), enemyLvBase: cfgNum('DungeonEnemyLvBase', 5, 1), enemyLvStep: cfgNum('DungeonEnemyLvStep', 2),
+    grow: { hp: growValue('GrowHp'), off: growValue('GrowOff'), spe: growValue('GrowSpe') } };
   return { minimon, moves, typeChart: chart, stages, items, evolutions, movePool, assets, assetDuo,
+    dungeonCfg,
     assetCfg: { server: ['github', 'lh3', 'drive'].includes(duoServer) ? duoServer : 'github', mode: text(config.AssetMode).toLowerCase(),
       base: text(config.AssetGithubBase), timeoutMs: Math.max(1000, number(config.AssetTimeoutMs, 6000)) },
     typeIcons: { id: iconRef, url: iconRef ? `https://drive.google.com/uc?export=view&id=${encodeURIComponent(iconRef)}` : '',
