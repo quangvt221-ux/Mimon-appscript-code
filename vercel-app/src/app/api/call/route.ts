@@ -10,7 +10,7 @@ async function loadCatalog() {
   const url = new URL(source);
   url.searchParams.set('action', 'catalog');
   // Dùng cache key riêng cho endpoint JSON mới, tránh tái sử dụng HTML đã cache trước khi Apps Script được cập nhật.
-  url.searchParams.set('catalogVersion', 'vercel-v2');
+  url.searchParams.set('catalogVersion', 'vercel-v3');
   const response = await fetch(url, { next: { revalidate: 300 } });
   if (!(response.headers.get('content-type') || '').includes('application/json')) {
     throw new Error('Apps Script catalog không trả JSON. Kiểm tra GAS_CATALOG_URL và deployment Apps Script.');
@@ -57,7 +57,8 @@ export async function POST(request: NextRequest) {
       minimon: catalog.minimon || [], moves: catalog.moves || [], typeChart: catalog.typeChart || {}, stages: catalog.stages || [],
       inventory, team, items: catalog.items || [], myItems: Object.fromEntries((items || []).map((row) => [row.item_id, row.quantity])),
       evolutions: catalog.evolutions || [], movePool: catalog.movePool || {},
-      serverNow: Date.now(), assets: {}, abilities: [], cfg: { maxLevel: 50, startLevel: 5 } });
+      serverNow: Date.now(), assets: catalog.assets || {}, assetDuo: catalog.assetDuo || [], assetCfg: catalog.assetCfg || {},
+      abilities: [], cfg: { maxLevel: 50, startLevel: 5 } });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Lỗi máy chủ.';
     return NextResponse.json({ success: false, message }, { status: 500 });
