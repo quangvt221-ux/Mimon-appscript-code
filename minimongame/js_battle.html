@@ -375,6 +375,7 @@ function hit(a,d,power,type,fx,isTackle,acc,mv,fl){
   var wxm=wxMoveFx(fx),wxSure=wxm.sure;fx=wxm.fx;if(wxm.pow)power=Math.max(0,power*(1+wxm.pow/100));if(wxm.mt)type=wxm.mt;      /* ?điều kiện thời tiết: lọc hiệu ứng, pow / sure / mtype */
   var FLW=mv&&mv.vfxFlow&&B.fok&&fl.cs!=null&&!tlMode(mv);      /* VFX Flow: chỉ báo sự kiện cho lớp trình bày, không đổi logic */
   if(FLW)flowHitSeen(mv,fl.cs,d);
+  if(B.act&&AC.blocked(a,d,mv,fl)){if(FLW)flowMiss(mv,fl.cs,d);return}      /* Đấu trực tiếp (js_action): né / ra khỏi tầm */
   if(!alive(d)||(d.hiddenT>0&&!fx.some(function(f){return f.pierce}))){if(FLW)flowMiss(mv,fl.cs,d);return}
   if(d.shieldT>0&&a!==d){floater(d.x,d.y-d.r-6,'SHIELD','#bfe6ff',15);ring(d.x,d.y,'#8fd0ff',d.r+18,.3);playSfx('miss');if(FLW)flowMiss(mv,fl.cs,d);return}
   if(!fl.noAcc&&!wxSure&&!(B.sim&&SIM.always)&&!rollAcc(a,acc,d)){playSfx('miss');a.miss=(a.miss||0)+1;floater(d.x,d.y-d.r-6,'MISS','#9aa5b8',16);if(FLW)flowMiss(mv,fl.cs,d);return}
