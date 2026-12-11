@@ -5,13 +5,15 @@ Bản frontend/API chạy song song với Google Apps Script. Giai đoạn đầ
 ## Chạy bản Vercel song song
 
 1. Tạo project Supabase và chạy `supabase/schema.sql` trong SQL Editor.
-2. Tạo `.env.local` từ `.env.example` và đặt `GAS_CATALOG_URL` tới web app Apps Script đã cập nhật hỗ trợ `?action=catalog`.
-3. Từ thư mục này chạy `npm install`, rồi `npm run dev`. Lệnh build sẽ ghép `minimongame/Index.html` cùng các file giao diện trong `minimongame/` thành `public/game.html`.
-4. Đặt Root Directory của project Vercel là `vercel-app` khi deploy.
+2. Tạo Google Cloud service account, bật Google Sheets API, rồi chia sẻ sheet game với email service account ở quyền Viewer.
+3. Tạo `.env.local` từ `.env.example`, điền email/private key của service account và ID sheet game. Trên Vercel, thêm ba biến này trong Project Settings → Environment Variables.
+4. Từ thư mục này chạy `npm install`, rồi `npm run dev`. Lệnh build sẽ ghép `minimongame/Index.html` cùng các file giao diện trong `minimongame/` thành `public/game.html`.
+5. Đặt Root Directory của project Vercel là `vercel-app` khi deploy.
 
 ## Chuyển mode theo từng bước
 
-- Bước đầu: Gallery dùng catalog đọc từ Google Sheets; đã bổ sung dữ liệu Evolution và Move Pool vào catalog/bootstrap. Cập nhật Apps Script từ thư mục `minimongame` trước, sau đó deploy Vercel để mode nhận đủ dữ liệu.
+- Catalog và asset dùng chung được Vercel đọc trực tiếp từ Google Sheets qua service account chỉ đọc; không cần cập nhật hoặc deploy Apps Script.
+- Bước đầu: Gallery dùng catalog gồm Evolution và Move Pool từ Google Sheets.
 - Các mode có thưởng hoặc thay đổi kho/xu chỉ chuyển sau khi API tương ứng đã lưu vào Supabase; hiện các lệnh đó vẫn báo chưa được chuyển.
 
 ## Giai đoạn hiện tại

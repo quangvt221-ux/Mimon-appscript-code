@@ -1,0 +1,251 @@
+import { createSign } from 'node:crypto';
+
+const SHEET_ID = process.env.GAME_SPREADSHEET_ID || '1Ql9KiPPXTg1Fq5542O3d7vOiSieX_od49AWSRY99mr0';
+const SCOPE = 'https://www.googleapis.com/auth/spreadsheets.readonly';
+const SHEETS = ['Config', 'Minimon', 'Move', 'TypeChart', 'Stage', 'Item', 'Evolution', 'Movesheet', 'Asset', 'AssetDuo', 'Ability', 'Weather'];
+const TYPES = ['Normal', 'Fire', 'Water', 'Electric', 'Grass', 'Ice', 'Fighting', 'Poison', 'Ground', 'Flying', 'Psychic', 'Bug', 'Rock', 'Ghost', 'Dragon', 'Dark', 'Steel', 'Fairy'];
+
+let tokenCache: { value: string; expiresAt: number } | null = null;
+let catalogCache: { value: Record<string, any>; expiresAt: number } | null = null;
+let catalogRequest: Promise<Record<string, any>> | null = null;
+
+function b64url(value: string | Buffer) {
+  return Buffer.from(value).toString('base64url');
+}
+
+async function accessToken() {
+  if (tokenCache && tokenCache.expiresAt > Date.now() + 60_000) return tokenCache.value;
+  const email = process.env.GOOGLE_SHEETS_CLIENT_EMAIL;
+  const privateKey = process.env.GOOGLE_SHEETS_PRIVATE_KEY?.replace(/\\n/g, '\n');
+  if (!email || !privateKey) throw new Error('Thiếu GOOGLE_SHEETS_CLIENT_EMAIL hoặc GOOGLE_SHEETS_PRIVATE_KEY trên Vercel.');
+
+  const now = Math.floor(Date.now() / 1000);
+  const claims = b64url(JSON.stringify({ alg: 'RS256', typ: 'JWT' })) + '.' + b64url(JSON.stringify({
+    iss: email, scope: SCOPE, aud: 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600,
+  }));
+  const signature = createSign('RSA-SHA256').update(claims).sign(privateKey).toString('base64url');
+  const assertion = claims + '.' + signature;
+  const response = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST', cache: 'no-store',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion }),
+  });
+  const result = await response.json();
+  if (!response.ok || !result.access_token) throw new Error('Google không cấp quyền đọc Sheets: ' + (result.error_description || result.error || response.status));
+  tokenCache = { value: result.access_token, expiresAt: Date.now() + Number(result.expires_in || 3600) * 1000 };
+  return tokenCache.value;
+}
+
+async function readSheets() {
+  const token = await accessToken();
+  const url = new URL(`https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(SHEET_ID)}/values:batchGet`);
+  SHEETS.forEach((name) => url.searchParams.append('ranges', `'${name}'!A:ZZ`));
+  url.searchParams.set('valueRenderOption', 'UNFORMATTED_VALUE');
+  url.searchParams.set('majorDimension', 'ROWS');
+  const response = await fetch(url, { headers: { Authorization: `Bearer ${token}` }, next: { revalidate: 300 } });
+  const result = await response.json();
+  if (!response.ok) throw new Error('Google Sheets API lỗi: ' + (result.error?.message || response.status));
+  return Object.fromEntries(SHEETS.map((name, i) => [name, result.valueRanges?.[i]?.values || []]));
+}
+
+function text(value: unknown, fallback = '') {
+  const result = value == null ? '' : String(value).trim();
+  return result || fallback;
+}
+
+function number(value: unknown, fallback = 0) {
+  if (value === '' || value == null) return fallback;
+  const parsed = Number(String(value).replace(',', '.'));
+  return Number.isFinite(parsed) ? parsed : fallback;
+}
+
+function key(value: unknown) {
+  return text(value).toLowerCase().replace(/[\s_]/g, '');
+}
+
+function records(rows: unknown[][]) {
+  if (!rows.length) return [] as Record<string, unknown>[];
+  const headers = rows[0].map(key);
+  return rows.slice(1).map((row) => Object.fromEntries(headers.map((header, i) => [header, row[i] ?? ''])));
+}
+
+function field(row: Record<string, unknown>, name: string) {
+  return row[key(name)];
+}
+
+function assetRef(value: unknown, names: Set<string>) {
+  const raw = text(value);
+  if (!raw) return '';
+  if (/^https:\/\//i.test(raw) && !/(drive\.google\.com|docs\.google\.com|googleusercontent\.com)/i.test(raw)) return raw;
+  const id = raw.match(/\/d\/([A-Za-z0-9_-]+)/)?.[1] || raw.match(/[?&]id=([A-Za-z0-9_-]+)/)?.[1];
+  if (id) return id;
+  if (/^[A-Za-z0-9_-]{10,}$/.test(raw) || names.has(raw)) return raw;
+  return '';
+}
+
+function types(value: unknown) {
+  const found = text(value).split(/[\/,;|\s]+/).map((part) => part ? part[0].toUpperCase() + part.slice(1).toLowerCase() : '')
+    .filter((part, i, all) => TYPES.includes(part) && all.indexOf(part) === i).slice(0, 2);
+  return found.length ? found : ['Normal'];
+}
+
+function fxRef(value: unknown, names: Set<string>) {
+  let raw = text(value), frames = 6;
+  const match = raw.match(/:(\d{1,3})$/);
+  if (match) { frames = Math.max(1, Number(match[1])); raw = raw.slice(0, match.index).trim(); }
+  return { id: assetRef(raw, names), frames };
+}
+
+function cleanCode(value: unknown, max = 600) {
+  return text(value).replace(/[^A-Za-z0-9_./\-:@~#*+{}\[\]&>(),=_|;]/g, '').slice(0, max);
+}
+
+function mapItems(rows: unknown[][], names: Set<string>) {
+  return records(rows).filter((row) => text(field(row, 'ID'))).map((row) => {
+    const id = text(field(row, 'ID'));
+    const loai = text(field(row, 'Loai'), 'XP').toUpperCase();
+    const chiSo = text(field(row, 'ChiSo')).toLowerCase();
+    let kind = '', modes: string[] = [], pct = 0, hold: Record<string, unknown> | null = null;
+    if (id.toLowerCase() === 'staticticket') kind = 'ticket';
+    else if (loai === 'LVUP') kind = 'lvup';
+    else if (loai === 'XP') kind = 'xp';
+    else if (loai === 'BUFF') { kind = 'buff'; modes = id.toLowerCase().startsWith('rpg_') ? ['rpg'] : id.toLowerCase().startsWith('bf_') ? ['arena'] : ['arena', 'rpg']; }
+    else if (loai === 'RECOVER') {
+      if (chiSo === 'hp') { kind = 'hp'; pct = number(field(row, 'GiaTri'), 100); }
+      else if (chiSo === 'restall' || (!chiSo && /clock|all/i.test(id))) { kind = 'restall'; pct = number(field(row, 'GiaTri'), 50); }
+      else if (chiSo === 'rest' || (!chiSo && /rest/i.test(id))) { kind = 'rest'; pct = number(field(row, 'GiaTri'), 100); }
+    } else if (loai === 'STAT') {
+      if (!chiSo || chiSo === 'iv') kind = 'iv';
+      else if (['dan', 'triet', 'ability', 'abreroll'].includes(chiSo)) kind = chiSo === 'ability' || chiSo === 'abreroll' ? 'abreroll' : chiSo;
+    } else if (loai === 'HOLD') {
+      const amount = number(field(row, 'GiaTri'), 20);
+      if (/^(hp|atk|def|satk|sdef|spe|crit)$/.test(chiSo)) { kind = 'hold'; hold = { k: 'stat', stat: chiSo, pct: amount }; }
+      else { const type = chiSo.match(/^(?:dame|dmg|type)[:_ ]*([a-z]+)$/)?.[1]; if (type) { kind = 'hold'; hold = { k: 'dame', type: type[0].toUpperCase() + type.slice(1), pct: amount }; } }
+    }
+    const icon = assetRef(field(row, 'IconId'), names);
+    return { id, ten: text(field(row, 'Ten')), loai, gia: number(field(row, 'Gia')), giaTri: number(field(row, 'GiaTri')), chiSo,
+      moTa: text(field(row, 'MoTa')), tyLe: number(field(row, 'TyLeRoi')), iconId: icon, iconPos: text(field(row, 'IconPos')),
+      kind, modes, pct: Math.min(100, pct), hold };
+  });
+}
+
+function buildCatalog(sheets: Record<string, unknown[][]>) {
+  const config: Record<string, unknown> = {};
+  records(sheets.Config).forEach((row) => { const name = text(field(row, 'Key')); if (name && config[name] === undefined) config[name] = field(row, 'Value'); });
+  const assetDuo = records(sheets.AssetDuo).filter((row) => text(field(row, 'AssetName'))).map((row) => [
+    text(field(row, 'AssetName')), text(field(row, 'DriveId')), text(field(row, 'GithubUrl')), text(field(row, 'Lh3')),
+  ]);
+  const assetNames = new Set(assetDuo.map((row) => String(row[0])));
+
+  const minimon = records(sheets.Minimon).filter((row) => text(field(row, 'ID'))).map((row) => {
+    const speciesTypes = types(field(row, 'He'));
+    const sprite = text(field(row, 'SpriteSheetId'));
+    const size = number(field(row, 'SizeScale'), 1);
+    return { id: text(field(row, 'ID')), ten: text(field(row, 'Ten')), he: speciesTypes[0], he2: speciesTypes[1] || '',
+      hp_base: number(field(row, 'HP_base'), 450), atk_base: number(field(row, 'ATK_base'), 40), def_base: number(field(row, 'DEF_base'), 40),
+      satk_base: number(field(row, 'SATK_base'), number(field(row, 'ATK_base'), 40)), sdef_base: number(field(row, 'SDEF_base'), number(field(row, 'DEF_base'), 40)),
+      spe_base: number(field(row, 'SPE_base'), 40), crit_base: number(field(row, 'CRIT_base'), 5), grow: number(field(row, 'Grow'), 7), evoLev: number(field(row, 'EvoLev')),
+      move1: text(field(row, 'Move1')), move2: text(field(row, 'Move2')), range_basic: number(field(row, 'Range_basic'), 50), gia: number(field(row, 'GiaMua'), 100),
+      doHiem: text(field(row, 'DoHiem'), 'Common'), moTa: text(field(row, 'MoTa')), spriteSheetId: sprite === 'PASTE_DRIVE_FILE_ID_OF_PNG_HERE' ? '' : assetRef(sprite, assetNames),
+      iconId: text(field(row, 'IconId')), sizeScale: Math.max(.3, Math.min(4, size >= 10 ? size / 100 : size)),
+      animFps: number(field(row, 'AnimFps'), 8), frameW: number(field(row, 'FrameW'), 256), frameH: number(field(row, 'FrameH'), 256),
+      sheetCols: number(field(row, 'SheetCols'), 4), sheetRows: number(field(row, 'SheetRows'), 6), stateRows: { front: 0, side: 1, back: 2, attack: 3, hurt: 4, die: 5 } };
+  });
+
+  const assets: Record<string, unknown> = {};
+  records(sheets.Asset).forEach((row) => {
+    const id = text(field(row, 'AssetID')); if (!id || assets[id]) return;
+    const optionalNumber = (name: string) => field(row, name) === '' || field(row, name) == null ? -1 : Math.max(0, Math.floor(number(field(row, name), -1)));
+    assets[id] = { src: assetRef(field(row, 'Src'), assetNames), cols: Math.max(0, Math.floor(number(field(row, 'Cols')))),
+      rows: Math.max(0, Math.floor(number(field(row, 'Rows')))), frames: Math.max(0, Math.floor(number(field(row, 'Frames')))),
+      fw: Math.max(0, Math.floor(number(field(row, 'FrameW')))), fh: Math.max(0, Math.floor(number(field(row, 'FrameH')))), fps: Math.max(0, number(field(row, 'FPS'))),
+      stin: optionalNumber('StIntro'), stlp: optionalNumber('StLoop'), stout: optionalNumber('StOutro'),
+      stfps: text(field(row, 'StFps')).replace(/[^A-Za-z0-9_=,.\/\s-]/g, '').slice(0, 120),
+      stb: text(field(row, 'StBack')).replace(/[^A-Za-z0-9_=,.\/\s-]/g, '').slice(0, 120),
+      stf: text(field(row, 'StFront')).replace(/[^A-Za-z0-9_=,.\/\s-]/g, '').slice(0, 120) };
+  });
+
+  const moves = records(sheets.Move).filter((row) => text(field(row, 'ID'))).map((row) => {
+    const moveTypes = types(field(row, 'He')), cast = fxRef(field(row, 'CastFxId'), assetNames), proj = fxRef(field(row, 'ProjFxId'), assetNames);
+    return { id: text(field(row, 'ID')), ten: text(field(row, 'Ten')), he: moveTypes[0], power: number(field(row, 'Power')), accuracy: number(field(row, 'Accuracy'), 100),
+      category: text(field(row, 'Category'), 'Physical'), range: number(field(row, 'Range'), 50), cooldown: number(field(row, 'Cooldown'), 3), pp: number(field(row, 'PP'), 20),
+      priority: number(field(row, 'Priority')), effect: text(field(row, 'Effect')), target: text(field(row, 'Target'), 'Single'), moTa: text(field(row, 'MoTa')),
+      fxSheetId: assetRef(field(row, 'FxSheetId'), assetNames), fxFrames: Math.max(1, number(field(row, 'FxFrames'), 6)),
+      fxFrameW: Math.max(16, number(field(row, 'FxFrameW'), 128)), fxFrameH: Math.max(16, number(field(row, 'FxFrameH'), 128)),
+      castFxId: cast.id, castFxFrames: cast.frames, projFxId: proj.id, projFxFrames: proj.frames,
+      castTime: field(row, 'CastTime') === '' || field(row, 'CastTime') == null ? null : number(field(row, 'CastTime')),
+      lvr: Math.max(0, number(field(row, 'LvR'))), vfxCast: cleanCode(field(row, 'VfxCast'), 160), vfxProj: cleanCode(field(row, 'VfxProj'), 160),
+      vfxHit: cleanCode(field(row, 'VfxHit'), 160), vfxFlow: cleanCode(field(row, 'VfxFlow'), 400),
+      vfxMode: ['tl', 'timeline'].includes(text(field(row, 'VfxMode')).toLowerCase().replace(/\s+/g, '')) ? 'tl' : '',
+      vfxTl: cleanCode(field(row, 'VfxTl'), 600), srange: text(field(row, 'StaticRange')) };
+  });
+
+  const stages = records(sheets.Stage).filter((row) => text(field(row, 'StageID'))).map((row) => ({
+    id: text(field(row, 'StageID')), ten: text(field(row, 'Ten')), doKho: number(field(row, 'DoKho'), 1), vangThuong: number(field(row, 'VangThuong'), 50),
+    w1_count: number(field(row, 'W1_count'), 4), w1_lv: number(field(row, 'W1_lv'), 2), w2_count: number(field(row, 'W2_count'), 5), w2_lv: number(field(row, 'W2_lv'), 3),
+    w3_count: number(field(row, 'W3_count'), 3), w3_lv: number(field(row, 'W3_lv'), 4), enemyPool: text(field(row, 'EnemyPool')).split(',').map((id) => id.trim()).filter(Boolean),
+    moTa: text(field(row, 'MoTa')), imageId: assetRef(field(row, 'ImageId'), assetNames), imageIdMobile: assetRef(field(row, 'ImageIdMobile'), assetNames),
+    tsMap: text(field(row, 'TsMap')), tsSpeed: number(field(row, 'TsSpeed')), weather: text(field(row, 'Weather')),
+    weatherOn: number(field(row, 'WeatherOn'), 10), weatherOff: number(field(row, 'WeatherOff'), 10),
+  }));
+
+  const validSpecies = new Set(minimon.filter((mon) => mon.evoLev > 0).map((mon) => mon.id));
+  const speciesIds = new Set(minimon.map((mon) => mon.id));
+  const evolutions = records(sheets.Evolution).map((row) => ({ from: text(field(row, 'FromID')), to: text(field(row, 'ToID')),
+    item: text(field(row, 'ItemRequired')), moTa: text(field(row, 'MoTa')) }))
+    .filter((entry) => validSpecies.has(entry.from) && speciesIds.has(entry.to));
+
+  const movePool: Record<string, string[]> = {};
+  const matrix = sheets.Movesheet || [];
+  if (matrix.length >= 3 && matrix[1].length >= 3) {
+    for (let col = 2; col < matrix[1].length; col++) {
+      const monId = text(matrix[1][col]); if (!monId) continue;
+      for (let row = 2; row < matrix.length; row++) {
+        if (text(matrix[row][col]).toLowerCase() !== 'x') continue;
+        const moveId = text(matrix[row][1]); if (moveId) (movePool[monId] ||= []).push(moveId);
+      }
+    }
+  }
+
+  const abilities = records(sheets.Ability).filter((row) => text(field(row, 'ID'))).map((row) => ({ id: text(field(row, 'ID')),
+    ten: text(field(row, 'Ten')), mota: text(field(row, 'MoTa')), effect: text(field(row, 'Effect')), rule: text(field(row, 'Rule')),
+    weight: Math.max(0, number(field(row, 'Weight'), 1)), modes: { arena: text(field(row, 'Arena')), ts: text(field(row, 'TS')), rpg: text(field(row, 'RPG')), td: text(field(row, 'TD')) } }));
+  const weather = records(sheets.Weather).filter((row) => text(field(row, 'Code'))).map((row) => ({ code: text(field(row, 'Code')).toLowerCase(),
+    name: text(field(row, 'Name')), effect: text(field(row, 'Effect')), vfx: text(field(row, 'Vfx'), text(field(row, 'Code'))).toLowerCase() }));
+  const typeRows = sheets.TypeChart || [], chart: Record<string, Record<string, number>> = {};
+  (typeRows[0] || []).slice(1).forEach((name, i) => {
+    for (let row = 1; row < typeRows.length; row++) {
+      const attack = text(typeRows[row][0]); if (!attack) continue;
+      chart[attack] ||= {};
+      chart[attack][text(name)] = number(typeRows[row][i + 1], 1);
+    }
+  });
+
+  const duoServer = text(config.AssetServer).toLowerCase();
+  const iconRef = assetRef(config.TypeIconsId, assetNames);
+  const items = mapItems(sheets.Item, assetNames);
+  return { minimon, moves, typeChart: chart, stages, items, evolutions, movePool, assets, assetDuo,
+    assetCfg: { server: ['github', 'lh3', 'drive'].includes(duoServer) ? duoServer : 'github', mode: text(config.AssetMode).toLowerCase(),
+      base: text(config.AssetGithubBase), timeoutMs: Math.max(1000, number(config.AssetTimeoutMs, 6000)) },
+    typeIcons: { id: iconRef, url: iconRef ? `https://drive.google.com/uc?export=view&id=${encodeURIComponent(iconRef)}` : '',
+      cols: Math.max(1, number(config.TypeIconsCols, 6)), rows: Math.max(1, number(config.TypeIconsRows, 3)),
+      order: text(config.TypeIconsOrder).split(/[,;\n]/).map((part) => part.trim()).filter(Boolean).length
+        ? text(config.TypeIconsOrder).split(/[,;\n]/).map((part) => part.trim()).filter(Boolean) : TYPES },
+    abilities, weather };
+}
+
+async function fetchCatalog() {
+  const sheets = await readSheets();
+  return buildCatalog(sheets);
+}
+
+export function loadGameCatalog() {
+  if (catalogCache && catalogCache.expiresAt > Date.now()) return Promise.resolve(catalogCache.value);
+  if (!catalogRequest) {
+    catalogRequest = fetchCatalog().then((value) => {
+      catalogCache = { value, expiresAt: Date.now() + 5 * 60_000 };
+      return value;
+    }).finally(() => { catalogRequest = null; });
+  }
+  return catalogRequest;
+}
