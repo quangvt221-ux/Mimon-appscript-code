@@ -94,20 +94,32 @@ var AUDIO = (function () {
     });
   }
 
-  /* ---------- manifest ---------- */
+  /* ---------- manifest: GitHub Raw primary, AudioHub GAS fallback ---------- */
+  function remoteManifest() {
+    if (!S.opts.manifestUrl || typeof fetch !== 'function') return Promise.reject(new Error('remote manifest unavailable'));
+    return timeout(fetch(S.opts.manifestUrl, { cache: 'no-cache' }).then(function (r) {
+      if (!r.ok) throw new Error('manifest HTTP ' + r.status);
+      return r.json();
+    }), S.opts.manifestTimeout, 'remote manifest timeout');
+  }
+  function legacyManifest() {
+    return gs('audioManifest').then(function (s) { return JSON.parse(s); });
+  }
   function loadManifest() {
     var cached = lsGet('audiohub_manifest_v2'), had = false;
     if (cached) { try { var l = JSON.parse(cached); if (Array.isArray(l) && l.length) { S.list = l; had = true; } } catch (e) {} }
-    var fresh = timeout(gs('audioManifest'), S.opts.manifestTimeout, 'manifest timeout').then(function (s) {
-      var l2 = JSON.parse(s);
-      if (Array.isArray(l2)) { S.list = l2; lsSet('audiohub_manifest_v2', s); }
+    var fresh = timeout(remoteManifest().catch(function (remoteError) {
+      warn('GitHub manifest; trying legacy AudioHub', remoteError);
+      return legacyManifest();
+    }), S.opts.manifestTimeout, 'manifest timeout').then(function (list) {
+      if (Array.isArray(list)) { S.list = list; lsSet('audiohub_manifest_v2', JSON.stringify(list)); }
       return S.list;
     });
-    if (had) { fresh.catch(noop); return Promise.resolve(S.list); }   // dùng bản cũ ngay, cập nhật ngầm
+    if (had) { fresh.catch(noop); return Promise.resolve(S.list); }   // dùng bản cache ngay, cập nhật ngầm
     return fresh.catch(function (e) { warn('manifest', e); return S.list; });
   }
   function candidates(sel) {
-    var l = S.list.filter(function (t) { return !S.bad[t.id]; });
+    var l = S.list.filter(function (t) { return t.enabled !== false && !S.bad[t.id]; });
     if (sel && sel.id) return l.filter(function (t) { return t.id === sel.id; });
     var tag = sel && sel.tag;
     if (tag && tag !== '*') { var m = l.filter(function (t) { return t.tag === tag; }); if (m.length) return m; }
@@ -132,8 +144,18 @@ var AUDIO = (function () {
     if (S.inflight[t.id]) return S.inflight[t.id];
     var p = idbGet(t.id).then(function (rec) {
       if (rec && rec.v === t.v && rec.blob) return rec.blob;
-      return timeout(gs('audioTrack', t.id), S.opts.trackTimeout, 'track timeout').then(function (r) {
-        var b = b64Blob(r.b64, r.mime || t.mime || 'audio/mpeg');
+      var remote = (t.url && typeof fetch === 'function')
+        ? timeout(fetch(t.url, { cache: 'force-cache' }).then(function (r) {
+            if (!r.ok) throw new Error('track HTTP ' + r.status + ': ' + t.id);
+            return r.blob();
+          }), S.opts.trackTimeout, 'remote track timeout')
+        : Promise.reject(new Error('track URL unavailable'));
+      return remote.catch(function (remoteError) {
+        warn('GitHub track; trying legacy AudioHub: ' + t.id, remoteError);
+        return timeout(gs('audioTrack', t.id), S.opts.trackTimeout, 'track timeout').then(function (r) {
+          return b64Blob(r.b64, r.mime || t.mime || 'audio/mpeg');
+        });
+      }).then(function (b) {
         idbPut({ id: t.id, v: t.v, blob: b });
         return b;
       });
@@ -359,8 +381,11 @@ var AUDIO = (function () {
   function init(o) {
     if (S.inited) return S.ready;
     S.inited = true;
-    S.opts = Object.assign({ key: '', volume: 0.5, crossfade: 2.5, fallback: true, fallbackAfter: 4500,
-                             manifestTimeout: 15000, trackTimeout: 60000, pauseOnHide: true, autoplay: null }, o || {});
+    S.opts = Object.assign({
+      key: '', volume: 0.5, crossfade: 2.5, fallback: true, fallbackAfter: 4500,
+      manifestUrl: 'https://raw.githubusercontent.com/quangvt221-ux/minimon-audio/main/manifest.json',
+      manifestTimeout: 15000, trackTimeout: 60000, pauseOnHide: true, autoplay: null
+    }, o || {});
     var sv = lsGet(skey('vol'));
     S.vol = (sv !== null && sv !== '' && !isNaN(+sv)) ? Math.max(0, Math.min(1, +sv)) : S.opts.volume;
     S.muted = lsGet(skey('muted')) === '1';
