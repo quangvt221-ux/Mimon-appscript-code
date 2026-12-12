@@ -12,7 +12,35 @@ var EVO_UI={
   flashGap0:460,flashGapMin:70,flashShrink:.84,
   statStartMs:4700,statStepMs:230,statBarMs:1100
 };
-var EVO={it:null,to:'',moves:[],busy:false,css:false,tm:[]};
+var EVO={it:null,to:'',moves:[],busy:false,css:false,tm:[],watch:0};
+
+/* ---- Hình nhân vật = frame hàng 1 (front) của sprite sheet, KHÔNG dùng IconId ----
+   Cùng cách vẽ với nhánh sprite sheet của avatar() (js_ui.html): ảnh sheet từ spriteFor(), animation CSS .avatar.anim / @keyframes avf.
+   Loài không có sheet (hoặc sheet lỗi) thì dùng avatar() như cũ (Icon / chữ cái). */
+function evoSheetOk(sp){return !!(sp&&sp.spriteSheetId&&sp.spriteSheetId!==PLACEHOLDER_ID)}
+function evoAvatar(sp,cls){
+  if(!evoSheetOk(sp))return avatar(sp,cls);
+  var img=spriteFor(sp),e=IMGS[sp.id];
+  if(!img&&e&&e.done)return avatar(sp,cls);            /* sheet tải lỗi: dùng cách cũ */
+  var c=tcol(sp.he),c2=sp.he2?tcol(sp.he2):'',cols=Math.max(1,sp.sheetCols||4),rows=Math.max(1,sp.sheetRows||6),
+    an=!!img&&UI_CONFIG.frontAnim&&cols>1,dur=(cols/Math.max(1,sp.animFps||8)).toFixed(2);
+  /* data-img="1": để updateAvatars() không thay lại bằng Icon; bảng tự vẽ lại khi sheet về (evoSheetWatch) */
+  return '<div class="avatar'+(cls?' '+cls:'')+(an?' anim':'')+'" data-sp="'+esc(sp.id)+'" data-img="1" data-evosp="1" style="'+(an?'--dur:'+dur+'s;--n:'+cols+';--end:'+(cols/(cols-1)*100).toFixed(4)+'%;':'')+
+    'background:#10131a'+(img?' url(\''+esc(img.src)+'\') 0 0/'+(cols*100)+'% '+(rows*100)+'% no-repeat':'')+';box-shadow:inset 0 0 0 2px '+c+(c2?',inset 0 0 0 4px '+c2:'')+'"></div>';
+}
+function evoSheetState(sps){var ready=0,wait=0;sps.forEach(function(sp){if(!evoSheetOk(sp))return;var e=IMGS[sp.id];if(e&&e.ok)ready++;else if(!(e&&e.done))wait++});return {ready:ready,wait:wait}}
+/* Bảng chọn nhánh: sheet về muộn thì vẽ lại (tối đa 8 giây) */
+function evoSheetWatch(){
+  if(EVO.watch)return;EVO.watch=1;var t0=Date.now(),last=-1;
+  (function chk(){
+    var el=$('#evo-dlg');
+    if(!EVO.it||!el||el.hidden||Date.now()-t0>8000){EVO.watch=0;return}
+    var st=evoSheetState(evoOptions(EVO.it).map(function(e){return getSp(e.to)}));
+    if(last>=0&&st.ready!==last&&!EVO.busy)drawEvoDlg();
+    last=st.ready;
+    if(st.wait>0)setTimeout(chk,150);else EVO.watch=0;
+  })();
+}
 
 function evoOptions(it){
   var sp=getSp(it.sid);if(!sp||!(sp.evoLev>0))return [];
@@ -83,6 +111,9 @@ function evoCss(){
 '#evo .evo-av{position:absolute;inset:0;transition:opacity .05s}'+
 '#evo .evo-av .avatar{width:100%;height:100%;border-radius:24px;font-size:min(20vmin,120px)}'+
 '#evo .evo-av.sil .avatar{filter:brightness(0) invert(1);box-shadow:0 0 30px 8px rgba(255,255,255,.65)}'+
+/* hình sprite sheet: nền trong suốt để bóng trắng ra đúng hình nhân vật (không phải khối vuông) */
+'#evo .evo-av .avatar[data-evosp]{background-color:transparent!important;box-shadow:none!important}'+
+'#evo .evo-av.sil .avatar[data-evosp]{filter:brightness(0) invert(1) drop-shadow(0 0 12px rgba(255,255,255,.9))}'+
 '#evo .evo-av.pop{animation:evoPop .7s cubic-bezier(.2,1.6,.4,1)}'+
 '#evo .evo-av.pulse{animation:evoPulse .35s ease-in-out infinite}'+
 '@keyframes evoPulse{50%{transform:scale(1.12)}}@keyframes evoPop{0%{transform:scale(.6)}100%{transform:scale(1)}}'+
@@ -124,7 +155,7 @@ function drawEvoDlg(){
   h+='<div><h3>'+(opts.length>1?'Chọn dạng tiến hóa ('+opts.length+' nhánh)':'Dạng tiến hóa')+'</h3><div class="evo-br">'+opts.map(function(e){
     var n=getSp(e.to),have=e.item?(S.myItems[e.item]||0):1,ok=!e.item||have>0;if(ok)anyOk=true;
     var nw=evoStatsAt(it,e.to),dt=['hp','atk','def','satk','sdef','spe'].reduce(function(a,k){return a+(nw[k]-cur[k])},0);
-    return '<button class="evo-card'+(e.to===EVO.to?' on':'')+(ok?'':' lock')+'" data-eto="'+esc(e.to)+'"'+(ok?'':' disabled')+'>'+avatar(n)+'<div><b>'+esc(n.ten)+'</b><br>'+chips(n)+
+    return '<button class="evo-card'+(e.to===EVO.to?' on':'')+(ok?'':' lock')+'" data-eto="'+esc(e.to)+'"'+(ok?'':' disabled')+'>'+evoAvatar(n)+'<div><b>'+esc(n.ten)+'</b><br>'+chips(n)+
       '<div class="small muted">Tổng chỉ số '+(dt>=0?'+':'')+Math.round(dt)+'</div>'+
       (e.item?'<div class="small '+(ok?'':'bad')+'">'+(ok?'':'🔒 ')+'Cần 1 '+esc(evoItemName(e.item))+' (có '+have+')</div>':'<div class="small muted">Không cần vật phẩm</div>')+'</div></button>'}).join('')+'</div></div>';
   var canGo=false;
@@ -145,6 +176,7 @@ function drawEvoDlg(){
   h+='<p class="hint" style="margin:0">Giữ nguyên level và IV. Hành động này không hoàn tác được.</p><p class="msg" id="evo-msg"></p>'+
     '<div class="row" style="justify-content:flex-end"><button class="btn" data-ecancel="1">'+(anyOk?'Hủy':'Đóng')+'</button><button class="btn gold" data-ego="1"'+(canGo?'':' disabled')+'>'+(EVO.busy?'Đang tiến hóa...':'Tiến hóa')+'</button></div></div>';
   el.innerHTML=h;
+  evoSheetWatch();
 }
 function evoDlgClick(e){
   var t=e.target.closest('[data-eto],[data-emv],[data-ecancel],[data-ego]');
@@ -176,7 +208,8 @@ function doEvolve(){
 function evoAt(ms,fn){EVO.tm.push(setTimeout(fn,ms))}
 function evoWaitIcons(sps,cb){
   var t0=Date.now();(function chk(){
-    var ok=sps.every(function(sp){return !!iconFor(sp)});
+    /* loài có sheet: chờ ảnh sheet đầy đủ (nét ở khung to) hoặc báo lỗi; loài không có sheet: như cũ */
+    var ok=sps.every(function(sp){if(evoSheetOk(sp)){var e=IMGS[sp.id];return !!spriteFor(sp)||!!(e&&e.done)}return !!iconFor(sp)});
     if(ok||Date.now()-t0>2500)cb();else setTimeout(chk,100);
   })();
 }
@@ -188,7 +221,7 @@ function evoRun(oldInst,ni,oldSp,newSp,done){
   var old=$('#evo');if(old)old.remove();
   var el=document.createElement('div');el.id='evo';
   var a=instStats(oldInst),b=instStats(ni),rows=[['HP','hp'],['ATK','atk'],['DEF','def'],['SATK','satk'],['SDEF','sdef'],['SPE','spe'],['CRIT','crit']];
-  el.innerHTML='<div class="evo-title" id="evo-t"></div><div class="evo-stage"><div class="evo-av show" id="evo-a">'+avatar(oldSp)+'</div><div class="evo-av" id="evo-b" style="opacity:0">'+avatar(newSp)+'</div><div class="evo-flash" id="evo-f"></div></div>'+
+  el.innerHTML='<div class="evo-title" id="evo-t"></div><div class="evo-stage"><div class="evo-av show" id="evo-a">'+evoAvatar(oldSp)+'</div><div class="evo-av" id="evo-b" style="opacity:0">'+evoAvatar(newSp)+'</div><div class="evo-flash" id="evo-f"></div></div>'+
     '<div class="evo-stats" id="evo-s">'+rows.map(function(r){var k=r[1];
       var ov=k==='crit'?Math.round(a[k]*10)/10:Math.round(a[k]),nv=k==='crit'?Math.round(b[k]*10)/10:Math.round(b[k]),mx=Math.max(ov,nv,1)*1.12;
       return '<div class="evo-row" data-k="'+k+'" data-o="'+ov+'" data-n="'+nv+'"><b>'+r[0]+'</b><div class="tr"><div class="o" style="width:'+(100*ov/mx).toFixed(1)+'%"></div><div class="n" data-w="'+(100*nv/mx).toFixed(1)+'"></div></div><span class="v"><span class="num">'+ov+'</span><i></i></span></div>'}).join('')+'</div>'+

@@ -1,6 +1,6 @@
 # Nhật ký dự án Vercel
 
-Cập nhật lần cuối: 2026-12-11
+Cập nhật lần cuối: 2026-12-12
 
 ## Mục tiêu / kiến trúc
 
@@ -74,6 +74,7 @@ Cập nhật lần cuối: 2026-12-11
 | 2026-12-11 | Phòng tập bước 5: mua Robot và lưu sức đánh khi Minimon vào phòng; `roomSync` chốt sát thương ngoại tuyến, khi Robot vỡ trả vàng/XP theo đóng góp trong cùng RPC có kiểm tra mốc HP/thời gian để tránh trả trùng | `src/app/api/call/route.ts`, `supabase/schema.sql`, `supabase/core-data-migration.sql` | `npm run build` thành công; cần chạy migration cập nhật; chưa xác minh các RPC SQL hoặc game trên preview |
 | 2026-12-10 | Tạo nền Vercel, Supabase Auth/DB và Google Sheets reader trực tiếp | `src/`, `supabase/`, `scripts/` | Đăng nhập/build đã được khởi tạo ở các lượt trước; theo dõi lỗi production riêng |
 | 2026-12-11 | Catalog Move Vercel đọc metadata thi triển 1vs1 và bootstrap nhận cooldown riêng từ Config sheet | `src/lib/google-sheets.ts`, `src/app/api/call/route.ts`, frontend dùng chung trong `minimongame/` | Chưa chạy build hoặc kiểm tra preview/deploy |
+| 2026-12-12 | [TASK-02, Claude1] Giao diện tiến hóa dùng frame hàng 1 của sprite sheet thay Icon (frontend dùng chung `minimongame/`; không đổi API `evolve`, Supabase hay catalog) | `minimongame/js_evo.html` (qua `scripts/build-client.mjs`) | Test trình duyệt giả lập 21/21 PASS; chưa chạy `npm run build`, chưa kiểm tra preview/production Vercel; chưa deploy |
 
 ## Quy trình trước mỗi mode mới
 
