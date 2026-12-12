@@ -153,10 +153,10 @@ function rgSetInfo(side,u,hp){
   var sp=getSp(u.sid)||{};hp=hp==null?u.hp:hp;
   rgEl('rg-'+side+'n').innerHTML=esc(sp.ten||u.ten)+'<span class="lv">Lv'+u.lv+'</span>';
   rgEl('rg-'+side+'t').innerHTML=sp.id?chips(sp):'';
-  rgBar(side,hp,u.maxhp);
+  rgBar(side,hp,u.maxhp,true);
 }
-function rgBar(side,hp,max){
-  var b=rgEl('rg-'+side+'h');if(!b)return;b.style.width=Math.max(0,Math.min(100,100*hp/max))+'%';b.className=rgHpCls(hp,max);
+function rgBar(side,hp,max,snap){
+  var b=rgEl('rg-'+side+'h');if(!b)return;HpBar.set(b,hp,max,{color:true,dir:-1,snap:snap});
   var t=rgEl('rg-'+side+'ht');if(t)t.textContent='HP '+Math.max(0,Math.round(hp))+'/'+max;
 }
 /* ---- Sprite: hàng 0 nhìn trước (đối thủ), hàng 1 nhìn bên (mình), 3 tấn công, 4 bị đánh, 5 gục; chưa có sheet thì dùng ô chữ ---- */

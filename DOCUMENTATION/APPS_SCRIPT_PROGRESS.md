@@ -1,6 +1,6 @@
 # Nhật ký dự án Google Apps Script
 
-Cập nhật lần cuối: 2026-12-11
+Cập nhật lần cuối: 2026-12-12
 
 ## Vai trò của bản Apps Script
 
@@ -59,6 +59,7 @@ Cập nhật lần cuối: 2026-12-11
 |---|---|---|---|
 | 2026-12-11 | Rà soát để chuyển các chức năng người chơi và Dungeon sang backend Vercel; không sửa backend Apps Script trong lượt này | `minimongame/` | Apps Script giữ độc lập; chưa deploy Apps Script mới |
 | 2026-12-11 | Thêm cooldown riêng và metadata thi triển chiêu cho Đấu trực tiếp 1vs1; mở rộng Move sheet | `minimongame/js_action.html`, `js_battle.html`, `Code.js`, `Players.js`, `SetupSheet.js`, `MOVE_ACTION_GUIDE.md` | Chưa kiểm tra runtime hoặc deploy Apps Script |
+| 2026-12-12 | Thanh máu chuẩn UI cho Phiêu lưu và Đấu trực tiếp 1vs1: tụt từ từ, vệt máu mất, rung + nháy, đấm nảy, số sát thương, đổi màu theo % (xanh >60%, vàng >30%, đỏ), hồi máu có tia sáng. Module mới dùng chung; **frontend nguồn chung nên Vercel cũng nhận sau lần build kế tiếp**. Không đổi luật, API hay dữ liệu | `minimongame/js_hpbar.html` (mới), `Index.html` (thêm include), `js_rpg.html` (`rgBar`, `rgSetInfo`), `js_action.html` (`hud`, `begin`) | Đã kiểm tra cú pháp bằng `node --check` và chạy module bằng jsdom (31/31). Chưa chạy trong game thật; chưa push/deploy Apps Script |
 
 ## Quy trình khi sửa Apps Script
 

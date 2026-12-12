@@ -8,6 +8,7 @@
    ===================================================================== */
 var AC=(function(){
   var CFG={limit:180,hpMul:3,spdMul:1.5,dashT:.18,dashV:620,dodgeT:.32,dashCd:1.6,shot:430};
+  var HPO={p:{color:true,dir:1,right:false},c:{color:false,dir:1,right:true}};      /* thanh máu chuẩn UI (js_hpbar): mình đổi màu theo %, đối thủ giữ màu đỏ riêng và căn phải */
   var LV=[
     {k:'easy',n:'Dễ',rarity:'Common',reward:20,icon:'🌱',dodge:.12,react:.75,lead:0,stat:.9},
     {k:'medium',n:'Vừa',rarity:'Rare',reward:50,icon:'💠',dodge:.3,react:.5,lead:.25,stat:1},
@@ -100,7 +101,7 @@ var AC=(function(){
     setFace(me,foe.x-me.x,foe.y-me.y);setFace(foe,me.x-foe.x,me.y-foe.y);
     cv=els.cv;ctx=cv.getContext('2d');
     var dpr=Math.min(2,window.devicePixelRatio||1);cv.width=W*dpr;cv.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);
-    keys={};stickReset();skillButtons(me);
+    keys={};stickReset();skillButtons(me);HpBar.reset(els.p.fill,me.hp,me.maxhp,HPO.p);HpBar.reset(els.c.fill,foe.hp,foe.maxhp,HPO.c);
     els.res.hidden=true;ov.hidden=false;document.body.style.overflow='hidden';
     fitCanvas();playSfx('wave');playMusic('battle');
     cancelAnimationFrame(raf);lastTs=performance.now();raf=requestAnimationFrame(frame);
@@ -389,8 +390,8 @@ var AC=(function(){
   }
   function hud(){
     var A=B.act,me=A.me,foe=A.foe;
-    [[els.p,me],[els.c,foe]].forEach(function(q){
-      var u=q[1],pc=clamp(u.hp/u.maxhp,0,1);q[0].fill.style.width=(pc*100)+'%';q[0].num.textContent=Math.max(0,Math.ceil(u.hp))+' / '+u.maxhp;
+    [[els.p,me,HPO.p],[els.c,foe,HPO.c]].forEach(function(q){
+      var u=q[1];HpBar.set(q[0].fill,u.hp,u.maxhp,q[2]);q[0].num.textContent=Math.max(0,Math.ceil(u.hp))+' / '+u.maxhp;
     });
     var left=Math.max(0,Math.ceil(CFG.limit-B.t)),boost=left<=30?'×5 ':left<=60?'×2 ':'';els.time.textContent=(left<=15?'🔥 ':'')+boost+Math.floor(left/60)+':'+('0'+(left%60)).slice(-2);els.time.classList.toggle('ac-fire',left<=15);
     els.btns.forEach(function(b){
