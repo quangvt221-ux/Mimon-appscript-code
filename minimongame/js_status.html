@@ -28,6 +28,10 @@
    Tức thời : heal[x] (mặc định self)  drain[x] (target)  recoil[x] (người tung chịu)  movecrit[x] (+x% chí mạng riêng cho chiêu)
               hp+x / hp-x (x% máu hiện tại, mặc định target)  push[x] (đẩy lùi x * PushMul * độ rộng Minimon, mặc định x=1; Config PushMul, mặc định 2)
    Khác    : re[x] clear clean ko[x] hpo[x]
+   Kích thước (Size Shift; Đấu trường, Đấu trực tiếp 1vs1, Global Champion; Boss KHÔNG bị ảnh hưởng; clean/clear xóa): size[+|-]N[@đích][%tỉ_lệ][&giây] (mặc định @target, 100%, 5 giây, &0 = đến hết trận) size0 = về kích thước gốc ngay
+              Scale = 1 ± N/100 tính từ kích thước gốc, kẹp 0,5x..2,0x. Mỗi đơn vị 1 hiệu ứng, cái mới thay cái cũ (thất bại %: giữ cái cũ).
+              CHỈ đổi kích thước VẼ và xác suất bị đánh trúng: SizeHitBonus = clamp((Scale-1)x20, -20, +20) điểm % cộng vào % trúng của đòn đánh vào đơn vị này.
+              Không đổi bán kính va chạm u.r, tầm, di chuyển, đẩy, sát thương, EVA bậc hay VFX. Ví dụ: size+50@target%30&5 | size-50@self&5 | size0@self
    Di chuyển: move[x] (mặc định @self, x=1): tiến x ô (Đấu trường: x * 100 px) về phía mục tiêu, x âm = lùi ra xa. @target = kéo mục tiêu lại gần
               người tung (x âm = đẩy ra). Dừng khi chạm đối thủ / mép sân. #after = di chuyển rồi mới gây dame (mặc định gây dame rồi mới di chuyển).
               Phiêu lưu (1 đấu 1, không có vị trí) bỏ qua move.
@@ -50,6 +54,8 @@ var FX_CFG={
   stageMax:6,stageTime:10,           /* bậc kiểu Pokémon, tối đa ±6 (xem stgMult / accMul / critChance) */
   critTab:[0,10,20,30,40,50,60],critRef:0,   /* % chí mạng theo bậc crit 0..+6 (mỗi bậc 10%, tối đa 60%); critRef = số trừ khỏi chỉ số crit Minimon trước khi cộng vào % (0 = cộng nguyên chỉ số crit) */
   bossTimeMul:.5,bossRateMul:.5,
+  sizeMin:.5,sizeMax:2,sizeTime:5,   /* Size Shift: scale kẹp 0,5x..2,0x; thời gian mặc định 5 giây */
+  sizeHitPer:20,sizeHitMax:20,       /* SizeHitBonus = clamp((Scale-1) x sizeHitPer, -sizeHitMax, +sizeHitMax) điểm % */
   burnDot:.03,poisonDot:.035,        /* % máu tối đa mất mỗi giây */
   burnAtkMul:.5,                     /* bỏng: ATK x0,5 trong lúc bỏng (tính ở statEff) */
   slowMul:.4,                        /* giảm 60% tốc chạy và tốc đánh */
@@ -187,6 +193,7 @@ function parseFx(str){
     else if(code==='mtype'){var mt0=String(f.types[0]||'');if(!mt0)return;f.mt=mt0.charAt(0).toUpperCase()+mt0.slice(1);f.types=[];f.k='mtype'}      /* mtype~fire?sun: đổi hệ chiêu */      /* xóa sạch thời tiết đang có */
     else if(code==='behind'||code==='flank'){f.k='behind';f.n=null}      /* behind: bay ra phía sau mục tiêu rồi mới đánh (chỉ bản thân) */
     else if(code==='move'){f.k='move';f.n=clamp(f.n===null?1:f.n,-10,10);if(!f.n)return}
+    else if(code==='size'){if(f.n===null||!isFinite(f.n))return;f.k='size'}      /* size+50 · size-30 · size0 (reset); thiếu số = bỏ qua. Chỉ Đấu trường chạy (applyOne -> sizeShift) */
     else if(code==='dame'&&by){f.k='dby';f.by=by;f.n=f.n===null?10:Math.abs(f.n);if(!f.n)return}
     else if(code==='dame'||code==='hurt'){if(f.n===null||f.n===0)return;f.k='dmod'}
     else return;
@@ -223,13 +230,25 @@ function stgMult(u,k){var n=stgN(u,k);return n>=0?(2+n)/2:2/(2+Math.abs(n))}
 function statEff(u,k){var v=(u[k]+u.stg[k].p)*(k==='crit'?1:stgMult(u,k));if(k==='atk'&&u.burnT>0)v*=FX_CFG.burnAtkMul;return Math.max(k==='crit'?0:1,v)}   /* Burn giảm 50% ATK, sau hệ số bậc */
 /* Độ trúng: bậc hiệu dụng s = bậc acc người đánh - bậc eva mục tiêu (±6); s>=0: (3+s)/3 ; s<0: 3/(3+|s|) */
 function accMul(a,d){var s=clamp(stgN(a,'acc')-(d?stgN(d,'eva'):0),-FX_CFG.stageMax,FX_CFG.stageMax);return s>=0?(3+s)/3:3/(3+Math.abs(s))}
+/* ---- Size Shift (Đấu trường): chỉ đổi kích thước VẼ + xác suất bị đánh trúng. KHÔNG đổi u.r (hitbox), tầm, di chuyển, đẩy, sát thương, stg.eva ---- */
+/* Áp dụng cho mọi trận dùng engine Đấu trường: Đấu trường, Đấu trực tiếp 1vs1, Global Champion, mô phỏng. BOSS KHÔNG bị ảnh hưởng. */
+function szScale(u){return (u&&!u.boss&&u.szT>0&&u.szS>0)?u.szS:1}
+function szHitBonus(u){var s=szScale(u);return s===1?0:clamp((s-1)*FX_CFG.sizeHitPer,-FX_CFG.sizeHitMax,FX_CFG.sizeHitMax)}
+function szClear(u){if(u){u.szS=1;u.szT=0}}
+function sizeShift(a,t,f){
+  if(t.boss)return;      /* Boss miễn nhiễm Size Shift (cả phóng, thu lẫn reset: không có gì để đổi) */
+  if(f.n===0){if(szScale(t)!==1){szClear(t);floater(t.x,t.y-t.r-14,'SIZE RESET','#d6f0ff',13)}else szClear(t);return}      /* size0: về gốc, xóa thời hạn */
+  var s=clamp(1+f.n/100,FX_CFG.sizeMin,FX_CFG.sizeMax),tm=f.time===null?FX_CFG.sizeTime:f.time;
+  t.szS=s;t.szT=tm===0?FX_CFG.PERM:tm;      /* thay thế hiệu ứng cũ, tính lại thời hạn */
+  floater(t.x,t.y-t.r-14,'SIZE '+(s>1?'▲':s<1?'▼':'='),s>1?'#ffd9a0':'#bfe6ff',14);
+}
 /* % chí mạng: bảng theo bậc crit (bậc âm = 0, mỗi bậc +10%, tối đa +6 = 60%) + điểm p + (crit Minimon - critRef) + movecrit(critB), kẹp 0..100 */
 function critChance(u,critB){var n=clamp(stgN(u,'crit'),0,6);return clamp(FX_CFG.critTab[n]+u.stg.crit.p+((u.crit||0)-FX_CFG.critRef)+(critB||0),0,100)}
 function effSpe(u){return statEff(u,'spe')}
 function rollAcc(a,acc,d){
   if(d&&(d.paraT>0||d.freezeT>0||d.sleepT>0||d.fearT>0))return true;      /* mục tiêu tê liệt / ngủ / đóng băng: luôn bị đánh trúng */
   var ap=((a.ab&&a.ab.accOut)||0)+((d&&d.ab&&d.ab.accIn)||0);
-  var p=clamp((acc+a.stg.acc.p-(d?d.stg.eva.p:0)+ap)*accMul(a,d)*(a.paraT>0?FX_CFG.paraAccMul:1),0,100)/100;   /* kẹp tối đa 100% */
+  var p=clamp((acc+a.stg.acc.p-(d?d.stg.eva.p:0)+ap)*accMul(a,d)*(a.paraT>0?FX_CFG.paraAccMul:1)+szHitBonus(d),0,100)/100;   /* kẹp tối đa 100%; szHitBonus: Size Shift của MỤC TIÊU (điểm %), cộng sau Acc/Eva, 0 khi không có */
   return Math.random()<p;
 }
 function applyStat(u,stat,n,pts,time,quiet){
@@ -362,6 +381,7 @@ function applyOne(a,t,f,dmg){
     if(ch>0)healUnit(t,ch);else if(ch<0){var loss=Math.min(-ch,t.hp-1);if(loss>0){t.hp-=loss;t.hurtT=.2;floater(t.x,t.y-t.r-10,'-'+loss,'#ff8e8e',15)}}
   }
   else if(f.k==='push')pushUnit(a,t,f.n);
+  else if(f.k==='size')sizeShift(a,t,f);
   else if(f.k==='move')moveUnit(a,t,f.n);
   else if(f.k==='behind')behindUnit(a,t);
   else if(f.k==='ko'){if(Math.random()*100<f.n*(t.boss?FX_CFG.bossRateMul:1)){floater(t.x,t.y-t.r-14,'K.O.!','#ff4d4d',20,{bc:'#7a1010'});killUnit(t,a)}}
@@ -375,6 +395,7 @@ function applyOne(a,t,f,dmg){
 /* clear: xóa mọi hiệu ứng (trạng thái + tăng/giảm chỉ số + tăng/giảm sát thương); clean: chỉ xóa trạng thái, giữ chỉ số */
 function clearUnit(u,onlyStatus){
   ST_KEYS.forEach(function(c){u[c+'T']=0});u.armorHp=0;u.stunT=0;u.sleepRolls=0;u.sleepAcc=0;
+  szClear(u);      /* clean và clear đều xóa Size Shift */
   if(!onlyStatus){STG_KEYS.forEach(function(k){var g=u.stg[k];g.n=0;g.p=0;g.t=0});u.mods=[]}
   floater(u.x,u.y-u.r-14,onlyStatus?'CLEAN':'CLEAR','#9fe3ff',15,{bc:'#2a5f7a'});if(u.side==='p')playSfx('buff');
 }
@@ -566,6 +587,7 @@ function statusTick(u,dt){
   wxUnitTick(u,dt);if(u.hp<=0)return;
   for(i=0;i<ST_KEYS.length;i++){c=ST_KEYS[i];f=c+'T';if(u[f]>0&&u[f]<1e8)u[f]-=dt}
   if(u.stunT>0)u.stunT-=dt;
+  if(u.szT>0&&u.szT<1e8){u.szT-=dt;if(u.szT<=0)szClear(u)}      /* Size Shift hết hạn: về 1,0x (&0 = PERM không đếm) */
   if(u.mods&&u.mods.length){u.mods.forEach(function(x){if(x.t<1e8)x.t-=dt});u.mods=u.mods.filter(function(x){return x.t>0})}
   for(i=0;i<STG_KEYS.length;i++){k=STG_KEYS[i];g=u.stg[k];if(g.t>0&&g.t<1e8){g.t-=dt;if(g.t<=0){g.n=0;g.p=0;g.t=0}}}
   if(u.burnT>0){u.burnAcc=(u.burnAcc||0)+u.maxhp*FX_CFG.burnDot*(u.burnStk||1)*dt;if(u.burnAcc>=1){var n=Math.floor(u.burnAcc);u.burnAcc-=n;u.hp-=n;if(u.hp<=0){killUnit(u,u.burnSrc);return}}}
