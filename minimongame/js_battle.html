@@ -345,6 +345,7 @@ function ring(x,y,color,r1,dur){B.fx.push({x:x,y:y,color:color,r0:6,r1:r1||40,t:
 function killUnit(d,src){
   if(d.state==='die'&&d.lock>=999)return;      // đã gục rồi (ko/hpo/re có thể gọi nhiều lần)
   d.hp=0;d.state='die';d.stateT=0;d.lock=999;d.goal=null;d.queue=-1;d.kbT=0;
+  szClear(d);      /* Size Shift: KO thì dọn trạng thái kích thước */
   if(d.side==='p')d.died=true;
   playSfx(d.side==='p'?'ko':'kill');
   if(src&&src.side==='p'&&d.side==='c')src.kills.push({lv:d.lv,boss:!!d.boss,sid:d.sp&&d.sp.id||''});
@@ -805,6 +806,7 @@ function showEnd(mode){
   },mode==='quit'?60:900);
 }
 function runReport(mode){
+  (B.units||[]).concat(B.creeps||[]).forEach(szClear);      /* Size Shift: kết thúc trận thì dọn kích thước của mọi đơn vị */
   if(B.gc){gcRunReport(mode);return}
   var stg=B.stage,total=B.units.reduce(function(n,u){return n+u.kills.length},0),win=mode==='win',home=$('#r-home'),team=B.units.map(function(u){return u.iid});
   B.pend=false;B.failed=false;home.disabled=false;home.classList.remove('using');home.textContent='Về sảnh';
