@@ -106,13 +106,13 @@ var AUDIO = (function () {
     return gs('audioManifest').then(function (s) { return JSON.parse(s); });
   }
   function loadManifest() {
-    var cached = lsGet('audiohub_manifest_v2'), had = false;
+    var cached = lsGet('audiohub_manifest_v3'), had = false;
     if (cached) { try { var l = JSON.parse(cached); if (Array.isArray(l) && l.length) { S.list = l; had = true; } } catch (e) {} }
     var fresh = timeout(remoteManifest().catch(function (remoteError) {
       warn('GitHub manifest; trying legacy AudioHub', remoteError);
       return legacyManifest();
     }), S.opts.manifestTimeout, 'manifest timeout').then(function (list) {
-      if (Array.isArray(list)) { S.list = list; lsSet('audiohub_manifest_v2', JSON.stringify(list)); }
+      if (Array.isArray(list)) { S.list = list; lsSet('audiohub_manifest_v3', JSON.stringify(list)); }
       return S.list;
     });
     if (had) { fresh.catch(noop); return Promise.resolve(S.list); }   // dùng bản cache ngay, cập nhật ngầm
