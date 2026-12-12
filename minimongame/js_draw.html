@@ -135,12 +135,15 @@ function drawUnit(u){
   var lx=0,ly=0;if(u.lunge>0){var m=Math.hypot(u.lx||0,u.ly||0)||1,f=Math.sin((u.lunge/.3)*Math.PI)*12;lx=(u.lx||0)/m*f;ly=(u.ly||0)/m*f}
   ctx.translate(lx,ly+bob);
   ctx.globalAlpha=(1-k*.85)*(u.hiddenT>0?.3:1);ctx.scale(1+k*.2,1-k*.55);if(dead)ctx.translate(0,R*k*.6);
+  var zs=szScale(u);if(zs!==1){var zy=R*.7;ctx.translate(0,zy);ctx.scale(zs,zs);ctx.translate(0,-zy)}      /* Size Shift: chỉ phóng/thu HÌNH VẼ quanh chân; u.r (hitbox), bóng, thanh máu, huy hiệu giữ nguyên */
   drawBody(u);drawTint(u);
   if(u.hurtT>0){ctx.globalAlpha=.55*clamp(u.hurtT/.25,0,1);ctx.fillStyle='#fff';ell(0,0,R,R*.92);ctx.fill()}
   ctx.restore();
   if(!dead){ctx.save();ctx.translate(u.x,u.y);vfxDrawStatus(ctx,function(c){return u[c+'T']>0&&!stHide(u,c)},0,-R*FX_LIFT,R*3.5,B.t||0,u);ctx.restore()}
   if(alive(u)){
     var FS=B.portrait?1.35:1,bw=R*1.9,bx=u.x-bw/2,by=u.y-R-22*FS;
+    /* Size Shift phóng to (>1,0x): đẩy thanh máu + tên lên trên đỉnh hình đã phóng để không bị thân Minimon che (không đổi khi thu nhỏ); không vượt mép trên canvas */
+    if(zs>1)by=Math.max(14*FS,by-(zs-1)*((u.sp&&spriteFor(u.sp))?3.42:1.9)*R);
     ctx.fillStyle='rgba(0,0,0,.65)';ctx.fillRect(bx-1,by-1,bw+2,6*FS+2);
     var p=u.hp/u.maxhp;ctx.fillStyle=u.side==='p'?(p>.5?'#6fdc8c':p>.25?'#ffc857':'#ff6b6b'):'#ff6b6b';ctx.fillRect(bx,by,bw*p,5*FS);
     ctx.font='800 '+Math.round(11*FS)+'px '+FONT_UI;ctx.textAlign='center';ctx.fillStyle='rgba(255,255,255,.85)';
