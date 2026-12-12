@@ -1,0 +1,47 @@
+# MINIMON BATTLE – AI DEVELOPMENT WORKSPACE
+
+Bộ tài liệu này quy định cách ChatGPT, Claude và Google Antigravity phối hợp phát triển Minimon Battle.
+
+## 1. Cấu trúc repository hiện tại
+
+Dự án đang có hai repository:
+- **Repository Assets:** chứa sprites, VFX, audio, UI và các tài nguyên game.
+- **Repository Code:** chứa hai thư mục triển khai độc lập: Google Apps Script (GAS) và Vercel. Tài liệu hướng dẫn hiện có nằm ở cấp gốc repository Code.
+
+Không tự ý đổi tên, di chuyển hoặc chia tách repository. Cần kiểm kê trước khi thay đổi cấu trúc.
+
+## 2. Nguyên tắc nền tảng
+
+1. GAS và Vercel là hai triển khai độc lập.
+2. Không đồng bộ hoặc sao chép code giữa hai bản nếu chưa có yêu cầu rõ ràng.
+3. Có thể chia sẻ đặc tả gameplay, quy tắc dữ liệu và tiêu chuẩn asset.
+4. Mỗi nhiệm vụ có phạm vi file, tiêu chí nghiệm thu và người/AI phụ trách.
+5. Mỗi AI làm việc trên branch hoặc worktree riêng; không cùng ghi vào một working tree.
+6. Không AI nào tự merge vào nhánh chính hoặc triển khai production khi chưa được chủ dự án duyệt.
+7. Đọc tài liệu và code hiện hữu trước khi đề xuất hoặc sửa đổi.
+
+## 3. Các tài liệu trong bộ này
+
+- `AI_MANAGEMENT/AI_WORK_RULES.md`: quy tắc bắt buộc cho mọi AI.
+- `AI_MANAGEMENT/AI_TASK_BOARD.md`: bảng theo dõi nhiệm vụ.
+- `AI_MANAGEMENT/TASK_TEMPLATE.md`: mẫu giao việc.
+- `AI_MANAGEMENT/HANDOFF_REPORT_TEMPLATE.md`: mẫu báo cáo bàn giao.
+- `AI_MANAGEMENT/PULL_REQUEST_CHECKLIST.md`: checklist trước khi merge.
+- `AI_MANAGEMENT/PARALLEL_WORKFLOW.md`: quy trình phối hợp song song.
+- `DOCUMENTATION/PROJECT_MAP_TEMPLATE.md`: mẫu kiểm kê cấu trúc code và tài liệu.
+- `DOCUMENTATION/SHARED_ASSET_RULES.md`: quy tắc sử dụng repository asset.
+
+## 4. Cách cài đặt
+
+1. Tải và giải nén bộ tài liệu.
+2. Sao lưu repository Code trước khi thêm tài liệu.
+3. Chép hai thư mục `AI_MANAGEMENT` và `DOCUMENTATION` vào cấp gốc repository Code.
+4. Không ghi đè tài liệu đang có. Nếu trùng tên, so sánh nội dung và hợp nhất thủ công.
+5. Điền thông tin còn thiếu trong `PROJECT_MAP_TEMPLATE.md`.
+6. Commit tài liệu sau khi kiểm tra.
+
+## 5. Quy trình ngắn gọn
+
+Yêu cầu → Task ID → đặc tả → chia việc độc lập → AI làm trên branch/worktree riêng → báo cáo → kiểm thử → review → chủ dự án duyệt merge.
+
+**GitHub là nơi lưu lịch sử và kết quả chính thức.** Nội dung trao đổi trong cửa sổ chat không thay thế task, commit, diff hoặc báo cáo trong repository.
