@@ -28,6 +28,10 @@
    Tức thời : heal[x] (mặc định self)  drain[x] (target)  recoil[x] (người tung chịu)  movecrit[x] (+x% chí mạng riêng cho chiêu)
               hp+x / hp-x (x% máu hiện tại, mặc định target)  push[x] (đẩy lùi x * PushMul * độ rộng Minimon, mặc định x=1; Config PushMul, mặc định 2)
    Khác    : re[x] clear clean ko[x] hpo[x]
+   Clone (đơn vị thật, chỉ Đấu trường/1vs1/Global Champion): clone[X]-[Y]-[Z]-[W]-[A|B|C|D][@self][%tỉ_lệ][&giây]   (mặc định X50 Y50 Z0 W0 A, &giây mặc định 20, &0 = đến hết trận; chỉ dùng @self)
+              X = % chỉ số (atk def satk sdef spe) của người tạo lúc sinh · Y = % HP hiện tại của người tạo (HP ban đầu bất biến) · Z = % HP ban đầu gây nổ khi BỊ HẠ (0 = không nổ) · W = bán kính nổ (0 = chỉ kẻ trực tiếp hạ Clone)
+              Loại: A đủ hành động · B chỉ đánh thường · C chỉ chạy trốn · D đứng yên. Mới sinh bị khóa chiêu 10 giây (vẫn đi + đánh thường). Tối đa 3 Clone sống cùng gốc (kể cả Clone sinh ra Clone). Hết giờ / hết trận / dọn trận: KHÔNG nổ.
+              Ví dụ: clone50-50-30-120-a&20 | clone100-100-0-0-d&10%60 | clone (toàn mặc định)
    Kích thước (Size Shift; Đấu trường, Đấu trực tiếp 1vs1, Global Champion; Boss KHÔNG bị ảnh hưởng; clean/clear xóa): size[+|-]N[@đích][%tỉ_lệ][&giây] (mặc định @target, 100%, 5 giây, &0 = đến hết trận) size0 = về kích thước gốc ngay
               Scale = 1 ± N/100 tính từ kích thước gốc, kẹp 0,5x..2,0x. Mỗi đơn vị 1 hiệu ứng, cái mới thay cái cũ (thất bại %: giữ cái cũ).
               CHỈ đổi kích thước VẼ và xác suất bị đánh trúng: SizeHitBonus = clamp((Scale-1)x20, -20, +20) điểm % cộng vào % trúng của đòn đánh vào đơn vị này.
@@ -55,6 +59,7 @@ var FX_CFG={
   critTab:[0,10,20,30,40,50,60],critRef:0,   /* % chí mạng theo bậc crit 0..+6 (mỗi bậc 10%, tối đa 60%); critRef = số trừ khỏi chỉ số crit Minimon trước khi cộng vào % (0 = cộng nguyên chỉ số crit) */
   bossTimeMul:.5,bossRateMul:.5,
   sizeMin:.5,sizeMax:2,sizeTime:5,   /* Size Shift: scale kẹp 0,5x..2,0x; thời gian mặc định 5 giây */
+  cloneMax:3,cloneLock:10,cloneTime:20,cloneX:50,cloneY:50,cloneZ:0,cloneW:0,   /* Clone: tối đa Clone sống cùng gốc; giây khóa chiêu; &giây mặc định; X/Y/Z/W mặc định */
   sizeHitPer:20,sizeHitMax:20,       /* SizeHitBonus = clamp((Scale-1) x sizeHitPer, -sizeHitMax, +sizeHitMax) điểm % */
   burnDot:.03,poisonDot:.035,        /* % máu tối đa mất mỗi giây */
   burnAtkMul:.5,                     /* bỏng: ATK x0,5 trong lúc bỏng (tính ở statEff) */
@@ -132,7 +137,7 @@ var ST_KEYS=Object.keys(FX_CFG.status);
 var FX_ALIAS={paralysis:'para',paralyze:'para',stun:'para',silence:'silent',dmg:'dame',damage:'dame',dam:'dame',taken:'hurt',dmgtaken:'hurt'};
 var FX_SCOPES={self:'self',target:'target',foe:'target',all:'all',ali:'ali',ally:'ali'};
 var FX_DEBUFF=['burn','poison','slow','para','freeze','sleep'];   /* chỉ 1 trạng thái bất lợi cùng lúc */
-var FX_DEFSCOPE={behind:'self',weather:'self',wxclear:'self',mpow:'self',msure:'self',mtype:'self',recharge:'self',flinch:'target',blind:'target',reflect:'self',armor:'self',fix:'target',move:'self',heal:'self',drain:'target',recoil:'self',hp:'target',push:'target',taunt:'self',thorn:'self',mirror:'self'};
+var FX_DEFSCOPE={clone:'self',behind:'self',weather:'self',wxclear:'self',mpow:'self',msure:'self',mtype:'self',recharge:'self',flinch:'target',blind:'target',reflect:'self',armor:'self',fix:'target',move:'self',heal:'self',drain:'target',recoil:'self',hp:'target',push:'target',taunt:'self',thorn:'self',mirror:'self'};
 var FX_DEFN={heal:50,drain:50,recoil:25,movecrit:10,hp:10,ko:10,hpo:10,push:1,thorn:30,fix:10,reflect:10,armor:10};
 
 /* ---- Đọc cú pháp ---- */
@@ -159,6 +164,17 @@ function parseFx(str){
     /* reflect[x]-[y]-[P/S] (x giây, y %) và armor[x]-[y] (x % máu tối đa, y giây): tách tham số có dấu '-' ra trước */
     var px=null,pm=tok.match(/^(reflect|armor)(\d*\.?\d*)(?:-(\d*\.?\d*))?(?:-([ps]))?((?:[@%&#^~?].*)?)$/);
     if(pm){px={a:pm[2]===''?null:parseFloat(pm[2]),b:(pm[3]===undefined||pm[3]==='')?null:parseFloat(pm[3]),c:pm[4]||null};tok=pm[1]+pm[5]}
+    /* clone[X]-[Y]-[Z]-[W]-[A|B|C|D]: tách tham số có dấu '-' ra trước (giá trị thiếu = mặc định FX_CFG; sai định dạng = bỏ qua, không crash) */
+    var cln=null,cpm=tok.match(/^clone([^@%&#^~?]*)((?:[@%&#^~?].*)?)$/);
+    if(cpm){
+      var cb=cpm[1]===''?[]:cpm[1].split('-');if(cb.length>5)return;
+      var cn=[FX_CFG.cloneX,FX_CFG.cloneY,FX_CFG.cloneZ,FX_CFG.cloneW],ct='a',ci;
+      for(ci=0;ci<cb.length;ci++){
+        if(ci<4){if(cb[ci]==='')continue;if(!/^\d+(?:\.\d+)?$/.test(cb[ci]))return;cn[ci]=parseFloat(cb[ci])}
+        else{if(cb[ci]==='')continue;if(!/^[abcd]$/.test(cb[ci]))return;ct=cb[ci]}
+      }
+      cln={x:clamp(cn[0],1,500),y:clamp(cn[1],1,300),z:clamp(cn[2],0,1000),w:clamp(cn[3],0,1000),type:ct};tok='clone'+cpm[2];
+    }
     var m=tok.match(/^([a-z]+)([+-]?\d+(?:\.\d+)?)?(p)?((?:[@%&#^~?][^@%&#^~?]*)*)$/);if(!m)return;
     var tcat=null,code0=m[1];
     if(code0==='thornp'||code0==='thorns'){tcat=code0==='thornp'?'Physical':'Special';code0='thorn'}
@@ -193,6 +209,7 @@ function parseFx(str){
     else if(code==='mtype'){var mt0=String(f.types[0]||'');if(!mt0)return;f.mt=mt0.charAt(0).toUpperCase()+mt0.slice(1);f.types=[];f.k='mtype'}      /* mtype~fire?sun: đổi hệ chiêu */      /* xóa sạch thời tiết đang có */
     else if(code==='behind'||code==='flank'){f.k='behind';f.n=null}      /* behind: bay ra phía sau mục tiêu rồi mới đánh (chỉ bản thân) */
     else if(code==='move'){f.k='move';f.n=clamp(f.n===null?1:f.n,-10,10);if(!f.n)return}
+    else if(code==='clone'){if(!cln)return;f.k='clone';f.n=null;f.cl=cln}      /* clone50-50-30-120-a&20 (xem tài liệu đầu file). Chạy ở applyOne -> cloneSpawn */
     else if(code==='size'){if(f.n===null||!isFinite(f.n))return;f.k='size'}      /* size+50 · size-30 · size0 (reset); thiếu số = bỏ qua. Chỉ Đấu trường chạy (applyOne -> sizeShift) */
     else if(code==='dame'&&by){f.k='dby';f.by=by;f.n=f.n===null?10:Math.abs(f.n);if(!f.n)return}
     else if(code==='dame'||code==='hurt'){if(f.n===null||f.n===0)return;f.k='dmod'}
@@ -243,6 +260,47 @@ function sizeShift(a,t,f){
   floater(t.x,t.y-t.r-14,'SIZE '+(s>1?'▲':s<1?'▼':'='),s>1?'#ffd9a0':'#bfe6ff',14);
 }
 /* % chí mạng: bảng theo bậc crit (bậc âm = 0, mỗi bậc +10%, tối đa +6 = 60%) + điểm p + (crit Minimon - critRef) + movecrit(critB), kẹp 0..100 */
+/* ---- Clone (Đấu trường / 1vs1 / Global Champion): đơn vị thật cùng phe, nằm trong B.units (phe người chơi) hoặc B.creeps (phe địch) với cờ u.clone ----
+   Quan hệ: rootId = Minimon gốc đầu tiên, parentId = đơn vị trực tiếp tạo ra. Số Clone SỐNG cùng rootId đếm trực tiếp từ danh sách đơn vị
+   (không dùng bộ đếm riêng) nên chết/hết giờ tự giải phóng đúng một lần và không thể vượt FX_CFG.cloneMax. Hết giờ / hết trận / dọn trận KHÔNG nổ. */
+function uidOf(u){return u.uid||(u.uid=(B.uidN=(B.uidN||0)+1))}
+function cloneCount(root){return (B.units||[]).concat(B.creeps||[]).filter(function(u){return u.clone&&u.rootId===root&&u.hp>0}).length}
+function cloneSpawn(a,f){
+  if(!B||B.over||B.sim||!alive(a))return;
+  var p=f.cl||{x:FX_CFG.cloneX,y:FX_CFG.cloneY,z:FX_CFG.cloneZ,w:FX_CFG.cloneW,type:'a'},root=a.clone?a.rootId:uidOf(a);
+  if(cloneCount(root)>=FX_CFG.cloneMax){floater(a.x,a.y-a.r-14,'CLONE MAX','#c8c8c8',13);return}
+  var k=p.x/100,hp0=Math.max(1,Math.round(a.hp*p.y/100)),tm=f.time===null?FX_CFG.cloneTime:f.time;
+  var ab=arenaBox(),ang=Math.random()*6.2832,dd=a.r*2+8;
+  var c={side:a.side,name:'Clone '+(a.cloneBase||a.name),cloneBase:a.cloneBase||a.name,type:a.type,type2:a.type2||'',lv:a.lv,maxhp:hp0,hp:hp0,
+    atk:a.atk*k,def:a.def*k,satk:a.satk*k,sdef:a.sdef*k,spe:a.spe*k,crit:a.crit,range:a.range,moves:a.moves,sp:a.sp,sz:a.sz,
+    r:a.r,x:clamp(a.x+Math.cos(ang)*dd,ab.l+30,ab.r-30),y:clamp(a.y+Math.sin(ang)*dd,ab.t+40,ab.b-30),face:a.face,flip:a.flip,state:'idle',stateT:0,lock:0,lunge:0,hurtT:0,slowT:0,burnT:0,cd:0,mcd:[0,0],mods:[],queue:-1,goal:null,seed:Math.random()*6,boss:false,skillCd:5,kills:[],dmg:0,died:false,iid:'',tag:'',burnSrc:null,kbT:0,kbx:0,kby:0,miss:0,taken:0,
+    stg:{atk:{n:0,p:0,t:0},def:{n:0,p:0,t:0},satk:{n:0,p:0,t:0},sdef:{n:0,p:0,t:0},spe:{n:0,p:0,t:0},acc:{n:0,p:0,t:0},eva:{n:0,p:0,t:0},crit:{n:0,p:0,t:0}},
+    clone:true,rootId:root,parentId:uidOf(a),cloneType:p.type,cloneZ:p.z,cloneW:p.w,cloneHp0:hp0,cloneLock:FX_CFG.cloneLock,cloneT:tm===0?FX_CFG.PERM:tm,boomed:false,noBoom:false};
+  uidOf(c);(a.side==='p'?B.units:B.creeps).push(c);
+  ring(c.x,c.y,'#9fe3ff',c.r+30,.4);floater(c.x,c.y-c.r-14,'CLONE '+p.type.toUpperCase(),'#9fe3ff',14);
+}
+/* Hết giờ: biến mất, KHÔNG nổ */
+function cloneExpire(u){if(!u.clone||!alive(u))return;u.noBoom=true;floater(u.x,u.y-u.r-14,'CLONE END','#c8c8c8',13);killUnit(u,null)}
+/* Dọn Clone cùng phe 'c'/'p' mà không nổ (hết wave, dọn trận) */
+function cloneSweep(side){(B.units||[]).concat(B.creeps||[]).forEach(function(u){if(u.clone&&u.side===side&&alive(u)){u.noBoom=true;killUnit(u,null)}})}
+/* Nổ khi BỊ HẠ: ExplosionDamage = HP ban đầu x Z / 100; W=0 chỉ kẻ trực tiếp hạ; W>0 mọi mục tiêu địch còn sống trong bán kính W (tính tới mép mục tiêu). Đúng một lần. */
+function cloneBoom(d,src){
+  if(!d.clone||d.boomed||d.noBoom||!B||B.over)return;
+  d.boomed=true;
+  var z=d.cloneZ,w=d.cloneW;if(!(z>0))return;
+  var dmg=Math.max(1,Math.round(d.cloneHp0*z/100)),tg;
+  if(w>0)tg=foesOf(d).filter(function(t){return alive(t)&&dist(d,t)-t.r<=w});
+  else tg=(src&&alive(src)&&src!==d&&src.side!==d.side)?[src]:[];
+  ring(d.x,d.y,'#ffb36b',w>0?w:d.r+30,.45);floater(d.x,d.y-d.r-26,'BOOM','#ffb36b',16);
+  tg.forEach(function(t){
+    if(!alive(t)||t.hiddenT>0)return;
+    if(t.shieldT>0){floater(t.x,t.y-t.r-6,'SHIELD','#bfe6ff',15);return}
+    var v=armorTake(t,dmg);t.hp-=v;t.hurtT=.25;
+    if(d.side==='p'){d.dmg=(d.dmg||0)+v}if(t.side==='p')t.taken=(t.taken||0)+v;
+    floater(t.x+rnd(-10,10),t.y-t.r-8,String(v),'#ffb36b',18);
+    if(t.hp<=0)killUnit(t,d);
+  });
+}
 function critChance(u,critB){var n=clamp(stgN(u,'crit'),0,6);return clamp(FX_CFG.critTab[n]+u.stg.crit.p+((u.crit||0)-FX_CFG.critRef)+(critB||0),0,100)}
 function effSpe(u){return statEff(u,'spe')}
 function rollAcc(a,acc,d){
@@ -382,6 +440,7 @@ function applyOne(a,t,f,dmg){
   }
   else if(f.k==='push')pushUnit(a,t,f.n);
   else if(f.k==='size')sizeShift(a,t,f);
+  else if(f.k==='clone'){if(t===a)cloneSpawn(a,f)}      /* người tạo luôn là người tung chiêu; chỉ chạy khi @self (hoặc @all có chứa bản thân) */
   else if(f.k==='move')moveUnit(a,t,f.n);
   else if(f.k==='behind')behindUnit(a,t);
   else if(f.k==='ko'){if(Math.random()*100<f.n*(t.boss?FX_CFG.bossRateMul:1)){floater(t.x,t.y-t.r-14,'K.O.!','#ff4d4d',20,{bc:'#7a1010'});killUnit(t,a)}}
@@ -577,7 +636,7 @@ function applyFx(a,d,fx,dmg,mv,cs){
     if(f.wxc&&!wxCondOk(f.wxc))continue;
     if(f.k==='weather'){weatherStart(a,f);continue}      /* thời tiết: toàn trận, không theo người nhận */
     if(f.k==='wxclear'){weatherEnd(a,true);continue}
-    if(fxMulti(f)&&cs){a._fxd=a._fxd||{};var key=(mv?mv.id:'')+':'+i;if(a._fxd[key]===cs)continue;a._fxd[key]=cs}
+    if((fxMulti(f)||f.k==='clone')&&cs){a._fxd=a._fxd||{};var key=(mv?mv.id:'')+':'+i;if(a._fxd[key]===cs)continue;a._fxd[key]=cs}
     var seen=[];f.scopes.forEach(function(sc){fxRecipients(a,d,sc,mv,f).forEach(function(t){if(seen.indexOf(t)<0){seen.push(t);if(snap&&snap[i]&&snap[i].indexOf(t)<0)return;applyOne(a,t,f,dmg)}})});
   }
 }

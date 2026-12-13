@@ -251,6 +251,7 @@ function kiteAI(u,en,dt,mode){
 }
 function buildDock(){
   $('#dock').innerHTML='<div class="khint">⌨ Phím <b>1–6</b> tung chiêu · chạm/nhấp sân để di chuyển</div>'+B.units.map(function(u,k){
+    if(u.clone)return '';
     return '<div class="mate" data-k="'+k+'"><div class="mhead" title="'+esc(u.name+' · Lv'+u.lv+(u.tag?' · '+u.tag:''))+'"><span class="mname">'+esc(u.name)+'</span><span class="mlv">Lv'+u.lv+'</span>'+(u.tag?'<span class="mtag" aria-hidden="true">ⓘ</span>':'')+'</div><div class="stnbar" role="group" aria-label="Kiểu đứng">'+STN_LIST.map(function(v){return '<button type="button" class="stn'+(u.stn===v?' on':'')+'" data-k="'+k+'" data-v="'+v+'" aria-pressed="'+(u.stn===v?'true':'false')+'" title="'+esc(STN_TIPS[v])+'"><span class="ic">'+STN_IC[v]+'</span><span class="tx">'+STN_SHORT[v]+'</span></button>'}).join('')+'</div><div class="hpbar"><i></i></div><div class="mstg"></div><div class="skills">'+
     u.moves.map(function(id,i){var m=MOVES[id]||{name:id,type:'Normal',power:0,acc:100};return '<button class="sk" data-k="'+k+'" data-i="'+i+'" title="'+esc(m.name+' · '+(m.power>0?'Sức mạnh '+m.power:'Trạng thái')+' · Chính xác '+m.acc+'%'+(m.cd?' · Hồi '+m.cd+'s':''))+'" style="--tc:'+tcol(m.type)+'"><span class="cdv"></span><kbd>'+(k*2+i+1)+'</kbd><span class="sti">'+(tIcon(m.type,30)||'<i class="stdot"></i>')+'</span><span class="skn">'+esc(m.name)+'</span></button>'}).join('')+'</div></div>';
   }).join('');
@@ -350,6 +351,7 @@ function killUnit(d,src){
   playSfx(d.side==='p'?'ko':'kill');
   if(src&&src.side==='p'&&d.side==='c')src.kills.push({lv:d.lv,boss:!!d.boss,sid:d.sp&&d.sp.id||''});
   ring(d.x,d.y,'#ffffff',d.r+34,.5);
+  if(d.clone)cloneBoom(d,src);      /* Clone bị hạ: nổ đúng một lần (hết giờ / dọn trận đặt noBoom nên không nổ) */
 }
 /* Đẩy lùi: lực tỉ lệ với sát thương so với máu tối đa, Boss chỉ bị đẩy 25% và không bị khựng. */
 function knock(a,d,dmg){
@@ -572,6 +574,7 @@ function fearRun(u,dt){
   moveToward(u,tx,ty,dt);u.queue=-1;return true;
 }
 function playerAI(u,dt){
+  if(u.clone){cloneAI(u,dt);return}      /* Clone phe người chơi: AI riêng, không điều khiển tay */
   if(!alive(u)){u.stateT+=dt;return}
   tick(u,dt);if(!alive(u))return;
   if(fearRun(u,dt))return;
@@ -598,7 +601,37 @@ function playerAI(u,dt){
     moveToward(u,en.x,en.y,dt,chaseMul(u));return;      /* luôn chủ động đi tìm địch gần nhất (creep sinh từ 4 phía) */
   }
 }
+/* AI của Clone (cả hai phe). A: đủ hành động (chiêu chỉ dùng được sau khi hết khóa 10 giây) · B: di chuyển + đánh thường · C: chỉ chạy khỏi kẻ địch gần nhất · D: đứng yên.
+   Hết giờ (cloneT) thì biến mất, không nổ. */
+function cloneAI(u,dt){
+  if(!alive(u)){u.stateT+=dt;return}
+  tick(u,dt);if(!alive(u))return;
+  if(u.cloneT<1e8){u.cloneT-=dt;if(u.cloneT<=0){cloneExpire(u);return}}
+  if(u.cloneLock>0)u.cloneLock-=dt;
+  if(fearRun(u,dt))return;
+  if(u.lock>0){u.lock-=dt;return}
+  u.state='idle';
+  var T=u.cloneType,foes=foesOf(u);
+  if(T==='d')return;
+  if(T==='c'){
+    var nr=nearest(u,foes);if(!nr)return;
+    var dx=u.x-nr.x,dy=u.y-nr.y,m=Math.hypot(dx,dy)||1,box=arenaBox(),st=speedOf(u)*dt;
+    moveToward(u,clamp(u.x+dx/m*st*4,box.l+u.r,box.r-u.r),clamp(u.y+dy/m*st*4,box.t+u.r,box.b-u.r),dt);return;
+  }
+  var t=pickTgt(u,foes);if(!t)return;
+  var e=edge(u,t);
+  if(T==='a'&&!(u.cloneLock>0)&&!(u.silentT>0)){
+    for(var ci=0;ci<2;ci++){
+      var cm=MOVES[u.moves[ci]];if(!cm||u.mcd[ci]>0||cm.name.toLowerCase()==='tackle')continue;
+      if(isSelfMove(cm)){if(e<=260){castSelf(u,ci);return}}
+      else if(e<=mvReach(u,cm)){cast(u,t,ci);return}
+    }
+  }
+  if(e<=u.range){setFace(u,t.x-u.x,t.y-u.y);if(u.cd<=0)tackle(u,t)}
+  else moveToward(u,t.x,t.y,dt,chaseMul(u));
+}
 function creepAI(c,dt){
+  if(c.clone){cloneAI(c,dt);return}      /* Clone phe địch */
   if(c.gcStyle){gcFoeAI(c,dt);return}      /* Global Champion: đối thủ chạy theo phong cách riêng (js_gc.html) */
   if(!alive(c)){c.stateT+=dt;return}
   tick(c,dt);if(!alive(c))return;
@@ -652,7 +685,7 @@ function warnAt(x,y){
 function spawnTick(dt){
   if(!B.spawnQ||!B.spawnQ.length)return;
   B.spawnT-=dt;if(B.spawnT>0)return;
-  if(B.creeps.filter(alive).length+(B.pend||0)>=ARENA_CAP)return;
+  if(B.creeps.filter(function(c){return alive(c)&&!c.clone}).length+(B.pend||0)>=ARENA_CAP)return;      /* Clone không chiếm chỗ của creep */
   var q=B.spawnQ.shift(),s=q.boss?Math.floor(Math.random()*4):((B.side0||0)+(B.sideN=(B.sideN||0)+1))%4,p=spawnPoint(s),BB=B;
   B.pend=(B.pend||0)+1;B.spawnT=.55;warnAt(p.x,p.y);
   (B.later=B.later||[]).push({at:B.t+.9,fn:function(){if(B!==BB)return;B.pend=Math.max(0,B.pend-1);if(B.over)return;spawnCreep(q.lv,q.boss,p,q.p)}});
@@ -695,6 +728,7 @@ function update(dt){
   if(B.later&&B.later.length){var lq=B.later;B.later=[];lq.forEach(function(q){if(B.t>=q.at)q.fn();else B.later.push(q)})}      // gọi q.fn() có thể đẩy thêm việc vào B.later (re, #after, move#after): không được mất
   separate();
   B.creeps=B.creeps.filter(function(c){return alive(c)||c.stateT<1.2});
+  B.units=B.units.filter(function(u){return !u.clone||alive(u)||u.stateT<1.2});      /* Clone phe người chơi: bỏ khỏi danh sách sau khi gục (đơn vị gốc không bị đổi chỉ số vì Clone luôn nằm cuối) */
   B.units.concat(B.creeps).forEach(function(u){statusEmit(u,dt)});updatePt(dt);
   B.fl.forEach(function(f){f.t+=dt});B.fl=B.fl.filter(function(f){return f.t<.9});
   B.fx.forEach(function(f){f.t+=dt});B.fx=B.fx.filter(function(f){return f.t<f.dur});
@@ -702,29 +736,29 @@ function update(dt){
   if(B.bannerT>0)B.bannerT-=dt;
   if(B.sim){simTick(dt);return}
   if(B.over){B.endT+=dt;return}
-  var liveCreeps=B.creeps.filter(alive).length;
+  var liveCreeps=B.creeps.filter(function(c){return alive(c)&&!c.clone}).length;      /* Clone địch không giữ wave */
   if(B.phase==='wave')spawnTick(dt);
   if(B.phase==='rest'){
     B.restT-=dt;
     if(B.restT<=0&&!endHold(dt)){spawnWave();B.banner='WAVE '+B.wave+(bossWave()?' · BOSS':'');B.bannerT=1.4;if(bossWave()){playSfx('boss');playMusic('boss')}else playSfx('wave')}
   }else if(B.phase==='wave'&&liveCreeps===0&&!(B.spawnQ&&B.spawnQ.length)&&!B.pend){
-    B.cleared=B.wave;
+    B.cleared=B.wave;cloneSweep('c');      /* hết wave: Clone địch biến mất, không nổ */
     if(B.wave>=3&&!B.stage.endless){finish(true)}else{B.phase='rest';B.restT=2;B.banner='WAVE '+(B.wave+1);B.bannerT=2;waveRecover()}
   }
-  if(B.gc&&!B.over){if(!B.creeps.some(alive))finish(true);else if(B.t>B.gc.limit)finish(false)}      /* Global Champion: hạ đối thủ = thắng, hết giờ = thua */
-  if(!B.over&&B.units.every(function(u){return !alive(u)}))finish(false);
+  if(B.gc&&!B.over){if(!B.creeps.some(function(c){return alive(c)&&!c.clone}))finish(true);else if(B.t>B.gc.limit)finish(false)}      /* Global Champion: hạ đối thủ = thắng, hết giờ = thua */
+  if(!B.over&&B.units.every(function(u){return u.clone||!alive(u)}))finish(false);      /* thua khi mọi đơn vị GỐC gục (Clone không cứu được) */
 }
 /* Hết mỗi wave: đồng đội còn sống hồi 20% máu tối đa (ArenaWaveHeal) và làm mới hồi chiêu */
 function waveRecover(){
   var k=(S.cfg&&S.cfg.waveHeal!=null)?S.cfg.waveHeal:.2;
-  B.units.forEach(function(u){if(!alive(u))return;
+  B.units.forEach(function(u){if(!alive(u)||u.clone)return;
     if(k>0)u.hp=Math.min(u.maxhp,u.hp+u.maxhp*k);
     u.mcd=[0,0];u.cd=0;u.skillCd=0;u.queue=-1;ring(u.x,u.y,'#5dff9a',u.r+34,.5);
     abTrig_('clear',u,[],{mult:1,power:0})});      // Ability: hết wave
   toast('💚 Hồi '+Math.round(k*100)+'% máu và làm mới hồi chiêu');
 }
 function buildReport(result){
-  return {result:result,cleared:B.cleared||0,units:B.units.map(function(u){return {iid:u.iid,kills:u.kills,died:u.died}})};
+  return {result:result,cleared:B.cleared||0,units:B.units.filter(function(u){return !u.clone}).map(function(u){return {iid:u.iid,kills:u.kills,died:u.died}})};
 }
 function fitResult(){
   var rs=$('#result'),bx=$('#result .box'),sm=$('#r-sum'),lv=['tight','tighter','tightest'],i;if(!rs||rs.hidden||!bx)return;
@@ -744,13 +778,13 @@ function dmgByHtml(u){
 }
 function resultTable(r){
   var mx={k:1,d:1,t:1,x:1};
-  B.units.forEach(function(u){
+  B.units.filter(function(u){return !u.clone}).forEach(function(u){
     var su=(r&&r.units)?r.units.filter(function(x){return x.iid===u.iid})[0]:null;
     mx.k=Math.max(mx.k,u.kills.length);mx.d=Math.max(mx.d,u.dmg);mx.t=Math.max(mx.t,u.taken||0);mx.x=Math.max(mx.x,su?su.xpGain:0);
   });
   function bar(lbl,v,max,col,txt){var w=max>0?Math.max(v>0?3:0,Math.round(100*v/max)):0;
     return '<div class="rb"><span class="rl">'+lbl+'</span><span class="rtr"><i style="width:'+w+'%;background:'+col+'"></i></span><b class="rv">'+txt+'</b></div>'}
-  var cards=B.units.map(function(u){
+  var cards=B.units.filter(function(u){return !u.clone}).map(function(u){
     var su=(r&&r.units)?r.units.filter(function(x){return x.iid===u.iid})[0]:null,rest='';
     if(su)rest='nghỉ '+fmtDur(su.restUntil-r.serverNow);
     var xp=su?su.xpGain:0;
@@ -808,7 +842,7 @@ function showEnd(mode){
 function runReport(mode){
   (B.units||[]).concat(B.creeps||[]).forEach(szClear);      /* Size Shift: kết thúc trận thì dọn kích thước của mọi đơn vị */
   if(B.gc){gcRunReport(mode);return}
-  var stg=B.stage,total=B.units.reduce(function(n,u){return n+u.kills.length},0),win=mode==='win',home=$('#r-home'),team=B.units.map(function(u){return u.iid});
+  var stg=B.stage,total=B.units.filter(function(u){return !u.clone}).reduce(function(n,u){return n+u.kills.length},0),win=mode==='win',home=$('#r-home'),team=B.units.filter(function(u){return !u.clone}).map(function(u){return u.iid});
   B.pend=false;B.failed=false;home.disabled=false;home.classList.remove('using');home.textContent='Về sảnh';
   var base=(stg.endless?'Endless: vượt '+(B.cleared||0)+' wave. '+(mode==='quit'?'Cả đội phải dưỡng sức. ':'Cả đội đã gục. '):win?'Hoàn thành '+stg.name+'. ':mode==='quit'?'Bạn đã rút lui. Cả đội phải dưỡng sức. ':'Cả đội đã gục. ')+'Đã hạ '+total+' quái.';
   /* Hiện ngay phần client đã biết (hạ, sát thương, gục...). Xu/XP/rơi đồ/lên cấp do trung tâm tính, báo về bằng thông báo */
