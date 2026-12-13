@@ -134,7 +134,7 @@ function drawUnit(u){
   var bob=dead?0:Math.sin(B.t*(u.state==='walk'?14:4)+u.seed)*(u.state==='walk'?3:1.2);
   var lx=0,ly=0;if(u.lunge>0){var m=Math.hypot(u.lx||0,u.ly||0)||1,f=Math.sin((u.lunge/.3)*Math.PI)*12;lx=(u.lx||0)/m*f;ly=(u.ly||0)/m*f}
   ctx.translate(lx,ly+bob);
-  ctx.globalAlpha=(1-k*.85)*(u.hiddenT>0?.3:1)*(u.clone?.7:1);      /* Clone vẽ hơi trong suốt để phân biệt với bản gốc */ctx.scale(1+k*.2,1-k*.55);if(dead)ctx.translate(0,R*k*.6);
+  ctx.globalAlpha=(1-k*.85)*(u.hiddenT>0?.3:1)*(u.clone&&!u.summoned?.7:1);      /* Clone vẽ hơi trong suốt để phân biệt với bản gốc (Summon là Minimon thật nên vẽ đặc) */ctx.scale(1+k*.2,1-k*.55);if(dead)ctx.translate(0,R*k*.6);
   var zs=szScale(u);if(zs!==1){var zy=R*.7;ctx.translate(0,zy);ctx.scale(zs,zs);ctx.translate(0,-zy)}      /* Size Shift: chỉ phóng/thu HÌNH VẼ quanh chân; u.r (hitbox), bóng, thanh máu, huy hiệu giữ nguyên */
   drawBody(u);drawTint(u);
   if(u.hurtT>0){ctx.globalAlpha=.55*clamp(u.hurtT/.25,0,1);ctx.fillStyle='#fff';ell(0,0,R,R*.92);ctx.fill()}

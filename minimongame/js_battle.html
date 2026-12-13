@@ -45,6 +45,7 @@ function mkUnit(side,b,lv,extra){
   if(b.ab){u.ab=b.ab;var as=b.ab.stat;['atk','def','satk','sdef','spe'].forEach(function(k){if(as[k])u[k]*=1+as[k]/100});
     if(as.hp){u.maxhp=Math.round(u.maxhp*(1+as.hp/100));u.hp=u.maxhp}if(as.crit)u.crit=Math.max(0,u.crit+as.crit)}
   for(var k in extra)u[k]=extra[k];
+  u.bsrc=b;      /* chỉ số gốc dùng để tính lại Minimon cùng loài ở cấp khác (Summon) */
   u.sz=sizeOf(b.sp);u.r*=u.sz;      /* SizeScale: đổi bán kính (va chạm, tầm với, đẩy, vẽ). Acc/Eva không dùng bán kính nên giữ nguyên */
   return u;
 }
@@ -623,6 +624,7 @@ function cloneAI(u,dt){
   if(T==='a'&&!(u.cloneLock>0)&&!(u.silentT>0)){
     for(var ci=0;ci<2;ci++){
       var cm=MOVES[u.moves[ci]];if(!cm||u.mcd[ci]>0||cm.name.toLowerCase()==='tackle')continue;
+      if(u.summoned&&mvBansSummon(cm))continue;      /* Minimon được triệu hồi không được tung Summon/Clone (kể cả khi có trong bộ chiêu) */
       if(isSelfMove(cm)){if(e<=260){castSelf(u,ci);return}}
       else if(e<=mvReach(u,cm)){cast(u,t,ci);return}
     }
