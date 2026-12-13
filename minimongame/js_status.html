@@ -274,7 +274,7 @@ function sizeShift(a,t,f){
 function uidOf(u){return u.uid||(u.uid=(B.uidN=(B.uidN||0)+1))}
 function cloneCount(root){return (B.units||[]).concat(B.creeps||[]).filter(function(u){return u.clone&&!u.summoned&&u.rootId===root&&u.hp>0}).length}      /* Summon có hạn mức riêng (summonCount), không chiếm chỗ của Clone */
 function cloneSpawn(a,f){
-  if(!B||B.over||B.sim||!alive(a))return;
+  if(!B||B.over||!alive(a))return;      /* Cho phép Clone trong mô phỏng. */
   var p=f.cl||{x:FX_CFG.cloneX,y:FX_CFG.cloneY,z:FX_CFG.cloneZ,w:FX_CFG.cloneW,type:'a'},root=a.clone?a.rootId:uidOf(a);
   if(cloneCount(root)>=FX_CFG.cloneMax){floater(a.x,a.y-a.r-14,'CLONE MAX','#c8c8c8',13);return}
   var k=p.x/100,hp0=Math.max(1,Math.round(a.hp*p.y/100)),tm=f.time===null?FX_CFG.cloneTime:f.time;
