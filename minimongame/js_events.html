@@ -66,7 +66,7 @@ document.addEventListener('pointerdown',function(e){
   var r=cv.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*W,y=(e.clientY-r.top)/r.height*H;
   x=clamp(x,40,W-40);y=clamp(y,50,H-40);
   var offs=[[-34,-30],[34,-30],[0,38]];
-  B.units.forEach(function(u,i){if(alive(u))u.goal={x:clamp(x+offs[i][0],30,W-30),y:clamp(y+offs[i][1],40,H-30)}});
+  B.units.forEach(function(u,i){if(alive(u)&&!u.clone)u.goal={x:clamp(x+offs[i][0],30,W-30),y:clamp(y+offs[i][1],40,H-30)}});
   B.mark={x:x,y:y,t:B.t};
 });
 document.addEventListener('input',function(e){var id=e.target.dataset&&e.target.dataset.qin;if(id)qtySet(id,e.target.value)});
