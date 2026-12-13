@@ -45,7 +45,6 @@ function mkUnit(side,b,lv,extra){
   if(b.ab){u.ab=b.ab;var as=b.ab.stat;['atk','def','satk','sdef','spe'].forEach(function(k){if(as[k])u[k]*=1+as[k]/100});
     if(as.hp){u.maxhp=Math.round(u.maxhp*(1+as.hp/100));u.hp=u.maxhp}if(as.crit)u.crit=Math.max(0,u.crit+as.crit)}
   for(var k in extra)u[k]=extra[k];
-  u.bsrc=b;      /* chỉ số gốc dùng để tính lại Minimon cùng loài ở cấp khác (Summon) */
   u.sz=sizeOf(b.sp);u.r*=u.sz;      /* SizeScale: đổi bán kính (va chạm, tầm với, đẩy, vẽ). Acc/Eva không dùng bán kính nên giữ nguyên */
   return u;
 }

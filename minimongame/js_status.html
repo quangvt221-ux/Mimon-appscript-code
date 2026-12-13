@@ -287,7 +287,7 @@ function cloneSpawn(a,f){
     atk:a.atk*k,def:a.def*k,satk:a.satk*k,sdef:a.sdef*k,spe:a.spe*k,crit:a.crit,range:a.range,moves:a.moves,sp:a.sp,sz:a.sz,
     r:a.r,x:clamp(a.x+Math.cos(ang)*dd,ab.l+30,ab.r-30),y:clamp(a.y+Math.sin(ang)*dd,ab.t+40,ab.b-30),face:a.face,flip:a.flip,state:'idle',stateT:0,lock:0,lunge:0,hurtT:0,slowT:0,burnT:0,cd:0,mcd:[0,0],mods:[],queue:-1,goal:null,seed:Math.random()*6,boss:false,skillCd:5,kills:[],dmg:0,died:false,iid:'',tag:'',burnSrc:null,kbT:0,kbx:0,kby:0,miss:0,taken:0,
     stg:{atk:{n:0,p:0,t:0},def:{n:0,p:0,t:0},satk:{n:0,p:0,t:0},sdef:{n:0,p:0,t:0},spe:{n:0,p:0,t:0},acc:{n:0,p:0,t:0},eva:{n:0,p:0,t:0},crit:{n:0,p:0,t:0}},
-    bsrc:a.bsrc,clone:true,rootId:root,parentId:uidOf(a),cloneType:p.type,cloneZ:p.z,cloneW:p.w,cloneHp0:hp0,cloneLock:FX_CFG.cloneLock,cloneT:tm===0?FX_CFG.PERM:tm,boomed:false,noBoom:false};
+    clone:true,rootId:root,parentId:uidOf(a),cloneType:p.type,cloneZ:p.z,cloneW:p.w,cloneHp0:hp0,cloneLock:FX_CFG.cloneLock,cloneT:tm===0?FX_CFG.PERM:tm,boomed:false,noBoom:false};
   uidOf(c);(a.side==='p'?B.units:B.creeps).push(c);
   ring(c.x,c.y,'#9fe3ff',c.r+30,.4);floater(c.x,c.y-c.r-14,'CLONE '+p.type.toUpperCase(),'#9fe3ff',14);
 }
@@ -332,7 +332,7 @@ function summonSpawn(a,f){
   u.face=a.face;u.flip=a.flip;u.name='Summon '+sp.ten;
   u.x=clamp(a.x+Math.cos(ang)*dd,ab.l+30,ab.r-30);u.y=clamp(a.y+Math.sin(ang)*dd,ab.t+40,ab.b-30);
   u.clone=true;u.summoned=true;u.rootId=root;u.parentId=uidOf(a);u.cloneBase=sp.ten;u.cloneType='a';u.cloneZ=0;u.cloneW=0;u.cloneHp0=u.maxhp;
-  u.cloneLock=FX_CFG.cloneLock;u.cloneT=tm===0?FX_CFG.PERM:tm;u.boomed=false;u.noBoom=false;uidOf(u);
+  u.cloneLock=FX_CFG.cloneLock;u.cloneT=tm===0?FX_CFG.PERM:tm;u.boomed=false;u.noBoom=true;uidOf(u);      /* Summon không bao giờ nổ (đặc tả) */
   (a.side==='p'?B.units:B.creeps).push(u);
   ring(u.x,u.y,'#ffd86b',u.r+30,.4);floater(u.x,u.y-u.r-14,'SUMMON Lv'+lv,'#ffd86b',14);
 }
