@@ -31,7 +31,8 @@ var RPG_STG = ['atk', 'def', 'satk', 'sdef', 'spe', 'acc', 'eva', 'crit'];
 var RPG_TACKLE = { id: 'TACKLE', ten: 'Tackle', he: 'Normal', power: 40, accuracy: 100, effect: '', priority: 0, pp: -1, target: 'single', category: 'Physical' };
 var RPG_ALIAS = { paralysis: 'para', paralyze: 'para', stun: 'para', silence: 'silent', dmg: 'dame', damage: 'dame', dam: 'dame', taken: 'hurt', dmgtaken: 'hurt' };
 var RPG_SCOPES = { self: 'self', target: 'target', foe: 'target', all: 'all', ali: 'ali', ally: 'ali', attacker: 'target', victim: 'target', owner: 'self' };
-var RPG_DEFSCOPE = { weather: 'self', wxclear: 'self', mpow: 'self', msure: 'self', mtype: 'self', recharge: 'self', flinch: 'target', blind: 'target', reflect: 'self', armor: 'self', fix: 'target', move: 'self', heal: 'self', drain: 'target', recoil: 'self', hp: 'target', push: 'target', taunt: 'self', thorn: 'self', mirror: 'self' };
+var RPG_DEFSCOPE = { summon: 'self', weather: 'self', wxclear: 'self', mpow: 'self', msure: 'self', mtype: 'self', recharge: 'self', flinch: 'target', blind: 'target', reflect: 'self', armor: 'self', fix: 'target', move: 'self', heal: 'self', drain: 'target', recoil: 'self', hp: 'target', push: 'target', taunt: 'self', thorn: 'self', mirror: 'self' };
+var RPG_SUMMON = { rate: 0.5, sec: 20 };      // Summon (giáp + sát thương cộng thêm): SummonStatRate mặc định khi Config thiếu/sai/<=0; &giây mặc định (như Clone/Đấu trường)
 var RPG_DEFN = { heal: 50, drain: 50, recoil: 25, movecrit: 10, hp: 10, ko: 10, hpo: 10, push: 1, thorn: 30, fix: 10, reflect: 10, armor: 10 };
 
 /* =====================================================================
@@ -222,6 +223,12 @@ function rpgParseFx(str) {
     // reflect[x]-[y]-[P/S] (x giây, y %) và armor[x]-[y] (x % máu tối đa, y giây)
     var px = null, pm = tok.match(/^(reflect|armor)(\d*\.?\d*)(?:-(\d*\.?\d*))?(?:-([ps]))?((?:[@%&#^~?].*)?)$/);
     if (pm) { px = { a: pm[2] === '' ? null : parseFloat(pm[2]), b: (pm[3] === undefined || pm[3] === '') ? null : parseFloat(pm[3]), c: pm[4] || null }; tok = pm[1] + pm[5]; }
+    // summon-N(Mxxx)[%tỉ_lệ][&giây]: N = số cấp thấp hơn người tung (>= 0), (Mxxx) = ID Minimon. Thiếu N / thiếu hoặc sai ID / N âm hoặc không phải số / có @ bị bỏ qua. Ở Phiêu lưu / Chiến thuật: giáp + sát thương cộng thêm (không tạo đơn vị).
+    var smn = null, smid = null, spm = tok.match(/^summon((?:-[^(@%&#^~?]*)?)((?:\([^)]*\))?)((?:[@%&#^~?].*)?)$/);
+    if (spm) {
+      if (!/^-\d+$/.test(spm[1]) || !/^\(m\d+\)$/.test(spm[2]) || spm[3].indexOf('@') >= 0) return;
+      smn = parseInt(spm[1].slice(1), 10); smid = spm[2].slice(1, -1).toUpperCase(); tok = 'summon' + spm[3];
+    }
     var m = tok.match(/^([a-z]+)([+-]?\d+(?:\.\d+)?)?(p)?((?:[@%&#^~?][^@%&#^~?]*)*)$/); if (!m) return;
     var tcat = null, code0 = m[1];
     if (code0 === 'thornp' || code0 === 'thorns') { tcat = code0 === 'thornp' ? 'Physical' : 'Special'; code0 = 'thorn'; }
@@ -237,6 +244,7 @@ function rpgParseFx(str) {
       else if (mm[1] === '#') f.order = (mm[2] === 'after') ? 'after' : 'before';
     }
     if (code === 'fix') { f.k = 'fix'; f.n = Math.max(1, Math.round(f.n === null ? RPG_DEFN.fix : Math.abs(f.n))); }      // fix[x]: sát thương cố định tuyệt đối
+    else if (code === 'summon') { if (smn === null || smid === null) return; f.k = 'summon'; f.n = null; f.sn = smn; f.sid = smid; }
     else if (RPG_FX.turns[code] !== undefined) {
       f.k = 'status';
       if (code === 'thorn') f.tc = tcat;
@@ -511,7 +519,7 @@ function rpgKeepPerm_(u) {
   var s = {}; Object.keys(u.s).forEach(function (c) { if (u.s[c] >= RPG_FX.PERM) s[c] = u.s[c]; }); u.s = s;
   RPG_STG.forEach(function (k) { var g = u.stg[k]; if (!(g.t >= RPG_FX.PERM)) { g.n = 0; g.p = 0; g.t = 0; } });
   u.mods = (u.mods || []).filter(function (x) { return x.t >= RPG_FX.PERM; });
-  u.sleepRolls = 0; u.rolls = {}; u.protN = 0; u.charge = null; u.late = {}; u.pushT = 0; u.pushLate = 0; if (!(u.s.armor > 0)) u.armorHp = 0;
+  u.sleepRolls = 0; u.rolls = {}; u.protN = 0; u.charge = null; u.late = {}; u.pushT = 0; u.pushLate = 0; if (!(u.s.armor > 0)) { u.armorHp = 0; delete u.sm; }
 }
 function rpgCancelCharge_(a, side, ev) {
   if (a.charge) { a.charge = null; delete a.s.hidden; ev.push({ t: 'cure', who: side, code: 'hidden' }); }
@@ -525,6 +533,38 @@ var RPG_IMMUNE = { burn: 'Fire', poison: 'Poison', para: 'Electric', confuse: 'P
 function rpgImmune(code, u) { if (u.ab && u.ab.immune && u.ab.immune.indexOf(code) >= 0) return true; var ty = RPG_IMMUNE[code]; return !!ty && (u.type === ty || u.type2 === ty); }
 function rpgAbAcc(a, d) { return ((a.ab && a.ab.accOut) || 0) + ((d.ab && d.ab.accIn) || 0); }
 function rpgAbMul(u, k) { return 1 + ((u.ab && u.ab[k]) || 0) / 100; }
+/* ---- Summon (Phiêu lưu / Chiến thuật): KHÔNG tạo đơn vị. Giáp = HP(Minimon M-ID ở cấp max(1, cấp người tung - N)) x SummonStatRate (dùng đúng hệ giáp armor: s.armor = số lượt, armorHp, rpgAbsorb_)
+   + sát thương cộng thêm = sát thương(Minimon đó, mạnh nhất trong Tackle / chiêu 1 / chiêu 2) x SummonStatRate, cộng RIÊNG cho từng đòn trúng (từng mục tiêu) trong rpgDeal_, chỉ khi giáp còn.
+   Hết giờ (giây / 2,5 = lượt; &0 = vô thời hạn) hoặc giáp vỡ => cả hai mất. Giáp Summon mới thay giáp cũ (như armor không stack). Minimon được triệu hồi không tung được Summon/Clone: chiêu có Summon/Clone bị loại khỏi tính sát thương. ---- */
+function rpgSummonRate_(D) { var c = (D && D.cfg) ? parseFloat(D.cfg.summonStatRate) : NaN; return (isFinite(c) && c > 0) ? c : RPG_SUMMON.rate; }
+function rpgBansSummon_(mv) { return !!mv && /(^|[;,|])\s*(summon|clone)/i.test(String(mv.effect || '')); }
+function rpgSummonApply_(st, a, aside, t, tside, f, ev) {
+  if (t !== a) return;
+  var D = RPG_CURD, sp = D && D.mons && D.mons[f.sid]; if (!sp) return;      // ID không tồn tại: bỏ qua an toàn
+  var lv = Math.max(1, Math.round(a.lv) - f.sn), R = rpgSummonRate_(D);
+  var s = rpgScaled({ hp: sp.hp_base, atk: sp.atk_base, def: sp.def_base, satk: sp.satk_base, sdef: sp.sdef_base, spe: sp.spe_base, crit: sp.crit_base, grow: sp.grow }, lv);
+  var ms = [], tk = rpgTackle_(D);
+  [tk, D.moves && D.moves[sp.move1], D.moves && D.moves[sp.move2]].forEach(function (m) {
+    if (!m || !(m.power > 0) || rpgBansSummon_(m)) return;
+    ms.push({ p: m.power, he: m.he, sp: m.category === 'Special', aoe: String(m.target || '').toLowerCase() === 'aoe' });
+  });
+  var sec = f.time === null ? RPG_SUMMON.sec : f.time, tn = sec === 0 ? RPG_FX.PERM : Math.max(1, Math.ceil(sec / RPG_FX.secPerTurn)), ahp = Math.max(1, Math.round(s.hp * R));
+  t.s.armor = tn; t.armorHp = ahp;
+  t.sm = { sid: f.sid, lv: lv, R: R, atk: s.atk, satk: s.satk, he: sp.he, he2: sp.he2 || '', ms: ms };
+  if (st.act && st.act[tside === 'me' ? 'foe' : 'me']) { t.late = t.late || {}; t.late.armor = 1; }
+  ev.push({ t: 'status', who: tside, code: 'armor', turns: tn, summon: f.sid, lv: lv, hp: ahp });
+}
+/* Sát thương cộng thêm của giáp Summon lên mục tiêu d (không dùng RNG: client và máy chủ luôn ra cùng kết quả). 0 nếu không có giáp Summon còn hiệu lực. */
+function rpgSummonBonus_(st, a, d, D) {
+  var sm = a.sm; if (!sm || !(a.s.armor > 0) || !(a.armorHp > 0) || !D) return 0;
+  var best = 0, stab = 1 + (((D.cfg && D.cfg.stab != null) ? D.cfg.stab : 20)) / 100;
+  sm.ms.forEach(function (m) {
+    var v = ((m.sp ? sm.satk : sm.atk) * m.p * (m.aoe ? RPG_FX.aoeMul : 1) / Math.max(rpgEff(d, m.sp ? 'sdef' : 'def'), 1)) * (0.8 + sm.lv * 0.05)
+      * rpgTypeMult(D.chart, m.he, d.type, d.type2) * ((m.he && (m.he === sm.he || m.he === sm.he2)) ? stab : 1) * (st && st.dm || 1);
+    if (v > best) best = v;
+  });
+  return best > 0 ? Math.max(1, Math.round(best * sm.R)) : 0;
+}
 function rpgApplyOne(st, a, aside, t, tside, f, dmg, ev) {
   if (t.hp <= 0) return;
   if (f.rate < 100 && rpgRand(st) * 100 >= f.rate) return;
@@ -532,6 +572,7 @@ function rpgApplyOne(st, a, aside, t, tside, f, dmg, ev) {
   if (f.k === 'wxclear') { rpgWxEnd_(st, 'clear', ev); return; }
   if (t !== a && ((t.s.hidden > 0 && !f.pierce) || (t.s.shield > 0 && f.k !== 'drain' && f.k !== 'recoil'))) return;
   if (t !== a && t.s.mirror > 0 && (f.k === 'ko' || f.k === 'hpo' || (f.k === 'hp' && f.n < 0))) { ev.push({ t: 'mirror', who: tside }); return; }
+  if (f.k === 'summon') { rpgSummonApply_(st, a, aside, t, tside, f, ev); return; }
   if (f.k === 'status') {
     // Taunt trong Phiêu lưu: khi Minimon tự khiêu khích, đối thủ chỉ được chọn chiêu gây sát thương trong 5 lượt.
     if (rpgImmune(f.code, t)) { ev.push({ t: 'immune', who: tside, code: f.code, type: RPG_IMMUNE[f.code] }); return; }
@@ -549,7 +590,7 @@ function rpgApplyOne(st, a, aside, t, tside, f, dmg, ev) {
     else if (f.code === 'fear') { t.fearSrc = a.uid || a.sid; }
     else if (f.code === 'thorn') { t.thornN = f.n === null ? RPG_DEFN.thorn : Math.max(0, f.n); t.thornCat = f.tc || null; }
     else if (f.code === 'reflect') { t.reflN = f.n === null ? RPG_DEFN.reflect : Math.max(0, f.n); t.reflCat = f.rc || null; }
-    else if (f.code === 'armor') { var ad = Math.round(t.maxhp * (f.n === null ? RPG_DEFN.armor : Math.max(0, f.n)) / 100); t.armorHp = f.stack ? Math.min(Math.round(t.maxhp * f.stack / 100), ((had && t.armorHp > 0) ? t.armorHp : 0) + ad) : ad; }      // stack: giáp cộng dồn, trần x% máu tối đa
+    else if (f.code === 'armor') { delete t.sm; var ad = Math.round(t.maxhp * (f.n === null ? RPG_DEFN.armor : Math.max(0, f.n)) / 100); t.armorHp = f.stack ? Math.min(Math.round(t.maxhp * f.stack / 100), ((had && t.armorHp > 0) ? t.armorHp : 0) + ad) : ad; }      // stack: giáp cộng dồn, trần x% máu tối đa
     else if (f.code === 'flinch' && t !== a) rpgCancelCharge_(t, tside, ev);      // flinch lên đối phương: hủy đòn đang chuẩn bị
     if (f.code === 'taunt' && st.act && !st.units) { t.late = t.late || {}; t.late.taunt = 1; }      // taunt chỉ ảnh hưởng lượt chọn chiêu của vòng sau: không trừ vòng đang tung
     else if ((f.code === 'hidden' || f.code === 'shield' || f.code === 'mirror' || f.code === 'thorn' || f.code === 'reflect' || f.code === 'armor') && st.act && st.act[tside === 'me' ? 'foe' : 'me']) { t.late = t.late || {}; t.late[f.code] = 1; }
@@ -588,7 +629,7 @@ function rpgReCount(st, fx) {
 }
 function rpgClearFx_(u, side, onlyStatus, ev) {
   Object.keys(u.s).forEach(function (c) { if (u.s[c] > 0) ev.push({ t: 'cure', who: side, code: c }); });
-  u.s = {}; u.armorHp = 0; u.sleepRolls = 0; u.rolls = {}; u.charge = null; u.late = {};
+  u.s = {}; u.armorHp = 0; delete u.sm; u.sleepRolls = 0; u.rolls = {}; u.charge = null; u.late = {};
   if (!onlyStatus) {
     RPG_STG.forEach(function (k) { var g = u.stg[k]; g.n = 0; g.p = 0; g.t = 0; });
     u.mods = []; u.protN = 0;
@@ -674,7 +715,7 @@ function rpgAct_(st, D, side, mi, ev) {
   var cb = 0;
   if ((mv.power > 0 || fixF) && !mirrored) { fx.forEach(function (f) { if (f.k === 'movecrit') cb += f.n; });
     var pw = mv.power * (tgt === 'aoe' ? F.aoeMul : 1);
-    var r = fixF ? { dmg: fixF.n, crit: false, mult: 1 } : rpgCalc(st, D, a, d, pw, mv.he, mi === 0, cb, mv.category, fx, mv.tags);
+    var r = fixF ? { dmg: fixF.n, crit: false, mult: 1, fix: true } : rpgCalc(st, D, a, d, pw, mv.he, mi === 0, cb, mv.category, fx, mv.tags);
     dmg = rpgDeal_(a, side, d, oside, r, ev, mv.category, undefined, st, mv, mi === 0);
     if (tgt === 'double' && d.hp > 0 && !fixF) {      // lần đánh thứ 2 (tính lại tung chí mạng), chỉ còn 50% sát thương
       var r2 = rpgCalc(st, D, a, d, pw * F.doubleHit2, mv.he, false, cb, mv.category, fx, mv.tags);
@@ -685,7 +726,7 @@ function rpgAct_(st, D, side, mi, ev) {
   if ((mv.power > 0 || fixF) && !mirrored) extra = rpgReCount(st, fx);
   if (tgt === 'self') rpgFx(st, a, side, a, side, fx, dmg, ev); else rpgFx(st, a, side, d, oside, fx, dmg, ev);
   for (var xi = 0; xi < extra && d.hp > 0 && a.hp > 0; xi++) {      // re[x]: các đòn tấn công thêm (đã trúng nên không tung lại độ chính xác)
-    var rx = fixF ? { dmg: fixF.n, crit: false, mult: 1 } : rpgCalc(st, D, a, d, mv.power * (tgt === 'aoe' ? F.aoeMul : 1), mv.he, mi === 0, cb, mv.category, fx, mv.tags);
+    var rx = fixF ? { dmg: fixF.n, crit: false, mult: 1, fix: true } : rpgCalc(st, D, a, d, mv.power * (tgt === 'aoe' ? F.aoeMul : 1), mv.he, mi === 0, cb, mv.category, fx, mv.tags);
     dmg = rpgDeal_(a, side, d, oside, rx, ev, mv.category, xi + 1, st, mv, mi === 0);
     rpgFx(st, a, side, d, oside, fx, dmg, ev);
   }
@@ -694,16 +735,18 @@ function rpgAct_(st, D, side, mi, ev) {
 function rpgAbsorb_(d, did, dmg, ev) {
   if (!(d.s.armor > 0) || !(d.armorHp > 0) || !(dmg > 0)) return dmg;
   var ab = Math.min(d.armorHp, dmg); d.armorHp -= ab;
-  var broke = d.armorHp <= 0; if (broke) { delete d.s.armor; d.armorHp = 0; }
+  var broke = d.armorHp <= 0; if (broke) { delete d.s.armor; d.armorHp = 0; delete d.sm; }
   ev.push({ t: 'armor', who: did, n: Math.round(ab), left: Math.round(d.armorHp), broke: broke, hp: d.hp });
   return dmg - ab;
 }
 /* Gây sát thương lên d (qua giáp), ghi sự kiện, rồi thorn/reflect. Trả về sát thương thực sự mất máu. */
 function rpgDeal_(a, side, d, oside, r, ev, cat, again, st, mv, tackle) {
+  var sb = (a !== d && !r.fix && r.dmg > 0) ? rpgSummonBonus_(st, a, d, RPG_CURD) : 0;      // giáp Summon của người đánh: cộng riêng cho đòn này (mục tiêu này), đúng 1 lần mỗi đòn
+  if (sb > 0) r = Object.assign({}, r, { dmg: r.dmg + sb });
   var n = rpgAbsorb_(d, oside, r.dmg, ev);
   if (n > 0 || !(r.dmg > 0)) {
     d.hp = Math.max(0, d.hp - n);
-    ev.push({ t: 'dmg', who: oside, n: n, crit: r.crit, mult: r.mult, hp: d.hp, again: again || undefined, dby: r.dby || undefined });
+    ev.push({ t: 'dmg', who: oside, n: n, crit: r.crit, mult: r.mult, hp: d.hp, again: again || undefined, dby: r.dby || undefined, sb: sb || undefined });
   }
   rpgAbAbsorbHeal_(d, oside, r, ev);      // Ability hấp thụ hệ: hồi máu
   rpgThorn_(a, side, d, oside, n, ev, cat);
@@ -758,7 +801,7 @@ function rpgEndRound_(st, ev) {
         u.s[c]--; if (u.s[c] <= 0) { delete u.s[c]; ev.push({ t: 'cure', who: side, code: c }); }
       }
     });
-    if (!(u.s.armor > 0)) u.armorHp = 0;
+    if (!(u.s.armor > 0)) { u.armorHp = 0; delete u.sm; }
     RPG_STG.forEach(function (k) { var g = u.stg[k]; if (g.t > 0 && g.t < F.FIGHT) { g.t--; if (g.t <= 0) { g.n = 0; g.p = 0; g.t = 0; } } });
     if (u.mods && u.mods.length) { u.mods.forEach(function (x) { if (x.t < F.FIGHT) x.t--; }); u.mods = u.mods.filter(function (x) { return x.t > 0; }); }
     if (u.pushT > 0) { if (u.pushLate) u.pushLate = 0; else u.pushT--; }
