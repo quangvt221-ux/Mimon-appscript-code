@@ -28,13 +28,13 @@
    Tức thời : heal[x] (mặc định self)  drain[x] (target)  recoil[x] (người tung chịu)  movecrit[x] (+x% chí mạng riêng cho chiêu)
               hp+x / hp-x (x% máu hiện tại, mặc định target)  push[x] (đẩy lùi x * PushMul * độ rộng Minimon, mặc định x=1; Config PushMul, mặc định 2)
    Khác    : re[x] clear clean ko[x] hpo[x]
-   Clone (đơn vị thật, chỉ Đấu trường/1vs1/Global Champion): clone[X]-[Y]-[Z]-[W]-[A|B|C|D][@self][%tỉ_lệ][&giây]   (mặc định X50 Y50 Z0 W0 A, &giây mặc định 20, &0 = đến hết trận; chỉ dùng @self)
+   Clone (đơn vị thật, chỉ Đấu trường/1vs1/Global Champion): clone[X]-[Y]-[Z]-[W]-[A|B|C|D][@self][%tỉ_lệ][&giây]   (mặc định X50 Y50 Z0 W0 A, &giây mặc định = cloneTime, &0 = đến hết trận; chỉ dùng @self)
               X = % chỉ số (atk def satk sdef spe) của người tạo lúc sinh · Y = % HP hiện tại của người tạo (HP ban đầu bất biến) · Z = % HP ban đầu gây nổ khi BỊ HẠ (0 = không nổ) · W = bán kính nổ (0 = chỉ kẻ trực tiếp hạ Clone)
               Loại: A đủ hành động · B chỉ đánh thường · C chỉ chạy trốn · D đứng yên. Mới sinh bị khóa chiêu 10 giây (vẫn đi + đánh thường). Tối đa 3 Clone sống cùng gốc (kể cả Clone sinh ra Clone). Hết giờ / hết trận / dọn trận: KHÔNG nổ.
               Ví dụ: clone50-50-30-120-a&20 | clone100-100-0-0-d&10%60 | clone (toàn mặc định)
-   Summon (Minimon triệu hồi, đơn vị thật; Đấu trường/1vs1/Global Champion): summon-N[@self][%tỉ_lệ][&giây]   (BẮT BUỘC có -N; &giây mặc định 20, &0 = đến hết trận; chỉ dùng @self)
+   Summon (Minimon triệu hồi, đơn vị thật; Đấu trường/1vs1/Global Champion): summon-N[@self][%tỉ_lệ][&giây]   (BẮT BUỘC có -N; &giây mặc định = cloneTime, &0 = đến hết trận; chỉ dùng @self)
               Cấp = max(1, cấp người tung - N), cùng loài/chiêu với người tung. HP = HP(cấp) x SummonStatRate, sát thương = sát thương(cấp) x SummonStatRate (đổi atk/satk), SummonStatRate lấy từ Config (mặc định 0,5).
-              Chỉ loại A (AI như Clone A, khóa chiêu 10 giây). Minimon được triệu hồi KHÔNG tung được Summon/Clone. Không nổ. Tối đa 3 Summon sống cùng gốc. Ví dụ: summon-10 | summon-0&30 | summon-5%60
+              Chỉ loại A (AI như Clone A, khóa chiêu = cloneLock). Minimon được triệu hồi KHÔNG tung được Summon/Clone. Không nổ. Tối đa cloneMax Summon sống cùng gốc (mượn Clone, chờ xác nhận). Ví dụ: summon-10 | summon-0&30 | summon-5%60
    Kích thước (Size Shift; Đấu trường, Đấu trực tiếp 1vs1, Global Champion; Boss KHÔNG bị ảnh hưởng; clean/clear xóa): size[+|-]N[@đích][%tỉ_lệ][&giây] (mặc định @target, 100%, 5 giây, &0 = đến hết trận) size0 = về kích thước gốc ngay
               Scale = 1 ± N/100 tính từ kích thước gốc, kẹp 0,5x..2,0x. Mỗi đơn vị 1 hiệu ứng, cái mới thay cái cũ (thất bại %: giữ cái cũ).
               CHỈ đổi kích thước VẼ và xác suất bị đánh trúng: SizeHitBonus = clamp((Scale-1)x20, -20, +20) điểm % cộng vào % trúng của đòn đánh vào đơn vị này.
@@ -62,7 +62,7 @@ var FX_CFG={
   critTab:[0,10,20,30,40,50,60],critRef:0,   /* % chí mạng theo bậc crit 0..+6 (mỗi bậc 10%, tối đa 60%); critRef = số trừ khỏi chỉ số crit Minimon trước khi cộng vào % (0 = cộng nguyên chỉ số crit) */
   bossTimeMul:.5,bossRateMul:.5,
   sizeMin:.5,sizeMax:2,sizeTime:5,   /* Size Shift: scale kẹp 0,5x..2,0x; thời gian mặc định 5 giây */
-  summonRate:.5,summonMax:3,summonLock:10,summonTime:20,   /* Summon: SummonStatRate mặc định (chỉ dùng khi Config thiếu/sai), tối đa Summon sống cùng gốc, giây khóa chiêu, &giây mặc định */
+  summonRate:.5,   /* Summon: SummonStatRate mặc định (chỉ dùng khi Config thiếu/sai). Thời gian/khóa chiêu/hạn mức Summon MƯỢN giá trị Clone (cloneTime/cloneLock/cloneMax) - CHƯA có đặc tả riêng, chờ chủ dự án xác nhận */
   cloneMax:3,cloneLock:10,cloneTime:20,cloneX:50,cloneY:50,cloneZ:0,cloneW:0,   /* Clone: tối đa Clone sống cùng gốc; giây khóa chiêu; &giây mặc định; X/Y/Z/W mặc định */
   sizeHitPer:20,sizeHitMax:20,       /* SizeHitBonus = clamp((Scale-1) x sizeHitPer, -sizeHitMax, +sizeHitMax) điểm % */
   burnDot:.03,poisonDot:.035,        /* % máu tối đa mất mỗi giây */
@@ -317,18 +317,18 @@ function summonLevel(mainLv,n){return Math.max(1,Math.round(mainLv)-n)}
 function mvBansSummon(mv){return !!mv&&(mv.fx||[]).some(function(f){return f.k==='clone'||f.k==='summon'})}      /* chiêu mà Minimon được triệu hồi bị cấm tung */
 function summonCount(root){return (B.units||[]).concat(B.creeps||[]).filter(function(u){return u.summoned&&u.rootId===root&&u.hp>0}).length}
 function summonSpawn(a,f){
-  if(!B||B.over||B.sim||!alive(a)||a.summoned)return;
+  if(!B||B.over||!alive(a)||a.summoned)return;      /* Cho phép Summon trong mô phỏng (giống Clone) */
   if(!a.bsrc){floater(a.x,a.y-a.r-14,'SUMMON N/A','#c8c8c8',13);return}
   var root=a.clone?a.rootId:uidOf(a);
-  if(summonCount(root)>=FX_CFG.summonMax){floater(a.x,a.y-a.r-14,'SUMMON MAX','#c8c8c8',13);return}
-  var lv=summonLevel(a.lv,f.sn),R=summonRate(),tm=f.time===null?FX_CFG.summonTime:f.time;
+  if(summonCount(root)>=FX_CFG.cloneMax){floater(a.x,a.y-a.r-14,'SUMMON MAX','#c8c8c8',13);return}
+  var lv=summonLevel(a.lv,f.sn),R=summonRate(),tm=f.time===null?FX_CFG.cloneTime:f.time;
   var b=Object.assign({},a.bsrc,{ab:null,hold:null,mod:null,tag:'',iid:''});
   var u=mkUnit(a.side,b,lv,{}),ab=arenaBox(),ang=Math.random()*6.2832,dd=a.r*2+8;
   u.maxhp=u.hp=Math.max(1,Math.round(u.hp*R));u.atk*=R;u.satk*=R;
   u.r=a.r;u.sz=a.sz;u.face=a.face;u.flip=a.flip;u.name='Summon '+(a.cloneBase||a.name);
   u.x=clamp(a.x+Math.cos(ang)*dd,ab.l+30,ab.r-30);u.y=clamp(a.y+Math.sin(ang)*dd,ab.t+40,ab.b-30);
   u.clone=true;u.summoned=true;u.rootId=root;u.parentId=uidOf(a);u.cloneBase=a.cloneBase||a.name;u.cloneType='a';u.cloneZ=0;u.cloneW=0;u.cloneHp0=u.maxhp;
-  u.cloneLock=FX_CFG.summonLock;u.cloneT=tm===0?FX_CFG.PERM:tm;u.boomed=false;u.noBoom=false;uidOf(u);
+  u.cloneLock=FX_CFG.cloneLock;u.cloneT=tm===0?FX_CFG.PERM:tm;u.boomed=false;u.noBoom=false;uidOf(u);
   (a.side==='p'?B.units:B.creeps).push(u);
   ring(u.x,u.y,'#ffd86b',u.r+30,.4);floater(u.x,u.y-u.r-14,'SUMMON Lv'+lv,'#ffd86b',14);
 }
@@ -668,7 +668,7 @@ function applyFx(a,d,fx,dmg,mv,cs){
     if(f.wxc&&!wxCondOk(f.wxc))continue;
     if(f.k==='weather'){weatherStart(a,f);continue}      /* thời tiết: toàn trận, không theo người nhận */
     if(f.k==='wxclear'){weatherEnd(a,true);continue}
-    if((fxMulti(f)||f.k==='clone')&&cs){a._fxd=a._fxd||{};var key=(mv?mv.id:'')+':'+i;if(a._fxd[key]===cs)continue;a._fxd[key]=cs}
+    if((fxMulti(f)||f.k==='clone'||f.k==='summon')&&cs){a._fxd=a._fxd||{};var key=(mv?mv.id:'')+':'+i;if(a._fxd[key]===cs)continue;a._fxd[key]=cs}
     var seen=[];f.scopes.forEach(function(sc){fxRecipients(a,d,sc,mv,f).forEach(function(t){if(seen.indexOf(t)<0){seen.push(t);if(snap&&snap[i]&&snap[i].indexOf(t)<0)return;applyOne(a,t,f,dmg)}})});
   }
 }
