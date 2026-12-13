@@ -385,11 +385,14 @@ function simBrain(u,dt,foes,mode){
 }
 function simAI(dt){
   if(SIM.auto){
-    B.units.forEach(function(u){simBrain(u,dt,B.creeps,u.simKey==='a'?SIM.bm:SIM.ba)});
-    B.creeps.forEach(function(u){simBrain(u,dt,B.units,SIM.be)});
+    B.units.forEach(function(u){if(u.clone)cloneAI(u,dt);else simBrain(u,dt,B.creeps,u.simKey==='a'?SIM.bm:SIM.ba)});
+    B.creeps.forEach(function(u){if(u.clone)cloneAI(u,dt);else simBrain(u,dt,B.units,SIM.be)});
     return;
   }
-  B.units.concat(B.creeps).forEach(function(u){tick(u,dt);if(u.lock>0)u.lock-=dt;else if(u.state==='attack')u.state='idle'});
+  B.units.concat(B.creeps).forEach(function(u){
+    if(u.clone){cloneAI(u,dt);return}
+    tick(u,dt);if(u.lock>0)u.lock-=dt;else if(u.state==='attack')u.state='idle';
+  });
 }
 /* Đứng dậy đầy máu tại chỗ */
 function simRevive(u){
@@ -399,10 +402,12 @@ function simRevive(u){
 function simTick(dt){
   var _n=performance.now();if(_n-SIM_PL.t>160){SIM_PL.t=_n;simPanels()}
   B.units.forEach(function(u){
+    if(u.clone)return;      /* Clone chết thì để engine gỡ, không hồi sinh theo chế độ mô phỏng */
     if(u.hp<=0){if(u.stateT>1)simRevive(u)}
     else if(u.hp>u.maxhp)u.hp=u.maxhp;
   });
   B.creeps.forEach(function(c,idx){
+    if(c.clone)return;      /* Clone hết HP không được hồi sinh/tái xuất hiện theo chế độ mô phỏng */
     if(c.hp<=0){
       if(c.stateT>1){
         if(SIM.mode==='immortal')simRevive(c);
