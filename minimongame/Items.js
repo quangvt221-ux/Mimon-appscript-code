@@ -85,6 +85,8 @@ function holdSet(token, instanceId, itemId) {
       var sh = sheet_(SH.INV), v = sh.getRange(irow, 1, 1, 15).getValues()[0];
       if (str_(v[14], 'Live') !== 'Live') throw new Error('Minimon này không còn trong kho.');
       if (rpgBusy_(pid, instanceId)) throw new Error('Minimon đang trong lượt Phiêu lưu, kết thúc lượt đó trước.');
+      assertNotInRoom_(pid, instanceId);
+      if (hubPendingFor_(pid, instanceId)) throw new Error('Minimon còn thưởng chờ nhận ở Trung tâm vận chuyển. Hãy nhận thưởng trước.');
       itemId = str_(itemId);
       var cur = str_(v[12]), mine = myItems_(pid);
       if (itemId === cur) return { success: true, inventory: inventoryList_(pid), myItems: mine, message: 'Không thay đổi.' };
