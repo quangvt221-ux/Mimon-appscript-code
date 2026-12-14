@@ -357,9 +357,11 @@ function buildCatalog(sheets: Record<string, unknown[][]>) {
   const tsStages = stages.map((stage: Record<string, any>) => ({
     id: stage.id, ten: stage.ten, doKho: stage.doKho, vangThuong: stage.vangThuong,
     map: stage.tsMap || 'Mx8 Nx6 Px2 Qx2 Rx1',
-    waves: [{ n: Math.max(1, Math.ceil(stage.w1_count * tsCfg.enemyMul)), lv: stage.w1_lv },
+    waves: ([
+      { n: Math.max(1, Math.ceil(stage.w1_count * tsCfg.enemyMul)), lv: stage.w1_lv },
       { n: Math.max(1, Math.ceil(stage.w2_count * tsCfg.enemyMul)), lv: stage.w2_lv },
-      { n: Math.max(1, Math.ceil(stage.w3_count * tsCfg.enemyMul)), lv: stage.w3_lv }]
+      { n: Math.max(1, Math.ceil(stage.w3_count * tsCfg.enemyMul)), lv: stage.w3_lv }
+    ] as Array<{ n: number; lv: number; boss?: number }>)
       .concat(tsCfg.boss ? [{ n: 1, lv: stage.w3_lv + tsCfg.bossLvAdd, boss: 1 }] : []),
     pool: [...(stage.enemyPool || [])],
   }));
@@ -389,7 +391,7 @@ function buildCatalog(sheets: Record<string, unknown[][]>) {
     endGoldPerWave: cfgNum('TdEndGoldPerWave', 1), xpPerGold: cfgNum('TdXpPerGold', 3),
     rewardMul: cfgNum('TdRewardMul', 1), dropWave: Math.round(cfgNum('TdDropWave', 5, 1)),
   };
-  const tdStages = records(sheets.TD).flatMap((row, index) => {
+  const tdStages = records(sheets.TD).flatMap<Record<string, any>>((row, index) => {
     const name = text(row[Object.keys(row).find((k) => k === 'ten') || 'ten'] ?? '');
     const mapText = text(row['map']);
     if (!name || !mapText) return [];
