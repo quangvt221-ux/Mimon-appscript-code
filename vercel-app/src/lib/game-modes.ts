@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { randomUUID } from 'node:crypto';
 import * as Engine from './game-engines.generated.js';
 import { loadGameCatalog } from './google-sheets';
 
@@ -315,6 +316,21 @@ function rpgInitialState(st: any, trainBuff: any) {
 function rpgViewData(st: any) {
   return { curHp: st.me?.hp, floor: st.floor, gold: st.gold, xp: st.xp, n: st.n, over: st.over };
 }
+async function assertNoConflictingRun(db: any, playerId: string, mode: string) {
+  const active = await getActiveRun(db, playerId);
+  if (active && active.snapshot?.mode !== mode) {
+    throw new Error('Bạn còn một lượt ' + String(active.snapshot?.mode || active.stage_id || 'khác') + ' chưa kết thúc. Hãy hoàn tất lượt đó trước.');
+  }
+  return active;
+}
+function randomInstances(inventory: any[], count: number, excluded: Record<string, boolean> = {}) {
+  const pool = inventory.filter((item) => !excluded[item.instanceId]).map((item) => item.instanceId);
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  return pool.slice(0, Math.max(0, count));
+}
 async function getActiveRun(db: any, playerId: string) {
   const { data, error } = await db.from('arena_runs').select('*').eq('player_id', playerId).eq('status', 'Active').order('started_at', { ascending: false }).limit(1).maybeSingle();
   if (error) throw new Error(error.message);
@@ -412,7 +428,7 @@ function tdView(run: any, inventory: any[], catalog: any, simIds: any) {
 }
 async function rpgStart(db: any, playerId: string, args: any[], catalog: any) {
   const iid = String(args[1] || ''), buffs = Array.isArray(args[2]) ? args[2].map(String).slice(0, 2) : [];
-  const active = await getActiveRun(db, playerId), now = Date.now(), data = rpgData(catalog);
+  const active = await assertNoConflictingRun(db, playerId, 'rpg'), now = Date.now(), data = rpgData(catalog);
   if (active?.snapshot?.mode === 'rpg' && now - num(active.snapshot.startedAt, now) < RPG_TTL_MS) {
     return { success: true, resumed: true, iid: String(active.snapshot.iid), state: active.snapshot.state, data, serverNow: now };
   }
@@ -468,7 +484,7 @@ async function rpgStart(db: any, playerId: string, args: any[], catalog: any) {
   st.hpCap = hpCap; st.buffs = picked.map((item) => item.ten).concat(trainNames);
   const initialState = rpgInitialState(st, trainBuff);
   Object.assign(itemUse, used);
-  const runId = crypto.randomUUID();
+  const runId = randomUUID();
   const snapshot = { mode: 'rpg', iid, startedAt: now, state: st };
   const { data: started, error } = await db.rpc('rpg_start_once', { p_player_id: playerId, p_run_id: runId,
     p_instance_id: iid, p_snapshot: snapshot, p_item_use: itemUse, p_initial_state: initialState });
@@ -515,7 +531,7 @@ async function rpgAct(db: any, playerId: string, args: any[], catalog: any) {
     floor: st.floor, gold: st.gold, hp: st.me.hp, serverNow: now,
   };
   if (xpResult) response.xp = { iid: xpResult.iid, level: xpResult.level, exp: xpResult.exp, stats: xpResult.stats };
-  if (drops.length) { response.drops = drops; response.myItems = itemCounts(await loadItems(db, playerId)); }
+  if (drops.length) response.drops = drops;
   if (errorMessage) response.state = st;
   const { data: saved, error: saveError } = await db.rpc('rpg_action_once', {
     p_player_id: playerId, p_run_id: run.run_id, p_expected_n: nBefore,
@@ -526,6 +542,7 @@ async function rpgAct(db: any, playerId: string, args: any[], catalog: any) {
   });
   if (saveError || !saved) throw new Error(saveError?.message || 'Không lưu được lượt Phiêu lưu.');
   if (saved.resync) return { ...saved, state: saved.state, sig: saved.state ? rpgSig(saved.state) : '' };
+  if (drops.length || saved.candy != null) saved.myItems = itemCounts(await loadItems(db, playerId));
   return saved;
 }
 function tsData(stage: any, catalog: any) {
@@ -564,7 +581,6 @@ async function tsSaveTeam(db: any, playerId: string, args: any[], catalog: any, 
   const ids = automatic ? [chooseTsMain(inventory, catalog)] : Array.isArray(args[1]) ? args[1].map(String) : [];
   if (ids.length !== 1) throw new Error('Hãy chọn đúng 1 Minimon chính (hệ thống sẽ bốc thêm 2 con ngẫu nhiên).');
   if (!inventory.some((item) => item.instanceId === ids[0])) throw new Error('Có Minimon không thuộc kho của bạn.');
-  await assertModeAvailable(db, playerId, ids);
   await assertHubUnlocked(db, playerId, ids);
   const { error } = await db.from('game_mode_profiles').upsert({ player_id: playerId, ts_main_id: ids[0], updated_at: new Date().toISOString() }, { onConflict: 'player_id' });
   if (error) throw new Error(error.message);
@@ -578,10 +594,10 @@ async function tsStart(db: any, playerId: string, args: any[], catalog: any) {
   const profile = await loadProfile(db, playerId), itemRows = await loadItems(db, playerId), counts = itemCounts(itemRows);
   const liveIds = new Set(inventory.map((item) => item.instanceId)), selected = liveIds.has(String(profile.ts_main_id || ''))
     ? String(profile.ts_main_id) : chooseTsMain(inventory, catalog);
-  const teamIds = [selected, ...randomDraw(inventory, 2, { [selected]: true })];
+  const teamIds = [selected, ...randomInstances(inventory, 2, { [selected]: true })];
   const team = teamIds.map((iid) => inventory.find((item) => item.instanceId === iid)).filter(Boolean);
   if (!team.length) throw new Error('Chưa có Minimon để vào Chiến thuật.');
-  await assertModeAvailable(db, playerId, teamIds);
+  await assertNoConflictingRun(db, playerId, 'ts');
   await assertHubUnlocked(db, playerId, teamIds);
   const now = Date.now(), readyAtOld = num(profile.ts_ready_at_ms), ticketId = itemKindId(catalog, 'staticticket');
   let readyAt = readyAtOld, ticketUsed = false, itemUse: any = {};
@@ -648,7 +664,10 @@ function tsFinishRewards(st: any, run: any, stage: any, catalog: any) {
 async function tsFinish(db: any, playerId: string, args: any[], catalog: any) {
   const run = await getActiveRun(db, playerId);
   if (!run || run.snapshot?.mode !== 'ts') {
-    const { data: recent } = await db.from('arena_runs').select('finish_response,snapshot').eq('player_id', playerId).eq('stage_id', String(args[1] || '')).eq('status', 'Finished').order('started_at', { ascending: false }).limit(1).maybeSingle();
+    const { data: recentRows, error: recentError } = await db.from('arena_runs').select('finish_response,snapshot')
+      .eq('player_id', playerId).eq('status', 'Finished').order('started_at', { ascending: false }).limit(20);
+    if (recentError) throw new Error(recentError.message);
+    const recent = (recentRows || []).find((row: any) => row.snapshot?.mode === 'ts' && row.finish_response);
     if (recent?.finish_response) return { ...recent.finish_response, duplicate: true };
     throw new Error('Ván Chiến thuật không còn (đã kết thúc hoặc hết hạn).');
   }
@@ -689,10 +708,6 @@ async function tsFinish(db: any, playerId: string, args: any[], catalog: any) {
     units, xpTotal, turns: state.turn, drop: rewards.drop, serverNow: Date.now() };
   return finishDirect(db, playerId, run.run_id, catalog, rewards.reward, xpTotal, rewards.drop ? [rewards.drop] : [], p);
 }
-async function modeStartTimestamps(db: any, playerId: string, mode: string) {
-  const profile = await loadProfile(db, playerId);
-  return mode === 'ts' ? num(profile.ts_ready_at_ms) : num(profile.td_ready_at_ms);
-}
 async function tdStatus(db: any, playerId: string, catalog: any) {
   const [profile, itemRows] = await Promise.all([loadProfile(db, playerId), loadItems(db, playerId)]);
   const counts = itemCounts(itemRows), ticketId = itemKindId(catalog, 'tdticket');
@@ -706,6 +721,7 @@ async function tdStart(db: any, playerId: string, args: any[], catalog: any) {
   const inventory = await loadOwned(db, playerId, catalog), count = inventory.length;
   if (!count) throw new Error('Kho trống, chưa có Minimon để vào Tháp thủ.');
   const profile = await loadProfile(db, playerId), itemRows = await loadItems(db, playerId), counts = itemCounts(itemRows);
+  await assertNoConflictingRun(db, playerId, 'td');
   const now = Date.now(), readyOld = num(profile.td_ready_at_ms), ticketId = itemKindId(catalog, 'tdticket');
   let readyAt = readyOld, ticketUsed = false, itemUse: any = {};
   if (now < readyOld) {
@@ -720,6 +736,7 @@ async function tdStart(db: any, playerId: string, args: any[], catalog: any) {
   const reserveCount = Math.min(Math.max(0, count - pool.length), num(c.poolAdd) * num(c.reserveMul));
   const reserve = randomDraw(inventory, reserveCount, Object.fromEntries(pool.map((iid) => [iid, true])));
   const allow = [...pool, ...reserve];
+  await assertHubUnlocked(db, playerId, allow);
   reserve.forEach((iid) => { tw[iid] = { tl: 1, cell: -1, pr: 'first' }; });
   const runState = { v: TD_ENG, allow, S: stage, wave: 1,
     td: stage.startTd >= 0 ? stage.startTd : num(c.startTd, 200), lives: stage.lives,
@@ -739,8 +756,10 @@ async function tdStart(db: any, playerId: string, args: any[], catalog: any) {
 async function tdFinish(db: any, playerId: string, args: any[], catalog: any) {
   const runRow = await getActiveRun(db, playerId);
   if (!runRow || runRow.snapshot?.mode !== 'td') {
-    const { data: recent } = await db.from('arena_runs').select('finish_response').eq('player_id', playerId).eq('stage_id', 'TD')
-      .eq('status', 'Finished').order('started_at', { ascending: false }).limit(1).maybeSingle();
+    const { data: recentRows, error: recentError } = await db.from('arena_runs').select('finish_response,snapshot,stage_id')
+      .eq('player_id', playerId).eq('status', 'Finished').like('stage_id', 'TD%').order('started_at', { ascending: false }).limit(20);
+    if (recentError) throw new Error(recentError.message);
+    const recent = (recentRows || []).find((row: any) => row.finish_response);
     if (recent?.finish_response) return { ...recent.finish_response, duplicate: true };
     throw new Error('Ván Tháp thủ không còn (đã kết thúc hoặc hết hạn).');
   }
