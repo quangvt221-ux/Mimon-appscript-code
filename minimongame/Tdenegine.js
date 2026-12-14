@@ -11,7 +11,7 @@
  *  bằng cùng mã này (file js_tdengine.html là bản sao của file này) rồi tự tính thưởng, nên kết quả luôn do máy chủ quyết định.
  * ===================================================================== */
 
-var TD_ENG = 2;
+var TD_ENG = 3;
 var TD_DT = 0.25;          // 1 bước mô phỏng = 0,25 giây
 var TD_PRIO = ['first', 'last', 'strong', 'weak'];
 
