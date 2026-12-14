@@ -368,7 +368,7 @@ begin
     end loop;
 
     if jsonb_typeof(v_log.bundle->'drops') = 'array' then
-      v_drops := v_drops || v_log.bundle->'drops';
+      v_drops := v_drops || (v_log.bundle->'drops');
     end if;
 
     update public.reward_hub
