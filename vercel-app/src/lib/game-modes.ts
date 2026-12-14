@@ -37,14 +37,12 @@ async function loadItems(db: any, playerId: string) {
   if (error) throw new Error(error.message);
   return data || [];
 }
-async function loadProfile(db: any, playerId: string) {
-  const { data, error } = await db.from('game_mode_profiles').select('*').eq('player_id', playerId).maybeSingle();
+async function loadProfile(db: any, playerId: string, mode: 'ts' | 'td') {
+  const { data, error } = await db.from('player_mode_profiles').select('player_id,mode,ready_at,data,updated_at')
+    .eq('player_id', playerId).eq('mode', mode).maybeSingle();
   if (error) throw new Error(error.message);
-  if (data) return data;
-  const { data: created, error: insertError } = await db.from('game_mode_profiles')
-    .upsert({ player_id: playerId }, { onConflict: 'player_id' }).select('*').single();
-  if (insertError) throw new Error(insertError.message);
-  return created || { ts_main_id: null, ts_ready_at_ms: 0, td_ready_at_ms: 0 };
+  const readyAt = data?.ready_at ? Date.parse(data.ready_at) : 0;
+  return { readyAt: Number.isFinite(readyAt) ? readyAt : 0, data: data?.data || {} };
 }
 async function assertHubUnlocked(db: any, playerId: string, ids: string[]) {
   const valid = [...new Set((ids || []).map(String).filter((id) => /^[0-9a-f-]{36}$/i.test(id)))];
@@ -317,11 +315,8 @@ function rpgViewData(st: any) {
   return { curHp: st.me?.hp, floor: st.floor, gold: st.gold, xp: st.xp, n: st.n, over: st.over };
 }
 async function assertNoConflictingRun(db: any, playerId: string, mode: string) {
-  const active = await getActiveRun(db, playerId);
+  const active = await getActiveRun(db, playerId, mode);
   if (active && await abandonExpiredRun(db, playerId, active)) return null;
-  if (active && active.snapshot?.mode !== mode) {
-    throw new Error('Bạn còn một lượt ' + String(active.snapshot?.mode || active.stage_id || 'khác') + ' chưa kết thúc. Hãy hoàn tất lượt đó trước.');
-  }
   return active;
 }
 function randomInstances(inventory: any[], count: number, excluded: Record<string, boolean> = {}) {
@@ -332,8 +327,10 @@ function randomInstances(inventory: any[], count: number, excluded: Record<strin
   }
   return pool.slice(0, Math.max(0, count));
 }
-async function getActiveRun(db: any, playerId: string) {
-  const { data, error } = await db.from('arena_runs').select('*').eq('player_id', playerId).eq('status', 'Active').order('started_at', { ascending: false }).limit(1).maybeSingle();
+async function getActiveRun(db: any, playerId: string, mode: 'rpg' | 'ts' | 'td') {
+  const { data, error } = await db.from('game_mode_runs').select('*')
+    .eq('player_id', playerId).eq('mode', mode).eq('status', 'Active')
+    .order('started_at', { ascending: false }).limit(1).maybeSingle();
   if (error) throw new Error(error.message);
   return data;
 }
@@ -348,29 +345,37 @@ function runLastActivityAt(run: any) {
   return Number.isFinite(stored) ? stored : 0;
 }
 function runExpired(run: any, now = Date.now()) {
-  const mode = String(run?.snapshot?.mode || '');
+  const mode = String(run?.mode || run?.snapshot?.mode || '');
   if (!['rpg', 'ts', 'td'].includes(mode)) return false;
   const activityAt = runLastActivityAt(run);
   return activityAt > 0 && now - activityAt >= MODE_RUN_TTL_MS;
 }
 async function abandonExpiredRun(db: any, playerId: string, run: any, now = Date.now()) {
   if (!runExpired(run, now)) return false;
-  const { error } = await db.from('arena_runs').update({ status: 'Abandoned' })
+  const { error } = await db.from('game_mode_runs').update({ status: 'Abandoned', updated_at: new Date(now).toISOString() })
     .eq('player_id', playerId).eq('run_id', run.run_id).eq('status', 'Active');
   if (error) throw new Error(error.message);
   return true;
 }
 async function finishHub(db: any, playerId: string, runId: string, mode: string, title: string, bundle: any, view: any, response: any) {
-  const { data, error } = await db.rpc('arena_finish_hub_once', { p_player_id: playerId, p_run_id: runId,
-    p_mode: mode, p_title: title, p_units: [], p_bundle: bundle, p_view: view, p_response: response });
+  const { data, error } = await db.rpc('game_mode_finish_hub_once', {
+    p_player_id: playerId, p_run_id: runId, p_state_units: [],
+    p_bundle: bundle, p_view: { ...(view || {}), title }, p_response: response,
+  });
   if (error || !data) throw new Error(error?.message || 'Không chốt được phần thưởng về Trung tâm.');
   return data;
 }
-async function finishDirect(db: any, playerId: string, runId: string, catalog: any, reward: number, xpTotal: number, drops: any[], response: any) {
-  const { data, error } = await db.rpc('arena_finish_once', { p_player_id: playerId, p_run_id: runId,
-    p_gold_delta: Math.max(0, Math.round(reward)), p_xp_total: Math.max(0, Math.round(xpTotal)),
+async function finishDirect(db: any, playerId: string, run: any, catalog: any, reward: number,
+  xpUnits: any[], drops: any[], xpTotal: number, response: any) {
+  const { data, error } = await db.rpc('game_mode_step_once', {
+    p_player_id: playerId, p_run_id: run.run_id, p_expected_revision: Number(run.revision || 0),
+    p_snapshot: run.snapshot || {}, p_state_units: [], p_xp_units: xpUnits || [],
+    p_gold_delta: Math.max(0, Math.round(reward)),
+    p_drops: (drops || []).filter((drop) => drop?.id).map((drop) => ({ id: drop.id, quantity: 1 })),
+    p_xp_total: Math.max(0, Math.round(xpTotal)),
     p_xp_charge: num(catalog.battleRewardCfg?.xpCharge, 200), p_candy_id: candyItem(catalog),
-    p_drop_id: '', p_response: { ...response, drops: drops || [] } });
+    p_finish: true, p_response: response,
+  });
   if (error || !data) throw new Error(error?.message || 'Không chốt được kết quả trận đấu.');
   return data;
 }
