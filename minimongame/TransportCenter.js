@@ -110,11 +110,25 @@ function hubPrune_(sh) {
 }
 
 /** Minimon có thưởng chờ nhận ở Trung tâm không? */
+function hubPendingIids_(pid) {
+  if (!getPS_().getSheetByName(HUB_SHEET)) return [];
+  var out = [], seen = {};
+  hubRows_(pid).forEach(function (r) {
+    if (String(r.v[5]) !== 'Pending') return;
+    var d = {}; try { d = JSON.parse(String(r.v[7] || '{}')); } catch (e) { d = {}; }
+    Object.keys((d.b && d.b.xp) || {}).forEach(function (iid) {
+      iid = String(iid); if (iid && !seen[iid]) { seen[iid] = true; out.push(iid); }
+    });
+    (((d.v || {}).units) || []).forEach(function (u) {
+      var iid = u && String(u.iid || ''); if (iid && !seen[iid]) { seen[iid] = true; out.push(iid); }
+    });
+  });
+  return out;
+}
+/** Minimon có thưởng chờ nhận ở Trung tâm không? */
 function hubPendingFor_(pid, iid) {
-  if (!iid || !getPS_().getSheetByName(HUB_SHEET)) return false;
-  var key = '"' + String(iid) + '"', hit = false;
-  hubRows_(pid).forEach(function (r) { if (!hit && String(r.v[5]) === 'Pending' && String(r.v[7]).indexOf(key) >= 0) hit = true; });
-  return hit;
+  if (!iid) return false;
+  return hubPendingIids_(pid).indexOf(String(iid)) >= 0;
 }
 /** Minimon còn thưởng XP chờ nhận ở Trung tâm, hoặc đang ở pool Global Champion, thì chưa được thả / tiến hoá / dùng kẹo, thuốc. */
 function hubGuard_(pid, iid) {
