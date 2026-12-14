@@ -409,8 +409,8 @@ export async function POST(request: NextRequest) {
       const instanceId = String(fn === 'useConsumable' ? args[2] || '' : args[1] || '');
       if (instanceId) await assertNotBusyInRoom(db, session.player_id, [instanceId]);
     }
-    if (['releaseMinimon','holdSet','learnMove','changeIv','useConsumable','evolve'].includes(fn)) {
-      const instanceId = String(fn === 'useConsumable' ? args[2] || '' : args[1] || '');
+    if (['releaseMinimon','holdSet','learnMove','changeIv','evolve'].includes(fn)) {
+      const instanceId = String(args[1] || '');
       if (instanceId) await assertRpgUnlocked(db, session.player_id, instanceId);
     }
     if (['releaseMinimon','holdSet','learnMove','changeIv','useConsumable','evolve'].includes(fn)) {
@@ -1435,6 +1435,7 @@ export async function POST(request: NextRequest) {
       const requestedQty = Math.max(1, Math.floor(Number(args[4]) || 1)), catalog = await loadGameCatalog();
       const item = (catalog.items || []).find((entry: Record<string, any>) => entry.id === itemId);
       if (!item || !['hp', 'rest', 'restall', 'iv', 'dan', 'triet', 'abreroll'].includes(item.kind)) throw new Error('Vật phẩm này không dùng được ở đây.');
+      if (['hp','dan','triet','abreroll','iv'].includes(item.kind)) await assertRpgUnlocked(db, session.player_id, instanceId);
       const [{ data: ownedItem, error: itemError }, { data: entry, error: entryError }] = await Promise.all([
         db.from('player_items').select('quantity').eq('player_id', session.player_id).eq('item_id', itemId).maybeSingle(),
         db.from('player_minimon').select('*').eq('player_id', session.player_id).eq('instance_id', instanceId).maybeSingle(),
