@@ -827,7 +827,7 @@ function useCons(iid,itemId,after,ok,stat,qty){
   }).catch(function(e){it.busy=false;chip.stop();btns.forEach(function(b){b.classList.remove('using')});if(card)setBadge(card,'bad','Lỗi kết nối');netErr(e)});
 }
 /* ---- Dùng item trong Quản lý: chỉ hiện item liên quan, khoá khi Minimon đang bận ---- */
-function lockReason(it){if(it.busy)return 'Đang xử lý Minimon.';return minimonBusyReason(it.iid);}
+function lockReason(it,x){if(it.busy)return 'Đang xử lý Minimon.';return minimonBusyReason(it.iid,{training:true,gc:true,raid:true,hub:true,rpg:['hp','dan','triet','abreroll','iv'].indexOf(x&&x.kind)>=0});}
 function consRelevant(it,x){
   switch(x.kind){
     case 'hp':{var r=rgInfo(it);return r.hp<r.max}
@@ -841,9 +841,7 @@ function consRelevant(it,x){
 function consBtns(it){
   var ci=consItems().filter(function(x){return (S.myItems[x.id]||0)>0&&consRelevant(it,x)});
   if(!ci.length)return '';
-  var lk=lockReason(it);
-  if(lk)return '<div class="row"><span class="chip lockchip" title="'+esc(lk)+'">🔒 '+esc(lk)+'</span></div>';
-  return '<div class="row">'+ci.map(function(x){return '<button class="btn small" data-cons="'+it.iid+'|'+esc(x.id)+'" title="'+esc(x.moTa||'')+'">'+esc(x.ten)+' ×'+S.myItems[x.id]+(x.kind==='dan'?' · dùng nhiều':'')+'</button>'}).join('')+'</div>';
+  return '<div class="row">'+ci.map(function(x){var lk=lockReason(it,x);return '<button class="btn small" data-cons="'+it.iid+'|'+esc(x.id)+'"'+(lk?' disabled aria-disabled="true"':'')+' title="'+esc(lk||x.moTa||'')+'">'+esc(x.ten)+' ×'+S.myItems[x.id]+(x.kind==='dan'?' · dùng nhiều':'')+(lk?'<br><small>🔒 '+esc(lk)+'</small>':'')+'</button>'}).join('')+'</div>';
 }
 /* Khu vật phẩm dùng chung cho cả đội (Đồng hồ cát...) */
 function sharedPanel(){
