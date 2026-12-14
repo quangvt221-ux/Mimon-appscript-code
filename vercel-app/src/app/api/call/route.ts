@@ -1579,9 +1579,25 @@ export async function POST(request: NextRequest) {
       const base: Record<string, number> = { hp: mon.hp_base, atk: mon.atk_base, def: mon.def_base, satk: mon.satk_base, sdef: mon.sdef_base, spe: mon.spe_base, crit: mon.crit_base };
       ivStats.forEach((key) => { base[key] = key === 'crit' ? base[key] + 10 : Math.round(base[key] * 1.2 * 10) / 10; });
       base.hp = Math.round(base.hp);
+
+      // Sinh Ability theo đúng Weight và Rule như GAS/Gacha.
+      const validAbilities = (catalog.abilities || []).filter((ability: Record<string, any>) =>
+        Number.isFinite(Number(ability.weight)) && Number(ability.weight) > 0 && abilityAllowed(String(ability.rule || ''), mon));
+      const abilityWeight = validAbilities.reduce((sum: number, ability: Record<string, any>) => sum + Number(ability.weight), 0);
+      if (!validAbilities.length || !Number.isFinite(abilityWeight) || abilityWeight <= 0) {
+        throw new Error(`Không tìm thấy Ability hợp lệ cho ${mon.ten}. Kiểm tra Sheet Ability và Rule.`);
+      }
+      let abilityRoll = Math.random() * abilityWeight;
+      let abilityId = '';
+      for (const ability of validAbilities) {
+        abilityRoll -= Number(ability.weight);
+        if (abilityRoll < 0) { abilityId = String(ability.id); break; }
+      }
+      if (!abilityId) abilityId = String(validAbilities[validAbilities.length - 1].id);
+
       const instance = { instanceId: crypto.randomUUID(), playerId: session.player_id, minimonId, level: 5, exp: 0,
         nickname: mon.ten, hp: base.hp, atk: base.atk, def: base.def, satk: base.satk, sdef: base.sdef, spe: base.spe, crit: base.crit,
-        grow: mon.grow, evoLev: mon.evoLev, move1: mon.move1, move2: mon.move2, holdItem: '', iv: ivStats.join(','), ability: '' };
+        grow: mon.grow, evoLev: mon.evoLev, move1: mon.move1, move2: mon.move2, holdItem: '', iv: ivStats.join(','), ability: abilityId };
       const { error: insertError } = await db.from('player_minimon').insert({ instance_id: instance.instanceId, player_id: session.player_id,
         minimon_id: minimonId, level: instance.level, state: { ...instance, move1: mon.move1, move2: mon.move2 } });
       if (insertError) throw new Error(insertError.message);
