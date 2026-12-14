@@ -1212,7 +1212,7 @@ export async function POST(request: NextRequest) {
           success: true, pending: true, result, reward,
           abGold: goldMultiplier > 1 ? Math.round((goldMultiplier - 1) * 100) : 0,
           killGold, winGold: winGoldDisplay, kills: totalKills, units: queuedUnits,
-          serverNow: now.getTime(), xpTotal, drop, ...(endless ? { drops, cleared, best: Number(profile?.best_wave || 0) } : {}),
+          serverNow: now.getTime(), xpTotal, drop, ...(endless ? { endless: true, drops, cleared } : {}),
         };
         const { data: queued, error: queueError } = await db.rpc('arena_finish_hub_once', {
           p_player_id: session.player_id, p_run_id: runId, p_mode: 'arena', p_title: title,
