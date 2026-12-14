@@ -30,6 +30,7 @@ Không tự ý đổi tên, di chuyển hoặc chia tách repository. Cần ki�
 - `AI_MANAGEMENT/PARALLEL_WORKFLOW.md`: quy trình phối hợp song song.
 - `DOCUMENTATION/PROJECT_MAP_TEMPLATE.md`: mẫu kiểm kê cấu trúc code và tài liệu.
 - `DOCUMENTATION/SHARED_ASSET_RULES.md`: quy tắc sử dụng repository asset.
+- `DOCUMENTATION/UI_INTERACTION_AND_AVAILABILITY_RULES.md`: chuẩn UI cho trạng thái nút bấm và Minimon không khả dụng; quy định điều kiện enable/disable, tooltip lý do, đồng bộ trạng thái và tiêu chí QA.
 
 ## 4. Cách cài đặt
 
