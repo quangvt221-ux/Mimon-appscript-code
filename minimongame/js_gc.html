@@ -58,26 +58,27 @@ function gcJoinDlg(){
   GCP.pick=null;GCP.styleSel='atk';
   var o=document.createElement('div');o.className='gcf';o.id='gc-dlg';
   var buffs=(GCP.st.buffs||[]);
+  function syncJoinButton(){var b=o.querySelector('[data-gcx="ok"]');if(!b)return;var it=S.inv.filter(function(x){return String(x.iid)===String(GCP.pick)})[0],why=GCP.pick?gcJoinUnavailableReason(it):'Hãy chọn một Minimon khả dụng.';b.disabled=!!why;b.title=why||''}
   o.innerHTML='<div class="gcd" style="width:min(460px,100%)!important;max-height:90vh;overflow:auto"><h3>➕ Đưa Minimon vào pool</h3><p class="small muted" style="margin-bottom:6px">Chọn Minimon, phong cách chiến đấu và (tuỳ chọn) 1 vật phẩm BUFF: chỉ dùng 1 lần trong trận đầu tiên của Minimon này, rồi mất.</p>'+
     '<div class="gcpk" id="gc-pk">'+cand.map(function(it){var sp=getSp(it.sid),why=gcJoinUnavailableReason(it);return sp?'<div class="rmpick'+(why?' unavailable':'')+'" data-gcpk="'+esc(it.iid)+'" tabindex="0" role="button"'+(why?' aria-disabled="true" title="'+esc(why)+'"':'')+'>'+avatar(sp)+'<div><b>'+esc(monName(it,sp))+'</b> <small class="muted">Lv'+it.level+'</small>'+(why?'<div class="small muted">'+esc(why)+'</div>':'')+'</div></div>':''}).join('')+'</div>'+
     '<div class="gcsty" id="gc-sty">'+Object.keys(GCP.st.styles).map(function(k){return '<button data-gcsty="'+k+'" class="'+(k===GCP.styleSel?'on':'')+'">'+esc(GCP.st.styles[k])+'</button>'}).join('')+'</div>'+
     '<div class="small muted" style="margin:6px 0 2px">Tấn công toàn lực: lao vào đánh · Đánh rồi rút: đánh xong lượt sau lùi ra · Pháp sư: đứng xa bắn chiêu liên tục, bị áp sát thì chạy.</div>'+
     '<select id="gc-buff" style="width:100%;margin:8px 0;padding:8px;border-radius:8px"><option value="">Không dùng BUFF</option>'+buffs.map(function(b){return '<option value="'+esc(b.id)+'">'+esc(b.ten)+' (×'+b.n+') · '+b.k+' ×'+b.m+'</option>'}).join('')+'</select>'+
-    '<div class="gcr"><button class="btn" data-gcx="no">Huỷ</button><button class="btn pri" data-gcx="ok">Đưa vào pool</button></div></div>';
+    '<div class="gcr"><button class="btn" data-gcx="no">Huỷ</button><button class="btn pri" data-gcx="ok" disabled title="Hãy chọn một Minimon khả dụng.">Đưa vào pool</button></div></div>';
   o.addEventListener('click',function(e){
-    var p=e.target.closest('[data-gcpk]');if(p){var picked=S.inv.filter(function(i){return String(i.iid)===String(p.dataset.gcpk)})[0],why=gcJoinUnavailableReason(picked);if(why){toast(why);return}GCP.pick=p.dataset.gcpk;[].forEach.call(o.querySelectorAll('[data-gcpk]'),function(x){x.style.borderColor=x===p?'var(--gold)':''});return}
+    var p=e.target.closest('[data-gcpk]');if(p){var picked=S.inv.filter(function(i){return String(i.iid)===String(p.dataset.gcpk)})[0],why=gcJoinUnavailableReason(picked);if(why){toast(why);return}GCP.pick=p.dataset.gcpk;[].forEach.call(o.querySelectorAll('[data-gcpk]'),function(x){x.style.borderColor=x===p?'var(--gold)':''});syncJoinButton();return}
     var s=e.target.closest('[data-gcsty]');if(s){GCP.styleSel=s.dataset.gcsty;[].forEach.call(o.querySelectorAll('[data-gcsty]'),function(x){x.classList.toggle('on',x===s)});return}
     var b=e.target.closest('[data-gcx]');
     if(b&&b.dataset.gcx==='no'||e.target===o){o.remove();return}
     if(b&&b.dataset.gcx==='ok'){
       if(!GCP.pick){toast('Hãy chọn một Minimon.');return}
-      var chosen=S.inv.filter(function(i){return String(i.iid)===String(GCP.pick)})[0],why=gcJoinUnavailableReason(chosen);if(why){GCP.pick=null;toast(why);[].forEach.call(o.querySelectorAll('[data-gcpk]'),function(x){x.style.borderColor=''});return}
+      var chosen=S.inv.filter(function(i){return String(i.iid)===String(GCP.pick)})[0],why=gcJoinUnavailableReason(chosen);if(why){GCP.pick=null;toast(why);[].forEach.call(o.querySelectorAll('[data-gcpk]'),function(x){x.style.borderColor=''});syncJoinButton();return}
       var bf=document.getElementById('gc-buff').value;b.disabled=true;
       api('gcJoin',[S.token,GCP.pick,GCP.styleSel,bf||'']).then(function(r){
-        if(!r||!r.success){b.disabled=false;toast((r&&r.message)||'Không đưa vào pool được.');return}
+        if(!r||!r.success){b.disabled=false;syncJoinButton();toast((r&&r.message)||'Không đưa vào pool được.');return}
         if(r.myItems)S.myItems=r.myItems;o.remove();toast('Đã đưa vào pool Global Champion.');gcLoad(function(){gcDraw()});
         if(typeof refreshData==='function')try{refreshData()}catch(e){}
-      }).catch(function(er){b.disabled=false;netErr(er)});
+      }).catch(function(er){syncJoinButton();netErr(er)});
     }
   });
   document.body.appendChild(o);
