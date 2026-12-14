@@ -378,6 +378,14 @@ async function assertHubUnlocked(db: ReturnType<typeof supabaseAdmin>, playerId:
   if (data) throw new Error('Minimon này còn thưởng chờ nhận ở Trung tâm vận chuyển. Hãy vào tab Trung tâm bấm Nhận trước.');
 }
 
+async function assertGcUnlocked(db: ReturnType<typeof supabaseAdmin>, playerId: string, instanceId: string) {
+  if (!/^[0-9a-f-]{36}$/i.test(instanceId)) return;
+  const { data, error } = await db.from('gc_pool').select('pool_id')
+    .eq('owner_id', playerId).eq('instance_id', instanceId).eq('status', 'Active').limit(1).maybeSingle();
+  if (error) throw new Error(error.message);
+  if (data) throw new Error('Minimon này đang ở trong pool Global Champion. Hãy gỡ khỏi pool trước.');
+}
+
 export async function POST(request: NextRequest) {
   try {
     const { fn, args = [] } = await request.json();
@@ -408,6 +416,18 @@ export async function POST(request: NextRequest) {
     if (['releaseMinimon','holdSet','learnMove','changeIv','useConsumable','evolve'].includes(fn)) {
       const instanceId = String(args[1] || '');
       if (instanceId) await assertHubUnlocked(db, session.player_id, instanceId);
+    }
+    if (['releaseMinimon','useConsumable','evolve'].includes(fn)) {
+      const instanceId = String(args[1] || '');
+      if (instanceId) await assertGcUnlocked(db, session.player_id, instanceId);
+    }
+    if (fn === 'dungeonStart') {
+      const instanceId = String(args[1] || '');
+      if (instanceId) {
+        await assertRpgUnlocked(db, session.player_id, instanceId);
+        await assertHubUnlocked(db, session.player_id, instanceId);
+        await assertGcUnlocked(db, session.player_id, instanceId);
+      }
     }
     if (fn === 'gcJoin') {
       const instanceId = String(args[1] || '');
@@ -482,6 +502,12 @@ export async function POST(request: NextRequest) {
     }
     if (fn === 'roomEnter') {
       const roomNo = Math.floor(Number(args[1])), instanceId = String(args[2] || ''), catalog = await loadGameCatalog(), robotSync = await syncTrainingRobots(db, session.player_id, catalog);
+      if (instanceId) {
+        await assertNotBusyInRoom(db, session.player_id, [instanceId]);
+        await assertRpgUnlocked(db, session.player_id, instanceId);
+        await assertHubUnlocked(db, session.player_id, instanceId);
+        await assertGcUnlocked(db, session.player_id, instanceId);
+      }
       const cfg = catalog.trainingRoomCfg || {};
       const [{ data: mon, error: monError }, { data: room, error: roomError }] = await Promise.all([
         db.from('player_minimon').select('*').eq('player_id', session.player_id).eq('instance_id', instanceId).maybeSingle(),
@@ -922,6 +948,8 @@ export async function POST(request: NextRequest) {
       const cfg = catalog.raidCfg || {};
       if (!cfg.on) throw new Error('Raid đang tắt.');
       const ids = Array.isArray(args[1]) ? [...new Set(args[1].map(String).filter(Boolean))] : [];
+      await assertNotBusyInRoom(db, session.player_id, ids);
+      await Promise.all(ids.map(async (id: string) => { await assertHubUnlocked(db, session.player_id, id); await assertGcUnlocked(db, session.player_id, id); }));
       const needed = Math.min(Number(cfg.squad || 3), (owned || []).length);
       if (ids.length !== needed) throw new Error(`Hãy chọn đúng ${needed} Minimon cho chuyến raid.`);
       const ownedById = new Map<string, any>((owned || []).map((entry) => [String(entry.instance_id), entry]));
@@ -1640,6 +1668,9 @@ export async function POST(request: NextRequest) {
         if (!cfg.on) throw new Error('Dungeon đang tắt.');
         if (todayRuns.length >= cfg.dailyRunLimit) throw new Error(`Bạn đã dùng hết ${cfg.dailyRunLimit} lượt Dungeon hôm nay.`);
         const instanceId = String(args[1] || '');
+        await assertRpgUnlocked(db, session.player_id, instanceId);
+        await assertHubUnlocked(db, session.player_id, instanceId);
+        await assertGcUnlocked(db, session.player_id, instanceId);
         if (usedIids.includes(instanceId)) throw new Error('Minimon này đã tham gia Dungeon hôm nay.');
         const [{ data: mon, error: monError }, { data: catalogRows, error: catalogError }] = await Promise.all([
           db.from('player_minimon').select('*').eq('player_id', session.player_id).eq('instance_id', instanceId).maybeSingle(),
