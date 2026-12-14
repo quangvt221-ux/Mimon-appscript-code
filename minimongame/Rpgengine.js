@@ -50,7 +50,7 @@ var RPG_WXL_DEF = [
   { code: 'snow', name: 'Tuyết rơi', effect: 'dame30~Ice; spe-1', vfx: 'snow' },
   { code: 'fog', name: 'Sương mù', effect: 'dame30~Fairy~Ghost; eva+1', vfx: 'fog' }
 ];
-var RPG_CURD = null, RPG_CURST = null;      // ngữ cảnh đang tính (đặt ở rpgNew / rpgStep): các hàm chỉ số không có tham số st / D
+var RPG_CURD = null, RPG_CURST = null, RPG_SUMD = null;      // ngữ cảnh đang tính (đặt ở rpgNew / rpgStep): các hàm chỉ số không có tham số st / D
 var RPG_WXR = { d: null, src: null, map: null }, RPG_WXFXC = {};
 function rpgWxRules_(D) {
   var src = (D && D.weather) || null;
@@ -331,7 +331,7 @@ function rpgMakeUnit(sp, lv, s, ids, pps, D) {
 }
 /* inst: { sid, lv, stats:{hp,atk,def,spe,crit}, curHp, move1, move2, pps:[a,b] } */
 function rpgNew(D, inst, seed) {
-  RPG_CURD = D;
+  RPG_CURD = D; RPG_SUMD = null;
   var sp = D.mons[inst.sid], me = rpgMakeUnit(sp, inst.lv, inst.stats, [inst.move1, inst.move2], inst.pps, D);
   me.hp = rpgClamp(Math.round(inst.curHp), 1, me.maxhp);
   var st = { dm: D.cfg.dmgMul > 0 ? D.cfg.dmgMul : 1, hm: D.cfg.healMul > 0 ? D.cfg.healMul : 1, rng: seed | 0, floor: 1, gold: 0, n: 0, over: false, reason: '', phase: 'fight', endInfo: null, baseLv: inst.lv + (D.cfg.foeLvOffset === undefined ? -2 : D.cfg.foeLvOffset), me: me, foe: null };
@@ -538,7 +538,7 @@ function rpgSummonRate_(D) { var c = (D && D.cfg) ? parseFloat(D.cfg.summonStatR
 function rpgBansSummon_(mv) { return !!mv && /(^|[;,|])\s*(summon|clone)/i.test(String(mv.effect || '')); }
 function rpgSummonApply_(st, a, aside, t, tside, f, ev) {
   if (t !== a) return;
-  var D = RPG_CURD, sp = D && D.mons && D.mons[f.sid]; if (!sp) return;      // ID không tồn tại: bỏ qua an toàn
+  var D = RPG_SUMD || RPG_CURD, sp = D && D.mons && D.mons[f.sid]; if (!sp) return;      // RPG_SUMD: Chiến thuật đặt D riêng (tsAttack_)      // ID không tồn tại: bỏ qua an toàn
   var lv = Math.max(1, Math.round(a.lv) - f.sn), R = rpgSummonRate_(D);
   var s = rpgScaled({ hp: sp.hp_base, atk: sp.atk_base, def: sp.def_base, satk: sp.satk_base, sdef: sp.sdef_base, spe: sp.spe_base, crit: sp.crit_base, grow: sp.grow }, lv);
   var ms = [], tk = rpgTackle_(D);
@@ -546,7 +546,7 @@ function rpgSummonApply_(st, a, aside, t, tside, f, ev) {
     if (!m || !(m.power > 0) || rpgBansSummon_(m)) return;
     ms.push({ p: m.power, he: m.he, sp: m.category === 'Special', aoe: String(m.target || '').toLowerCase() === 'aoe' });
   });
-  var sec = f.time === null ? RPG_SUMMON.sec : f.time, tn = sec === 0 ? RPG_FX.PERM : Math.max(1, Math.ceil(sec / RPG_FX.secPerTurn)), ahp = Math.max(1, Math.round(s.hp * R));
+  var sec = f.time === null ? RPG_SUMMON.sec : f.time, tn = sec === 0 ? RPG_FX.PERM : Math.max(1, Math.ceil(sec / RPG_FX.secPerTurn)), ahp = Math.max(1, Math.round(s.hp * ((D.cfg && D.cfg.hpMul > 0) ? D.cfg.hpMul : 1) * R));      // hpMul: Chiến thuật nhân HP mọi Minimon (TsHpMul); Phiêu lưu không có (=1)
   t.s.armor = tn; t.armorHp = ahp;
   t.sm = { sid: f.sid, lv: lv, R: R, atk: s.atk, satk: s.satk, he: sp.he, he2: sp.he2 || '', ms: ms };
   if (st.act && st.act[tside === 'me' ? 'foe' : 'me']) { t.late = t.late || {}; t.late.armor = 1; }
@@ -565,6 +565,7 @@ function rpgSummonBonus_(st, a, d, D) {
 }
 function rpgApplyOne(st, a, aside, t, tside, f, dmg, ev) {
   if (t.hp <= 0) return;
+  if (f.k === 'summon') { var sk = st.n + ':' + f.sid + ':' + f.sn; if (t.smTry === sk) return; t.smTry = sk; }      // một lần tung Summon = một lần thử (kể cả khi chiêu đánh nhiều mục tiêu / re[x] gọi hiệu ứng nhiều lần): không áp lại, không rút thêm RNG
   if (f.rate < 100 && rpgRand(st) * 100 >= f.rate) return;
   if (f.k === 'weather') { rpgWxStart_(st, a, aside, f, ev); return; }
   if (f.k === 'wxclear') { rpgWxEnd_(st, 'clear', ev); return; }
@@ -813,7 +814,7 @@ function rpgEndRound_(st, ev) {
 
 /* act: {k:'move', i:0|1|2} hoặc {k:'retire'}. Trả {ev:[...]} hoặc {error:'...'} (lỗi thì st không đổi). */
 function rpgStep(st, D, act) {
-  RPG_CURD = D; RPG_CURST = st;
+  RPG_CURD = D; RPG_CURST = st; RPG_SUMD = null;
   var ev = [];
   if (st.over) return { error: 'Lượt phiêu lưu đã kết thúc.' };
   if (!act || (act.k !== 'move' && act.k !== 'retire' && act.k !== 'next' && act.k !== 'door')) return { error: 'Hành động không hợp lệ.' };

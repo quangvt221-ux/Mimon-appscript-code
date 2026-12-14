@@ -13,7 +13,7 @@
  * ===================================================================== */
 
 var TS_N = 10;
-var TS_ENG = 5;      // phiên bản luật chơi: máy chủ và trình duyệt phải cùng số này
+var TS_ENG = 6;      // phiên bản luật chơi: máy chủ và trình duyệt phải cùng số này
 var TS_DR = [-1, 1, 0, 0], TS_DC = [0, 0, -1, 1];
 var TS_BAD = ['burn', 'poison', 'para', 'confuse', 'slow', 'freeze', 'sleep', 'silent', 'chill'];      // chill = ô Băng I: -1 bước đi
 
@@ -327,11 +327,13 @@ function tsKill_(st, d, ev, by) {
 }
 function tsHit_(st, D, a, d, mv, mi, pw, cb, ev, fx) {
   var fixF = fx.filter(function (f) { return f.k === 'fix'; })[0];
-  var r = fixF ? { dmg: fixF.n, crit: false, mult: 1 } : rpgCalc(st, D, a, d, pw, mv.he, mi === 0, cb, mv.category, fx, mv.tags);
+  var r = fixF ? { dmg: fixF.n, crit: false, mult: 1, fix: true } : rpgCalc(st, D, a, d, pw, mv.he, mi === 0, cb, mv.category, fx, mv.tags);
+  var sb = (!r.fix && r.dmg > 0 && a !== d) ? rpgSummonBonus_(st, a, d, D) : 0;      // giáp Summon của người đánh: bonus riêng cho TỪNG mục tiêu / từng đòn trúng, đúng 1 lần (tsHit_ được gọi mỗi mục tiêu)
+  if (sb > 0) r = Object.assign({}, r, { dmg: r.dmg + sb });
   var n = rpgAbsorb_(d, d.uid, r.dmg, ev), real = Math.min(n, d.hp);      // giáp armor hấp thụ trước
   d.hp = Math.max(0, d.hp - n);
   a.dd = (a.dd || 0) + real; d.dt = (d.dt || 0) + real;        // điểm đóng góp chia XP: sát thương gây ra / gánh chịu (máu thật mất, không tính phần thừa)
-  if (n > 0 || !(r.dmg > 0)) ev.push({ t: 'dmg', who: d.uid, n: n, crit: r.crit, mult: r.mult, hp: d.hp, dby: r.dby || undefined });
+  if (n > 0 || !(r.dmg > 0)) ev.push({ t: 'dmg', who: d.uid, n: n, crit: r.crit, mult: r.mult, hp: d.hp, dby: r.dby || undefined, sb: sb || undefined });
   rpgAbAbsorbHeal_(d, d.uid, r, ev);      // Ability hấp thụ hệ: hồi máu
   if (d.boss && d.hp > 0) tsBossQ_(st, d, a);
   rpgThorn_(a, a.uid, d, d.uid, n, ev, mv.category);       // thorn / reflect: phản sát thương cho người đánh
@@ -456,7 +458,7 @@ function tsTaunters(st, D, u, reach) {
   return out;
 }
 function tsAttack_(st, D, a, mi, d, ev) {
-  var F = RPG_FX, uid = a.uid;
+  var F = RPG_FX, uid = a.uid; RPG_SUMD = D;      // Summon (giáp + bonus) cần D (Minimon/chiêu/Config) khi áp hiệu ứng
   if (a.hp <= 0) return;
   var wasProt = a.protN || 0; a.protN = 0; a.rolls = a.rolls || {};
   if (a.s.flinch > 0) { ev.push({ t: 'skip', who: uid, why: 'flinch' }); return; }
@@ -654,7 +656,7 @@ function tsStartPhase_(st, side) {
     if (u.side !== side || u.hp <= 0) return;
     u.done = false;
     ['hidden', 'shield', 'mirror', 'thorn', 'taunt', 'reflect', 'armor'].forEach(function (c) { if (u.s[c] > 0 && u.s[c] < RPG_FX.FIGHT) { u.s[c]--; if (u.s[c] <= 0) delete u.s[c]; } });
-    if (!(u.s.armor > 0)) u.armorHp = 0;
+    if (!(u.s.armor > 0)) { u.armorHp = 0; delete u.sm; }
     u.mv.forEach(function (m) { if (m.cd > 0) m.cd--; });
   });
 }
