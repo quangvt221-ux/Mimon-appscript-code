@@ -23,6 +23,7 @@ Cập nhật file này hoặc dùng GitHub Issues/Projects làm bảng chính th
 Các dòng trên chỉ là ví dụ khởi tạo; thay bằng nhiệm vụ thực tế.
 
 | ROOM-01 | Code | Shared / Vercel Production | Khóa nút Nâng cấp Phòng tập khi không đủ xu; đồng bộ trạng thái theo số dư | ChatGPT + coder1 | `main` / `a211417` | DONE — Vercel Production READY | ChatGPT |
+| UI-01 | Code | Shared UI (GAS + Vercel) | Áp dụng chuẩn trạng thái nút bấm và danh sách Minimon không khả dụng theo DOCUMENTATION/UI_INTERACTION_AND_AVAILABILITY_RULES.md; kiểm kê mode/màn hình trước khi triển khai | Chưa phân công | — | READY — đặc tả đã có; chưa triển khai code | — |
 
 ## Quy tắc cập nhật
 
