@@ -406,19 +406,19 @@ export async function POST(request: NextRequest) {
     }
 
     if (['actionStart','dungeonStart','gcJoin','gcStart','releaseMinimon','holdSet','learnMove','changeIv','useConsumable','evolve'].includes(fn)) {
-      const instanceId = String(args[1] || '');
+      const instanceId = String(fn === 'useConsumable' ? args[2] || '' : args[1] || '');
       if (instanceId) await assertNotBusyInRoom(db, session.player_id, [instanceId]);
     }
     if (['releaseMinimon','holdSet','learnMove','changeIv','useConsumable','evolve'].includes(fn)) {
-      const instanceId = String(args[1] || '');
+      const instanceId = String(fn === 'useConsumable' ? args[2] || '' : args[1] || '');
       if (instanceId) await assertRpgUnlocked(db, session.player_id, instanceId);
     }
     if (['releaseMinimon','holdSet','learnMove','changeIv','useConsumable','evolve'].includes(fn)) {
-      const instanceId = String(args[1] || '');
+      const instanceId = String(fn === 'useConsumable' ? args[2] || '' : args[1] || '');
       if (instanceId) await assertHubUnlocked(db, session.player_id, instanceId);
     }
     if (['releaseMinimon','useConsumable','evolve'].includes(fn)) {
-      const instanceId = String(args[1] || '');
+      const instanceId = String(fn === 'useConsumable' ? args[2] || '' : args[1] || '');
       if (instanceId) await assertGcUnlocked(db, session.player_id, instanceId);
     }
     if (fn === 'dungeonStart') {
