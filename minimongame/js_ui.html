@@ -908,7 +908,7 @@ function danLine(it){
 }
 function detailHtml(it){
   var sp=getSp(it.sid);if(!sp)return '';
-  var inTeam=S.team.indexOf(it.iid)>=0;
+  var inTeam=S.team.indexOf(it.iid)>=0,trainLockReason=(typeof inRoom==='function'&&inRoom(it.iid))?'Đang ở Phòng huấn luyện hoặc đang vận chuyển về.':(S.rpgActive&&String(S.rpgActive)===String(it.iid)?'Đang trong lượt Phiêu lưu.':'');
   var h='<div class="mon'+(inTeam?' inteam':'')+(it.busy?' saving':'')+'" data-iid="'+it.iid+'"><button class="btn small x" data-close="1">✕</button>'+(it.busy?'<span class="savebadge"><i></i>Đang lưu</span>':'')+'<div class="head">'+avatar(sp,'lg')+'<div style="min-width:0"><h3>'+esc(monName(it,sp))+'<span class="tidtag">'+iidTag(it)+'</span> <button class="btn small nickbtn" data-nick="'+it.iid+'" title="Đặt biệt danh">✎</button> <span class="muted small lvtxt">Lv'+it.level+'</span></h3>'+chips(sp)+' '+it.iv.map(function(k){return '<span class="iv">+20% '+k.toUpperCase()+'</span>'}).join(' ')+'</div></div>';
   var maxed=it.level>=S.cfg.maxLevel,need=xpNeed(it.level);
   h+='<div><div class="row" style="justify-content:space-between"><span class="small">'+(maxed?'Level tối đa':'Exp '+Math.floor(it.exp)+' / '+need)+'</span>'+restChip(it)+'</div>'+(maxed?'':'<div class="xpbar"><i data-xpb="1" style="width:'+clamp(100*it.exp/need,0,100)+'%"></i></div>')+'</div>';
@@ -920,7 +920,7 @@ function detailHtml(it){
   h+=holdPanel(it);
   h+=(typeof evoBtnHtml==='function'?evoBtnHtml(it):'');
   h+=consBtns(it);
-  return h+'<div class="mgact">'+'<button class="btn '+(inTeam?'':'pri')+'" data-tmtoggle="'+it.iid+'">'+(inTeam?'Đưa ra khỏi đội':'Đưa vào đội')+'</button>'+'<button class="btn" data-train="'+it.iid+'" data-tr0="iv">💠 Huấn luyện IV</button><button class="btn" data-train="'+it.iid+'" data-tr0="mv">🎓 Huấn luyện chiêu</button>'+'<button class="btn" data-sell="'+it.iid+'">Thả (+'+Math.floor(sp.gia/2)+')</button></div></div>';
+  return h+'<div class="mgact">'+'<button class="btn '+(inTeam?'':'pri')+'" data-tmtoggle="'+it.iid+'">'+(inTeam?'Đưa ra khỏi đội':'Đưa vào đội')+'</button>'+'<button class="btn" data-train="'+it.iid+'" data-tr0="iv"'+(trainLockReason?' disabled title="'+esc(trainLockReason)+'"':'')+'>💠 Huấn luyện IV</button><button class="btn" data-train="'+it.iid+'" data-tr0="mv"'+(trainLockReason?' disabled title="'+esc(trainLockReason)+'"':'')+'>🎓 Huấn luyện chiêu</button>'+'<button class="btn" data-sell="'+it.iid+'">Thả (+'+Math.floor(sp.gia/2)+')</button></div></div>';
 }
 /* ---- Vật phẩm cầm ---- */
 function holdItems(){return S.items.filter(function(x){return x.kind==='hold'})}
