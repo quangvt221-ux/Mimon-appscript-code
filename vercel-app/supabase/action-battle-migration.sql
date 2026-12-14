@@ -35,7 +35,7 @@ grant all privileges on table public.action_battles to service_role;
 -- Replace the old 4-argument start RPC with the idempotent 5-argument form.
 drop function if exists public.action_battle_start(uuid,uuid,text,text);
 
-create function public.action_battle_start(
+create or replace function public.action_battle_start(
   p_player_id uuid,
   p_instance_id uuid,
   p_tier text,
