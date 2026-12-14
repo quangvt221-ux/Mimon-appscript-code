@@ -1,9 +1,10 @@
 import { createSign } from 'node:crypto';
 import RaidEngine from './raid-engine.js';
+import { tdParseMap } from './game-engines.generated.js';
 
 const SHEET_ID = process.env.GAME_SPREADSHEET_ID || '1Ql9KiPPXTg1Fq5542O3d7vOiSieX_od49AWSRY99mr0';
 const SCOPE = 'https://www.googleapis.com/auth/spreadsheets.readonly';
-const SHEETS = ['Config', 'Minimon', 'Move', 'TypeChart', 'Stage', 'Item', 'Evolution', 'Movesheet', 'Asset', 'AssetDuo', 'Ability', 'Weather', 'RaidConfig', 'RaidEvents', 'RaidItems', 'RaidEnemies', 'PhongHuanLuyen'];
+const SHEETS = ['Config', 'Minimon', 'Move', 'TypeChart', 'Stage', 'Item', 'Evolution', 'Movesheet', 'Asset', 'AssetDuo', 'Ability', 'Weather', 'RaidConfig', 'RaidEvents', 'RaidItems', 'RaidEnemies', 'PhongHuanLuyen', 'TD'];
 const TYPES = ['Normal', 'Fire', 'Water', 'Electric', 'Grass', 'Ice', 'Fighting', 'Poison', 'Ground', 'Flying', 'Psychic', 'Bug', 'Rock', 'Ghost', 'Dragon', 'Dark', 'Steel', 'Fairy'];
 
 let tokenCache: { value: string; expiresAt: number } | null = null;
@@ -297,9 +298,110 @@ function buildCatalog(sheets: Record<string, unknown[][]>) {
     furnPrice: Math.round(cfgNum('FurnPrice', 1500)), furnPct: cfgNum('FurnPct', 10),
     templates: records(sheets.PhongHuanLuyen).filter((row) => text(field(row, 'ID'))).map((row) => ({ id: text(field(row, 'ID')), ten: text(field(row, 'Ten')),
       imageId: text(field(row, 'ImageId')), biaId: text(field(row, 'BiaId')), moTa: text(field(row, 'MoTa')) })) };
+
+  const rpgCfg = {
+    minHpPct: cfgNum('RpgMinHp', 30), hpMin: cfgNum('RpgHpMin', 1, 0.01), ppMin: cfgNum('RpgPpMin', 15, 0.01),
+    goldBase: cfgNum('RpgGoldBase', 10), goldStep: cfgNum('RpgGoldStep', 4), foeLvOffset: number(config.RpgFoeLvOffset, -2),
+    fleeMax: cfgNum('RpgFleeMax', 20), fleeSafe: cfgNum('RpgFleeSafe', 0), stab: cfgNum('StabPct', 20),
+    summonStatRate: cfgNum('SummonStatRate', 0.5, 0.000000001), dmgMul: cfgNum('RpgDmgMul', 2, 0.1), healMul: cfgNum('RpgHealMul', 2, 0.1),
+    doorMons: Math.max(1, Math.round(cfgNum('RpgDoorMons', 4, 1))), treasurePct: cfgNum('RpgTreasurePct', 15),
+    treasureGold: cfgNum('RpgTreasureGold', 3), treasureXp: cfgNum('RpgTreasureXp', 20),
+    dropStart: cfgNum('RpgDropStart', 50), dropStep: cfgNum('RpgDropStep', 10),
+    bgId: text(config.RpgBgId), vfxId: text(config.VfxSheetId),
+    vfxTypeMap: text(config.VfxTypeMap), vfxStatusMap: text(config.VfxStatusMap),
+    grow: { hp: growValue('GrowHp'), off: growValue('GrowOff'), spe: growValue('GrowSpe') },
+  };
+  const killEngineCfg = { kxp: battleRewardCfg.killXpBase, kxpG: battleRewardCfg.killXpGrowth,
+    kgold: battleRewardCfg.killGoldBase, kgoldLv: battleRewardCfg.killGoldPerLv,
+    boss: battleRewardCfg.killBossMul, rar: rarityMul, start: battleRewardCfg.startLevel };
+  const rpgData = () => {
+    const moveMap: Record<string, any> = {};
+    moves.forEach((move: Record<string, any>) => { moveMap[move.id] = { ...move, tags: move.tags || [] }; });
+    const monMap: Record<string, any> = {};
+    minimon.forEach((mon: Record<string, any>) => { monMap[mon.id] = { ...mon }; });
+    return { moves: moveMap, mons: monMap, ids: Object.keys(monMap).sort(), chart, cfg: {
+      goldBase: rpgCfg.goldBase, goldStep: rpgCfg.goldStep, foeLvOffset: rpgCfg.foeLvOffset, kill: killEngineCfg,
+      minHpPct: rpgCfg.minHpPct, fleeMax: rpgCfg.fleeMax, fleeSafe: rpgCfg.fleeSafe,
+      doorMons: rpgCfg.doorMons, treasurePct: rpgCfg.treasurePct, treasureGold: rpgCfg.treasureGold,
+      treasureXp: rpgCfg.treasureXp, dmgMul: rpgCfg.dmgMul, healMul: rpgCfg.healMul,
+      summonStatRate: rpgCfg.summonStatRate, stab: rpgCfg.stab, hpMul: 1
+    }, weather };
+  };
+  const tsCfg = {
+    tileSheet: text(config.TsTileSheet), tileMap: text(config.TsTileMap, 'NNNNNPPFFSBISEH').replace(/[^A-Za-z]/g, '').toUpperCase(),
+    hpMul: cfgNum('TsHpMul', 1, 0.1), cooldownMin: cfgNum('TsCooldownMin', 60), stepDiv: cfgNum('TsStepDiv', 10, 1),
+    cdSec: cfgNum('TsCdSec', 5, 0.5), waveHeal: cfgNum('TsWaveHeal', 20), maxTurns: Math.round(cfgNum('TsMaxTurns', 40, 3)),
+    enemyMul: cfgNum('TsEnemyMul', 0.5, 0.1), rewardMul: cfgNum('TsRewardMul', 1), goldMul: cfgNum('TsGoldMul', 1),
+    corpseHeal: cfgNum('TsCorpseHeal', 10), bossSteps: Math.round(cfgNum('TsBossSteps', 2)),
+    dmgMul: cfgNum('TsDmgMul', 3, 0.1), healMul: rpgCfg.healMul, summonStatRate: rpgCfg.summonStatRate,
+    boss: cfgNum('TsBoss', 1) > 0 ? 1 : 0, bossLvAdd: Math.round(cfgNum('TsBossLvAdd', 3)),
+    bossHpMul: cfgNum('TsBossHpMul', 4, 0.1), bossGoldMul: cfgNum('TsBossGoldMul', 4),
+    spawnMinDist: Math.round(cfgNum('TsSpawnMinDist', 3)), xpKillW: cfgNum('TsXpKillWeight', 1),
+    itemEvery: Math.round(cfgNum('TsItemEvery', 2, 1)), itemMin: Math.round(cfgNum('TsItemMin', 1, 1)),
+    itemMaxDrop: Math.round(cfgNum('TsItemMaxDrop', 3, 1)), itemCap: Math.round(cfgNum('TsItemMax', 6, 1)),
+    itemTurns: Math.round(cfgNum('TsItemBuffTurns', 5, 1)), itemHeal: cfgNum('TsItemHealPct', 30),
+    kill: killEngineCfg,
+  };
+  const tsStages = stages.map((stage: Record<string, any>) => ({
+    id: stage.id, ten: stage.ten, doKho: stage.doKho, vangThuong: stage.vangThuong,
+    map: stage.tsMap || 'Mx8 Nx6 Px2 Qx2 Rx1',
+    waves: [{ n: Math.max(1, Math.ceil(stage.w1_count * tsCfg.enemyMul)), lv: stage.w1_lv },
+      { n: Math.max(1, Math.ceil(stage.w2_count * tsCfg.enemyMul)), lv: stage.w2_lv },
+      { n: Math.max(1, Math.ceil(stage.w3_count * tsCfg.enemyMul)), lv: stage.w3_lv }]
+      .concat(tsCfg.boss ? [{ n: 1, lv: stage.w3_lv + tsCfg.bossLvAdd, boss: 1 }] : []),
+    pool: [...(stage.enemyPool || [])],
+  }));
+  const tdCfg: Record<string, any> = {
+    cooldownMin: cfgNum('TdCooldownMin', 60), startTd: Math.round(cfgNum('TdStartTd', 200)),
+    placeCost: Math.round(cfgNum('TdPlaceCost', 100)), poolSize: Math.round(cfgNum('TdPoolSize', 5, 1)),
+    poolStep: Math.round(cfgNum('TdPoolStep', 10, 1)), poolAdd: Math.round(cfgNum('TdPoolAdd', 5)),
+    upBase: cfgNum('TdUpBase', 10, 1), upPow: cfgNum('TdUpPow', 1.5),
+    creepHp: cfgNum('TdCreepHp', 0.3, 0.05) * cfgNum('TdHpScale', 0.75, 0.05),
+    creepBase: cfgNum('TdCreepBase', 8, 1), creepPerWave: cfgNum('TdCreepPerWave', 1.2),
+    maxCreeps: Math.round(cfgNum('TdMaxCreeps', 40, 1)), baseLv: cfgNum('TdBaseLv', 1, 1), lvPerWave: cfgNum('TdLvPerWave', 0.5),
+    hpWave: cfgNum('TdHpWave', 0.06), eliteFrom: Math.round(cfgNum('TdEliteFrom', 6, 1)), eliteStep: cfgNum('TdEliteStep', 0.04),
+    eliteMax: cfgNum('TdEliteMax', 0.5), eliteHp: cfgNum('TdEliteHp', 1.6, 0.1), eliteTd: cfgNum('TdEliteTd', 2),
+    bossEvery: Math.round(cfgNum('TdBossEvery', 10)), bossHp: cfgNum('TdBossHp', 6, 0.1) * cfgNum('TdBossHpScale', 0.6, 0.05),
+    bossTd: cfgNum('TdBossTd', 8), bossLives: Math.round(cfgNum('TdBossLives', 5, 1)), bossLvAdd: Math.round(cfgNum('TdBossLvAdd', 3)),
+    bossCut: Math.min(0.99, cfgNum('TdBossCut', 0.9)), bossSpeed: cfgNum('TdBossSpeed', 0.7),
+    killTdBase: cfgNum('TdKillTdBase', 4), killTdPerLv: cfgNum('TdKillTdPerLv', 1.5),
+    speedDiv: cfgNum('TdSpeedDiv', 60, 1), speedMin: cfgNum('TdSpeedMin', 0.5, 0.1), speedMax: cfgNum('TdSpeedMax', 1.4, 0.2),
+    cdSec: cfgNum('TdCdSec', 5, 0.5), dmgMul: cfgNum('TdDmgMul', 3, 0.1),
+    spawnSec: cfgNum('TdSpawnSec', 1, 0.25), statusSec: cfgNum('TdStatusSec', 2, 0.5),
+    maxSec: cfgNum('TdMaxSec', 300, 30), moveMul: cfgNum('TdMoveMul', 0.7, 0.05), cdMul: cfgNum('TdCdMul', 1, 0.1),
+    baseCd: cfgNum('TdBaseCd', 4.5, 0.5), maxActs: 400, minWaveSec: cfgNum('TdMinWaveSec', 3),
+    reserveMul: Math.round(cfgNum('TdReserveMul', 6, 1)), monChance: Math.min(1, cfgNum('TdMonChance', 0.3)),
+    monCap: Math.round(cfgNum('TdMonCap', 7)), carHp: cfgNum('TdCarHp', 60, 1), carStat: cfgNum('TdCarStat', 50, 1),
+    carSpe: cfgNum('TdCarSpe', 40, 1), carGrow: cfgNum('TdCarGrow', 3), carSpeed: cfgNum('TdCarSpeed', 0.9, 0.1),
+    carTd: cfgNum('TdCarTd', 0.5), waveGold: cfgNum('TdWaveGold', 2), bossGoldMul: cfgNum('TdBossGoldMul', 2.5),
+    endGoldPerWave: cfgNum('TdEndGoldPerWave', 1), xpPerGold: cfgNum('TdXpPerGold', 3),
+    rewardMul: cfgNum('TdRewardMul', 1), dropWave: Math.round(cfgNum('TdDropWave', 5, 1)),
+  };
+  const tdStages = records(sheets.TD).flatMap((row, index) => {
+    const name = text(row[Object.keys(row).find((k) => k === 'ten') || 'ten'] ?? '');
+    const mapText = text(row['map']);
+    if (!name || !mapText) return [];
+    const parsed = tdParseMap(mapText);
+    const rowValues = sheets.TD[index + 1] || [];
+    const headers = (sheets.TD[0] || []).map(key);
+    const idx = (names: string[], fallback: number) => { const at = names.map((n) => headers.indexOf(key(n))).find((n) => n >= 0); return at === undefined ? fallback : at; };
+    const value = (names: string[], fallback: number, min: number) => {
+      const at = idx(names, -1); const raw = at >= 0 ? number(rowValues[at], NaN) : NaN;
+      return Number.isFinite(raw) && raw >= min ? raw : fallback;
+    };
+    const sid = 'TD' + String(index + 2);
+    if ((parsed as any).err) return [{ id: sid, ten: name, err: (parsed as any).err }];
+    return [{ id: sid, ten: name, rows: parsed.rows, cols: parsed.cols, cells: parsed.cells, path: parsed.path, slots: parsed.slots,
+      lives: Math.round(value(['Lives','Mang','SoMang'], 10, 1)), startTd: Math.round(value(['StartTd','TdDau','Td'], -1, 0)),
+      creepMul: value(['CreepMul','HeSoCreep','Creep'], 1, 0.1), lvMul: value(['LvMul','LevelMul','HeSoLevel'], 1, 0.1),
+      hpMul: value(['HpMul','HeSoMau'], 1, 0.1), tdMul: value(['TdMul','HeSoTd'], 1, 0.1),
+      rewardMul: value(['RewardMul','HeSoThuong','Thuong'], 1, 0), pool: text(row['pool']).split(/[,;\\s]+/).filter(Boolean),
+      speedMul: value(['SpeedMul','HeSoTocDo'], 1, 0.2), note: text(row['note']) }];
+  });
+
   const hubFlag = text(config.HubEnable, '1').trim().toLowerCase();
   const hubEnabled = !['0', 'false', 'off', 'no', 'tat', 'tắt'].includes(hubFlag);
-  return { minimon, moves, typeChart: chart, stages, items, evolutions, movePool, assets, assetDuo,
+  return { minimon, moves, typeChart: chart, stages, items, evolutions, movePool, assets, assetDuo, rpgCfg, rpgData: rpgData(), tsCfg, tsStages, tdCfg, tdStages,
     hubEnabled, dungeonCfg, arenaCfg, summonStatRate: (() => { const v = number(config.SummonStatRate, 0.5); return v > 0 ? v : 0.5; })(), battleRewardCfg: { ...battleRewardCfg, rarityMul, levelBonus: levelBonusCfg }, trainingCfg, trainingRoomCfg, evolutionCfg, gachaCfg, endlessCfg, globalChampionCfg, actionCfg, raidData, raidCfg,
     assetCfg: { server: ['github', 'lh3', 'drive'].includes(duoServer) ? duoServer : 'github', mode: text(config.AssetMode).toLowerCase(),
       base: text(config.AssetGithubBase), timeoutMs: Math.max(1000, number(config.AssetTimeoutMs, 6000)) },
