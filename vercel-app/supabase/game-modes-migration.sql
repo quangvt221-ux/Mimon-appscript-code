@@ -31,6 +31,7 @@ declare
   v_qty integer;
   v_count integer;
   v_profile public.game_mode_profiles%rowtype;
+  v_active_mode text;
   v_now_ms bigint := floor(extract(epoch from clock_timestamp()) * 1000)::bigint;
 begin
   if p_mode not in ('ts', 'td') then raise exception 'Mode không hợp lệ.'; end if;
@@ -40,6 +41,12 @@ begin
   insert into public.game_mode_profiles(player_id) values (p_player_id) on conflict (player_id) do nothing;
   select * into v_profile from public.game_mode_profiles where player_id = p_player_id for update;
 
+  select snapshot->>'mode' into v_active_mode from public.arena_runs
+    where player_id = p_player_id and status = 'Active' for update;
+  if found and v_active_mode is distinct from p_mode then
+    raise exception 'Bạn còn một lượt mode khác chưa kết thúc.';
+  end if;
+
   select count(*) into v_count
   from unnest(coalesce(p_team_ids, '{}'::uuid[])) ids(id)
   join public.player_minimon m on m.instance_id = ids.id and m.player_id = p_player_id;
@@ -47,10 +54,9 @@ begin
     raise exception 'Có Minimon không thuộc kho của bạn.';
   end if;
 
-  -- TS/TD GAS cache was overwritten by a new start. Keep the same abandon behavior,
-  -- but make the replacement atomic with ticket consumption and profile cooldown.
+  -- Replacing a run of the same mode is atomic with ticket consumption and cooldown.
   update public.arena_runs set status = 'Abandoned'
-    where player_id = p_player_id and status = 'Active';
+    where player_id = p_player_id and status = 'Active' and snapshot->>'mode' = p_mode;
 
   for v_item in
     select key, value from jsonb_each_text(coalesce(p_item_use, '{}'::jsonb))
@@ -113,6 +119,7 @@ declare
   v_mon public.player_minimon%rowtype;
   v_item record;
   v_qty integer;
+  v_active_mode text;
   v_now_ms bigint := floor(extract(epoch from clock_timestamp()) * 1000)::bigint;
 begin
   select * into v_player from public.players where id = p_player_id for update;
@@ -121,8 +128,13 @@ begin
     where player_id = p_player_id and instance_id = p_instance_id for update;
   if not found then raise exception 'Không tìm thấy Minimon trong kho.'; end if;
 
+  select snapshot->>'mode' into v_active_mode from public.arena_runs
+    where player_id = p_player_id and status = 'Active' for update;
+  if found and v_active_mode is distinct from 'rpg' then
+    raise exception 'Bạn còn một lượt mode khác chưa kết thúc.';
+  end if;
   update public.arena_runs set status = 'Abandoned'
-    where player_id = p_player_id and status = 'Active';
+    where player_id = p_player_id and status = 'Active' and snapshot->>'mode' = 'rpg';
 
   for v_item in select key, value from jsonb_each_text(coalesce(p_item_use, '{}'::jsonb)) loop
     select quantity into v_qty from public.player_items
@@ -237,8 +249,11 @@ begin
     end loop;
   end if;
 
+  select coalesce(jsonb_object_agg(item_id, quantity), '{}'::jsonb)
+    into v_items from public.player_items where player_id = p_player_id;
   v_response := coalesce(p_response, '{}'::jsonb)
-    || jsonb_build_object('success', true, 'newGold', v_gold, 'serverNow', v_now_ms);
+    || jsonb_build_object('success', coalesce((p_response->>'success')::boolean, true),
+      'newGold', v_gold, 'serverNow', v_now_ms, 'myItems', v_items);
 
   if coalesce(p_finalize, false) then
     v_pool := greatest(0, coalesce(v_player.xp_remainder, 0) + greatest(0, coalesce(p_end_xp, 0)));
