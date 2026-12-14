@@ -350,6 +350,7 @@ function roomEnter(token, roomNo, instanceId) {
       var v = sheet_(SH.INV).getRange(irow, 1, 1, invW_(sheet_(SH.INV))).getValues()[0];
       if (str_(v[14], 'Live') !== 'Live') throw new Error('Minimon này không còn trong kho.');
       if (rpgBusy_(pid, instanceId)) throw new Error('Minimon đang trong lượt Phiêu lưu, kết thúc lượt đó trước.');
+      assertNotInRoom_(pid, instanceId); hubGuard_(pid, instanceId);
       var now = Date.now(), mv = {}; moveList_().forEach(function (m) { mv[m.id] = m; });
       var pps = roomPpsRow_(v, rpgData_(), mv, cfg);        // lưu sức đánh ngay lúc vào phòng: tính Robot sau này khỏi đọc kho
       var esh = sheet_(SH.ROOMP); roomEnsureCols_(esh);
