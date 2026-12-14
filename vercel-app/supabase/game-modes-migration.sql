@@ -1,0 +1,13 @@
+-- RETIRED DRAFT — DO NOT APPLY.
+-- Superseded by the live Supabase migration vercel_rpg_ts_td_modes
+-- (version 20261214081517, verified against project myhexvgbhjypkmmxhbyp on 2026-12-14).
+--
+-- This file described an obsolete design based on public.arena_runs,
+-- public.game_mode_profiles, rpg_start_once and rpg_action_once.
+-- The live database instead uses public.game_mode_runs,
+-- public.player_mode_profiles, game_mode_start_once, game_mode_step_once
+-- and game_mode_finish_hub_once.
+--
+-- Intentionally contains no executable DDL. See game-modes-contract.md
+-- for the verified live table/RPC contract. Do not restore or apply this
+-- draft without a new schema review and explicit owner approval.
