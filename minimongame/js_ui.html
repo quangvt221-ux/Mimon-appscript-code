@@ -21,7 +21,7 @@ function instStats(i,lv){return scaled(i,lv||i.level)}
 /* ---------- Giao diện chung ---------- */
 var toastT;
 function toast(t){var e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toastT);toastT=setTimeout(function(){e.classList.remove('on')},2400)}
-function refreshCoins(){$('#coins').textContent=S.coins+' xu'}
+function refreshCoins(){$('#coins').textContent=S.coins+' xu';if(CUR==='shopi'&&typeof qtyAll==='function')qtyAll()}
 /* Khối "đang tải" có hiệu ứng (3 chấm nảy + vạch sáng chạy) dùng chung cho mọi màn thay cho chữ "Đang tải..." */
 function loadingHtml(msg,rows){var k='',i;for(i=0;i<(rows|0);i++)k+='<i class="ldg-sk" style="width:'+(96-i*14)+'%"></i>';return '<div class="ldg" role="status" aria-live="polite"><div class="ldg-sp"><i></i><i></i><i></i></div><div class="ldg-t">'+esc(msg||'Đang tải')+'</div>'+(k?'<div class="ldg-skw">'+k+'</div>':'')+'</div>'}
 /* ===== Lịch sử xu: bấm vào số xu trên đầu trang, xem 50 lần tăng/giảm gần nhất (máy chủ ghi, xem Players.gs goldLog) ===== */
@@ -371,12 +371,12 @@ function renderTeamEd(){
   rest.forEach(function(it){var sp=getSp(it.sid);if(!sp)return;var why=arenaMinimonBlockReason(it.iid);h+='<div class="tchip'+(why?' unavailable':'')+(inRoom(it.iid)?' inroomglow':'')+'"'+(why?' aria-disabled="true" title="'+esc(why)+'" style="opacity:.4;filter:grayscale(1)"':' data-drag="'+it.iid+'" data-from="tray"')+'>'+avatar(sp)+'<div><b class="small">'+esc(monName(it,sp))+'<span class="tidtag">'+iidTag(it)+'</span></b> <span class="muted small">Lv'+it.level+'</span><br>'+chip(sp.he)+(why?'<span class="inroomtag">🔒 '+esc(why)+'</span> ':'')+(restLeft(it)?' '+restTime(it):'')+'</div></div>'});
   h+='</div>'+pager('tray',ft.page,restAll||1,TP);
   el.innerHTML=h;
-  $$('[data-stage]').forEach(function(b){b.disabled=dirty||!S.team.length;b.title=dirty?'Hãy lưu đội hình trước khi ra trận':''});
+  $('[data-stage]').forEach(function(b){var blocked=arenaTeamBlockReason(teamInsts()),cooldown=!!b.dataset.estart&&endLeft()>0;b.disabled=dirty||!S.team.length||!!blocked||cooldown;b.title=blocked||(dirty?'Hãy lưu đội hình trước khi ra trận.':(cooldown?'Chế độ đang hồi cooldown.':''))});
 }
 function dropTo(id,from,fromIdx,toSlot){
   var d=S.draft;
   if(toSlot===null){if(from==='slot')d[fromIdx]=null}
-  else if(from==='tray'){d[toSlot]=id}
+  else if(from==='tray'){var why=arenaMinimonBlockReason(id);if(why){toast(why);renderTeamEd();return}d[toSlot]=id}
   else if(fromIdx!==toSlot){var tmp=d[toSlot];d[toSlot]=d[fromIdx];d[fromIdx]=tmp}
   playSfx('select');renderTeamEd();
 }
@@ -423,6 +423,7 @@ function saveDraft(btn){
 function teamToggle(iid){
   S.sel=null;drawDetail();ensureDraft();var ix=S.draft.indexOf(iid);
   if(ix>=0){if(draftIds().length<=1){toast('Đội cần ít nhất 1 Minimon.');return}S.draft[ix]=null;saveDraft();return}
+  var blocked=arenaMinimonBlockReason(iid);if(blocked){toast(blocked);return}
   var k=S.draft.indexOf(null);
   if(k>=0){S.draft[k]=iid;saveDraft();return}
   teamReplaceAsk(iid,function(sl){S.draft[sl]=iid;saveDraft()});
@@ -537,7 +538,7 @@ function qtyMax(it){return Math.max(1,Math.min(99,Math.floor(S.coins/Math.max(1,
 function qtyOf(it){var q=Math.floor(+S.q[it.id]||1);return clamp(q,1,99)}
 function qtyBox(it){
   var q=qtyOf(it),id=esc(it.id);
-  return '<div class="qty" data-qbox="'+id+'"><button data-qd="'+id+'" aria-label="Giảm">−</button><input type="number" inputmode="numeric" min="1" max="99" value="'+q+'" data-qin="'+id+'" aria-label="Số lượng"><button data-qu="'+id+'" aria-label="Tăng">+</button><button class="qm" data-qs="'+id+'|5">×5</button><button class="qm" data-qs="'+id+'|10">×10</button><button class="qm" data-qs="'+id+'|max">Tối đa</button></div>'+
+  return '<div class="qty" data-qbox="'+id+'"><button data-qd="'+id+'" aria-label="Giảm"'+(q<=1?' disabled title="Số lượng tối thiểu là 1"':'')+'>−</button><input type="number" inputmode="numeric" min="1" max="99" value="'+q+'" data-qin="'+id+'" aria-label="Số lượng"><button data-qu="'+id+'" aria-label="Tăng"'+(q>=99?' disabled title="Giới hạn 99 món mỗi lần mua"':'')+'>+</button><button class="qm" data-qs="'+id+'|5"'+(q===5?' disabled':'')+'>×5</button><button class="qm" data-qs="'+id+'|10"'+(q===10?' disabled':'')+'>×10</button><button class="qm" data-qs="'+id+'|max"'+(q>=qtyMax(it)?' disabled':'')+'>Tối đa</button></div>'+
     '<div class="row" style="justify-content:space-between;align-items:center"><span class="qtot" data-qtot="'+id+'"></span><button class="btn gold" data-ibuy="'+id+'">Mua</button></div>';
 }
 function qtyUpdate(id){
@@ -545,6 +546,8 @@ function qtyUpdate(id){
   var el=$('[data-qtot="'+id+'"]');if(el)el.textContent='Tổng '+tot+' xu';
   var b=$('[data-ibuy="'+id+'"]');if(b){b.textContent='Mua '+q+' · '+tot+' xu';b.disabled=!ok}
   var inp=$('[data-qin="'+id+'"]');if(inp&&document.activeElement!==inp)inp.value=q;
+  var dec=$('[data-qd="'+id+'"]'),inc=$('[data-qu="'+id+'"]'),x5=$('[data-qs="'+id+'|5"]'),x10=$('[data-qs="'+id+'|10"]'),maxBtn=$('[data-qs="'+id+'|max"]');
+  if(dec)dec.disabled=q<=1;if(inc)inc.disabled=q>=99;if(x5)x5.disabled=q===5;if(x10)x10.disabled=q===10;if(maxBtn)maxBtn.disabled=q>=qtyMax(it);
 }
 function qtySet(id,v){var it=itemById(id);if(!it)return;S.q[id]=clamp(Math.floor(+v)||1,1,99);qtyUpdate(id)}
 function qtyAll(){S.items.forEach(function(it){qtyUpdate(it.id)})}
@@ -907,7 +910,7 @@ function danLine(it){
 }
 function detailHtml(it){
   var sp=getSp(it.sid);if(!sp)return '';
-  var inTeam=S.team.indexOf(it.iid)>=0,trainLockReason=(typeof inRoom==='function'&&inRoom(it.iid))?'Đang ở Phòng huấn luyện hoặc đang vận chuyển về.':(S.rpgActive&&String(S.rpgActive)===String(it.iid)?'Đang trong lượt Phiêu lưu.':'');
+  var inTeam=S.team.indexOf(it.iid)>=0,trainLockReason=(typeof inRoom==='function'&&inRoom(it.iid))?'Đang ở Phòng huấn luyện hoặc đang vận chuyển về.':(S.rpgActive&&String(S.rpgActive)===String(it.iid)?'Đang trong lượt Phiêu lưu.':''),teamLockReason=arenaMinimonBlockReason(it.iid);
   var h='<div class="mon'+(inTeam?' inteam':'')+(it.busy?' saving':'')+'" data-iid="'+it.iid+'"><button class="btn small x" data-close="1">✕</button>'+(it.busy?'<span class="savebadge"><i></i>Đang lưu</span>':'')+'<div class="head">'+avatar(sp,'lg')+'<div style="min-width:0"><h3>'+esc(monName(it,sp))+'<span class="tidtag">'+iidTag(it)+'</span> <button class="btn small nickbtn" data-nick="'+it.iid+'" title="Đặt biệt danh">✎</button> <span class="muted small lvtxt">Lv'+it.level+'</span></h3>'+chips(sp)+' '+it.iv.map(function(k){return '<span class="iv">+20% '+k.toUpperCase()+'</span>'}).join(' ')+'</div></div>';
   var maxed=it.level>=S.cfg.maxLevel,need=xpNeed(it.level);
   h+='<div><div class="row" style="justify-content:space-between"><span class="small">'+(maxed?'Level tối đa':'Exp '+Math.floor(it.exp)+' / '+need)+'</span>'+restChip(it)+'</div>'+(maxed?'':'<div class="xpbar"><i data-xpb="1" style="width:'+clamp(100*it.exp/need,0,100)+'%"></i></div>')+'</div>';
@@ -919,7 +922,7 @@ function detailHtml(it){
   h+=holdPanel(it);
   h+=(typeof evoBtnHtml==='function'?evoBtnHtml(it):'');
   h+=consBtns(it);
-  return h+'<div class="mgact">'+'<button class="btn '+(inTeam?'':'pri')+'" data-tmtoggle="'+it.iid+'">'+(inTeam?'Đưa ra khỏi đội':'Đưa vào đội')+'</button>'+'<button class="btn" data-train="'+it.iid+'" data-tr0="iv"'+(trainLockReason?' disabled title="'+esc(trainLockReason)+'"':'')+'>💠 Huấn luyện IV</button><button class="btn" data-train="'+it.iid+'" data-tr0="mv"'+(trainLockReason?' disabled title="'+esc(trainLockReason)+'"':'')+'>🎓 Huấn luyện chiêu</button>'+'<button class="btn" data-sell="'+it.iid+'">Thả (+'+Math.floor(sp.gia/2)+')</button></div></div>';
+  return h+'<div class="mgact">'+'<button class="btn '+(inTeam?'':'pri')+'" data-tmtoggle="'+it.iid+'"'+(!inTeam&&teamLockReason?' disabled title="'+esc(teamLockReason)+'"':'')+'>'+(inTeam?'Đưa ra khỏi đội':'Đưa vào đội')+'</button>'+'<button class="btn" data-train="'+it.iid+'" data-tr0="iv"'+(trainLockReason?' disabled title="'+esc(trainLockReason)+'"':'')+'>💠 Huấn luyện IV</button><button class="btn" data-train="'+it.iid+'" data-tr0="mv"'+(trainLockReason?' disabled title="'+esc(trainLockReason)+'"':'')+'>🎓 Huấn luyện chiêu</button>'+'<button class="btn" data-sell="'+it.iid+'">Thả (+'+Math.floor(sp.gia/2)+')</button></div></div>';
 }
 /* ---- Vật phẩm cầm ---- */
 function holdItems(){return S.items.filter(function(x){return x.kind==='hold'})}
