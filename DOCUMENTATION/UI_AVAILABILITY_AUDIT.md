@@ -80,3 +80,61 @@ Các harness này chỉ xác minh các hàm/đầu ra UI có mục tiêu; không
 - Không coi Vercel build `READY` là gameplay `PASS`.
 
 Theo dõi runtime QA tại GitHub Issue **UI-01G**. Chỉ đánh dấu toàn bộ UI-01 `DONE` sau khi cả GAS và Vercel được kiểm thử riêng.
+
+## 6. Vòng rà soát bổ sung — 14/12/2026
+
+### 6.1. Chuẩn hóa nguồn trạng thái bận
+
+Đã phát hiện và sửa vấn đề trước đây nhiều loại khóa bị gộp chung vào `roomIids`, sau đó dữ liệu Phòng tập có thể ghi đè danh sách GC/Raid. Source hiện tách các danh sách:
+
+- `trainingIids`: Minimon ở phòng hoặc đang vận chuyển.
+- `gcIids`: Minimon trong pool Global Champion.
+- `raidIids`: thành viên chuyến Raid chưa kết thúc/nhận kết quả.
+- `hubIids`: Minimon có thưởng đang chờ nhận tại Trung tâm.
+- `roomIids`: danh sách hợp nhất tương thích với những màn hình cũ.
+
+GAS tạo các danh sách riêng trong bootstrap. Vercel lấy trạng thái từ `training_rooms`, `gc_pool`, `raid_runs` và `reward_hub`. Các màn hình Hub, GC, Raid và Phòng tập đồng bộ lại danh sách riêng khi trạng thái được tải/làm mới.
+
+Helper `minimonBusyReasons()` trả về mọi lý do cùng lúc; `minimonBusyReason()` ghép các lý do thành nội dung dùng chung cho tooltip/nhãn. Điều này tránh chỉ hiển thị một nguyên nhân khi một Minimon đồng thời bị nhiều khóa.
+
+### 6.2. Gap đã sửa thêm
+
+| Khu vực | Gap bổ sung | Trạng thái source |
+|---|---|---|
+| Global Champion — Đưa vào pool | Nút xác nhận trước đây sáng ngay cả khi chưa chọn Minimon | Đã disabled mặc định; chỉ bật khi chọn Minimon hợp lệ; có dòng hướng dẫn trạng thái để xem được trên cảm ứng |
+| Huấn luyện chiêu | Minimon có thể trở nên bận khi popup đang mở; hàng chiêu và nút thay chiêu chưa cập nhật theo trạng thái mới | Đã tính lại lý do khi render; khóa hàng chiêu, nút thay chiêu và nút đổi IV; kiểm tra lại lúc xác nhận |
+| Đấu trường — Lưu đội hình | Nút lưu có thể sáng khi đội dự thảo còn Minimon bị khóa | Đã khóa nút lưu, hiển thị lý do và kiểm tra lại ngay trước khi gửi lưu |
+| Battle — Lưu đội hình | Nút lưu ở màn tổng quan chưa phản ánh Minimon đang ở Phòng tập/Raid | Đã khóa và hiển thị lý do trong tóm tắt đội |
+| Nhiều lý do không khả dụng | Tooltip cũ chỉ trả về nguyên nhân đầu tiên | Đã trả về tất cả nguyên nhân đang áp dụng |
+| Quản lý Minimon — Dùng vật phẩm | Một số item có điều kiện RPG khác nhau; không thể dùng chung một khóa RPG cho mọi loại | Đã xác định khóa RPG theo nhóm item; trạng thái nghỉ vẫn theo luật hiện tại, không tự biến thành khóa toàn cục |
+
+### 6.3. Guard phía máy chủ đã đối chiếu/củng cố
+
+- Vercel: bổ sung guard cho vào Phòng tập, bắt đầu Dungeon/Raid, thả Minimon, dùng vật phẩm, tiến hóa và kiểm tra pool GC tại các thao tác có liên quan.
+- Vercel: sửa vị trí lấy `instanceId` của `useConsumable`; action này nhận item ID ở `args[1]`, Minimon ID ở `args[2]`.
+- Vercel: phân biệt item dùng lên một Minimon với item dùng chung `restall`; chỉ áp dụng các guard theo đúng loại item.
+- GAS: bổ sung kiểm tra tương ứng cho vào Phòng tập, Global Champion, thả Minimon, đổi vật phẩm cầm, học chiêu và đổi IV.
+- Các điều kiện hiện có như nghỉ dưỡng trong Raid là hệ số chỉ số, không bị đổi thành điều kiện cấm. TS vẫn giữ luật chọn Minimon hiện tại; không tự khóa theo HP/dưỡng sức/Phòng tập.
+
+### 6.4. Kiểm tra source trong vòng này
+
+| Lớp kiểm tra | Kết quả |
+|---|---:|
+| JavaScript trong 13 file UI | **14/14 khối script PASS** |
+| GAS/server scripts kiểm tra cú pháp | **9/9 file PASS** |
+| Helper trạng thái khả dụng: rảnh, Room, GC, Raid, Hub, RPG, nhiều khóa đồng thời, danh sách hợp nhất | **8/8 PASS** |
+| Training Room picker render harness | Kết quả 3/3 từ vòng trước; chưa chạy lại sau toàn bộ thay đổi mới |
+| Browser gameplay trên GAS | **NOT RUN** |
+| Browser gameplay trên Vercel | **NOT RUN** |
+
+Các kết quả PASS ở đây là kiểm tra cú pháp/harness, không thay thế kiểm thử gameplay theo quy định trong `07_QA_AND_RELEASE.md`.
+
+### 6.5. Release/runtime tại thời điểm ghi nhận
+
+- Nhánh `main` hiện tại: `a2e32f9e02d6229bed9e8655febe087faa050d19`.
+- Vercel Production gần nhất truy vấn được: READY tại commit `2216e898e91be3cb9b211e956a14d26b62064027`, còn thiếu commit mới nhất `a2e32f9`.
+- Chưa tạo deployment thủ công; không vượt hạn mức deployment.
+- GAS source đã cập nhật trên GitHub, nhưng chưa publish Apps Script.
+- Issue UI-01G (#39) vẫn cần browser QA riêng cho GAS và Vercel, desktop và cảm ứng.
+
+**Kết luận:** phần sửa source theo các gap đã xác nhận đang ở trạng thái REVIEW. Không đánh dấu UI-01 DONE cho đến khi cả hai runtime được chạy browser QA trên đúng commit triển khai.
