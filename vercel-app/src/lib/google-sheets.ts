@@ -4,7 +4,7 @@ import { tdParseMap } from './game-engines.generated.js';
 
 const SHEET_ID = process.env.GAME_SPREADSHEET_ID || '1Ql9KiPPXTg1Fq5542O3d7vOiSieX_od49AWSRY99mr0';
 const SCOPE = 'https://www.googleapis.com/auth/spreadsheets.readonly';
-const SHEETS = ['Config', 'Minimon', 'Move', 'TypeChart', 'Stage', 'Item', 'Evolution', 'Movesheet', 'Asset', 'AssetDuo', 'Ability', 'Weather', 'RaidConfig', 'RaidEvents', 'RaidItems', 'RaidEnemies', 'PhongHuanLuyen', 'TD'];
+const SHEETS = ['Config', 'Minimon', 'Move', 'TypeChart', 'Stage', 'Item', 'Evolution', 'Movesheet', 'Asset', 'AssetDuo', 'Ability', 'Weather', 'RaidConfig', 'RaidEvents', 'RaidItems', 'RaidEnemies', 'PhongHuanLuyen', 'TD', 'SpecialType'];
 const TYPES = ['Normal', 'Fire', 'Water', 'Electric', 'Grass', 'Ice', 'Fighting', 'Poison', 'Ground', 'Flying', 'Psychic', 'Bug', 'Rock', 'Ghost', 'Dragon', 'Dark', 'Steel', 'Fairy'];
 
 let tokenCache: { value: string; expiresAt: number } | null = null;
@@ -183,6 +183,17 @@ function buildCatalog(sheets: Record<string, unknown[][]>) {
       vfxTl: cleanCode(field(row, 'VfxTl'), 600), srange: text(field(row, 'StaticRange')) };
   });
 
+  const specialTags: Record<string, string[]> = {};
+  (sheets.SpecialType || []).slice(1).forEach((row) => {
+    const tag = text(row[0]).toLowerCase().replace(/\\s+/g, '');
+    if (!tag) return;
+    text(row[1]).split(/[;,\\s]+/).filter(Boolean).forEach((moveId) => {
+      const id = String(moveId).trim();
+      if (id) (specialTags[id] ||= []).push(tag);
+    });
+  });
+  moves.forEach((move: Record<string, any>) => { move.tags = [...new Set(specialTags[move.id] || [])]; });
+
   const stages = records(sheets.Stage).filter((row) => text(field(row, 'StageID'))).map((row) => ({
     id: text(field(row, 'StageID')), ten: text(field(row, 'Ten')), doKho: number(field(row, 'DoKho'), 1), vangThuong: number(field(row, 'VangThuong'), 50),
     w1_count: number(field(row, 'W1_count'), 4), w1_lv: number(field(row, 'W1_lv'), 2), w2_count: number(field(row, 'W2_count'), 5), w2_lv: number(field(row, 'W2_lv'), 3),
@@ -278,6 +289,7 @@ function buildCatalog(sheets: Record<string, unknown[][]>) {
     minSec: cfgNum('GcMinSec', 6), limitSec: cfgNum('GcLimitSec', 150, 20),
     ownGW: cfgNum('GcOwnGoldWin', 30), ownGL: cfgNum('GcOwnGoldLose', 10), ownXW: cfgNum('GcOwnXpWin', 40), ownXL: cfgNum('GcOwnXpLose', 15),
     atkGW: cfgNum('GcAtkGoldWin', 20), atkGL: cfgNum('GcAtkGoldLose', 5), atkXW: cfgNum('GcAtkXpWin', 40), atkXL: cfgNum('GcAtkXpLose', 12) };
+  const stageModeCfg = { levelBase: cfgNum('StageLvBase', 5), levelRate: cfgNum('StageLvRate', 0.6), goldKillShare: battleRewardCfg.goldKillShare };
   const actionCfg = { tackleSec: Math.max(1, Math.min(2, cfgNum('ActionTackleSec', 1.5))), moveCdMul: Math.max(0.1, Math.min(1, cfgNum('ActionMoveCdMul', 0.35))) };
   const raidData: any = RaidEngine.parseSheets({ config: sheets.RaidConfig, events: sheets.RaidEvents, items: sheets.RaidItems, enemies: sheets.RaidEnemies });
   const raidCfg = { on: cfgNum('RaidEnable', 1) > 0, minSec: cfgNum('RaidMinSec', 600, 60), maxSec: raidData.cfg.maxDurationSec,
@@ -401,7 +413,7 @@ function buildCatalog(sheets: Record<string, unknown[][]>) {
 
   const hubFlag = text(config.HubEnable, '1').trim().toLowerCase();
   const hubEnabled = !['0', 'false', 'off', 'no', 'tat', 'tắt'].includes(hubFlag);
-  return { minimon, moves, typeChart: chart, stages, items, evolutions, movePool, assets, assetDuo, rpgCfg, rpgData: rpgData(), tsCfg, tsStages, tdCfg, tdStages,
+  return { minimon, moves, typeChart: chart, stages, items, evolutions, movePool, assets, assetDuo, rpgCfg, rpgData: rpgData(), tsCfg, tsStages, tdCfg, tdStages, stageModeCfg,
     hubEnabled, dungeonCfg, arenaCfg, summonStatRate: (() => { const v = number(config.SummonStatRate, 0.5); return v > 0 ? v : 0.5; })(), battleRewardCfg: { ...battleRewardCfg, rarityMul, levelBonus: levelBonusCfg }, trainingCfg, trainingRoomCfg, evolutionCfg, gachaCfg, endlessCfg, globalChampionCfg, actionCfg, raidData, raidCfg,
     assetCfg: { server: ['github', 'lh3', 'drive'].includes(duoServer) ? duoServer : 'github', mode: text(config.AssetMode).toLowerCase(),
       base: text(config.AssetGithubBase), timeoutMs: Math.max(1000, number(config.AssetTimeoutMs, 6000)) },
