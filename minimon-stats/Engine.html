@@ -48,7 +48,9 @@
       tackleSec: n('ArenaTackleSec', .7, 0.01), foeTackleSec: n('ArenaFoeTackleSec', 1, 0.01), moveCdMul: n('ArenaMoveCdMul', 1, 0.01),
       speRef: ref, speTop: top, speMinCd: mn, speMaxCd: mx,
       moveRef: n('ArenaMoveRef', 110), moveMin: n('ArenaMoveMin', 60), moveMax: n('ArenaMoveMax', 170),
-      meleeRange: n('ArenaMeleeRange', 25, 0), chaseMul: n('ArenaChaseMul', 1.25), kiteMul: n('ArenaKiteMul', .7), kiteCap: n('ArenaKiteCap', .85)
+      meleeRange: n('ArenaMeleeRange', 25, 0), chaseMul: n('ArenaChaseMul', 1.25), kiteMul: n('ArenaKiteMul', .7), kiteCap: n('ArenaKiteCap', .85),
+      avgCrit: clamp(n('AvgCritRate', 5, 0), 0, 100), critDmg: clamp(n('CritDmgBonus', 50, 0), 0, 300) / 100,
+      avgAcc: clamp(n('AvgAccRate', 100, 1), 1, 200), avgEva: clamp(n('AvgEvaRate', 0, 0), 0, 90)
     };
   }
 
@@ -246,7 +248,7 @@
   var FX_ALIAS = { paralysis: 'para', paralyze: 'para', stun: 'para', silence: 'silent', dmg: 'dame', damage: 'dame', dam: 'dame', taken: 'hurt', dmgtaken: 'hurt' };
   var FX_SCOPES = { self: 'self', target: 'target', foe: 'target', all: 'all', ali: 'ali', ally: 'ali' };
   var FX_DEFSCOPE = { behind: 'self', weather: 'self', wxclear: 'self', mpow: 'self', msure: 'self', mtype: 'self', recharge: 'self', flinch: 'target', blind: 'target', reflect: 'self', armor: 'self', fix: 'target', move: 'self', heal: 'self', drain: 'target', recoil: 'self', hp: 'target', push: 'target', taunt: 'self', thorn: 'self', mirror: 'self' };
-  var FX_DEFN = { heal: 50, drain: 50, recoil: 25, movecrit: 10, hp: 10, ko: 10, hpo: 10, push: 1, thorn: 30, fix: 10, reflect: 10, armor: 10 };
+  var FX_DEFN = { heal: 50, drain: 50, recoil: 25, movecrit: 10, hp: 10, ko: 10, hpo: 10, push: 1, thorn: 30, fix: 10, reflect: 10, armor: 10, clone: 50, summon: 50 };
   function fxLegacy(t) {
     var m;
     if ((m = t.match(/^(self|target):(atk|def|spe|acc)([+-]\d+)(?:@(\d+))?$/))) return m[2] + m[3] + '@' + m[1] + (m[4] ? '%' + m[4] : '');
@@ -299,6 +301,7 @@
       else if (code === 'heal' || code === 'drain' || code === 'recoil' || code === 'movecrit' || code === 'hp' || code === 'push') { f.k = code; if (f.n === null) f.n = FX_DEFN[code] || 0; if (code === 'hp' && m[2] && !/^[+-]/.test(m[2])) f.n = Math.abs(f.n); if (code === 'push') f.n = clamp(Math.round(Math.abs(f.n) || 1), 1, 10); }
       else if (code === 're') { f.k = 're'; f.n = clamp(Math.round(f.n === null ? 1 : f.n), 1, 10); }
       else if (code === 'ko' || code === 'hpo') { f.k = code; f.n = clamp(f.n === null ? FX_DEFN[code] : Math.abs(f.n), 0, 100); }
+      else if (code === 'clone' || code === 'summon') { f.k = code; f.n = clamp(f.n === null ? FX_DEFN[code] : Math.abs(f.n), 0, 200); }
       else if (code === 'clear' || code === 'clean') f.k = code;
       else if (code === 'behind' || code === 'flank') { f.k = 'behind'; f.n = null; }
       else if (code === 'move') { f.k = 'move'; f.n = clamp(f.n === null ? 1 : f.n, -10, 10); if (!f.n) return; }
@@ -382,7 +385,7 @@
   }
   function critBonus(fx) { var s = 0; fx.forEach(function (f) { if (f.k === 'movecrit') s += f.n; }); return s; }
   function emptyStg() { return { atk: 1, def: 1, satk: 1, sdef: 1, spe: 1, acc: 1, eva: 1 }; }
-  function emptySt() { return { burn: 0, poison: 0, para: 0, freeze: 0, sleep: 0, slow: 0, confuse: 0, silent: 0 }; }
+  function emptySt() { return { burn: 0, poison: 0, para: 0, freeze: 0, sleep: 0, slow: 0, confuse: 0, silent: 0, fear: 0, blind: 0, taunt: 0 }; }
 
   /* Hồ sơ chiến đấu của 1 Minimon (chỉ phụ thuộc chỉ số + chiêu). N = số địch cùng lúc (chỉ tác động chiêu Double/AoE). */
   function makeProfile(M, stats, mon, lv, opt) {
@@ -391,7 +394,7 @@
     var u = {
       id: mon.id, name: mon.ten, types: mon.types, lv: lv, hp: stats.hp, atk: stats.atk, def: stats.def, satk: stats.satk, sdef: stats.sdef, spe: stats.spe, crit: stats.crit,
       cfg: c, cds: cdScale(stats.spe, c), src: [], selfStg: emptyStg(), oppStg: emptyStg(), selfCrit: 0, oppSt: emptySt(),
-      selfDame: [], oppDame: [], selfHurt: [], oppHurt: [], shield: 0, mirror: 0, healPS: 0, armorPS: 0, reflectPS: [], lostTime: 0, dotPS: 0, hold: opt.holdDame || null
+      selfDame: [], oppDame: [], selfHurt: [], oppHurt: [], shield: 0, mirror: 0, hidden: 0, healPS: 0, armorPS: 0, reflectPS: [], lostTime: 0, dotPS: 0, cloneDpsMul: 0, cloneEhpMul: 0, hold: opt.holdDame || null
     };
     var tk = tackleMove(M, opt), tsec = opt.tackleSec > 0 ? opt.tackleSec : c.tackleSec;
     u.tackle = { power: tk.power, acc: tk.acc, he: tk.he, sec: tsec, fromSheet: tk.fromSheet };
@@ -440,11 +443,15 @@
           if (stTmp[code] !== undefined) { if (toOpp) { var up = dur === Infinity ? 1 : uptime(cOpp, dur, p); stTmp[code] = Math.min(1, stTmp[code] + up * (1 - stTmp[code])); } }
           else if (code === 'shield') { if (toSelf) u.shield = Math.min(.95, u.shield + uptime(cSelf, dur, p)); }
           else if (code === 'mirror') { if (toSelf) u.mirror = Math.min(.95, u.mirror + uptime(cSelf, dur, p)); }
+          else if (code === 'hidden') { if (toSelf) u.hidden = Math.min(.9, u.hidden + uptime(cSelf, dur, p) * .5); }
           else if (code === 'armor') { if (toSelf) u.armorPS += (f.n / 100) / p; }
           else if (code === 'reflect') { if (toSelf) u.reflectPS.push({ pct: f.n / 100, up: uptime(cSelf, dur, p) }); }
           else if (code === 'thorn') { if (toSelf) u.reflectPS.push({ pct: (f.n == null ? FX_DEFN.thorn : f.n) / 100, up: uptime(cSelf, dur, p) }); }
           else if (code === 'recharge') { if (toSelf) u.lostTime += (dur === Infinity ? 0 : dur) / p * .5; else stTmp.freeze = Math.min(1, stTmp.freeze + (dur || 2) * cOpp / p); }
           else if (code === 'flinch') { if (toOpp) stTmp.freeze = Math.min(1, stTmp.freeze + (dur || 1) * cOpp / p * .6); }
+        }
+        else if (f.k === 'clone' || f.k === 'summon') {
+          if (toSelf) { var cup = dur === Infinity ? 1 : uptime(cSelf, dur, p); u.cloneDpsMul += (f.n / 100) * cup; u.cloneEhpMul += (f.n / 100) * cup; }
         }
       });
       u.src.push(src);
@@ -471,12 +478,12 @@
     var dfn = Math.max((spc ? B.sdef : B.def) * B.selfStg[dk] * A.oppStg[dk], 1);
     var mult = typeMult(ctx.chart, s.type, B.types);
     var accMul = A.selfStg.acc * B.oppStg.acc / Math.max(.2, B.selfStg.eva * A.oppStg.eva);
-    var pHit = clamp(s.acc * accMul * (1 - .5 * ctx.paraA), 0, 1);
+    var pHit = clamp(s.acc * accMul * (1 - .5 * ctx.paraA) * (1 - .4 * (B.oppSt.blind || 0)) * (1 - (B.hidden || 0)), 0, 1);
     var sure = clamp(ctx.stOnB.para + ctx.stOnB.freeze + ctx.stOnB.sleep, 0, 1);        // mục tiêu tê/ngủ/đóng băng luôn bị trúng
     pHit = pHit + (1 - pHit) * sure;
     var cc = clamp(A.crit + A.selfCrit + s.critB, 0, 100) / 100, dmg;
     if (s.fix) { dmg = s.fix; mult = 1; }
-    else dmg = (off * s.power / dfn) * (.8 + A.lv * .05) * mult * (1 + cc * .5) * .925 * s.stab;
+    else dmg = (off * s.power / dfn) * (.8 + A.lv * .05) * mult * (1 + cc * (A.cfg && A.cfg.critDmg != null ? A.cfg.critDmg : .5)) * .925 * s.stab;
     if (A.hold && A.hold.type === s.type) dmg *= 1 + A.hold.pct / 100;
     A.selfDame.forEach(function (e) { if (catOk(e, s)) dmg *= 1 + e.pct / 100 * e.up; });       // buff sát thương của mình
     B.oppDame.forEach(function (e) { if (catOk(e, s)) dmg *= 1 + e.pct / 100 * e.up; });         // địch làm giảm/tăng sát thương mình gây ra
@@ -493,14 +500,14 @@
   /* Tốc độ gây sát thương (HP/giây) và hồi/tự hại của A khi đánh B. chart = null => hệ trung tính */
   function rates(A, B, chart) {
     var ctx = { chart: chart, stOnB: A.oppSt, burnA: B.oppSt.burn, paraA: B.oppSt.para };
-    var act = 1 - clamp(B.oppSt.freeze + B.oppSt.sleep, 0, .95);                     // A bị đóng băng/ngủ thì không hành động
+    var act = 1 - clamp(B.oppSt.freeze + B.oppSt.sleep + (B.oppSt.fear || 0) * .7, 0, .95);                     // A bị đóng băng/ngủ/sợ hãi thì không hành động
     var slowF = (1 - B.oppSt.slow) + B.oppSt.slow * .4;                              // slow: tốc độ đánh còn 40%
     var paraF = 1 - B.oppSt.para * .2;                                               // tê: 30% choáng 1s mỗi lần ra đòn
     var m = A.selfStg.spe * B.oppStg.spe, spdF = cdScale(A.spe, A.cfg) / cdScale(A.spe * m, A.cfg);
     var conf = 1 - .5 * B.oppSt.confuse, silent = 1 - B.oppSt.silent, gap = 1 - A.lostTime;
     var dps = 0, heal = 0, self = 0, parts = [];
     A.src.forEach(function (s) {
-      var rate = s.rate * act * slowF * paraF * spdF * conf * gap * (s.tackle ? 1 : silent);
+      var rate = s.rate * act * slowF * paraF * spdF * conf * gap * (s.tackle ? 1 : silent * (1 - .5 * (B.oppSt.taunt || 0)));
       var d = useDamage(A, B, s, ctx), instant = 0;
       if (s.koP > 0) instant += s.koP * B.hp * .6;
       if (s.hpoPct > 0) instant += s.hpoPct * B.hp * .5;
@@ -543,15 +550,30 @@
   function rating(M, P, ref, tw, ps, F) {
     F = F || {};
     var rd = F.refDef > 0 ? F.refDef : 1;
-    var dummy = { types: ['Normal'], hp: ref.hp, atk: ref.atk, def: ref.def * rd, satk: ref.satk, sdef: ref.sdef * rd, spe: ref.spe, crit: 0, lv: P.lv, cfg: P.cfg, selfStg: emptyStg(), oppStg: emptyStg(), oppSt: emptySt(), selfDame: [], oppDame: [], selfHurt: [], oppHurt: [], shield: 0, mirror: 0, healPS: 0, armorPS: 0, reflectPS: [], lostTime: 0, dotPS: 0, src: [] };
+    var c = P.cfg || {};
+    var avgCrit = F.avgCrit != null ? clamp(F.avgCrit, 0, 100) : (c.avgCrit != null ? c.avgCrit : 5);
+    var critDmg = F.critDmg != null ? clamp(F.critDmg, 0, 300) / 100 : (c.critDmg != null ? c.critDmg : .5);
+    var avgAcc = F.avgAcc != null ? clamp(F.avgAcc, 1, 200) : (c.avgAcc != null ? c.avgAcc : 100);
+    var avgEva = F.avgEva != null ? clamp(F.avgEva, 0, 90) : (c.avgEva != null ? c.avgEva : 0);
+    var dummyStg = emptyStg();
+    dummyStg.eva = 1 / Math.max(.1, 1 - avgEva / 100);
+    var dummy = { types: ['Normal'], hp: ref.hp, atk: ref.atk, def: ref.def * rd, satk: ref.satk, sdef: ref.sdef * rd, spe: ref.spe, crit: avgCrit, lv: P.lv, cfg: { critDmg: critDmg }, selfStg: dummyStg, oppStg: emptyStg(), oppSt: emptySt(), selfDame: [], oppDame: [], selfHurt: [], oppHurt: [], shield: 0, mirror: 0, healPS: 0, armorPS: 0, reflectPS: [], lostTime: 0, dotPS: 0, src: [] };
     var r = rates(P, dummy, null);
-    var off = r.dps + P.dotPS * ref.hp;
+    var evaMul = P.selfStg.eva / Math.max(.2, P.oppStg.acc);
+    var pHitOnP = clamp((avgAcc / 100) / Math.max(.2, evaMul) * (1 - (P.hidden || 0)) * (1 - .4 * (P.oppSt.blind || 0)), .1, 1);
+    var critInMul = 1 + (avgCrit / 100) * critDmg;
+    var reflectPct = 0;
+    (P.reflectPS || []).forEach(function (rx) { reflectPct += rx.pct * rx.up; });
     var dm = ps / Math.max(P.def * P.selfStg.def, 1) + (1 - ps) / Math.max(P.sdef * P.selfStg.sdef, 1);
     var avg = Math.max(.2, defTypeAvg(M, P.types, tw)), TH = F.sustainH > 0 ? F.sustainH : 20, sw = F.sustainW == null ? 1 : F.sustainW;
     var sustain = Math.max(.2, 1 + Math.max(-.5, P.healPS + P.armorPS + r.heal / Math.max(1, P.hp)) * TH * sw);
-    var ehp = P.hp / dm / avg / (1 - P.shield) * sustain;
+    var ehp = (P.hp / dm / avg / (1 - P.shield) / (1 - (P.mirror || 0) * .7) / pHitOnP / critInMul * sustain) * (1 + (P.cloneEhpMul || 0));
+    var refDpsIn = (ref.dps > 0 ? ref.dps : r.dps) * avg * (1 - P.shield) * pHitOnP * critInMul;
+    var reflectDps = reflectPct * refDpsIn;
+    var cloneDps = r.dps * (P.cloneDpsMul || 0);
+    var off = r.dps + P.dotPS * ref.hp + reflectDps + cloneDps;
     var a = F.wOff == null ? .5 : F.wOff, b = F.wEhp == null ? .5 : F.wEhp;
-    return { off: off, ehp: ehp, power: Math.pow(Math.max(off, 1e-9), a) * Math.pow(Math.max(ehp, 1e-9), b), typeAvg: avg, parts: r.parts, dm: dm, sustain: sustain };
+    return { off: off, ehp: ehp, power: Math.pow(Math.max(off, 1e-9), a) * Math.pow(Math.max(ehp, 1e-9), b), typeAvg: avg, parts: r.parts, dm: dm, sustain: sustain, reflectDps: reflectDps, cloneDps: cloneDps, pHitOnP: pHitOnP };
   }
 
   /* ---------------- ĐIỂM HỆ ----------------
