@@ -513,6 +513,10 @@ async function rpgStart(db: any, playerId: string, args: any[], catalog: any) {
   const { data: started, error } = await db.rpc('rpg_start_once', { p_player_id: playerId, p_run_id: runId,
     p_instance_id: iid, p_snapshot: snapshot, p_item_use: itemUse, p_initial_state: initialState });
   if (error || !started) throw new Error(error?.message || 'Không tạo được lượt Phiêu lưu.');
+  if (started.resumed && started.snapshot?.state) {
+    return { success: true, resumed: true, iid: String(started.snapshot.iid),
+      state: started.snapshot.state, data, serverNow: num(started.serverNow, now) };
+  }
   return { success: true, resumed: false, iid, state: st, data, serverNow: now, myItems: itemCounts(await loadItems(db, playerId)) };
 }
 async function rpgAct(db: any, playerId: string, args: any[], catalog: any) {
