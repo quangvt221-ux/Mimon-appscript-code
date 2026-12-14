@@ -356,10 +356,15 @@ function swappedIvState(state: Record<string, any>, mon: Record<string, any>, tr
 
 async function assertRpgUnlocked(db: ReturnType<typeof supabaseAdmin>, playerId: string, instanceId: string) {
   if (!/^[0-9a-f-]{36}$/i.test(instanceId)) return;
-  const { data, error } = await db.from('arena_runs').select('snapshot')
-    .eq('player_id', playerId).eq('status', 'Active').eq('stage_id', 'RPG').limit(1).maybeSingle();
+  const { data, error } = await db.from('game_mode_runs').select('snapshot,started_at')
+    .eq('player_id', playerId).eq('mode', 'rpg').eq('status', 'Active').limit(1).maybeSingle();
   if (error) throw new Error(error.message);
-  if (data?.snapshot?.mode === 'rpg' && String(data.snapshot.iid) === instanceId) {
+  const snapshot = data?.snapshot || {};
+  const rawActivityAt = Number(snapshot.lastActivityAt ?? snapshot.startedAt ?? 0);
+  const activityAt = Number.isFinite(rawActivityAt) && rawActivityAt > 0
+    ? rawActivityAt : Date.parse(String(data?.started_at || ''));
+  const isFresh = !activityAt || Date.now() - activityAt < 6 * 60 * 60 * 1000;
+  if (isFresh && snapshot.mode === 'rpg' && String(snapshot.iid) === instanceId) {
     throw new Error('Minimon này đang trong chuyến Phiêu lưu. Hãy kết thúc hoặc rút lui trước khi thay đổi.');
   }
 }
@@ -1676,17 +1681,20 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: true, coins, rawCoins, floor, kills, dead, cleared, newGold, best: newBest,
         newBest: floor > best, todayCoins: todayCoins + coins, dayCap: cfg.dayCap, dayLimited, capped, serverNow: now.getTime() });
     }
-    const [{ data: player }, catalog, { data: owned, error: ownedError }, { data: items }, { data: teamRows }, { data: roomRows, error: roomError }] = await Promise.all([
+    const [{ data: player }, catalog, { data: owned, error: ownedError }, { data: items }, { data: teamRows }, { data: roomRows, error: roomError },
+      { data: activeRpgRun, error: activeRpgError }] = await Promise.all([
       db.from('players').select('id,player_id,display_name,gold,inventory_capacity,created_at').eq('id', session.player_id).single(),
       loadGameCatalog(),
       db.from('player_minimon').select('*').eq('player_id', session.player_id).order('acquired_at'),
       db.from('player_items').select('item_id,quantity').eq('player_id', session.player_id),
       db.from('player_team').select('instance_id,slot').eq('player_id', session.player_id).order('slot'),
       db.from('training_rooms').select('slots,transport').eq('player_id', session.player_id),
+      db.from('game_mode_runs').select('snapshot,started_at').eq('player_id', session.player_id)
+        .eq('mode', 'rpg').eq('status', 'Active').maybeSingle(),
     ]);
     if (!player) throw new Error('Không tìm thấy người chơi.');
     if (ownedError) throw new Error(ownedError.message);
-    if (roomError) throw new Error(roomError.message);
+    if (roomError || activeRpgError) throw new Error(roomError?.message || activeRpgError?.message);
 
     const inventory = mapInventory(owned || [], player.id, catalog);
     const savedTeam = (teamRows || []).map((row) => row.instance_id).filter((id) => inventory.some((mon) => mon.instanceId === id));
@@ -1694,6 +1702,12 @@ export async function POST(request: NextRequest) {
     const { data: activeRaid, error: raidError } = await db.from('raid_runs').select('squad').eq('player_id', player.id).eq('status', 'Active').maybeSingle();
     if (raidError) throw new Error(raidError.message);
     const raidLocks = (activeRaid?.squad || []).map((unit: Record<string, any>) => String(unit.id));
+    const rpgSnapshot = activeRpgRun?.snapshot || {};
+    const rawRpgActivityAt = Number(rpgSnapshot.lastActivityAt ?? rpgSnapshot.startedAt ?? 0);
+    const rpgActivityAt = Number.isFinite(rawRpgActivityAt) && rawRpgActivityAt > 0
+      ? rawRpgActivityAt : Date.parse(String(activeRpgRun?.started_at || ''));
+    const rpgActive = activeRpgRun && (!rpgActivityAt || Date.now() - rpgActivityAt < 6 * 60 * 60 * 1000)
+      ? String(rpgSnapshot.iid || '') : null;
     const roomLocks = (roomRows || []).flatMap((room) => [
       ...(Array.isArray(room.slots) ? room.slots.filter((slot: any) => slot?.iid).map((slot: any) => String(slot.iid)) : []),
       ...(Array.isArray(room.transport) ? room.transport.filter((entry: any) => entry?.i).map((entry: any) => String(entry.i)) : []),
@@ -1702,7 +1716,7 @@ export async function POST(request: NextRequest) {
       minimon: catalog.minimon || [], moves: catalog.moves || [], typeChart: catalog.typeChart || {}, stages: catalog.stages || [],
       inventory, team, roomIids: [...raidLocks, ...roomLocks], items: catalog.items || [], myItems: Object.fromEntries((items || []).map((row) => [row.item_id, row.quantity])),
       evolutions: catalog.evolutions || [], movePool: catalog.movePool || {},
-      serverNow: Date.now(), assets: catalog.assets || {}, assetDuo: catalog.assetDuo || [], assetCfg: catalog.assetCfg || {},
+      serverNow: Date.now(), rpgActive, assets: catalog.assets || {}, assetDuo: catalog.assetDuo || [], assetCfg: catalog.assetCfg || {},
       typeIcons: catalog.typeIcons || null, abilities: catalog.abilities || [], weather: catalog.weather || null,
       learnCost: catalog.trainingCfg?.learnCost || { MV: 200, SM: 600, UL: 1500 }, ivCost: catalog.trainingCfg?.ivCost ?? 500,
       danCfg: catalog.trainingCfg ? { pct: catalog.trainingCfg.danPct, per: catalog.trainingCfg.danPerStat, total: catalog.trainingCfg.danTotal } : null,
