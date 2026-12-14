@@ -107,7 +107,7 @@ function bagTargets(it){
   var cost=0,have=0;
   return S.inv.filter(function(m){return m.status==='Live'&&!m.pending&&getSp(m.sid)}).map(function(m){
     var sp=getSp(m.sid),ok=true,note='',cls='';
-    if(typeof inRoom==='function'&&inRoom(m.iid)){ok=false;note='Đang ở phòng tập';cls='bad'}
+    var lockFlags={training:true,gc:true,raid:true,hub:true,rpg:['hp','dan','triet','abreroll','iv'].indexOf(it.kind)>=0},busyReason=minimonBusyReason(m.iid,lockFlags);if(busyReason){ok=false;note=busyReason;cls='bad'}
     else if(m.busy){ok=false;note='Đang xử lý...';cls='bad'}
     else if(it.kind==='lvup'||it.kind==='xp'){
       if(m.level>=S.cfg.maxLevel){ok=false;note='Đã đạt level tối đa';cls='bad'}
