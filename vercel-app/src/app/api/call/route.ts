@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase-admin';
 import { loadGameCatalog } from '@/lib/google-sheets';
 import RaidEngine from '@/lib/raid-engine.js';
+import { handleGameModeCall } from '@/lib/game-modes';
 
 export const runtime = 'nodejs';
 
@@ -353,6 +354,16 @@ function swappedIvState(state: Record<string, any>, mon: Record<string, any>, tr
   return updated;
 }
 
+async function assertRpgUnlocked(db: ReturnType<typeof supabaseAdmin>, playerId: string, instanceId: string) {
+  if (!/^[0-9a-f-]{36}$/i.test(instanceId)) return;
+  const { data, error } = await db.from('arena_runs').select('snapshot')
+    .eq('player_id', playerId).eq('status', 'Active').eq('stage_id', 'RPG').limit(1).maybeSingle();
+  if (error) throw new Error(error.message);
+  if (data?.snapshot?.mode === 'rpg' && String(data.snapshot.iid) === instanceId) {
+    throw new Error('Minimon này đang trong chuyến Phiêu lưu. Hãy kết thúc hoặc rút lui trước khi thay đổi.');
+  }
+}
+
 async function assertHubUnlocked(db: ReturnType<typeof supabaseAdmin>, playerId: string, instanceId: string) {
   if (!/^[0-9a-f-]{36}$/i.test(instanceId)) return;
   const { data, error } = await db.from('reward_hub').select('id')
@@ -365,7 +376,7 @@ async function assertHubUnlocked(db: ReturnType<typeof supabaseAdmin>, playerId:
 export async function POST(request: NextRequest) {
   try {
     const { fn, args = [] } = await request.json();
-    if (!['bootstrap', 'dungeonInfo', 'dungeonStart', 'dungeonFinish', 'startStage', 'finishStage', 'endlessInfo', 'startEndless', 'finishEndless', 'gcStatus', 'gcJoin', 'gcStart', 'gcFinish', 'gcWithdraw', 'raidInfo', 'raidStart', 'raidRecall', 'raidClaim', 'roomState', 'roomEnter', 'roomLeave', 'roomPrepare', 'roomCollect', 'roomSync', 'roomBuyRobot', 'roomBuy', 'roomUpgrade', 'roomBuyFurn', 'actionInfo', 'actionStart', 'actionFinish', 'saveTeam', 'goldLog', 'renameMinimon', 'releaseMinimon', 'buyMinimon', 'buyItem', 'expandInventory', 'holdSet', 'learnMove', 'changeIv', 'useConsumable', 'evolve', 'gachaStatus', 'gachaRoll', 'hubList', 'hubClaim'].includes(fn)) {
+    if (!['bootstrap', 'dungeonInfo', 'dungeonStart', 'dungeonFinish', 'startStage', 'finishStage', 'endlessInfo', 'startEndless', 'finishEndless', 'gcStatus', 'gcJoin', 'gcStart', 'gcFinish', 'gcWithdraw', 'raidInfo', 'raidStart', 'raidRecall', 'raidClaim', 'roomState', 'roomEnter', 'roomLeave', 'roomPrepare', 'roomCollect', 'roomSync', 'roomBuyRobot', 'roomBuy', 'roomUpgrade', 'roomBuyFurn', 'actionInfo', 'actionStart', 'actionFinish', 'saveTeam', 'goldLog', 'renameMinimon', 'releaseMinimon', 'buyMinimon', 'buyItem', 'expandInventory', 'holdSet', 'learnMove', 'changeIv', 'useConsumable', 'evolve', 'gachaStatus', 'gachaRoll', 'hubList', 'hubClaim', 'rpgStart', 'rpgAct', 'tsStatus', 'tsSaveTeam', 'tsAutoTeam', 'tsStart', 'tsFinish', 'tdStatus', 'tdStart', 'tdFinish', 'tdQuit'].includes(fn)) {
       return NextResponse.json({ success: false, message: `Chức năng “${String(fn)}” chưa được chuyển sang máy chủ Vercel.` }, { status: 501 });
     }
 
@@ -375,9 +386,19 @@ export async function POST(request: NextRequest) {
     const tokenHash = createHash('sha256').update(token).digest('hex');
     const { data: session } = await db.from('player_sessions').select('player_id,expires_at').eq('token_hash', tokenHash).maybeSingle();
     if (!session || new Date(session.expires_at).getTime() <= Date.now()) return NextResponse.json({ success: false, code: 'SESSION', message: 'Phiên đăng nhập đã hết hạn.' });
+    const gameModeFns = ['rpgStart','rpgAct','tsStatus','tsSaveTeam','tsAutoTeam','tsStart','tsFinish','tdStatus','tdStart','tdFinish','tdQuit'];
+    if (gameModeFns.includes(fn)) {
+      const result = await handleGameModeCall(db, session.player_id, fn, args);
+      return NextResponse.json(result, { status: result?.success === false && result?.code !== 'NORUN' ? 400 : 200 });
+    }
+
     if (['actionStart','dungeonStart','gcJoin','gcStart','releaseMinimon','holdSet','learnMove','changeIv','useConsumable','evolve'].includes(fn)) {
       const instanceId = String(args[1] || '');
       if (instanceId) await assertNotBusyInRoom(db, session.player_id, [instanceId]);
+    }
+    if (['releaseMinimon','holdSet','learnMove','changeIv','useConsumable','evolve'].includes(fn)) {
+      const instanceId = String(args[1] || '');
+      if (instanceId) await assertRpgUnlocked(db, session.player_id, instanceId);
     }
     if (['releaseMinimon','holdSet','learnMove','changeIv','useConsumable','evolve'].includes(fn)) {
       const instanceId = String(args[1] || '');
