@@ -74,8 +74,7 @@ function gcJoin(token, iid, style, buffId) {
       if (!cfg.on) throw new Error('Global Champion đang tắt.');
       style = GC_STYLES[style] ? style : 'atk';
       var row = findInstRow_(pid, iid); if (row < 0) throw new Error('Không tìm thấy Minimon.');
-      if (typeof roomIids_ === 'function' && roomIids_(pid).indexOf(String(iid)) >= 0) throw new Error('Minimon đang ở Phòng tập, cho ra trước.');
-      if (hubPendingFor_(pid, iid)) throw new Error('Minimon còn thưởng chờ nhận ở Trung tâm.');
+      assertNotInRoom_(pid, iid); hubGuard_(pid, iid);
       var mine = gcPoolAll_(true).filter(function (r) { return String(r.v[1]).trim().toLowerCase() === String(pid).trim().toLowerCase(); });
       if (mine.length >= cfg.maxPool) throw new Error('Mỗi người chỉ đưa tối đa ' + cfg.maxPool + ' Minimon vào Global Champion.');
       if (mine.some(function (r) { return String(r.v[2]) === String(iid); })) throw new Error('Minimon này đã ở trong pool.');
@@ -132,7 +131,7 @@ function gcStart(token, iid) {
       if (now < ready) throw new Error('Mỗi ' + cfg.cdMin + ' phút chỉ đánh được 1 trận. Còn ' + Math.ceil((ready - now) / 60000) + ' phút.');
       var mons = minimonList_(), inv = inventoryList_(pid, mons), me = inv.filter(function (i) { return i.instanceId === String(iid); })[0];
       if (!me) throw new Error('Không tìm thấy Minimon.');
-      if (typeof roomIids_ === 'function' && roomIids_(pid).indexOf(String(iid)) >= 0) throw new Error('Minimon đang ở Phòng tập.');
+      assertNotInRoom_(pid, iid);
       if (gcLocked_(pid, iid)) throw new Error('Minimon này đang ở trong pool Global Champion.');
       var imap = itemMap_(), key = String(pid).trim().toLowerCase(), el = [];
       gcPoolAll_(true).forEach(function (r) { if (String(r.v[1]).trim().toLowerCase() !== key && num_(r.v[4], 1) >= me.level - cfg.gap) el.push(r); });
