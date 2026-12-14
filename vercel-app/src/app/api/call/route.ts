@@ -353,10 +353,19 @@ function swappedIvState(state: Record<string, any>, mon: Record<string, any>, tr
   return updated;
 }
 
+async function assertHubUnlocked(db: ReturnType<typeof supabaseAdmin>, playerId: string, instanceId: string) {
+  if (!/^[0-9a-f-]{36}$/i.test(instanceId)) return;
+  const { data, error } = await db.from('reward_hub').select('id')
+    .eq('player_id', playerId).eq('status', 'Pending')
+    .contains('xp_instance_ids', [instanceId]).limit(1).maybeSingle();
+  if (error) throw new Error(error.message);
+  if (data) throw new Error('Minimon này còn thưởng chờ nhận ở Trung tâm vận chuyển. Hãy vào tab Trung tâm bấm Nhận trước.');
+}
+
 export async function POST(request: NextRequest) {
   try {
     const { fn, args = [] } = await request.json();
-    if (!['bootstrap', 'dungeonInfo', 'dungeonStart', 'dungeonFinish', 'startStage', 'finishStage', 'endlessInfo', 'startEndless', 'finishEndless', 'gcStatus', 'gcJoin', 'gcStart', 'gcFinish', 'gcWithdraw', 'raidInfo', 'raidStart', 'raidRecall', 'raidClaim', 'roomState', 'roomEnter', 'roomLeave', 'roomPrepare', 'roomCollect', 'roomSync', 'roomBuyRobot', 'roomBuy', 'roomUpgrade', 'roomBuyFurn', 'actionInfo', 'actionStart', 'actionFinish', 'saveTeam', 'goldLog', 'renameMinimon', 'releaseMinimon', 'buyMinimon', 'buyItem', 'expandInventory', 'holdSet', 'learnMove', 'changeIv', 'useConsumable', 'evolve', 'gachaStatus', 'gachaRoll'].includes(fn)) {
+    if (!['bootstrap', 'dungeonInfo', 'dungeonStart', 'dungeonFinish', 'startStage', 'finishStage', 'endlessInfo', 'startEndless', 'finishEndless', 'gcStatus', 'gcJoin', 'gcStart', 'gcFinish', 'gcWithdraw', 'raidInfo', 'raidStart', 'raidRecall', 'raidClaim', 'roomState', 'roomEnter', 'roomLeave', 'roomPrepare', 'roomCollect', 'roomSync', 'roomBuyRobot', 'roomBuy', 'roomUpgrade', 'roomBuyFurn', 'actionInfo', 'actionStart', 'actionFinish', 'saveTeam', 'goldLog', 'renameMinimon', 'releaseMinimon', 'buyMinimon', 'buyItem', 'expandInventory', 'holdSet', 'learnMove', 'changeIv', 'useConsumable', 'evolve', 'gachaStatus', 'gachaRoll', 'hubList', 'hubClaim'].includes(fn)) {
       return NextResponse.json({ success: false, message: `Chức năng “${String(fn)}” chưa được chuyển sang máy chủ Vercel.` }, { status: 501 });
     }
 
@@ -370,7 +379,77 @@ export async function POST(request: NextRequest) {
       const instanceId = String(args[1] || '');
       if (instanceId) await assertNotBusyInRoom(db, session.player_id, [instanceId]);
     }
+    if (['releaseMinimon','holdSet','learnMove','changeIv','useConsumable','evolve'].includes(fn)) {
+      const instanceId = String(args[1] || '');
+      if (instanceId) await assertHubUnlocked(db, session.player_id, instanceId);
+    }
+    if (fn === 'gcJoin') {
+      const instanceId = String(args[1] || '');
+      if (instanceId) await assertHubUnlocked(db, session.player_id, instanceId);
+    }
     if (fn === 'saveTeam' && Array.isArray(args[1])) await assertNotBusyInRoom(db, session.player_id, args[1].map(String));
+    if (fn === 'hubList') {
+      const [catalog, { data: pendingRows, error: pendingError }, { data: claimedRows, error: claimedError }] = await Promise.all([
+        loadGameCatalog(),
+        db.from('reward_hub').select('id,mode,created_at,status,title,bundle,view,claimed_at')
+          .eq('player_id', session.player_id).eq('status', 'Pending').order('created_at', { ascending: false }),
+        db.from('reward_hub').select('id,mode,created_at,status,title,bundle,view,claimed_at')
+          .eq('player_id', session.player_id).eq('status', 'Claimed').order('claimed_at', { ascending: false }).limit(20),
+      ]);
+      if (pendingError || claimedError) throw new Error(pendingError?.message || claimedError?.message);
+      const mapHubRow = (row: any) => ({
+        id: String(row.id), mode: String(row.mode), at: new Date(row.created_at).getTime(),
+        status: String(row.status), title: String(row.title || row.mode),
+        claimedAt: row.claimed_at ? new Date(row.claimed_at).getTime() : 0,
+        view: row.view || null, gold: Number(row.bundle?.gold || 0),
+      });
+      const pending = pendingRows || [], claimed = claimedRows || [];
+      return NextResponse.json({
+        success: true, pending: pending.length,
+        items: [...pending.map(mapHubRow), ...claimed.map(mapHubRow)],
+        enabled: catalog.hubEnabled !== false, serverNow: Date.now(),
+      });
+    }
+    if (fn === 'hubClaim') {
+      const requested = args[1];
+      let ids: string[] | null = null;
+      if (Array.isArray(requested)) {
+        ids = [...new Set(requested.map((id: unknown) => String(id || '')).filter(Boolean))];
+        if (ids.some((id) => !/^[0-9a-f-]{36}$/i.test(id))) throw new Error('Mã phần thưởng không hợp lệ.');
+      }
+      const [catalog, { data: owned, error: ownedError }] = await Promise.all([
+        loadGameCatalog(),
+        db.from('player_minimon').select('instance_id,minimon_id').eq('player_id', session.player_id),
+      ]);
+      if (ownedError) throw new Error(ownedError.message);
+      const species = new Map<string, Record<string, any>>((catalog.minimon || []).map((mon: Record<string, any>) => [String(mon.id), mon]));
+      const baseStats: Record<string, Record<string, number>> = {};
+      (owned || []).forEach((entry: any) => {
+        const sp = species.get(String(entry.minimon_id));
+        if (!sp) return;
+        baseStats[String(entry.instance_id)] = {
+          hp: Number(sp.hp_base || 0), atk: Number(sp.atk_base || 0), def: Number(sp.def_base || 0),
+          satk: Number(sp.satk_base ?? sp.atk_base ?? 0), sdef: Number(sp.sdef_base ?? sp.def_base ?? 0),
+          spe: Number(sp.spe_base || 0),
+        };
+      });
+      const cfg = catalog.battleRewardCfg || {};
+      const candy = (catalog.items || []).find((item: Record<string, any>) => item.kind === 'lvup');
+      const { data: claimed, error: claimError } = await db.rpc('hub_claim_once', {
+        p_player_id: session.player_id,
+        p_ids: ids,
+        p_xp_config: {
+          startLevel: Number(cfg.startLevel || 5), maxLevel: Number(cfg.maxLevel || 50),
+          xpBase: Number(cfg.xpBase || 100), xpGrowth: Number(cfg.xpGrowth || 30),
+          levelBonus: cfg.levelBonus || { start: 20, step: 10, hpMul: 10, mul: 1 },
+        },
+        p_base_stats: baseStats,
+        p_xp_charge: Number(cfg.xpCharge || 200),
+        p_candy_id: candy?.id || 'LVUP',
+      });
+      if (claimError || !claimed) throw new Error(claimError?.message || 'Không nhận được thưởng Trung tâm.');
+      return NextResponse.json(claimed);
+    }
     if (fn === 'roomState') {
       const catalog = await loadGameCatalog(), robotSync = await syncTrainingRobots(db, session.player_id, catalog), state = await getTrainingRoomState(db, session.player_id, catalog);
       return NextResponse.json({ success: true, ...state, ...robotSync });
@@ -747,6 +826,27 @@ export async function POST(request: NextRequest) {
       const ownerGold = opponent.poolId ? Math.round(Number(ownerWon ? gcCfg.ownGW : gcCfg.ownGL) * poolLevel) : 0;
       const ownerXp = opponent.poolId ? Math.round(Number(ownerWon ? gcCfg.ownXW : gcCfg.ownXL) + poolLevel) : 0;
       const candy = (catalog.items || []).find((item: Record<string, any>) => item.kind === 'lvup');
+      if (catalog.hubEnabled) {
+        const queuedUnits = [{ iid: mon.instance_id, kills: won ? 1 : 0, dealt: 0, taken: 0, xpGain }];
+        const response = {
+          success: true, pending: true, result, reward: gold, killGold: gold, winGold: 0, abGold: 0,
+          kills: won ? 1 : 0, units: queuedUnits, serverNow: now.getTime(), xpTotal: xpGain,
+          xpCharge: Number(rewardCfg.xpCharge || 200), drop: null, turns: Math.round(elapsed), gc: true,
+          gcHourCap: Number(gcCfg.hourCap || 6), ownerGold, ownerXp,
+        };
+        const view = {
+          result, reward: gold, killGold: gold, winGold: 0, abGold: 0, kills: won ? 1 : 0,
+          xpTotal: xpGain, turns: Math.round(elapsed), drop: null, units: queuedUnits, gc: 1,
+        };
+        const { data: queued, error: queueError } = await db.rpc('arena_finish_hub_once', {
+          p_player_id: session.player_id, p_run_id: runId, p_mode: 'gc',
+          p_title: 'Global Champion: ' + (won ? 'thắng' : 'thua'),
+          p_units: [], p_bundle: { gold, xp: { [mon.instance_id]: xpGain }, drops: [] },
+          p_view: view, p_response: response,
+        });
+        if (queueError || !queued) throw new Error(queueError?.message || 'Không gửi được phần thưởng về Trung tâm.');
+        return NextResponse.json(queued);
+      }
       const { data: settled, error: settleError } = await db.rpc('arena_finish_once', { p_player_id: session.player_id, p_run_id: runId,
         p_gold_delta: gold, p_xp_total: xpGain, p_xp_charge: Number(rewardCfg.xpCharge || 200), p_candy_id: candy?.id || 'LVUP', p_drop_id: '',
         p_response: { success: true, result, reward: gold, killGold: gold, winGold: 0, abGold: 0, kills: won ? 1 : 0, units,
@@ -762,6 +862,13 @@ export async function POST(request: NextRequest) {
         loadGameCatalog(), db.from('gc_pool').select('minimon_id').eq('pool_id', poolId).eq('owner_id', session.player_id).eq('status', 'Active').maybeSingle(),
       ]);
       if (poolError || !pool) throw new Error(poolError?.message || 'Không thấy Minimon này trong pool hoặc đã được gỡ.');
+      if (catalog.hubEnabled) {
+        const { data: pendingResult, error: pendingError } = await db.rpc('gc_withdraw_hub_once', {
+          p_player_id: session.player_id, p_pool_id: poolId,
+        });
+        if (pendingError || !pendingResult) throw new Error(pendingError?.message || 'Không gỡ được Minimon khỏi pool.');
+        return NextResponse.json(pendingResult);
+      }
       const species = (catalog.minimon || []).find((item: Record<string, any>) => item.id === pool.minimon_id) || {};
       const rewardCfg = catalog.battleRewardCfg || {}, candy = (catalog.items || []).find((item: Record<string, any>) => item.kind === 'lvup');
       const { data: result, error: withdrawError } = await db.rpc('gc_withdraw_once', { p_player_id: session.player_id, p_pool_id: poolId,
@@ -1082,6 +1189,39 @@ export async function POST(request: NextRequest) {
       }
       const drop = drops[0] || null;
       const candyItem = (catalog.items || []).find((item: Record<string, any>) => item.kind === 'lvup');
+      if (catalog.hubEnabled) {
+        const queuedUnits = units.map((unit) => ({
+          iid: unit.iid, kills: unit.kills, killXp: unit.killXp, bonusXp: unit.bonusXp, xpGain: unit.xpGain,
+          abXp: unit.abXp, level: null, exp: null, from: null, levelsGained: 0, gains: null, stats: null,
+          died: unit.died, restUntil: unit.restUntil, restSev: unit.restSev,
+        }));
+        const stateUnits = units.map((unit) => ({
+          iid: unit.iid, state: { restUntil: unit.restUntil, restSev: unit.restSev },
+        }));
+        const xpBundle: Record<string, number> = {};
+        units.forEach((unit) => { xpBundle[unit.iid] = unit.xpGain; });
+        const view = {
+          result, reward, abGold: goldMultiplier > 1 ? Math.round((goldMultiplier - 1) * 100) : 0,
+          killGold, winGold: winGoldDisplay, kills: totalKills, xpTotal,
+          drop, ...(endless ? { endless: 1, cleared, drops } : {}),
+          units: queuedUnits.map((unit) => ({ iid: unit.iid, kills: unit.kills, xpGain: unit.xpGain, died: unit.died })),
+        };
+        const title = endless ? `Endless: wave ${cleared}`
+          : `Đấu trường: ${stage!.ten || stageId}${result === 'win' ? ' (thắng)' : ' (thua)'}`;
+        const response = {
+          success: true, pending: true, result, reward,
+          abGold: goldMultiplier > 1 ? Math.round((goldMultiplier - 1) * 100) : 0,
+          killGold, winGold: winGoldDisplay, kills: totalKills, units: queuedUnits,
+          serverNow: now.getTime(), xpTotal, drop, ...(endless ? { endless: true, drops, cleared } : {}),
+        };
+        const { data: queued, error: queueError } = await db.rpc('arena_finish_hub_once', {
+          p_player_id: session.player_id, p_run_id: runId, p_mode: 'arena', p_title: title,
+          p_units: stateUnits, p_bundle: { gold: reward, xp: xpBundle, drops },
+          p_view: view, p_response: response,
+        });
+        if (queueError || !queued) throw new Error(queueError?.message || 'Không gửi được phần thưởng về Trung tâm.');
+        return NextResponse.json(queued);
+      }
       const { data: settled, error: settleError } = await db.rpc('arena_finish_once', { p_player_id: session.player_id, p_run_id: runId,
         p_gold_delta: reward, p_xp_total: xpTotal, p_xp_charge: Number(cfg.xpCharge || 200), p_candy_id: candyItem?.id || 'LVUP', p_drop_id: drop?.id || '',
         p_response: { success: true, result, reward, abGold: goldMultiplier > 1 ? Math.round((goldMultiplier - 1) * 100) : 0,
