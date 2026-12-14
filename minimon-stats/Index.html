@@ -134,6 +134,7 @@ svg .gl{stroke:var(--line2);stroke-width:1}
   .bar select{max-width:100%}
   .drawer{width:100vw}
 }
+.draw{width:min(880px,96vw)!important}.draw .bdy{overflow-x:hidden}
 </style>
 </head>
 <body>
@@ -183,7 +184,7 @@ var S = {
     xM: 'offI', yM: 'ehpI', colorBy: 'flag', lines: [], lvMetric: 'idx', dA: '', dB: '', dLvA: 0, dLvB: 0, dualRar: '', gBy: 'type', tiers: {} },
   F: null, T: { moveCount: 'dmg', norm: 'one' }, TM: null
 };
-var F_DEF = { tackleP: null, tackleAcc: null, tackleSec: null, wOff: .5, wEhp: .5, tackleW: 1, ctrlW: 1, sustainW: 1, sustainH: 20, physAuto: true, physVal: .6, typeAuto: true, refDef: 1, winK: 2, wType: 0, avgCrit: null, critDmg: null, avgAcc: null, avgEva: null };
+var F_DEF = { tackleP: null, tackleAcc: null, tackleSec: null, wOff: .5, wEhp: .5, tackleW: 1, ctrlW: 1, sustainW: 1, sustainH: 20, physAuto: true, physVal: .6, typeAuto: true, refDef: 1, winK: 2, wType: 0, avgCrit: null, critDmg: null, avgAcc: null, avgEva: null, cloneDmg: null };
 S.F = JSON.parse(JSON.stringify(F_DEF));
 var STORE = 'mbl_state_v1';
 function save() { try { localStorage.setItem(STORE, JSON.stringify({ P: S.P, U: S.U, ov: S.ov, F: S.F, T: S.T })); } catch (e) { } }
@@ -229,6 +230,8 @@ function analyze(M, P, opts) {
   var tw = E.typeWeights(profs), ps = F.physAuto ? E.physShare(profs) : F.physVal;
   if (!F.typeAuto) { tw = {}; E.TYPES.forEach(function (t) { tw[t] = 1 / E.TYPES.length; }); }
   var ref = { hp: 1000, spe: 50, atk: med(forms.map(function (f) { return f.final.atk; })), def: med(forms.map(function (f) { return f.final.def; })), satk: med(forms.map(function (f) { return f.final.satk; })), sdef: med(forms.map(function (f) { return f.final.sdef; })) };
+  var refDummy = { types: ['Normal'], hp: ref.hp, atk: ref.atk, def: ref.def, satk: ref.satk, sdef: ref.sdef, spe: ref.spe, crit: 0, lv: P.lv, cfg: (forms[0] && forms[0].prof && forms[0].prof.cfg) || {}, selfStg: { atk: 1, def: 1, satk: 1, sdef: 1, spe: 1, acc: 1, eva: 1 }, oppStg: { atk: 1, def: 1, satk: 1, sdef: 1, spe: 1, acc: 1, eva: 1 }, oppSt: {}, selfDame: [], oppDame: [], selfHurt: [], oppHurt: [], shield: 0, mirror: 0, hidden: 0, healPS: 0, armorPS: 0, reflectPS: [], lostTime: 0, dotPS: 0, src: [] };
+  ref.dps = med(profs.map(function (pr) { return E.rates(pr, refDummy, null).dps; }));
   forms.forEach(function (f) { f.R = E.rating(M, f.prof, ref, tw, ps, F); if (F.wType > 0) f.R.power *= Math.max(.05, 1 + F.wType * f.ts / 100); });
   var mp = med(forms.map(function (f) { return f.R.power; })), mo = med(forms.map(function (f) { return f.R.off; })), me = med(forms.map(function (f) { return f.R.ehp; }));
   forms.forEach(function (f) {
@@ -849,6 +852,7 @@ function formulaHTML() {
     fNum('sustainW', 'Trọng số hồi/hút/giáp', 0, 3, .1, 'heal, drain, armor') + fNum('sustainH', 'Thời lượng tính hồi (s)', 5, 120, 5, 'hồi trong bấy nhiêu giây được cộng vào EHP') +
     fNum('avgCrit', 'Crit bình quân đối thủ (%)', 0, 100, 1, 'trống = theo Config AvgCritRate') + fNum('critDmg', 'Sát thương Crit thêm (%)', 0, 300, 5, 'trống = theo Config CritDmgBonus (50%)') +
     fNum('avgAcc', 'Chính xác đối thủ (%)', 1, 200, 1, 'trống = theo Config AvgAccRate (100%)') + fNum('avgEva', 'Né tránh đối thủ (%)', 0, 90, 1, 'trống = theo Config AvgEvaRate (0%)') +
+    fOpt('cloneDmg', 'Tỉ lệ dame Clone/Summon (%)', '50', 'bỏ trống = theo Config CloneDmgRatio (50%)') +
     '</div><div>' +
     '<div class="row"><label style="flex-basis:190px">Tỉ lệ sát thương vật lý</label><input type="checkbox" data-fk="physAuto"' + (F.physAuto ? ' checked' : '') + '> tự đo từ game (' + nf((S.R ? S.R.ps : .6) * 100, 0) + '%)<input type="number" data-fk="physVal" min="0.1" max="0.95" step="0.05" value="' + F.physVal + '" style="width:70px"' + (F.physAuto ? ' disabled' : '') + '></div>' +
     '<div class="row"><label style="flex-basis:190px">Trọng số hệ tấn công</label><select data-fk="typeAuto" data-bool="1"><option value="1"' + (F.typeAuto ? ' selected' : '') + '>Theo mức dùng thật</option><option value="0"' + (!F.typeAuto ? ' selected' : '') + '>Đều nhau (18 hệ)</option></select></div>' +
@@ -905,7 +909,7 @@ function drawer(key) {
   var me = METRICS[S.U.metric] || METRICS.idx;
   var need = f.gMed && me.g(f) > 0 ? f.gMed / me.g(f) : 1, scaleP = need;
   var html = '<div class="hd">' + iconHTML(m, 'lg') + '<div><h2>' + esc(fname(f)) + ' <small style="font-weight:400;color:var(--faint)">' + esc(m.id) + '</small> <button class="btn sm" style="margin-left:8px" onclick="showMonMovesModal(S.R.forms.filter(function(x){return x.key===S.sel;})[0])">Xem Move học được</button></h2><div>' + tpChips(m.types) + ' <span class="chip static">' + esc(m.rarity) + '</span> <span class="chip static" title="Số lần tiến hóa tối thiểu + 1">Cấp ' + f.tier + '</span> ' + flagChip(f.flag) + '</div><div class="hint" style="margin-top:4px">' + lineName(M, f) + '</div></div><button class="x" id="dx">×</button></div><div class="bdy">';
-  html += '<div class="kv"><div><small>Sức mạnh</small><b>' + nf(f.idx, 0) + '</b></div><div><small>Thắng vòng tròn</small><b>' + nf(f.win, 0) + '%</b></div><div><small>OFF</small><b>' + nf(f.offI, 0) + '</b></div><div><small>EHP</small><b>' + nf(f.ehpI, 0) + '</b></div><div><small>Hạng trong nhóm</small><b>' + rank + '/' + grp.length + '</b></div><div><small>Lệch vs nhóm</small><b style="color:' + FCOL[f.flag] + '">' + dlTxt(f) + '</b></div><div><small>Cấp</small><b>' + f.tier + '</b></div><div><small>Điểm hệ</small><b style="color:' + (f.ts > 0 ? 'var(--ok)' : f.ts < 0 ? 'var(--op)' : 'inherit') + '">' + sg(f.ts, 0) + '</b></div></div>';
+  html += '<div class="kv"><div><small>Sức mạnh</small><b>' + nf(f.idx, 0) + '</b></div><div><small>Thắng vòng tròn</small><b>' + nf(f.win, 0) + '%</b></div><div><small>OFF</small><b>' + nf(f.offI, 0) + '</b></div><div><small>EHP</small><b>' + nf(f.ehpI, 0) + '</b></div><div><small>Hỗ trợ (Status)</small><b>+' + nf(f.R.statusOffDps || 0, 1) + '</b></div><div><small>Hạng trong nhóm</small><b>' + rank + '/' + grp.length + '</b></div><div><small>Lệch vs nhóm</small><b style="color:' + FCOL[f.flag] + '">' + dlTxt(f) + '</b></div><div><small>Cấp</small><b>' + f.tier + '</b></div><div><small>Điểm hệ</small><b style="color:' + (f.ts > 0 ? 'var(--ok)' : f.ts < 0 ? 'var(--op)' : 'inherit') + '">' + sg(f.ts, 0) + '</b></div></div>';
   // đề xuất
   var g = (f.dl > S.U.t1 || f.dl < -S.U.t1) && !me.abs;
   if (g) {
@@ -975,6 +979,7 @@ function showHow() {
     '<tr><td class="l">EHP (đơn vị tùy ý, chỉ có nghĩa khi so tỉ lệ)</td><td class="l n">' + nf(rr.ehp, 0) + ' → chỉ số ' + nf(f.ehpI, 0) + ' (trung vị = ' + nf(R.me, 0) + ')</td></tr>' +
     (rr.reflectDps > 0 ? '<tr><td class="l">Phản sát thương (Reflect DPS)</td><td class="l n">' + nf(rr.reflectDps, 1) + ' HP/s</td></tr>' : '') +
     (rr.cloneDps > 0 ? '<tr><td class="l">Clone / Summon DPS</td><td class="l n">' + nf(rr.cloneDps, 1) + ' HP/s</td></tr>' : '') +
+    (rr.statusOffDps > 0 ? '<tr><td class="l">Hỗ trợ / Status (quy đổi vào OFF)</td><td class="l n">+' + nf(rr.statusOffDps, 1) + ' HP/s</td></tr>' : '') +
     (rr.pHitOnP < 1 ? '<tr><td class="l">Tỷ lệ địch đánh trúng (sau né/acc)</td><td class="l n">' + nf(rr.pHitOnP * 100, 1) + '%</td></tr>' : '') +
     '<tr><td class="l">Sức mạnh</td><td class="l n"><b>' + nf(f.idx, 0) + '</b></td></tr></tbody></table>' +
     '<div class="hint" style="margin-top:8px">Đổi các thông số ở tab «Chỉnh thử &amp; công thức».</div></div>';
