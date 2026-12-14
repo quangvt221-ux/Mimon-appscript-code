@@ -69,9 +69,11 @@ function evoActionBlockReason(it){
 }
 function evoBtnHtml(it){
   var st=evoStatus(it);if(!st.show||it.busy)return '';
+  var block=evoActionBlockReason(it);
+  if(block)return '<div class="row"><button class="btn small" disabled title="'+esc(block)+'">🔒 Tiến hóa: '+esc(block)+'</button></div>';
   if(st.ok)return '<div class="row"><button class="btn gold evo-ready" data-evo="'+it.iid+'">✨ Tiến hóa</button></div>';
-  if(st.view)return '<div class="row"><button class="btn small" data-evo="'+it.iid+'">🔒 Xem nhánh tiến hóa ('+esc(st.why)+')</button></div>';
-  return '<div class="row"><button class="btn small" disabled>Tiến hóa: '+esc(st.why)+'</button></div>';
+  if(st.view)return '<div class="row"><button class="btn small" data-evo="'+it.iid+'" title="Chưa đủ vật phẩm để tiến hóa; bấm để xem các nhánh">🔒 Xem nhánh tiến hóa ('+esc(st.why)+')</button></div>';
+  return '<div class="row"><button class="btn small" disabled title="'+esc(st.why)+'">Tiến hóa: '+esc(st.why)+'</button></div>';
 }
 function evoMark(it){var st=evoStatus(it);return st.show&&st.ok?'<i class="evomark" title="Có thể tiến hóa">▲</i>':''}
 
@@ -164,7 +166,7 @@ function drawEvoDlg(){
   h+='<div><h3>'+(opts.length>1?'Chọn dạng tiến hóa ('+opts.length+' nhánh)':'Dạng tiến hóa')+'</h3><div class="evo-br">'+opts.map(function(e){
     var n=getSp(e.to),have=e.item?(S.myItems[e.item]||0):1,ok=!e.item||have>0;if(ok)anyOk=true;
     var nw=evoStatsAt(it,e.to),dt=['hp','atk','def','satk','sdef','spe'].reduce(function(a,k){return a+(nw[k]-cur[k])},0);
-    return '<button class="evo-card'+(e.to===EVO.to?' on':'')+(ok?'':' lock')+'" data-eto="'+esc(e.to)+'"'+(ok?'':' disabled')+'>'+evoAvatar(n)+'<div><b>'+esc(n.ten)+'</b><br>'+chips(n)+
+    return '<button class="evo-card'+(e.to===EVO.to?' on':'')+(ok?'':' lock')+'" data-eto="'+esc(e.to)+'"'+(ok?'':' disabled title="Cần 1 '+esc(evoItemName(e.item))+' (hiện có '+have+')"')+'>'+evoAvatar(n)+'<div><b>'+esc(n.ten)+'</b><br>'+chips(n)+
       '<div class="small muted">Tổng chỉ số '+(dt>=0?'+':'')+Math.round(dt)+'</div>'+
       (e.item?'<div class="small '+(ok?'':'bad')+'">'+(ok?'':'🔒 ')+'Cần 1 '+esc(evoItemName(e.item))+' (có '+have+')</div>':'<div class="small muted">Không cần vật phẩm</div>')+'</div></button>'}).join('')+'</div></div>';
   var canGo=false;
