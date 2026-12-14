@@ -130,16 +130,17 @@ function tdHomeTimer() {
 }
 function tdHomeDraw() {
   var el = $('#v-td'), r = TD.home; if (!el || !r) return;
-  var left = r.readyAt - tdNow(), ready = left <= 0, tk = r.tickets || 0, tid = r.ticketId && itemById(r.ticketId), c = r.cfg;
+  var left = r.readyAt - tdNow(), ready = left <= 0, tk = r.tickets || 0, tid = r.ticketId && itemById(r.ticketId), c = r.cfg, hasActiveRun = !!(r.activeRun && r.activeRun.stageId);
   var h = '<div class="panel tdh"><h2>🗼 Tháp thủ</h2><p class="muted small" style="margin:0 0 6px">Bốc ngẫu nhiên ' + 5 + ' Minimon từ kho, đặt vào các ô M dọc đường đi để chặn creep. Đặt 1 Minimon tốn ' + c.placeCost + ' TD, nâng cấp bằng TD rơi từ creep (tối đa bằng cấp Minimon). ' +
     'Cứ ' + c.poolStep + ' wave được thêm Minimon vào pool. Chơi vô hạn tới khi hết mạng; không can thiệp giữa wave. Boss giảm ' + Math.round(c.bossCut * 100) + '% thời gian hiệu ứng.</p>' +
-    '<div class="tdrow"><span class="pill ' + (ready ? 'ok' : '') + '" id="td-cd" data-rdy="' + (ready ? 1 : 0) + '">' + (ready ? '✅ Sẵn sàng chơi' : 'Hồi chế độ: ' + tdFmtLeft(left)) + '</span>' +
+    '<div class="tdrow"><span class="pill ' + (ready || hasActiveRun ? 'ok' : '') + '" id="td-cd" data-rdy="' + (ready ? 1 : 0) + '">' + (hasActiveRun ? '▶ Có ván đang dở' : (ready ? '✅ Sẵn sàng chơi' : 'Hồi chế độ: ' + tdFmtLeft(left))) + '</span>' +
     '<span class="pill tkp"><span class="tki">' + (tid ? itemIcon(tid, 26) : '🎫') + '</span><span>' + esc(tid ? tid.ten : 'Vé Tháp thủ') + '</span><b>×' + tk + '</b></span></div>';
   r.stages.forEach(function (s) {
     if (s.err) { h += '<div class="tdstage"><div></div><div><b>' + esc(s.ten) + '</b><div class="muted small">Lỗi bản đồ: ' + esc(s.err) + '</div></div><div></div></div>'; return; }
-    var can = (ready || tk > 0);
+    var resume = !!(r.activeRun && r.activeRun.stageId === s.id);
+    var can = resume || ready || tk > 0;
     h += '<div class="tdstage">' + tdMiniMap(s) + '<div><b>' + esc(s.ten) + '</b><div class="tdmu"><span>❤ ' + s.lives + '</span><span>Ô đặt ' + s.slots + '</span><span>Creep ×' + s.creepMul + '</span><span>Level ×' + s.lvMul + '</span><span>Máu ×' + s.hpMul + '</span><span>TD ×' + s.tdMul + '</span><span>Thưởng ×' + s.rewardMul + '</span></div>' +
-      (s.note ? '<div class="muted small" style="margin-top:4px">' + esc(s.note) + '</div>' : '') + '</div><button class="btn pri" data-tdgo="' + esc(s.id) + '"' + (can ? '' : ' disabled') + '>' + (ready ? 'Vào ván' : (tk > 0 ? 'Dùng vé' : 'Chưa hồi')) + '</button></div>';
+      (s.note ? '<div class="muted small" style="margin-top:4px">' + esc(s.note) + '</div>' : '') + '</div><button class="btn pri" data-tdgo="' + esc(s.id) + '"' + (can ? '' : ' disabled') + '>' + (resume ? 'Tiếp tục ván' : (ready ? 'Vào ván' : (tk > 0 ? 'Dùng vé' : 'Chưa hồi'))) + '</button></div>';
   });
   if (!r.stages.length) h += '<p class="muted">Chưa có màn nào ở sheet TD.</p>';
   el.innerHTML = h + '</div>';
