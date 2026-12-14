@@ -1480,7 +1480,7 @@ export async function POST(request: NextRequest) {
           he: sp.he || '', he2: sp.he2 || '', hp: Math.max(1, Math.round(stats.hp * restMultiplier)),
           atk: Math.max(1, Math.round(stats.atk * restMultiplier)), satk: Math.max(1, Math.round(stats.satk * restMultiplier)),
           def: Math.max(0, Math.round(stats.def * restMultiplier)), sdef: Math.max(0, Math.round(stats.sdef * restMultiplier)),
-          spe: Math.max(1, Math.round(stats.spe)), crit: stats.crit, moves: [state.move1, state.move2].filter(Boolean) };
+          spe: Math.max(1, Math.round(stats.spe)), crit: stats.crit, moves: [state.move1 || sp.move1, state.move2 || sp.move2].filter(Boolean) };
         await db.from('dungeon_runs').update({ status: 'Abandoned', ended_at: now.toISOString() }).eq('player_id', session.player_id).eq('status', 'Active');
         const { data: created, error: createError } = await db.from('dungeon_runs').insert({ player_id: session.player_id,
           instance_id: instanceId, started_at: now.toISOString(), status: 'Active' }).select('run_id').single();
