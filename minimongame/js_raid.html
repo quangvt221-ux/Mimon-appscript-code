@@ -282,7 +282,7 @@ function raidLoad(full){
   api('raidInfo',[S.token,since]).then(function(r){
     if(!r||!r.success){if(r&&r.code!=='SESSION')toast((r&&r.message)||'Không tải được Raid.');return}
     S.off=r.serverNow-Date.now();RAID.info=r;
-    var a=r.active;
+    var a=r.active;S.raidIids=a&&a.status==='running'?(a.squad||[]).map(function(u){return String(u.id)}):[];if(typeof syncMinimonBusyIds==='function')syncMinimonBusyIds();
     if(a){if(!RAID.act||RAID.act.id!==a.id||a.logFrom===0){RAID.log=a.log.slice()}else{RAID.log=RAID.log.slice(0,a.logFrom).concat(a.log)}RAID.act=a}else{RAID.act=null;RAID.log=[]}
     if(CUR==='raid')raidDraw();
   }).catch(netErr);
@@ -302,9 +302,8 @@ function raidMonReason(it){
   if(!it)return 'Không tìm thấy Minimon.';
   if(it.status&&it.status!=='Live')return 'Minimon không còn khả dụng trong kho.';
   if(it.pending||it.busy)return 'Minimon đang được xử lý.';
-  if(typeof inRoom==='function'&&inRoom(it.iid))return 'Đang ở Phòng huấn luyện hoặc đang vận chuyển về.';
-  if(typeof hubLocked==='function'&&hubLocked(it.iid))return 'Còn thưởng chờ nhận tại Trung tâm vận chuyển.';
-  return '';
+  return minimonBusyReason(it.iid,{training:true,gc:true,hub:true,raid:true})||'';
+}
 }
 function raidMonCards(){
   var cfg=RAID.info.cfg,list=S.inv.slice().sort(function(a,b){return b.level-a.level});
