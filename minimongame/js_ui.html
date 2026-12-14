@@ -348,6 +348,12 @@ function ensureDraft(){
   S.draft=S.draft.map(function(id){return id&&S.inv.some(function(i){return i.iid===id&&i.status==='Live'})?id:null});
 }
 function instById(id){return S.inv.filter(function(i){return i.iid===id&&i.status==='Live'})[0]}
+function arenaMinimonBlockReason(iid){
+  if(typeof inRoom==='function'&&inRoom(iid))return 'Đang ở Phòng huấn luyện hoặc đang vận chuyển về.';
+  if(typeof RAID!=='undefined'&&RAID&&RAID.act&&(RAID.act.squad||[]).some(function(u){return String(u.id)===String(iid)}))return 'Đang đi Raid hoặc còn chờ nhận kết quả Raid.';
+  return '';
+}
+function arenaTeamBlockReason(team){var hit=(team||[]).map(function(it){return {it:it,why:arenaMinimonBlockReason(it.iid)}}).filter(function(x){return !!x.why})[0];return hit?((getSp(hit.it.sid)||{}).ten||'Minimon')+': '+hit.why:'';}
 function renderTeamEd(){
   ensureDraft();
   var el=$('#team-ed');if(!el)return;
@@ -355,7 +361,7 @@ function renderTeamEd(){
   h+='<p class="hint" style="margin:6px 0 0">Kéo Minimon từ khung bên dưới thả vào ô đội, kéo giữa các ô để đổi chỗ, kéo ra ngoài để bỏ khỏi đội (chạm vào cũng được). Bấm <b>Lưu đội hình</b> để ghi lại.</p><div class="team-strip" style="margin-top:10px">';
   for(var i=0;i<3;i++){
     var t=S.draft[i]?instById(S.draft[i]):null;
-    if(t){var sp=getSp(t.sid);h+='<div class="slot has'+(inRoom(t.iid)?' inroomglow':'')+'" data-slot="'+i+'" data-drag="'+t.iid+'" data-from="slot">'+avatar(sp,'lg')+'<div style="min-width:0"><b>'+esc(monName(t,sp))+'<span class="tidtag">'+iidTag(t)+'</span></b> <span class="muted small">Lv'+t.level+'</span><br>'+chips(sp)+' '+(inRoom(t.iid)?'<span class="inroomtag">🏋️ Phòng tập</span> ':'')+restTime(t)+'</div><button class="rm" data-trm="'+i+'" aria-label="Bỏ khỏi đội">✕</button></div>'}
+    if(t){var sp=getSp(t.sid),why=arenaMinimonBlockReason(t.iid);h+='<div class="slot has'+(why?' unavailable':'')+(inRoom(t.iid)?' inroomglow':'')+'" data-slot="'+i+'" data-drag="'+t.iid+'" data-from="slot"'+(why?' title="'+esc(why)+'" style="opacity:.4;filter:grayscale(1)"':'')+'>'+avatar(sp,'lg')+'<div style="min-width:0"><b>'+esc(monName(t,sp))+'<span class="tidtag">'+iidTag(t)+'</span></b> <span class="muted small">Lv'+t.level+'</span><br>'+chips(sp)+' '+(why?'<span class="inroomtag">🔒 '+esc(why)+'</span> ':'')+restTime(t)+'</div><button class="rm" data-trm="'+i+'" aria-label="Bỏ khỏi đội">✕</button></div>'}
     else h+='<div class="slot empty" data-slot="'+i+'">Ô trống</div>';
   }
   h+='</div><div class="fbar" style="margin-top:10px"><input type="search" data-fq="tray" placeholder="Tìm Minimon trong kho để thêm vào đội..." value="'+esc(ft0.q)+'"><span class="muted small">Kho: '+S.inv.filter(function(i){return i.status==="Live"}).length+' con</span></div><div id="tray" data-tray="1">';
@@ -363,7 +369,7 @@ function renderTeamEd(){
   if(ft.page*TP>=rest.length)ft.page=Math.max(0,Math.ceil(rest.length/TP)-1);
   var restAll=rest.length;rest=rest.slice(ft.page*TP,ft.page*TP+TP);
   if(!rest.length)h+='<span class="muted small" style="align-self:center">'+(S.inv.length?'Tất cả Minimon đã ở trong đội.':'Kho trống. Ghé Cửa hàng để mua Minimon.')+'</span>';
-  rest.forEach(function(it){var sp=getSp(it.sid);if(!sp)return;h+='<div class="tchip'+(inRoom(it.iid)?' inroomglow':'')+'" data-drag="'+it.iid+'" data-from="tray">'+avatar(sp)+'<div><b class="small">'+esc(monName(it,sp))+'<span class="tidtag">'+iidTag(it)+'</span></b> <span class="muted small">Lv'+it.level+'</span><br>'+chip(sp.he)+(inRoom(it.iid)?'<span class="inroomtag">🏋️</span>':'')+(restLeft(it)?' '+restTime(it):'')+'</div></div>'});
+  rest.forEach(function(it){var sp=getSp(it.sid);if(!sp)return;var why=arenaMinimonBlockReason(it.iid);h+='<div class="tchip'+(why?' unavailable':'')+(inRoom(it.iid)?' inroomglow':'')+'"'+(why?' aria-disabled="true" title="'+esc(why)+'" style="opacity:.4;filter:grayscale(1)"':' data-drag="'+it.iid+'" data-from="tray"')+'>'+avatar(sp)+'<div><b class="small">'+esc(monName(it,sp))+'<span class="tidtag">'+iidTag(it)+'</span></b> <span class="muted small">Lv'+it.level+'</span><br>'+chip(sp.he)+(why?'<span class="inroomtag">🔒 '+esc(why)+'</span> ':'')+(restLeft(it)?' '+restTime(it):'')+'</div></div>'});
   h+='</div>'+pager('tray',ft.page,restAll||1,TP);
   el.innerHTML=h;
   $$('[data-stage]').forEach(function(b){b.disabled=dirty||!S.team.length;b.title=dirty?'Hãy lưu đội hình trước khi ra trận':''});
@@ -436,13 +442,13 @@ setInterval(function(){if(CUR!=='battle'||document.hidden)return;$$('[data-brest
 function endlessCard(s,i,team,dirty){
   var c=(S.endInfo&&S.endInfo.cfg)||{};
   return '<div class="panel stage" data-sbn="'+i+'" id="end-card" style="grid-column:1/-1"><h2>♾️ Endless Đấu trường</h2><div class="wv">Vô hạn wave · toàn bộ Minimon · toàn bộ thời tiết · boss mỗi '+(c.bossEvery||4)+' wave.<br><span class="muted small">Thua hoặc rút lui là kết thúc run, thưởng tính một lần cuối run theo số quái đã hạ và số wave đã vượt. Hồi '+(c.cdMin!=null?c.cdMin:60)+' phút tính từ lúc bắt đầu run.</span><br><b data-ebest="1">'+(S.endInfo?'Kỷ lục: wave '+S.endInfo.best:'Đang tải...')+'</b> · <b data-ecd="1"></b></div>'+
-    '<div class="row" style="justify-content:flex-end"><button class="btn pri" data-stage="'+i+'" data-estart="1"'+(team.length&&!dirty&&endLeft()<=0?'':' disabled')+'>Ra trận</button></div></div>';
+    '<div class="row" style="justify-content:flex-end"><button class="btn pri" data-stage="'+i+'" data-estart="1"'+(team.length&&!dirty&&endLeft()<=0&&!arenaTeamBlockReason(team)?'':' disabled')+(arenaTeamBlockReason(team)?' title="'+esc(arenaTeamBlockReason(team))+'"':'')+'>Ra trận</button></div></div>';
 }
 function endLeft(){return S.endInfo?Math.max(0,S.endInfo.cdLeft-(Date.now()-S.endInfo.at)):0}
 function endTick(){
   var b=document.querySelector('[data-ecd]');if(!b)return;
-  var l=endLeft();b.textContent=S.endInfo?(l>0?'⏳ Hồi '+fmtDur(l):'✅ Sẵn sàng'):'';
-  var btn=document.querySelector('[data-estart]');if(btn)btn.disabled=!(teamInsts().length&&!teamDirty()&&l<=0);
+  var l=endLeft(),team=teamInsts(),blocked=arenaTeamBlockReason(team);b.textContent=S.endInfo?(l>0?'⏳ Hồi '+fmtDur(l):'✅ Sẵn sàng'):'';
+  var btn=document.querySelector('[data-estart]');if(btn){btn.disabled=!(team.length&&!teamDirty()&&l<=0&&!blocked);btn.title=blocked||(l>0?'Chế độ đang hồi cooldown':'')}
 }
 setInterval(function(){if(CUR==='battle'&&!document.hidden)endTick()},1000);
 function endLoad(){
@@ -458,11 +464,11 @@ function renderBattle(){
     (dr.some(Boolean)?dr.map(function(t){if(!t)return '<div class="row" style="gap:8px;opacity:.5"><span class="muted small">Ô trống</span></div>';var sp=getSp(t.sid);return '<div class="row" style="gap:8px">'+avatar(sp)+'<span><b>'+esc(monName(t,sp))+'</b><span class="tidtag">'+iidTag(t)+'</span> <span class="muted small">Lv'+t.level+'</span><br><span class="small" data-brest="'+esc(t.iid)+'">'+(restLeft(t)>0?'💤 Hồi '+fmtDur(restLeft(t))+' · ×'+restMult(t):'<span class="muted">✅ Sẵn sàng</span>')+'</span>'+(inRoom(t.iid)?' <span class="chip" style="background:var(--panel2)">🏋️ phòng tập</span>':'')+'</span></div>'}).join(''):'<span class="muted small">Chưa có Minimon nào trong đội. Bấm “Gợi ý đội” hoặc vào Quản lý › Đội hình để chọn.</span>')+'</div>'+
     (dirty?'<p class="hint" style="margin:8px 0 0;color:var(--gold)">⚠ Đội hình chưa lưu. Bấm “Lưu đội hình” trước khi ra trận.</p>':'')+'</div>';
   h+='<div class="grid">';
-  var la=lvAddClient(team.map(function(i){return i.level}));
+  var teamBlock=arenaTeamBlockReason(team),la=lvAddClient(team.map(function(i){return i.level}));
   STAGES.forEach(function(s,i){if(s.endless){h+=endlessCard(s,i,team,dirty);return}var al=arenaLvClient(team.map(function(t){return t.level}),i);
     h+='<div class="panel stage" data-sbn="'+i+'"><h2>'+esc(s.name)+'</h2><div class="row">'+stageTypes(s).map(function(t){return chip(t)}).join('')+'</div>';
     h+='<div class="wv">'+s.waves.map(function(w,k){return 'Wave '+(k+1)+': '+w.n+' creep Lv'+arenaWaveLv(al,s,k)+(k===2?' + Boss Lv'+al.boss:'')}).join('<br>')+(team.length?'<br><span class="muted small">Level đối thủ: creep = TB đội '+arenaOffTxt(i)+', boss = TB '+((S.cfg&&S.cfg.arenaBossTop)||2)+' Minimon cao nhất (+'+(al.boss-arenaLvClient(team.map(function(t){return t.level}),0).boss)+' so với boss màn 1)</span>':'')+'</div>';
-    h+='<div class="row" style="justify-content:space-between"><span class="pill" style="color:var(--gold)">+'+s.reward+' xu</span><button class="btn pri" data-stage="'+i+'"'+(team.length&&!dirty?'':' disabled')+'>Ra trận</button></div></div>';
+    h+='<div class="row" style="justify-content:space-between"><span class="pill" style="color:var(--gold)">+'+s.reward+' xu</span><button class="btn pri" data-stage="'+i+'"'+(team.length&&!dirty&&!teamBlock?'':' disabled')+(teamBlock?' title="'+esc(teamBlock)+'"':'')+'>Ra trận</button></div></div>';
   });
   h+='</div>';
   $('#v-battle').innerHTML=h;
