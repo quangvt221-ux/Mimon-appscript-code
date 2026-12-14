@@ -184,15 +184,17 @@ function isTrainingRoom(iid){return lockHasIid(S.trainingIids,iid)}
 function isGcLocked(iid){return lockHasIid(S.gcIids,iid)||(typeof gcInPool==='function'&&gcInPool(iid))}
 function isRaidLocked(iid){return lockHasIid(S.raidIids,iid)||(typeof RAID!=='undefined'&&RAID&&RAID.act&&(RAID.act.squad||[]).some(function(u){return String(u.id)===String(iid)}))}
 function isHubLocked(iid){return lockHasIid(S.hubIids,iid)||(typeof hubLocked==='function'&&hubLocked(iid))}
-function minimonBusyReason(iid,flags){
+function minimonBusyReasons(iid,flags){
   flags=flags||{training:true,gc:true,raid:true,hub:true,rpg:true};
-  if(flags.training&&isTrainingRoom(iid))return 'Đang ở Phòng huấn luyện hoặc đang vận chuyển về.';
-  if(flags.raid&&isRaidLocked(iid))return 'Đang tham gia Raid; hãy gọi đội về và nhận thưởng trước.';
-  if(flags.gc&&isGcLocked(iid))return 'Đang ở trong pool Global Champion; hãy gỡ khỏi pool trước.';
-  if(flags.hub&&isHubLocked(iid))return 'Còn thưởng chờ nhận tại Trung tâm vận chuyển.';
-  if(flags.rpg&&S.rpgActive&&String(S.rpgActive)===String(iid))return 'Đang trong lượt Phiêu lưu.';
-  return '';
+  var reasons=[];
+  if(flags.training&&isTrainingRoom(iid))reasons.push('Đang ở Phòng huấn luyện hoặc đang vận chuyển về.');
+  if(flags.raid&&isRaidLocked(iid))reasons.push('Đang tham gia Raid; hãy gọi đội về và nhận thưởng trước.');
+  if(flags.gc&&isGcLocked(iid))reasons.push('Đang ở trong pool Global Champion; hãy gỡ khỏi pool trước.');
+  if(flags.hub&&isHubLocked(iid))reasons.push('Còn thưởng chờ nhận tại Trung tâm vận chuyển.');
+  if(flags.rpg&&S.rpgActive&&String(S.rpgActive)===String(iid))reasons.push('Đang trong lượt Phiêu lưu.');
+  return reasons;
 }
+function minimonBusyReason(iid,flags){return minimonBusyReasons(iid,flags).join(' · ')}
 function applyBoot(r){
   setAssets(r.assets);S.player=r.player;S.coins=r.player.vang;S.minimon=r.minimon;
   SPMAP={};S.minimon.forEach(function(m){SPMAP[m.id]=m});
