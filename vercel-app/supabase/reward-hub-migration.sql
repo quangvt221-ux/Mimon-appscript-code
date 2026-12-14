@@ -47,6 +47,9 @@ declare
   v_hub_id uuid;
   v_response jsonb;
   v_gc_pool_id uuid;
+  v_cleared integer;
+  v_best integer;
+  v_new_best boolean;
   v_hour bigint;
   v_hour_key bigint;
   v_hour_fights integer;
@@ -84,6 +87,20 @@ begin
     || jsonb_build_object('success', true, 'pending', true, 'newGold', v_player.gold);
 
   -- Keep Global Champion pool accounting and fight idempotency in the same transaction.
+  if coalesce((p_response->>'endless')::boolean, false) then
+    v_cleared := greatest(0, coalesce((p_response->>'cleared')::integer, 0));
+    select best_wave into v_best from public.endless_profiles
+      where player_id = p_player_id for update;
+    v_new_best := v_cleared > coalesce(v_best, 0);
+    update public.endless_profiles set
+      best_wave = greatest(best_wave, v_cleared),
+      best_at = case when v_new_best then now() else best_at end
+    where player_id = p_player_id;
+    v_response := v_response || jsonb_build_object(
+      'best', greatest(coalesce(v_best, 0), v_cleared), 'newBest', v_new_best
+    );
+  end if;
+
   if p_mode = 'gc' or coalesce((p_response->>'gc')::boolean, false) then
     v_gc_pool_id := nullif(v_run.snapshot#>>'{opponent,poolId}', '')::uuid;
     if v_gc_pool_id is not null then
