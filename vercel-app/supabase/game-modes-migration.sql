@@ -119,22 +119,58 @@ declare
   v_mon public.player_minimon%rowtype;
   v_item record;
   v_qty integer;
+  v_active_run public.arena_runs%rowtype;
   v_active_mode text;
+  v_active_at bigint;
   v_now_ms bigint := floor(extract(epoch from clock_timestamp()) * 1000)::bigint;
 begin
+  -- Serialize start requests per player. A retry/concurrent open must resume the
+  -- active RPG instead of abandoning it and consuming the same buffs a second time.
   select * into v_player from public.players where id = p_player_id for update;
   if not found then raise exception 'Không tìm thấy người chơi.'; end if;
+
+  select * into v_active_run from public.arena_runs
+    where player_id = p_player_id and status = 'Active'
+    order by started_at desc
+    limit 1
+    for update;
+  if found then
+    v_active_mode := v_active_run.snapshot->>'mode';
+    if v_active_mode is distinct from 'rpg' then
+      raise exception 'Bạn còn một lượt mode khác chưa kết thúc.';
+    end if;
+
+    v_active_at := case
+      when coalesce(
+        nullif(v_active_run.snapshot->>'lastActivityAt', ''),
+        nullif(v_active_run.snapshot->>'startedAt', '')
+      ) ~ '^[0-9]+$'
+      then coalesce(
+        nullif(v_active_run.snapshot->>'lastActivityAt', ''),
+        nullif(v_active_run.snapshot->>'startedAt', '')
+      )::bigint
+      else floor(extract(epoch from v_active_run.started_at) * 1000)::bigint
+    end;
+
+    if (v_active_run.snapshot ? 'state')
+      and v_active_at > 0
+      and v_now_ms - v_active_at < 21600000 then
+      return jsonb_build_object(
+        'success', true,
+        'resumed', true,
+        'runId', v_active_run.run_id,
+        'snapshot', v_active_run.snapshot,
+        'serverNow', v_now_ms
+      );
+    end if;
+
+    update public.arena_runs set status = 'Abandoned'
+      where run_id = v_active_run.run_id and status = 'Active';
+  end if;
+
   select * into v_mon from public.player_minimon
     where player_id = p_player_id and instance_id = p_instance_id for update;
   if not found then raise exception 'Không tìm thấy Minimon trong kho.'; end if;
-
-  select snapshot->>'mode' into v_active_mode from public.arena_runs
-    where player_id = p_player_id and status = 'Active' for update;
-  if found and v_active_mode is distinct from 'rpg' then
-    raise exception 'Bạn còn một lượt mode khác chưa kết thúc.';
-  end if;
-  update public.arena_runs set status = 'Abandoned'
-    where player_id = p_player_id and status = 'Active' and snapshot->>'mode' = 'rpg';
 
   for v_item in select key, value from jsonb_each_text(coalesce(p_item_use, '{}'::jsonb)) loop
     select quantity into v_qty from public.player_items
@@ -164,6 +200,7 @@ begin
   return jsonb_build_object('success', true, 'runId', p_run_id, 'serverNow', v_now_ms);
 end;
 $$;
+
 revoke all on function public.rpg_start_once(uuid, uuid, uuid, jsonb, jsonb, jsonb)
   from public, anon, authenticated;
 grant execute on function public.rpg_start_once(uuid, uuid, uuid, jsonb, jsonb, jsonb)
