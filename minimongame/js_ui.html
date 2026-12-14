@@ -350,7 +350,6 @@ function ensureDraft(){
 function instById(id){return S.inv.filter(function(i){return i.iid===id&&i.status==='Live'})[0]}
 function arenaMinimonBlockReason(iid){
   if(typeof inRoom==='function'&&inRoom(iid))return 'Đang ở Phòng huấn luyện hoặc đang vận chuyển về.';
-  if(typeof RAID!=='undefined'&&RAID&&RAID.act&&(RAID.act.squad||[]).some(function(u){return String(u.id)===String(iid)}))return 'Đang đi Raid hoặc còn chờ nhận kết quả Raid.';
   return '';
 }
 function arenaTeamBlockReason(team){var hit=(team||[]).map(function(it){return {it:it,why:arenaMinimonBlockReason(it.iid)}}).filter(function(x){return !!x.why})[0];return hit?((getSp(hit.it.sid)||{}).ten||'Minimon')+': '+hit.why:'';}
