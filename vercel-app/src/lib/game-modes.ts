@@ -617,7 +617,7 @@ async function tsStart(db: any, playerId: string, args: any[], catalog: any) {
   data.stage.lvAdd = lvAdd;
   const state = tsNew(data, specs, Math.floor(Math.random() * 4294967296));
   if (!state.units?.length) throw new Error('Không dựng được đội hình Chiến thuật.');
-  const runId = crypto.randomUUID(), snapshot = { mode: 'ts', stage: stage.id, t: now, startedAt: now, st0: state, team: teamIds, lvAdd };
+  const runId = randomUUID(), snapshot = { mode: 'ts', stage: stage.id, t: now, startedAt: now, st0: state, team: teamIds, lvAdd };
   const { error } = await db.rpc('game_mode_start_once', { p_player_id: playerId, p_run_id: runId,
     p_mode: 'ts', p_stage_id: stage.id, p_team_ids: teamIds, p_item_use: itemUse, p_snapshot: snapshot,
     p_profile_patch: { ts_main_id: selected, ts_ready_at_ms: readyAt } });
@@ -663,7 +663,8 @@ function tsFinishRewards(st: any, run: any, stage: any, catalog: any) {
 }
 async function tsFinish(db: any, playerId: string, args: any[], catalog: any) {
   const run = await getActiveRun(db, playerId);
-  if (!run || run.snapshot?.mode !== 'ts') {
+  if (run && run.snapshot?.mode !== 'ts') throw new Error('Bạn còn một lượt mode khác chưa kết thúc.');
+  if (!run) {
     const { data: recentRows, error: recentError } = await db.from('arena_runs').select('finish_response,snapshot')
       .eq('player_id', playerId).eq('status', 'Finished').order('started_at', { ascending: false }).limit(20);
     if (recentError) throw new Error(recentError.message);
@@ -741,7 +742,7 @@ async function tdStart(db: any, playerId: string, args: any[], catalog: any) {
   const runState = { v: TD_ENG, allow, S: stage, wave: 1,
     td: stage.startTd >= 0 ? stage.startTd : num(c.startTd, 200), lives: stage.lives,
     seed: Math.floor(Math.random() * 4294967296), t0: now, pool, tw, kills: 0, poolStep: c.poolStep, gold: 0, xp: 0, waves: 0 };
-  const runId = crypto.randomUUID(), snapshot = { mode: 'td', startedAt: now, run: runState };
+  const runId = randomUUID(), snapshot = { mode: 'td', startedAt: now, run: runState };
   const { error } = await db.rpc('game_mode_start_once', { p_player_id: playerId, p_run_id: runId, p_mode: 'td',
     p_stage_id: stage.id, p_team_ids: allow, p_item_use: itemUse, p_snapshot: snapshot, p_profile_patch: { td_ready_at_ms: readyAt } });
   if (error) throw new Error(error.message);
@@ -755,7 +756,8 @@ async function tdStart(db: any, playerId: string, args: any[], catalog: any) {
 }
 async function tdFinish(db: any, playerId: string, args: any[], catalog: any) {
   const runRow = await getActiveRun(db, playerId);
-  if (!runRow || runRow.snapshot?.mode !== 'td') {
+  if (runRow && runRow.snapshot?.mode !== 'td') throw new Error('Bạn còn một lượt mode khác chưa kết thúc.');
+  if (!runRow) {
     const { data: recentRows, error: recentError } = await db.from('arena_runs').select('finish_response,snapshot,stage_id')
       .eq('player_id', playerId).eq('status', 'Finished').like('stage_id', 'TD%').order('started_at', { ascending: false }).limit(20);
     if (recentError) throw new Error(recentError.message);
@@ -798,7 +800,7 @@ async function tdFinish(db: any, playerId: string, args: any[], catalog: any) {
     part.forEach((iid) => {
       const share = damageTotal > 0 ? num(damage[iid]) / damageTotal : 1 / Math.max(1, part.length);
       const owned = byId.get(iid);
-      const xp = Math.max(0, Math.floor(xpPool * share * abilityXpMul(owned, 'td', catalog)));
+      const xp = Math.max(0, Math.round(xpPool * share * abilityXpMul(owned, 'td', catalog)));
       if (xp > 0) xpBy[iid] = (xpBy[iid] || 0) + xp;
     });
     kills += totalKills; lastPlaced = placed;
