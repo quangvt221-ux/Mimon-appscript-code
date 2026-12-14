@@ -1,5 +1,4 @@
 // @ts-nocheck
-import { randomUUID } from 'node:crypto';
 import * as Engine from './game-engines.generated.js';
 import { loadGameCatalog } from './google-sheets';
 
@@ -513,7 +512,6 @@ async function rpgStart(db: any, playerId: string, args: any[], catalog: any) {
   st.hpCap = hpCap; st.buffs = picked.map((item) => item.ten).concat(trainNames);
   const initialState = rpgInitialState(st, trainBuff);
   Object.assign(itemUse, used);
-  const runId = randomUUID();
   const snapshot = { mode: 'rpg', iid, startedAt: now, lastActivityAt: now, state: st };
   const itemDeductions = Object.entries(itemUse).map(([id, quantity]) => ({ id, quantity }));
   const { data: started, error } = await db.rpc('game_mode_start_once', {
@@ -689,7 +687,7 @@ async function tsStart(db: any, playerId: string, args: any[], catalog: any) {
   data.stage.lvAdd = lvAdd;
   const state = tsNew(data, specs, Math.floor(Math.random() * 4294967296));
   if (!state.units?.length) throw new Error('Không dựng được đội hình Chiến thuật.');
-  const runId = randomUUID(), snapshot = { mode: 'ts', stage: stage.id, t: now, startedAt: now, st0: state, team: teamIds, lvAdd };
+  const snapshot = { mode: 'ts', stage: stage.id, t: now, startedAt: now, st0: state, team: teamIds, lvAdd };
   const { data: started, error } = await db.rpc('game_mode_start_once', {
     p_player_id: playerId, p_mode: 'ts', p_stage_id: stage.id, p_snapshot: snapshot,
     p_item_deductions: Object.entries(itemUse).map(([id, quantity]) => ({ id, quantity })),
@@ -840,7 +838,7 @@ async function tdStart(db: any, playerId: string, args: any[], catalog: any) {
   const runState = { v: TD_ENG, allow, S: stage, wave: 1,
     td: stage.startTd >= 0 ? stage.startTd : num(c.startTd, 200), lives: stage.lives,
     seed: Math.floor(Math.random() * 4294967296), t0: now, pool, tw, kills: 0, poolStep: c.poolStep, gold: 0, xp: 0, waves: 0 };
-  const runId = randomUUID(), snapshot = { mode: 'td', startedAt: now, run: runState };
+  const snapshot = { mode: 'td', startedAt: now, run: runState };
   const { data: started, error } = await db.rpc('game_mode_start_once', {
     p_player_id: playerId, p_mode: 'td', p_stage_id: stage.id, p_snapshot: snapshot,
     p_item_deductions: Object.entries(itemUse).map(([id, quantity]) => ({ id, quantity })),
