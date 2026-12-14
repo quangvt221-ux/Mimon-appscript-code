@@ -1,6 +1,7 @@
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase-admin';
+import { loadGameCatalog } from '@/lib/google-sheets';
 
 export const runtime = 'nodejs';
 const COOKIE = 'minimon_session';
@@ -12,6 +13,34 @@ function tokenHash(token: string) {
 
 function passwordHash(password: string, salt: string) {
   return scryptSync(password, salt, 64).toString('hex');
+}
+
+function abilityRuleAllows(rule: string, mon: Record<string, any>) {
+  if (!rule) return true;
+  return rule.split('|').every((part) => {
+    const [key, raw = ''] = part.split(':');
+    const allowed = raw.split(';').map((value) => value.trim().toLowerCase()).filter(Boolean);
+    const id = String(mon.id || '').toLowerCase();
+    const hasType = [mon.he, mon.he2].filter(Boolean).some((type) => allowed.includes(String(type).toLowerCase()));
+    if (key.trim().toUpperCase() === 'OA') return allowed.includes(id);
+    if (key.trim().toUpperCase() === 'BAN') return !allowed.includes(id);
+    if (key.trim().toUpperCase() === 'OAT') return hasType;
+    if (key.trim().toUpperCase() === 'BANT') return !hasType;
+    return true;
+  });
+}
+
+function rollStarterAbility(catalog: Record<string, any>, mon: Record<string, any>) {
+  const abilities = (catalog.abilities || []).filter((ability: Record<string, any>) =>
+    Number.isFinite(Number(ability.weight)) && Number(ability.weight) > 0 && abilityRuleAllows(String(ability.rule || ''), mon));
+  const totalWeight = abilities.reduce((sum: number, ability: Record<string, any>) => sum + Number(ability.weight), 0);
+  if (!abilities.length || !Number.isFinite(totalWeight) || totalWeight <= 0) return '';
+  let roll = Math.random() * totalWeight;
+  for (const ability of abilities) {
+    roll -= Number(ability.weight);
+    if (roll < 0) return String(ability.id || '');
+  }
+  return String(abilities[abilities.length - 1].id || '');
 }
 
 function validPassword(password: string, stored: string, salt: string) {
@@ -58,12 +87,22 @@ export async function POST(request: NextRequest) {
 
     let player: { id: string; player_id: string; display_name: string; gold: number; created_at: string };
     if (body.action === 'register') {
+      // Chuẩn bị đủ 3 Minimon khởi đầu và Ability trước khi tạo tài khoản.
+      // Giữ nguyên bộ khởi đầu hiện tại: M003, M001, M006.
+      const catalog = await loadGameCatalog();
+      const starterRows = ['M003', 'M001', 'M006'].map((minimon_id) => {
+        const mon = (catalog.minimon || []).find((entry: Record<string, any>) => String(entry.id) === minimon_id);
+        if (!mon) throw new Error(`Không tìm thấy Minimon khởi đầu ${minimon_id} trong catalog.`);
+        const ability = rollStarterAbility(catalog, mon);
+        if (!ability) throw new Error(`Không tìm thấy Ability hợp lệ cho Minimon khởi đầu ${minimon_id}. Kiểm tra Sheet Ability và Rule.`);
+        return { minimon_id, level: 5, state: { ability } };
+      });
       const salt = randomBytes(16).toString('hex');
       const displayName = String(body.name || id).trim().slice(0, 24) || id;
       const { data, error } = await db.from('players').insert({ player_id: id, display_name: displayName, password_salt: salt, password_hash: passwordHash(password, salt), gold: 300 }).select('id,player_id,display_name,gold,created_at').single();
       if (error) return NextResponse.json({ success: false, message: error.code === '23505' ? 'ID đã tồn tại.' : error.message }, { status: 400 });
       player = data;
-      const { error: starterError } = await db.from('player_minimon').insert(['M003', 'M001', 'M006'].map((minimon_id) => ({ player_id: player.id, minimon_id, level: 5 })));
+      const { error: starterError } = await db.from('player_minimon').insert(starterRows.map((starter) => ({ ...starter, player_id: player.id })));
       if (starterError) {
         await db.from('players').delete().eq('id', player.id);
         return NextResponse.json({ success: false, message: 'Không tạo được Minimon khởi đầu: ' + starterError.message }, { status: 500 });
