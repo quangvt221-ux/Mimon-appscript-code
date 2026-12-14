@@ -142,7 +142,7 @@ function bagDrawPick(){
   var rows=bagTargets(it),info=bagInfo(it);
   el.innerHTML='<div class="bag-box"><h2>Dùng '+esc(it.ten)+' <span class="muted small">(có '+bagOwn(it.id)+')</span></h2><div class="small">'+info.fx+'</div>'+
     '<div class="bag-list">'+(rows.length?rows.map(function(r){
-      return '<button class="bag-row" data-bgpick="'+esc(r.m.iid)+'"'+(r.ok?'':' disabled')+'>'+avatar(r.sp)+'<div style="min-width:0"><b>'+esc(monName(r.m,r.sp))+'</b> <span class="muted small">Lv'+r.m.level+'</span><div class="nt '+r.cls+'">'+esc(r.note)+'</div></div></button>';
+      return '<button class="bag-row" data-bgpick="'+esc(r.m.iid)+'"'+(r.ok?'':' disabled title="'+esc(r.note)+'" aria-label="'+esc(monName(r.m,r.sp)+'. '+r.note)+'"')+'>'+avatar(r.sp)+'<div style="min-width:0"><b>'+esc(monName(r.m,r.sp))+'</b> <span class="muted small">Lv'+r.m.level+'</span><div class="nt '+r.cls+'">'+esc(r.note)+'</div></div></button>';
     }).join(''):'<div class="muted">Bạn chưa có Minimon nào.</div>')+'</div>'+
     '<div class="row" style="justify-content:flex-end"><button class="btn" data-bgclose="1">Đóng</button></div></div>';
 }
