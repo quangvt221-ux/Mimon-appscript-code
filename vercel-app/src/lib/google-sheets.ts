@@ -185,9 +185,9 @@ function buildCatalog(sheets: Record<string, unknown[][]>) {
 
   const specialTags: Record<string, string[]> = {};
   (sheets.SpecialType || []).slice(1).forEach((row) => {
-    const tag = text(row[0]).toLowerCase().replace(/\\s+/g, '');
+    const tag = text(row[0]).toLowerCase().replace(/\s+/g, '');
     if (!tag) return;
-    text(row[1]).split(/[;,\\s]+/).filter(Boolean).forEach((moveId) => {
+    text(row[1]).split(/[;,\s]+/).filter(Boolean).forEach((moveId) => {
       const id = String(moveId).trim();
       if (id) (specialTags[id] ||= []).push(tag);
     });
@@ -407,7 +407,7 @@ function buildCatalog(sheets: Record<string, unknown[][]>) {
       lives: Math.round(value(['Lives','Mang','SoMang'], 10, 1)), startTd: Math.round(value(['StartTd','TdDau','Td'], -1, 0)),
       creepMul: value(['CreepMul','HeSoCreep','Creep'], 1, 0.1), lvMul: value(['LvMul','LevelMul','HeSoLevel'], 1, 0.1),
       hpMul: value(['HpMul','HeSoMau'], 1, 0.1), tdMul: value(['TdMul','HeSoTd'], 1, 0.1),
-      rewardMul: value(['RewardMul','HeSoThuong','Thuong'], 1, 0), pool: text(row['pool']).split(/[,;\\s]+/).filter(Boolean),
+      rewardMul: value(['RewardMul','HeSoThuong','Thuong'], 1, 0), pool: text(row['pool']).split(/[,;\s]+/).filter(Boolean),
       speedMul: value(['SpeedMul','HeSoTocDo'], 1, 0.2), note: text(row['note']) }];
   });
 
