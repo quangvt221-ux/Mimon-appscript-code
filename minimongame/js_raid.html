@@ -282,7 +282,7 @@ function raidLoad(full){
   api('raidInfo',[S.token,since]).then(function(r){
     if(!r||!r.success){if(r&&r.code!=='SESSION')toast((r&&r.message)||'Không tải được Raid.');return}
     S.off=r.serverNow-Date.now();RAID.info=r;
-    var a=r.active;S.raidIids=a&&a.status==='running'?(a.squad||[]).map(function(u){return String(u.id)}):[];if(typeof syncMinimonBusyIds==='function')syncMinimonBusyIds();
+    var a=r.active;S.raidIids=a?(a.squad||[]).map(function(u){return String(u.id)}):[];if(typeof syncMinimonBusyIds==='function')syncMinimonBusyIds();
     if(a){if(!RAID.act||RAID.act.id!==a.id||a.logFrom===0){RAID.log=a.log.slice()}else{RAID.log=RAID.log.slice(0,a.logFrom).concat(a.log)}RAID.act=a}else{RAID.act=null;RAID.log=[]}
     if(CUR==='raid')raidDraw();
   }).catch(netErr);
