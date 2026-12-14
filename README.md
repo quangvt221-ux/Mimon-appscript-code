@@ -31,6 +31,7 @@ Không tự ý đổi tên, di chuyển hoặc chia tách repository. Cần ki�
 - `DOCUMENTATION/PROJECT_MAP_TEMPLATE.md`: mẫu kiểm kê cấu trúc code và tài liệu.
 - `DOCUMENTATION/SHARED_ASSET_RULES.md`: quy tắc sử dụng repository asset.
 - `DOCUMENTATION/UI_INTERACTION_AND_AVAILABILITY_RULES.md`: chuẩn UI cho trạng thái nút bấm và Minimon không khả dụng; quy định điều kiện enable/disable, tooltip lý do, đồng bộ trạng thái và tiêu chí QA.
+- `DOCUMENTATION/UI_AVAILABILITY_AUDIT.md`: ma trận audit source theo mode, các thay đổi UI đã làm, kết quả syntax/harness và phần browser QA còn chờ cho GAS/Vercel.
 
 ## 4. Cách cài đặt
 
