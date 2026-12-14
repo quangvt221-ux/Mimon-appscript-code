@@ -48,6 +48,7 @@ function learnMove(token, instanceId, moveId, slot) {
       if (str_(v[14], 'Live') !== 'Live') throw new Error('Minimon này không còn trong kho.');
       if (rpgBusy_(pid, instanceId)) throw new Error('Minimon đang trong lượt Phiêu lưu, kết thúc lượt đó trước.');
       assertNotInRoom_(pid, instanceId);
+      if (hubPendingFor_(pid, instanceId)) throw new Error('Minimon còn thưởng chờ nhận ở Trung tâm vận chuyển. Hãy nhận thưởng trước.');
       var mons = minimonList_(), monMap = {};
       mons.forEach(function (m) { monMap[m.id] = m; });
       var sid = str_(v[2]), sp = monMap[sid];
@@ -121,6 +122,7 @@ function changeIv(token, instanceId) {
       if (str_(v[14], 'Live') !== 'Live') throw new Error('Minimon này không còn trong kho.');
       if (rpgBusy_(pid, instanceId)) throw new Error('Minimon đang trong lượt Phiêu lưu, kết thúc lượt đó trước.');
       assertNotInRoom_(pid, instanceId);
+      if (hubPendingFor_(pid, instanceId)) throw new Error('Minimon còn thưởng chờ nhận ở Trung tâm vận chuyển. Hãy nhận thưởng trước.');
       var oldIv = str_(v[18]).split(',').filter(function (x) { return x; });
       if (oldIv.length !== 2) throw new Error('Minimon này chưa có đặc tính để đổi.');
       var cost = Math.max(0, Math.round(num_(configGet_('IvChangeCost'), 500)));
