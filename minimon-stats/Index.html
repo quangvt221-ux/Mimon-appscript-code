@@ -1,0 +1,926 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Minimon Balance Lab</title>
+<style>
+:root{
+  --bg:#f4f5f7;--panel:#fff;--panel2:#f8f9fb;--line:#dfe3e8;--line2:#eceff3;--text:#1c2430;--mute:#667385;--faint:#97a3b3;
+  --accent:#0f766e;--accent-bg:#e1f3f1;--accent-ink:#fff;
+  --op:#c0392b;--op-bg:#fbe4e1;--hi:#c26a12;--hi-bg:#fcecd6;--ok:#2f7d4f;--ok-bg:#e3f2e8;--lo:#2c6db0;--lo-bg:#dfeaf7;--xx:#1b4f93;--xx-bg:#cfe0f4;
+  --shadow:0 1px 2px rgba(20,30,50,.06),0 4px 14px rgba(20,30,50,.06);--r:10px;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;--sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#0f141b;--panel:#171e28;--panel2:#1c2531;--line:#2a3544;--line2:#222c39;--text:#e6ebf2;--mute:#9aa7b8;--faint:#6b7889;
+  --accent:#2dd4bf;--accent-bg:#12332f;--accent-ink:#06201d;
+  --op:#ff7a6b;--op-bg:#3d1d1a;--hi:#ffb15c;--hi-bg:#3a2a14;--ok:#6fd195;--ok-bg:#16301f;--lo:#7fb5f0;--lo-bg:#16273b;--xx:#9cc8ff;--xx-bg:#1a3556;
+  --shadow:0 1px 2px rgba(0,0,0,.4),0 6px 18px rgba(0,0,0,.35);
+}}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:13px/1.45 var(--sans);-webkit-text-size-adjust:100%}
+button,select,input{font:inherit;color:inherit}
+.num,td.n,.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.top{display:flex;align-items:center;gap:12px;padding:10px 16px;background:var(--panel);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
+.brand{font-weight:700;font-size:15px;letter-spacing:.2px;display:flex;align-items:center;gap:8px}
+.brand i{width:10px;height:10px;border-radius:50%;background:var(--accent);display:inline-block;box-shadow:0 0 0 3px var(--accent-bg)}
+.top .sp{flex:1}
+.stat{color:var(--mute);font-size:12px}
+.btn{border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:6px 11px;cursor:pointer;color:var(--text)}
+.btn:hover{border-color:var(--accent)}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
+.btn.sm{padding:3px 8px;font-size:12px}
+.btn[disabled]{opacity:.5;cursor:default}
+main,.side{min-width:0}
+.layout{display:grid;grid-template-columns:300px minmax(0,1fr);gap:14px;padding:14px 16px;max-width:1700px;margin:0 auto}
+@media(max-width:980px){.layout{grid-template-columns:1fr}.side{order:2}}
+.side{display:flex;flex-direction:column;gap:12px;align-self:start;position:sticky;top:62px;max-height:calc(100vh - 76px);overflow:auto;padding-right:2px}
+@media(max-width:980px){.side{position:static;max-height:none}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow)}
+.card>h3{margin:0;padding:9px 12px;font-size:12px;letter-spacing:.5px;text-transform:uppercase;color:var(--mute);border-bottom:1px solid var(--line2);display:flex;justify-content:space-between;align-items:center}
+.card .bd{padding:10px 12px}
+.row{display:flex;gap:8px;align-items:center;margin:6px 0;flex-wrap:wrap}
+.row>label{flex:0 0 96px;color:var(--mute);font-size:12px}
+.row .grow{flex:1;min-width:0}
+select,input[type=number],input[type=text],input[type=search]{background:var(--panel2);border:1px solid var(--line);border-radius:7px;padding:5px 8px;min-width:0;max-width:100%}
+select{padding-right:4px}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.lvbig{font:700 22px var(--mono);color:var(--accent)}
+.hint{color:var(--faint);font-size:11px;line-height:1.35}
+.dan{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.dan div{background:var(--panel2);border:1px solid var(--line2);border-radius:7px;padding:4px 6px;text-align:center}
+.dan b{display:block;font-size:10px;color:var(--mute);text-transform:uppercase;font-weight:600}
+.dan input{width:100%;text-align:center;border:0;background:transparent;padding:2px 0;font-family:var(--mono)}
+.tabs{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:12px;border-bottom:1px solid var(--line)}
+.tabs button{border:0;background:transparent;padding:9px 13px;cursor:pointer;color:var(--mute);border-bottom:2px solid transparent;font-weight:600;margin-bottom:-1px}
+.tabs button:hover{color:var(--text)}
+.tabs button.on{color:var(--accent);border-bottom-color:var(--accent)}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.chips{display:flex;gap:5px;flex-wrap:wrap}
+.chip{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:99px;border:1px solid var(--line);background:var(--panel);font-size:11.5px;cursor:pointer;white-space:nowrap;user-select:none}
+.chip.on{border-color:var(--accent);background:var(--accent-bg);color:var(--accent);font-weight:600}
+.chip.static{cursor:default}
+.tp{display:inline-block;padding:1px 7px;border-radius:5px;font-size:11px;font-weight:600;color:#fff;text-shadow:0 1px 0 rgba(0,0,0,.25);margin-right:3px}
+.flag{display:inline-block;padding:2px 8px;border-radius:99px;font-size:11px;font-weight:700;white-space:nowrap}
+.f-op{background:var(--op);color:#fff}.f-hi{background:var(--hi-bg);color:var(--hi)}.f-ok{background:var(--ok-bg);color:var(--ok)}.f-lo{background:var(--lo-bg);color:var(--lo)}.f-xx{background:var(--xx);color:#fff}
+.sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:12px}
+.sum .k{padding:10px 12px;border-radius:var(--r);border:1px solid var(--line);background:var(--panel);cursor:pointer}
+.sum .k{opacity:.45}.sum .k.on{opacity:1;border-color:var(--accent)}
+.sum .k b{font:700 24px var(--mono);display:block}
+.sum .k span{font-size:11.5px;color:var(--mute)}
+.tw{overflow:auto;border:1px solid var(--line);border-radius:var(--r);background:var(--panel);max-height:calc(100vh - 290px);min-height:260px}
+table{border-collapse:separate;border-spacing:0;width:100%}
+th,td{padding:5px 8px;border-bottom:1px solid var(--line2);white-space:nowrap;text-align:right}
+th{position:sticky;top:0;background:var(--panel2);z-index:2;font-size:11px;text-transform:uppercase;letter-spacing:.3px;color:var(--mute);cursor:pointer;user-select:none;border-bottom:1px solid var(--line)}
+th.l,td.l{text-align:left}
+th.on{color:var(--accent)}
+th .ar{font-size:9px;margin-left:2px}
+tbody tr{cursor:pointer}
+tbody tr:hover td{background:var(--accent-bg)}
+tbody tr.sel td{background:var(--accent-bg)}
+td.l.nm{display:flex;align-items:center;gap:8px;min-width:180px}
+.ico{width:34px;height:34px;border-radius:8px;background:var(--panel2);border:1px solid var(--line2);flex:0 0 auto;image-rendering:auto}
+.ico.lg{width:64px;height:64px;border-radius:12px}
+.nm b{display:block;line-height:1.15}.nm small{color:var(--faint);font-size:11px}
+.cellbar{position:relative}
+.cellbar i{position:absolute;left:0;top:0;bottom:0;opacity:.18;border-radius:0}
+.cellbar span{position:relative}
+.panel{padding:12px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);margin-bottom:12px}
+.panel h4{margin:0 0 8px;font-size:13px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:12px}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(640px,100vw);background:var(--bg);border-left:1px solid var(--line);box-shadow:-10px 0 30px rgba(0,0,0,.2);transform:translateX(105%);transition:transform .22s ease;z-index:40;overflow:auto}
+.drawer.on{transform:none}
+.drawer .hd{position:sticky;top:0;background:var(--panel);border-bottom:1px solid var(--line);padding:12px 16px;display:flex;gap:12px;align-items:center;z-index:3}
+.drawer .hd h2{margin:0;font-size:18px}
+.drawer .bdy{padding:14px 16px;display:grid;gap:12px}
+.x{margin-left:auto;font-size:20px;line-height:1;border:0;background:transparent;cursor:pointer;color:var(--mute)}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px}
+.kv div{background:var(--panel2);border:1px solid var(--line2);border-radius:8px;padding:7px 9px}
+.kv small{display:block;color:var(--mute);font-size:10.5px;text-transform:uppercase;letter-spacing:.3px}
+.kv b{font:700 17px var(--mono)}
+.mini th,.mini td{padding:3px 7px;font-size:12px}
+.mini th{position:static;cursor:default}
+.mini tbody tr{cursor:default}.mini tbody tr:hover td{background:transparent}
+.sc{overflow:auto}
+svg text{font-family:var(--sans);fill:var(--mute);font-size:10.5px}
+svg .ax{stroke:var(--line);stroke-width:1}
+svg .gl{stroke:var(--line2);stroke-width:1}
+.tip{position:fixed;pointer-events:none;background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:var(--shadow);padding:6px 9px;font-size:12px;z-index:60;display:none;max-width:260px}
+.legend{display:flex;gap:10px;flex-wrap:wrap;font-size:11.5px;color:var(--mute);margin:6px 0}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:-1px}
+.warn{background:var(--hi-bg);color:var(--hi);border-radius:8px;padding:8px 10px;font-size:12px;margin-bottom:10px}
+.err{background:var(--op-bg);color:var(--op);border-radius:8px;padding:10px 12px}
+.load{padding:60px;text-align:center;color:var(--mute)}
+.spin{width:22px;height:22px;border:3px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:sp .8s linear infinite;margin:0 auto 10px}
+@keyframes sp{to{transform:rotate(360deg)}}
+.matrix td{padding:0;text-align:center;font-size:10.5px;min-width:30px;height:24px}
+.formula{font:12px/1.5 var(--mono);background:var(--panel2);border:1px solid var(--line2);border-radius:8px;padding:8px 10px;white-space:pre-wrap}
+.modal{position:fixed;inset:0;background:rgba(10,15,25,.55);z-index:80;display:none;align-items:center;justify-content:center;padding:16px}
+.modal.on{display:flex}
+.modal .box{background:var(--panel);border-radius:14px;max-width:760px;width:100%;max-height:90vh;overflow:auto;padding:16px 18px;box-shadow:var(--shadow)}
+.edit{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.edit label{display:block;font-size:10.5px;color:var(--mute);text-transform:uppercase}
+.edit input{width:100%;font-family:var(--mono)}
+.edit .chg input{border-color:var(--hi);background:var(--hi-bg)}
+@media(max-width:600px){.edit{grid-template-columns:repeat(3,1fr)}.top .stat{display:none}}
+
+@media(max-width:700px){
+  .tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin}.tabs button{white-space:nowrap;padding:9px 10px}
+  .top{flex-wrap:wrap;padding:8px 12px}.layout{padding:10px 10px}
+  .tw{max-height:70vh}
+  .bar select{max-width:100%}
+  .drawer{width:100vw}
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><i></i>Minimon Balance Lab</div>
+  <div class="stat" id="stat"></div>
+  <div class="sp"></div>
+  <button class="btn sm" id="resetUi" title="Xóa cài đặt đã lưu trong trình duyệt">Đặt lại cài đặt</button>
+  <button class="btn" id="reload">⟳ Tải lại dữ liệu</button>
+</header>
+<div id="err" style="padding:0 16px"></div>
+<div class="layout">
+  <aside class="side" id="side"></aside>
+  <main>
+    <nav class="tabs" id="tabs"></nav>
+    <section id="view"></section>
+  </main>
+</div>
+<div class="drawer" id="drawer"></div>
+<div class="tip" id="tip"></div>
+<div class="modal" id="modal"></div>
+<?!= include('Engine'); ?>
+<script>
+(function () {
+'use strict';
+var E = MME, KEYS = E.KEYS;
+var $ = function (s, r) { return (r || document).querySelector(s); };
+var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function nf(v, d) { if (v == null || !isFinite(v)) return '–'; return Number(v).toFixed(d == null ? 0 : d); }
+function sg(v, d) { if (v == null || !isFinite(v)) return '–'; return (v > 0 ? '+' : '') + Number(v).toFixed(d == null ? 0 : d); }
+function med(a) { if (!a.length) return 0; var s = a.slice().sort(function (x, y) { return x - y; }), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; }
+function mean(a) { return a.length ? a.reduce(function (x, y) { return x + y; }, 0) / a.length : 0; }
+function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+
+var TCOL = { Normal: '#8a8f98', Fire: '#e8602c', Water: '#3b82d6', Electric: '#d9a60b', Grass: '#4aa04a', Ice: '#4cb8c4', Fighting: '#b8402f', Poison: '#9448b0', Ground: '#b08a4a', Flying: '#7a8fd8', Psychic: '#e0568f', Bug: '#8ea21c', Rock: '#8a7a56', Ghost: '#5b4a8f', Dragon: '#4b50c9', Dark: '#4a4350', Steel: '#6b8794', Fairy: '#e58ac0' };
+var TVN = { Normal: 'Thường', Fire: 'Lửa', Water: 'Nước', Electric: 'Điện', Grass: 'Cỏ', Ice: 'Băng', Fighting: 'Giác đấu', Poison: 'Độc', Ground: 'Đất', Flying: 'Bay', Psychic: 'Siêu năng', Bug: 'Bọ', Rock: 'Đá', Ghost: 'Ma', Dragon: 'Rồng', Dark: 'Bóng tối', Steel: 'Thép', Fairy: 'Tiên' };
+var FLAGS = { op: 'Quá mạnh', hi: 'Mạnh hơn', ok: 'Cân bằng', lo: 'Yếu hơn', xx: 'Quá yếu' };
+var FCOL = { op: 'var(--op)', hi: 'var(--hi)', ok: 'var(--ok)', lo: 'var(--lo)', xx: 'var(--xx)' };
+var STN = { hp: 'HP', atk: 'ATK', def: 'DEF', satk: 'SATK', sdef: 'SDEF', spe: 'SPE', crit: 'CRIT' };
+
+/* ---------------- trạng thái ---------------- */
+var S = {
+  data: null, M: null, ov: {}, R: null, sel: '', LC: null,
+  P: { lv: 30, start: 5, ivMode: 'avg', iv: ['atk', 'spe'], evoDelay: 0, evoAt: [0, 0, 0], dan: {}, lvMode: 'mean', hold: '', ab: '-', targets: 1, horizon: 30 },
+  U: { tab: 'bal', capOnly: true, metric: 'idx', base: 'rs', t1: 15, t2: 30, flags: { op: 1, hi: 1, ok: 1, lo: 1, xx: 1 }, q: '', types: {}, rar: {}, sortKey: 'idx', sortDir: -1,
+    xM: 'offI', yM: 'ehpI', colorBy: 'flag', lines: [], lvMetric: 'idx', dA: '', dB: '', dLvA: 0, dLvB: 0, gBy: 'type', tiers: {} },
+  F: null, T: { moveCount: 'dmg', norm: 'one' }, TM: null
+};
+var F_DEF = { tackleP: null, tackleAcc: null, tackleSec: null, wOff: .5, wEhp: .5, tackleW: 1, ctrlW: 1, sustainW: 1, sustainH: 20, physAuto: true, physVal: .6, typeAuto: true, refDef: 1, winK: 2, wType: 0 };
+S.F = JSON.parse(JSON.stringify(F_DEF));
+var STORE = 'mbl_state_v1';
+function save() { try { localStorage.setItem(STORE, JSON.stringify({ P: S.P, U: S.U, ov: S.ov, F: S.F, T: S.T })); } catch (e) { } }
+function load() {
+  try {
+    var o = JSON.parse(localStorage.getItem(STORE) || 'null'); if (!o) return;
+    Object.keys(o.P || {}).forEach(function (k) { S.P[k] = o.P[k]; });
+    Object.keys(o.U || {}).forEach(function (k) { S.U[k] = o.U[k]; });
+    S.ov = o.ov || {};
+    Object.keys(o.F || {}).forEach(function (k) { S.F[k] = o.F[k]; });
+    Object.keys(o.T || {}).forEach(function (k) { S.T[k] = o.T[k]; });
+  } catch (e) { }
+}
+
+/* ---------------- tính toán ---------------- */
+function isCap(M, path, P) {
+  var last = M.mons[path.ids[path.ids.length - 1]], kids = M.kids[last.id] || [];
+  for (var i = 0; i < kids.length; i++) {
+    var chain = path.ids.concat(kids[i].to).map(function (id) { return M.mons[id]; }), es = E.evoLevels(chain, P);
+    if (es[es.length - 1] <= P.lv) return false;
+  }
+  return true;
+}
+function holdDame(M, P) { var it = P.hold && M.items[P.hold]; return it && it.hold && it.hold.k === 'dame' ? { type: it.hold.type, pct: it.hold.pct } : null; }
+function Pm(P) {                     // chuyển P của UI thành P của engine (hold = id vật phẩm)
+  return { lv: P.lv, start: P.start, ivMode: P.ivMode, iv: P.iv, evoDelay: P.evoDelay, evoAt: P.evoAt, dan: P.dan, lvMode: P.lvMode, hold: P.hold, ab: P.ab };
+}
+/* Tính toàn bộ chỉ số cho các dạng ở level P.lv. opts.win: có chạy vòng tròn đấu; opts.all: kể cả dạng chưa cao nhất */
+function analyze(M, P, opts) {
+  opts = opts || {};
+  var forms = [], EP = Pm(P);
+  M.paths.forEach(function (path) {
+    var r = E.statsForPath(M, path, EP); if (!r) return;
+    r.cap = isCap(M, path, P); r.key = path.key; r.stage = path.ids.length;
+    if (!opts.all && !r.cap && S.U.capOnly) return;
+    forms.push(r);
+  });
+  var hold = holdDame(M, P), F = S.F, TM = typeModel();
+  forms.forEach(function (f) { f.prof = E.makeProfile(M, f.final, f.mon, P.lv, { targets: P.targets, horizon: P.horizon, holdDame: hold, tackleW: F.tackleW, ctrlW: F.ctrlW, tackleP: F.tackleP, tackleAcc: F.tackleAcc, tackleSec: F.tackleSec }); f.tier = M.tier[f.mon.id] || 1; f.ts = TM.score(f.mon.types); });
+  var profs = forms.map(function (f) { return f.prof; });
+  var tw = E.typeWeights(profs), ps = F.physAuto ? E.physShare(profs) : F.physVal;
+  if (!F.typeAuto) { tw = {}; E.TYPES.forEach(function (t) { tw[t] = 1 / E.TYPES.length; }); }
+  var ref = { hp: 1000, spe: 50, atk: med(forms.map(function (f) { return f.final.atk; })), def: med(forms.map(function (f) { return f.final.def; })), satk: med(forms.map(function (f) { return f.final.satk; })), sdef: med(forms.map(function (f) { return f.final.sdef; })) };
+  forms.forEach(function (f) { f.R = E.rating(M, f.prof, ref, tw, ps, F); if (F.wType > 0) f.R.power *= Math.max(.05, 1 + F.wType * f.ts / 100); });
+  var mp = med(forms.map(function (f) { return f.R.power; })), mo = med(forms.map(function (f) { return f.R.off; })), me = med(forms.map(function (f) { return f.R.ehp; }));
+  forms.forEach(function (f) {
+    f.idx = f.R.power / mp * 100; f.offI = f.R.off / mo * 100; f.ehpI = f.R.ehp / me * 100;
+    var fn = f.final; f.bst = fn.hp / 10 + fn.atk + fn.def + fn.satk + fn.sdef + fn.spe; f.tavg = f.R.typeAvg;
+  });
+  if (opts.win) {
+    var n = forms.length;
+    forms.forEach(function (f) { f.win = 0; f.wins = []; });
+    for (var i = 0; i < n; i++) for (var j = i + 1; j < n; j++) {
+      var d = E.duel(forms[i].prof, forms[j].prof, M, F.winK);
+      forms[i].win += d.pA; forms[j].win += 1 - d.pA;
+      forms[i].wins.push([j, d.pA]); forms[j].wins.push([i, 1 - d.pA]);
+    }
+    forms.forEach(function (f) { f.win = n > 1 ? f.win / (n - 1) * 100 : 50; });
+  }
+  return { forms: forms, tw: tw, ps: ps, ref: ref, mp: mp, mo: mo, me: me, TM: TM };
+}
+function typeModel() {
+  var key = S.T.moveCount + '|' + S.T.norm + '|' + Object.keys(S.ov).length;
+  if (!S.TM || S.TM.key !== key || S.TM.M !== S.M) { S.TM = E.typeModel(S.M, S.T); S.TM.key = key; S.TM.M = S.M; }
+  return S.TM;
+}
+var METRICS = {
+  idx: { l: 'Điểm sức mạnh (100 = trung vị)', g: function (f) { return f.idx; }, d: 0 },
+  win: { l: 'Tỉ lệ thắng vòng tròn (%)', g: function (f) { return f.win; }, d: 0 },
+  offI: { l: 'Sát thương/giây (OFF, 100 = trung vị)', g: function (f) { return f.offI; }, d: 0 },
+  ehpI: { l: 'HP hiệu dụng (EHP, 100 = trung vị)', g: function (f) { return f.ehpI; }, d: 0 },
+  ts: { l: 'Điểm hệ (−100…+100, cao = phòng thủ tốt)', g: function (f) { return f.ts; }, d: 0, abs: true },
+  bst: { l: 'Tổng chỉ số (HP/10 + 5 chỉ số)', g: function (f) { return f.bst; }, d: 0 },
+  hp: { l: 'HP', g: function (f) { return f.final.hp; }, d: 0 }, atk: { l: 'ATK', g: function (f) { return f.final.atk; }, d: 0 }, def: { l: 'DEF', g: function (f) { return f.final.def; }, d: 0 },
+  satk: { l: 'SATK', g: function (f) { return f.final.satk; }, d: 0 }, sdef: { l: 'SDEF', g: function (f) { return f.final.sdef; }, d: 0 }, spe: { l: 'SPE', g: function (f) { return f.final.spe; }, d: 0 },
+  crit: { l: 'CRIT', g: function (f) { return f.final.crit; }, d: 1 }, tavg: { l: 'Sát thương nhận theo hệ (thấp = tốt)', g: function (f) { return f.tavg; }, d: 2, inv: true }
+};
+function groupKey(f, mode) {
+  var r = f.mon.rarity || 'Common', s = f.tier;
+  return mode === 'all' ? 'all' : mode === 'r' ? r : mode === 's' ? 's' + s : r + '|' + s;
+}
+function dlTxt(f) { var m = METRICS[S.U.metric] || METRICS.idx; return sg(f.dl, 0) + (m.abs ? ' điểm' : '%'); }
+function applyFlags(forms, U) {
+  var m = METRICS[U.metric] || METRICS.idx, groups = {};
+  forms.forEach(function (f) { var k = groupKey(f, U.base); (groups[k] = groups[k] || []).push(f); });
+  var all = forms.map(m.g), medAll = med(all);
+  Object.keys(groups).forEach(function (k) {
+    var g = groups[k], vals = g.map(m.g), md = g.length >= 3 ? med(vals) : medAll;
+    g.forEach(function (f) {
+      var v = m.g(f), dl = m.abs ? (v - md) / 100 : (md > 0 ? (m.inv ? md / Math.max(v, 1e-9) - 1 : v / md - 1) : 0);
+      f.dl = dl * 100; f.gMed = md; f.gN = g.length; f.gKey = k;
+      f.flag = f.dl > U.t2 ? 'op' : f.dl > U.t1 ? 'hi' : f.dl < -U.t2 ? 'xx' : f.dl < -U.t1 ? 'lo' : 'ok';
+    });
+  });
+}
+
+/* ---------------- tiện ích vẽ ---------------- */
+function tpChips(types) { return (types || []).map(function (t) { return '<span class="tp" style="background:' + (TCOL[t] || '#777') + '">' + esc(TVN[t] || t) + '</span>'; }).join(''); }
+function flagChip(f) { return '<span class="flag f-' + f + '">' + FLAGS[f] + '</span>'; }
+function tackleShare(f) { var t = 0, s = 0; f.R.parts.forEach(function (p) { s += p.dps; if (p.id === 'TACKLE') t += p.dps; }); return s > 0 ? t / s * 100 : 0; }
+/* Minimon có nhiều dòng tiến hóa dẫn tới (vd Kingess từ Rookun/Knarit/Bishopan/Qena) hiện thành từng dạng riêng: «Kingess (Knarit)» */
+function fname(f) { var ps = S.M.parents[f.mon.id]; return (ps && ps.length > 1 && f.chain.length > 1) ? f.mon.ten + ' (' + f.chain[f.chain.length - 2].ten + ')' : f.mon.ten; }
+function lineName(M, f) { return f.chain.map(function (m) { return m === f.mon ? '<b>' + esc(m.ten) + '</b>' : esc(m.ten); }).join(' › '); }
+var IMG = {};        // key -> {status, el}
+function iconSpec(m, assets) {
+  var s = String(m.icon || ''); if (!s || s.indexOf('#') >= 0) return null;
+  var p = s.split(':'), key = p[0], a = assets[key]; if (!a || !a.has || !a.cols || !a.rows) return null;
+  var cr = (p[1] || '1.1').split('.'); return { key: key, col: Math.max(1, +cr[0] || 1) - 1, row: Math.max(1, +cr[1] || 1) - 1, cols: a.cols, rows: a.rows };
+}
+function iconHTML(m, cls) {
+  var sp = iconSpec(m, S.data.assets || {}), t = (m.types && m.types[0]) || 'Normal', c = TCOL[t] || '#777';
+  if (!sp) return '<canvas class="ico ' + (cls || '') + '" data-fb="1" data-ch="' + esc((m.ten || '?').charAt(0)) + '" data-c="' + c + '" width="64" height="64"></canvas>';
+  return '<canvas class="ico ' + (cls || '') + '" data-k="' + esc(sp.key) + '" data-c0="' + sp.col + '" data-r0="' + sp.row + '" data-cs="' + sp.cols + '" data-rs="' + sp.rows + '" data-ch="' + esc((m.ten || '?').charAt(0)) + '" data-c="' + c + '" width="64" height="64"></canvas>';
+}
+function paintIcons(root) {
+  $$('canvas.ico', root).forEach(function (cv) {
+    if (cv.dataset.done) return;
+    var ctx = cv.getContext && cv.getContext('2d'); if (!ctx) return;
+    function fallback() { ctx.fillStyle = cv.dataset.c || '#777'; ctx.fillRect(0, 0, 64, 64); ctx.fillStyle = 'rgba(255,255,255,.92)'; ctx.font = 'bold 34px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(cv.dataset.ch || '?', 32, 35); cv.dataset.done = '1'; }
+    if (cv.dataset.fb) return fallback();
+    var key = cv.dataset.k;
+    getImage(key, function (img) {
+      if (!img) return fallback();
+      var cs = +cv.dataset.cs, rs = +cv.dataset.rs, cw = img.naturalWidth / cs, ch = img.naturalHeight / rs;
+      ctx.clearRect(0, 0, 64, 64); ctx.drawImage(img, (+cv.dataset.c0) * cw, (+cv.dataset.r0) * ch, cw, ch, 0, 0, 64, 64); cv.dataset.done = '1';
+    });
+  });
+}
+function getImage(key, cb) {
+  var e = IMG[key];
+  if (e && e.img) return cb(e.img);
+  if (e && e.fail) return cb(null);
+  if (e && e.q) return e.q.push(cb);
+  e = IMG[key] = { q: [cb] };
+  function fin(img) { var q = e.q; e.q = null; if (img) e.img = img; else e.fail = true; q.forEach(function (f) { f(img); }); }
+  if (typeof google === 'undefined' || !google.script) return fin(null);
+  google.script.run.withSuccessHandler(function (r) {
+    if (!r || !r.ok) return fin(null);
+    var im = new Image(); im.onload = function () { fin(im); }; im.onerror = function () { fin(null); }; im.src = r.dataUrl;
+  }).withFailureHandler(function () { fin(null); }).getAssetImage(key);
+}
+function niceTicks(a, b, n) {
+  if (!(b > a)) { b = a + 1; }
+  var span = b - a, step = Math.pow(10, Math.floor(Math.log10(span / n))), err = span / n / step;
+  step *= err >= 7.5 ? 10 : err >= 3.5 ? 5 : err >= 1.5 ? 2 : 1;
+  var t = [], v = Math.ceil(a / step) * step;
+  for (; v <= b + step * .001; v += step) t.push(+v.toFixed(10));
+  return t;
+}
+function tip(html, ev) {
+  var t = $('#tip'); if (!html) { t.style.display = 'none'; return; }
+  t.innerHTML = html; t.style.display = 'block';
+  var x = ev.clientX + 14, y = ev.clientY + 14, w = t.offsetWidth, h = t.offsetHeight;
+  if (x + w > window.innerWidth - 8) x = ev.clientX - w - 14; if (y + h > window.innerHeight - 8) y = ev.clientY - h - 14;
+  t.style.left = x + 'px'; t.style.top = y + 'px';
+}
+
+/* ---------------- ĐIỀU KHIỂN ---------------- */
+function ctlHTML() {
+  var P = S.P, M = S.M, c = M.cfg, tot = 0;
+  KEYS.forEach(function (k) { tot += (P.dan[k] | 0); });
+  var holds = Object.keys(M.items).map(function (id) { return '<option value="' + esc(id) + '"' + (P.hold === id ? ' selected' : '') + '>' + esc(M.items[id].ten) + '</option>'; }).join('');
+  var abs = M.abilities.map(function (a) { return '<option value="' + esc(a.id) + '"' + (P.ab === a.id ? ' selected' : '') + '>' + esc(a.ten || a.id) + '</option>'; }).join('');
+  var ivOpts = KEYS.map(function (k) { return '<option value="' + k + '">' + STN[k] + '</option>'; }).join('');
+  return '' +
+    '<div class="card"><h3>Mốc so sánh</h3><div class="bd">' +
+    '<div class="row"><label>Level</label><span class="lvbig" id="lvv">' + P.lv + '</span><span class="hint grow">nhận ở Lv ' + P.start + ', tối đa ' + S.data.maxLevel + '</span></div>' +
+    '<input type="range" id="lv" min="' + P.start + '" max="' + S.data.maxLevel + '" value="' + P.lv + '">' +
+    '<div class="row"><label>Lên cấp</label><select id="lvMode" class="grow"><option value="mean"' + (P.lvMode === 'mean' ? ' selected' : '') + '>Trung bình (kỳ vọng)</option><option value="min"' + (P.lvMode === 'min' ? ' selected' : '') + '>Xui nhất (+0 mỗi cấp)</option><option value="max"' + (P.lvMode === 'max' ? ' selected' : '') + '>May nhất (cộng tối đa)</option></select></div>' +
+    '<div class="row"><label>Chỉ dạng cao nhất</label><input type="checkbox" id="capOnly"' + (S.U.capOnly ? ' checked' : '') + '><span class="hint grow">ẩn dạng chưa tiến hóa dù đã đủ level</span></div>' +
+    '</div></div>' +
+    '<div class="card"><h3>Tiến hóa</h3><div class="bd">' +
+    '<div class="row"><label>Tiến hóa trễ</label><input type="number" id="evoDelay" min="0" max="40" value="' + P.evoDelay + '" style="width:64px"><span class="hint grow">cấp sau mốc EvoLev</span></div>' +
+    '<div class="row"><label>Ép mốc (0 = tự)</label>' + [0, 1, 2].map(function (i) { return '<input type="number" class="evoAt" data-i="' + i + '" min="0" max="50" value="' + (P.evoAt[i] || 0) + '" style="width:54px">'; }).join('') + '</div>' +
+    '<div class="hint">Mốc 1, 2, 3 = lần tiến hóa thứ 1, 2, 3 của đường. Game cho tiến hóa bất kỳ lúc nào ≥ EvoLev; tiến hóa muộn không bị phạt nhưng bỏ lỡ chỉ số.</div>' +
+    '</div></div>' +
+    '<div class="card"><h3>IV · Đan · Đồ</h3><div class="bd">' +
+    '<div class="row"><label>IV</label><select id="ivMode" class="grow"><option value="avg"' + (P.ivMode === 'avg' ? ' selected' : '') + '>Trung bình 21 cặp (kỳ vọng)</option><option value="none"' + (P.ivMode === 'none' ? ' selected' : '') + '>Không có IV</option><option value="pick"' + (P.ivMode === 'pick' ? ' selected' : '') + '>Chọn 2 chỉ số +20%</option></select></div>' +
+    (P.ivMode === 'pick' ? '<div class="row"><label></label><select id="iv0">' + ivOpts.replace('value="' + P.iv[0] + '"', 'value="' + P.iv[0] + '" selected') + '</select><select id="iv1">' + ivOpts.replace('value="' + P.iv[1] + '"', 'value="' + P.iv[1] + '" selected') + '</select></div>' : '') +
+    '<div class="row"><label>Đan dược</label><span class="hint grow">' + tot + '/' + c.danTotal + ' viên (tối đa ' + c.danPer + '/chỉ số), +' + c.danPct + '% base mỗi viên</span></div>' +
+    '<div class="dan">' + KEYS.map(function (k) { return '<div><b>' + STN[k] + '</b><input type="number" class="danI" data-k="' + k + '" min="0" max="' + c.danPer + '" value="' + (P.dan[k] | 0) + '"></div>'; }).join('') + '</div>' +
+    '<div class="row"><button class="btn sm" id="danClr">Bỏ đan</button><button class="btn sm" id="danAtk">ATK+SPE</button><button class="btn sm" id="danTank">HP+DEF</button></div>' +
+    '<div class="row"><label>Vật phẩm cầm</label><select id="hold" class="grow"><option value="">Không</option>' + holds + '</select></div>' +
+    '<div class="row"><label>Ability</label><select id="ab" class="grow"><option value="-">Không</option>' + abs + '</select></div>' +
+    '<div class="hint">Ability chỉ tính phần stat:… (chỉ số %). Ability có điều kiện hệ/loài chỉ áp dụng cho Minimon hợp lệ.</div>' +
+    '</div></div>' +
+    '<div class="card"><h3>Mô hình chiến đấu</h3><div class="bd">' +
+    '<div class="row"><label>Địch cùng lúc</label><input type="number" id="targets" min="1" max="6" value="' + P.targets + '" style="width:60px"><span class="hint grow">tính cho chiêu Double/AoE (1 = đấu đơn)</span></div>' +
+    '<div class="row"><label>Thời lượng trận</label><input type="number" id="horizon" min="10" max="120" value="' + P.horizon + '" style="width:60px"><span class="hint grow">giây – cho buff cộng dồn</span></div>' +
+    '<div class="row"><button class="btn sm" id="showCfg">Xem công thức &amp; thông số game đang dùng</button></div>' +
+    '</div></div>';
+}
+function bindCtl() {
+  var P = S.P;
+  var lv = $('#lv'); lv.oninput = function () { $('#lvv').textContent = lv.value; }; lv.onchange = function () { P.lv = +lv.value; changed(); };
+  $('#lvMode').onchange = function (e) { P.lvMode = e.target.value; changed(); };
+  $('#capOnly').onchange = function (e) { S.U.capOnly = e.target.checked; changed(); };
+  $('#evoDelay').onchange = function (e) { P.evoDelay = clamp(+e.target.value | 0, 0, 40); changed(); };
+  $$('.evoAt').forEach(function (i) { i.onchange = function () { P.evoAt[+i.dataset.i] = clamp(+i.value | 0, 0, 50); changed(); }; });
+  $('#ivMode').onchange = function (e) { P.ivMode = e.target.value; changed(true); };
+  if ($('#iv0')) { $('#iv0').onchange = function (e) { P.iv[0] = e.target.value; changed(); }; $('#iv1').onchange = function (e) { P.iv[1] = e.target.value; changed(); }; }
+  var c = S.M.cfg;
+  $$('.danI').forEach(function (i) {
+    i.onchange = function () { P.dan = E.clampDan((function () { var d = {}; KEYS.forEach(function (k) { d[k] = k === i.dataset.k ? (+i.value | 0) : (P.dan[k] | 0); }); return d; })(), c); changed(true); };
+  });
+  $('#danClr').onclick = function () { P.dan = {}; changed(true); };
+  $('#danAtk').onclick = function () { P.dan = E.clampDan({ atk: c.danPer, spe: c.danTotal - c.danPer }, c); changed(true); };
+  $('#danTank').onclick = function () { P.dan = E.clampDan({ hp: c.danPer, def: c.danTotal - c.danPer }, c); changed(true); };
+  $('#hold').value = P.hold || ''; $('#hold').onchange = function (e) { P.hold = e.target.value; changed(); };
+  $('#ab').onchange = function (e) { P.ab = e.target.value; changed(); };
+  $('#targets').onchange = function (e) { P.targets = clamp(+e.target.value | 0, 1, 6); changed(); };
+  $('#horizon').onchange = function (e) { P.horizon = clamp(+e.target.value | 0, 10, 120); changed(); };
+  $('#showCfg').onclick = showCfg;
+}
+
+/* ---------------- KHUNG & ĐIỀU HƯỚNG ---------------- */
+var TABS = [['bal', 'Cân bằng'], ['sc', 'Biểu đồ phân tán'], ['lv', 'Theo level'], ['evo', 'Tiến hóa'], ['grp', 'Theo hệ & nhóm'], ['duel', 'Đối đầu'], ['chg', 'Chỉnh thử & công thức']];
+function changed(rebuildCtl) { S.LC = null; save(); recompute(); if (rebuildCtl) { $('#side').innerHTML = ctlHTML(); bindCtl(); } }
+function recompute() {
+  if (!S.M) return;
+  try {
+    var t0 = Date.now();
+    S.R = analyze(S.M, S.P, { win: true });
+    applyFlags(S.R.forms, S.U);
+    S.R.ms = Date.now() - t0;
+    $('#err').innerHTML = '';
+  } catch (e) { $('#err').innerHTML = '<div class="err"><b>Lỗi tính toán:</b> ' + esc(e && e.stack || e) + '</div>'; S.R = null; }
+  render();
+}
+function render() {
+  $('#tabs').innerHTML = TABS.map(function (t) { return '<button data-t="' + t[0] + '" class="' + (S.U.tab === t[0] ? 'on' : '') + '">' + t[1] + '</button>'; }).join('');
+  $$('#tabs button').forEach(function (b) { b.onclick = function () { S.U.tab = b.dataset.t; save(); render(); }; });
+  var v = $('#view');
+  if (!S.R) { v.innerHTML = ''; return; }
+  var fn = { bal: viewBal, sc: viewScatter, lv: viewLevels, evo: viewEvo, grp: viewGroups, duel: viewDuel, chg: viewChg }[S.U.tab] || viewBal;
+  v.innerHTML = ''; fn(v);
+  paintIcons(v);
+  $('#stat').textContent = S.R.forms.length + ' dạng · ' + Object.keys(S.M.mons).length + ' Minimon · ' + S.R.ms + ' ms';
+  if (S.sel) drawer(S.sel);
+}
+
+/* ---------------- TAB: CÂN BẰNG ---------------- */
+var COLS = [
+  { k: 'nm', l: 'Minimon', cls: 'l' },
+  { k: 'tier', l: 'Cấp', g: function (f) { return f.tier; }, c: 1 },
+  { k: 'types', l: 'Hệ', cls: 'l', ns: 1 },
+  { k: 'hp', l: 'HP', g: function (f) { return f.final.hp; }, bar: 1 }, { k: 'atk', l: 'ATK', g: function (f) { return f.final.atk; }, bar: 1, d: 0 }, { k: 'def', l: 'DEF', g: function (f) { return f.final.def; }, bar: 1 },
+  { k: 'satk', l: 'SATK', g: function (f) { return f.final.satk; }, bar: 1 }, { k: 'sdef', l: 'SDEF', g: function (f) { return f.final.sdef; }, bar: 1 }, { k: 'spe', l: 'SPE', g: function (f) { return f.final.spe; }, bar: 1 }, { k: 'crit', l: 'CRIT', g: function (f) { return f.final.crit; }, d: 1 },
+  { k: 'offI', l: 'OFF', g: function (f) { return f.offI; }, bar: 1 }, { k: 'ehpI', l: 'EHP', g: function (f) { return f.ehpI; }, bar: 1 }, { k: 'ts', l: 'Điểm hệ', g: function (f) { return f.ts; }, tsc: 1 },
+  { k: 'idx', l: 'Sức mạnh', g: function (f) { return f.idx; }, strong: 1 }, { k: 'win', l: 'Thắng %', g: function (f) { return f.win; }, strong: 1 },
+  { k: 'dl', l: 'Lệch vs nhóm', g: function (f) { return f.dl; }, sign: 1 }, { k: 'flag', l: 'Đánh giá', cls: 'l', ns: 1 }
+];
+function passFilters(f) {
+  var U = S.U; if (!U.flags[f.flag]) return false;
+  if (U.q) { var q = U.q.toLowerCase(); if ((f.chain.map(function (m) { return m.ten + ' ' + m.id; }).join(' ')).toLowerCase().indexOf(q) < 0) return false; }
+  var tk = Object.keys(U.types).filter(function (t) { return U.types[t]; }); if (tk.length && !tk.some(function (t) { return f.mon.types.indexOf(t) >= 0; })) return false;
+  var rk = Object.keys(U.rar).filter(function (t) { return U.rar[t]; }); if (rk.length && rk.indexOf(f.mon.rarity) < 0) return false;
+  var tr = Object.keys(U.tiers || {}).filter(function (t) { return U.tiers[t]; }); if (tr.length && tr.indexOf(String(f.tier)) < 0) return false;
+  return true;
+}
+function viewBal(v) {
+  var R = S.R, U = S.U, forms = R.forms, cnt = { op: 0, hi: 0, ok: 0, lo: 0, xx: 0 };
+  forms.forEach(function (f) { cnt[f.flag]++; });
+  var baseL = { all: 'Tất cả', r: 'Cùng độ hiếm', s: 'Cùng cấp', rs: 'Cùng độ hiếm + cấp' };
+  var allTiers = {}; S.M.list.forEach(function (m) { allTiers[S.M.tier[m.id] || 1] = 1; });
+  var allT = {}, allR = {}; S.M.list.forEach(function (m) { m.types.forEach(function (t) { allT[t] = 1; }); allR[m.rarity || 'Common'] = 1; });
+  var html = '<div class="sum">' + ['op', 'hi', 'ok', 'lo', 'xx'].map(function (k) { return '<div class="k ' + (U.flags[k] ? 'on' : '') + '" data-f="' + k + '"><b style="color:' + FCOL[k] + '">' + cnt[k] + '</b><span>' + FLAGS[k] + '</span></div>'; }).join('') + '</div>';
+  html += '<div class="bar">' +
+    '<label class="hint">Đánh giá theo</label><select id="metric">' + ['idx', 'win', 'offI', 'ehpI', 'ts', 'bst', 'hp', 'atk', 'def', 'satk', 'sdef', 'spe', 'crit', 'tavg'].map(function (k) { return '<option value="' + k + '"' + (U.metric === k ? ' selected' : '') + '>' + METRICS[k].l + '</option>'; }).join('') + '</select>' +
+    '<label class="hint">so với</label><select id="base">' + Object.keys(baseL).map(function (k) { return '<option value="' + k + '"' + (U.base === k ? ' selected' : '') + '>' + baseL[k] + '</option>'; }).join('') + '</select>' +
+    '<label class="hint">ngưỡng ±</label><input type="number" id="t1" min="1" max="100" value="' + U.t1 + '" style="width:54px" title="Lệch bao nhiêu % so với trung vị nhóm thì là Mạnh hơn/Yếu hơn"> %<input type="number" id="t2" min="2" max="200" value="' + U.t2 + '" style="width:54px" title="Quá mạnh/Quá yếu"> %' +
+    '<input type="search" id="q" placeholder="Tìm tên / ID…" value="' + esc(U.q) + '" style="width:150px">' +
+    '</div><div class="bar"><div class="chips">' + Object.keys(allT).sort().map(function (t) { return '<span class="chip ' + (U.types[t] ? 'on' : '') + '" data-ty="' + t + '"><i style="width:8px;height:8px;border-radius:50%;background:' + TCOL[t] + ';display:inline-block"></i>' + esc(TVN[t] || t) + '</span>'; }).join('') + '</div>' +
+    '<div class="chips">' + Object.keys(allR).map(function (t) { return '<span class="chip ' + (U.rar[t] ? 'on' : '') + '" data-ra="' + t + '">' + esc(t) + '</span>'; }).join('') + '</div>' +
+    '<div class="chips"><span class="hint">Cấp:</span>' + Object.keys(allTiers).sort().map(function (t) { return '<span class="chip ' + ((U.tiers || {})[t] ? 'on' : '') + '" data-tr="' + t + '" title="Số lần tiến hóa tối thiểu để đạt được + 1">Cấp ' + t + '</span>'; }).join('') + '</div>' +
+    '<button class="btn sm" id="howto">ⓘ Cách tính</button></div>';
+  // dữ liệu
+  var rows = forms.filter(passFilters);
+  var sk = U.sortKey, sd = U.sortDir, col = COLS.filter(function (c) { return c.k === sk; })[0];
+  rows.sort(function (a, b) {
+    var x, y;
+    if (sk === 'nm') { x = fname(a); y = fname(b); return sd * (x < y ? -1 : x > y ? 1 : 0); }
+    if (sk === 'flag') { x = a.dl; y = b.dl; } else if (sk === 'types') { x = a.mon.types.join(); y = b.mon.types.join(); return sd * (x < y ? -1 : x > y ? 1 : 0); }
+    else { x = col && col.g ? col.g(a) : a.idx; y = col && col.g ? col.g(b) : b.idx; }
+    return sd * (x - y);
+  });
+  var mx = {}; COLS.forEach(function (c) { if (c.bar) mx[c.k] = Math.max.apply(null, forms.map(c.g)) || 1; });
+  html += '<div class="hint" style="margin-bottom:6px">' + rows.length + '/' + forms.length + ' dạng. Trung vị nhóm của chỉ tiêu «' + esc(METRICS[U.metric].l) + '» được dùng làm chuẩn; ngưỡng mạnh hơn/yếu hơn ±' + U.t1 + (METRICS[U.metric].abs ? ' điểm' : '%') + ', quá mạnh/quá yếu ±' + U.t2 + (METRICS[U.metric].abs ? ' điểm' : '%') + '. Cấp = số lần tiến hóa tối thiểu cần để đạt được + 1. Bấm một dòng để xem chi tiết và chỉnh thử.</div>';
+  html += '<div class="tw"><table><thead><tr>' + COLS.map(function (c) { return '<th data-k="' + c.k + '" class="' + (c.cls || '') + (c.k === sk ? ' on' : '') + '">' + c.l + (c.k === sk ? '<span class="ar">' + (sd > 0 ? '▲' : '▼') + '</span>' : '') + '</th>'; }).join('') + '</tr></thead><tbody>';
+  rows.forEach(function (f) {
+    html += '<tr data-k="' + esc(f.key) + '" class="' + (S.sel === f.key ? 'sel' : '') + '">' + COLS.map(function (c) {
+      if (c.k === 'nm') return '<td class="l nm">' + iconHTML(f.mon) + '<span><b>' + esc(fname(f)) + '</b><small>' + (f.stage > 1 ? f.chain.slice(0, -1).map(function (m) { return esc(m.ten); }).join(' › ') + ' › ' : '') + esc(f.mon.id) + ' · ' + esc(f.mon.rarity) + '</small></span></td>';
+      if (c.k === 'types') return '<td class="l">' + tpChips(f.mon.types) + '</td>';
+      if (c.k === 'tier') return '<td class="n" style="text-align:center"><span class="chip static">' + f.tier + '</span></td>';
+      if (c.k === 'ts') return '<td class="n" style="color:' + (f.ts > 0 ? 'var(--ok)' : f.ts < 0 ? 'var(--op)' : 'inherit') + ';font-weight:600">' + sg(f.ts, 0) + '</td>';
+      if (c.k === 'flag') return '<td class="l">' + flagChip(f.flag) + '</td>';
+      var val = c.g(f), d = c.d == null ? 0 : c.d;
+      if (c.k === 'dl') return '<td class="n" style="color:' + FCOL[f.flag] + ';font-weight:600">' + sg(val, 0) + (METRICS[U.metric].abs ? ' đ' : '%') + '</td>';
+      if (c.bar) return '<td class="n cellbar"><i style="width:' + clamp(val / mx[c.k] * 100, 0, 100) + '%;background:var(--accent)"></i><span>' + nf(val, d) + '</span></td>';
+      return '<td class="n"' + (c.strong ? ' style="font-weight:700"' : '') + '>' + nf(val, d) + '</td>';
+    }).join('') + '</tr>';
+  });
+  html += '</tbody></table></div>';
+  v.innerHTML = html;
+  $$('.sum .k', v).forEach(function (k) { k.onclick = function () { U.flags[k.dataset.f] = U.flags[k.dataset.f] ? 0 : 1; save(); render(); }; });
+  $('#metric', v).onchange = function (e) { U.metric = e.target.value; save(); applyFlags(S.R.forms, U); render(); };
+  $('#base', v).onchange = function (e) { U.base = e.target.value; save(); applyFlags(S.R.forms, U); render(); };
+  $('#t1', v).onchange = function (e) { U.t1 = clamp(+e.target.value || 15, 1, 100); if (U.t2 <= U.t1) U.t2 = U.t1 * 2; save(); applyFlags(S.R.forms, U); render(); };
+  $('#t2', v).onchange = function (e) { U.t2 = clamp(+e.target.value || 30, 2, 200); if (U.t2 <= U.t1) U.t1 = Math.floor(U.t2 / 2); save(); applyFlags(S.R.forms, U); render(); };
+  var qi = $('#q', v); qi.oninput = function () { U.q = qi.value; clearTimeout(qi._t); qi._t = setTimeout(function () { save(); render(); var q2 = $('#q'); if (q2) { q2.focus(); q2.setSelectionRange(q2.value.length, q2.value.length); } }, 250); };
+  $$('[data-ty]', v).forEach(function (c) { c.onclick = function () { U.types[c.dataset.ty] = U.types[c.dataset.ty] ? 0 : 1; save(); render(); }; });
+  $$('[data-ra]', v).forEach(function (c) { c.onclick = function () { U.rar[c.dataset.ra] = U.rar[c.dataset.ra] ? 0 : 1; save(); render(); }; });
+  $$('[data-tr]', v).forEach(function (c) { c.onclick = function () { U.tiers = U.tiers || {}; U.tiers[c.dataset.tr] = U.tiers[c.dataset.tr] ? 0 : 1; save(); render(); }; });
+  $('#howto', v).onclick = showHow;
+  $$('th', v).forEach(function (th) { th.onclick = function () { if (U.sortKey === th.dataset.k) U.sortDir = -U.sortDir; else { U.sortKey = th.dataset.k; U.sortDir = th.dataset.k === 'nm' || th.dataset.k === 'types' ? 1 : -1; } save(); render(); }; });
+  $$('tbody tr', v).forEach(function (tr) { tr.onclick = function () { S.sel = tr.dataset.k; drawer(S.sel); $$('tbody tr', v).forEach(function (x) { x.classList.toggle('sel', x === tr); }); }; });
+}
+
+/* ---------------- TAB: BIỂU ĐỒ PHÂN TÁN ---------------- */
+function viewScatter(v) {
+  var U = S.U, forms = S.R.forms, keys = ['idx', 'win', 'offI', 'ehpI', 'ts', 'bst', 'hp', 'atk', 'def', 'satk', 'sdef', 'spe', 'crit', 'tavg'];
+  function opt(sel) { return keys.map(function (k) { return '<option value="' + k + '"' + (sel === k ? ' selected' : '') + '>' + METRICS[k].l + '</option>'; }).join(''); }
+  var html = '<div class="bar"><label class="hint">Trục X</label><select id="xm">' + opt(U.xM) + '</select><label class="hint">Trục Y</label><select id="ym">' + opt(U.yM) + '</select>' +
+    '<label class="hint">Tô màu</label><select id="cb"><option value="flag"' + (U.colorBy === 'flag' ? ' selected' : '') + '>Đánh giá</option><option value="type"' + (U.colorBy === 'type' ? ' selected' : '') + '>Hệ chính</option><option value="stage"' + (U.colorBy === 'stage' ? ' selected' : '') + '>Cấp</option></select></div>';
+  html += '<div class="panel sc" id="scBox"></div><div class="hint">Mỗi chấm là một dạng Minimon ở level ' + S.P.lv + '. Chấm xa nhóm là ứng viên cần cân bằng. Với OFF × EHP, các đường cong nét đứt nối các điểm có cùng sức mạnh. Bấm vào chấm để mở chi tiết.</div>';
+  v.innerHTML = html;
+  var xm = METRICS[U.xM], ym = METRICS[U.yM];
+  var W = 900, H = 520, ml = 56, mr = 18, mt = 14, mb = 44;
+  var xs = forms.map(xm.g), ys = forms.map(ym.g);
+  var x0 = Math.min.apply(null, xs), x1 = Math.max.apply(null, xs), y0 = Math.min.apply(null, ys), y1 = Math.max.apply(null, ys);
+  var px = (x1 - x0) * .06 || 1, py = (y1 - y0) * .06 || 1; x0 -= px; x1 += px; y0 -= py; y1 += py;
+  if (U.xM === 'offI' || U.xM === 'ehpI' || U.xM === 'idx' || U.xM === 'win') x0 = Math.max(0, x0); if (U.yM === 'offI' || U.yM === 'ehpI' || U.yM === 'idx' || U.yM === 'win') y0 = Math.max(0, y0);
+  function X(x) { return ml + (x - x0) / (x1 - x0) * (W - ml - mr); } function Y(y) { return H - mb - (y - y0) / (y1 - y0) * (H - mt - mb); }
+  var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" style="max-height:640px">';
+  niceTicks(x0, x1, 8).forEach(function (t) { svg += '<line class="gl" x1="' + X(t) + '" x2="' + X(t) + '" y1="' + mt + '" y2="' + (H - mb) + '"/><text x="' + X(t) + '" y="' + (H - mb + 15) + '" text-anchor="middle">' + nf(t, xm.d > 0 && x1 - x0 < 20 ? 1 : 0) + '</text>'; });
+  niceTicks(y0, y1, 8).forEach(function (t) { svg += '<line class="gl" x1="' + ml + '" x2="' + (W - mr) + '" y1="' + Y(t) + '" y2="' + Y(t) + '"/><text x="' + (ml - 7) + '" y="' + (Y(t) + 3) + '" text-anchor="end">' + nf(t, ym.d > 0 && y1 - y0 < 20 ? 1 : 0) + '</text>'; });
+  svg += '<line class="ax" x1="' + ml + '" x2="' + (W - mr) + '" y1="' + (H - mb) + '" y2="' + (H - mb) + '"/><line class="ax" x1="' + ml + '" x2="' + ml + '" y1="' + mt + '" y2="' + (H - mb) + '"/>';
+  svg += '<text x="' + ((ml + W - mr) / 2) + '" y="' + (H - 6) + '" text-anchor="middle">' + esc(xm.l) + '</text><text transform="translate(13 ' + ((mt + H - mb) / 2) + ') rotate(-90)" text-anchor="middle">' + esc(ym.l) + '</text>';
+  if ((U.xM === 'offI' && U.yM === 'ehpI') || (U.xM === 'ehpI' && U.yM === 'offI')) {
+    [50, 75, 100, 140, 200].forEach(function (c) {
+      var d = '', n = 0; for (var xv = Math.max(x0, c * c / Math.max(y1, 1)); xv <= x1; xv += (x1 - x0) / 120) { var yv = c * c / xv; if (yv < y0 || yv > y1) continue; d += (n++ ? 'L' : 'M') + X(xv).toFixed(1) + ' ' + Y(yv).toFixed(1); }
+      if (d) svg += '<path d="' + d + '" fill="none" stroke="var(--faint)" stroke-dasharray="4 4" stroke-width="1"/>';
+    });
+  }
+  var pal = ['#0f766e', '#c26a12', '#2c6db0', '#9448b0'];
+  forms.forEach(function (f, i) {
+    var col = U.colorBy === 'flag' ? FCOL[f.flag] : U.colorBy === 'type' ? (TCOL[f.mon.types[0]] || '#777') : pal[(f.tier - 1) % pal.length];
+    svg += '<circle data-i="' + i + '" cx="' + X(xm.g(f)).toFixed(1) + '" cy="' + Y(ym.g(f)).toFixed(1) + '" r="' + (S.sel === f.key ? 8 : 5) + '" fill="' + col + '" fill-opacity=".78" stroke="var(--panel)" stroke-width="1.2" style="cursor:pointer"/>';
+  });
+  // nhãn cho các điểm ngoại lai
+  forms.filter(function (f) { return forms.length <= 45 || f.flag === 'op' || f.flag === 'xx'; }).slice(0, 60).forEach(function (f) { svg += '<text x="' + (X(xm.g(f)) + 7) + '" y="' + (Y(ym.g(f)) - 6) + '" style="fill:var(--text);font-size:10px">' + esc(fname(f)) + '</text>'; });
+  svg += '</svg>';
+  var lg = U.colorBy === 'flag' ? Object.keys(FLAGS).map(function (k) { return '<span><i style="background:' + FCOL[k] + '"></i>' + FLAGS[k] + '</span>'; }).join('') : U.colorBy === 'type' ? Object.keys(TCOL).map(function (k) { return '<span><i style="background:' + TCOL[k] + '"></i>' + TVN[k] + '</span>'; }).join('') : pal.slice(0, 3).map(function (c, i) { return '<span><i style="background:' + c + '"></i>Cấp ' + (i + 1) + '</span>'; }).join('');
+  $('#scBox').innerHTML = svg + '<div class="legend">' + lg + '</div>';
+  var box = $('#scBox');
+  box.onmousemove = function (e) { var t = e.target; if (t.tagName === 'circle') { var f = forms[+t.getAttribute('data-i')]; tip('<b>' + esc(fname(f)) + '</b> ' + tpChips(f.mon.types) + '<br>' + esc(xm.l) + ': <b>' + nf(xm.g(f), xm.d) + '</b><br>' + esc(ym.l) + ': <b>' + nf(ym.g(f), ym.d) + '</b><br>' + flagChip(f.flag) + ' ' + dlTxt(f) + ' so với nhóm', e); } else tip(null); };
+  box.onmouseleave = function () { tip(null); };
+  box.onclick = function (e) { if (e.target.tagName === 'circle') { S.sel = forms[+e.target.getAttribute('data-i')].key; drawer(S.sel); render(); } };
+  $('#xm', v).onchange = function (e) { U.xM = e.target.value; save(); render(); };
+  $('#ym', v).onchange = function (e) { U.yM = e.target.value; save(); render(); };
+  $('#cb', v).onchange = function (e) { U.colorBy = e.target.value; save(); render(); };
+}
+
+/* ---------------- TAB: THEO LEVEL ---------------- */
+function levelData() {
+  var key = JSON.stringify([S.P, S.U.capOnly, Object.keys(S.ov).length]);
+  if (S.LC && S.LC.key === key) return S.LC;
+  var M = S.M, out = { key: key, lvs: [], by: {} }, P0 = S.P, saveCap = S.U.capOnly;
+  for (var lv = P0.start; lv <= S.data.maxLevel; lv++) {
+    var P = {}; Object.keys(P0).forEach(function (k) { P[k] = P0[k]; }); P.lv = lv;
+    var A = analyze(M, P, { all: false });
+    out.lvs.push(lv); A.forms.forEach(function (f) { (out.by[f.key] = out.by[f.key] || {})[lv] = { idx: f.idx, bst: f.bst, offI: f.offI, ehpI: f.ehpI, stage: f.stage, hp: f.final.hp, atk: f.final.atk, bst: f.bst }; });
+    out.by.__med = out.by.__med || {}; out.by.__med[lv] = { p: A.mp };
+  }
+  S.LC = out; return out;
+}
+function viewLevels(v) {
+  var U = S.U, M = S.M, forms = S.R.forms, lines = U.lines.filter(function (k) { return M.paths.some(function (p) { return p.key === k; }); });
+  var html = '<div class="bar"><label class="hint">Chỉ tiêu</label><select id="lm"><option value="idx"' + (U.lvMetric === 'idx' ? ' selected' : '') + '>Sức mạnh tương đối (100 = trung vị mỗi level)</option><option value="bst"' + (U.lvMetric === 'bst' ? ' selected' : '') + '>Tổng chỉ số (tuyệt đối)</option><option value="offI"' + (U.lvMetric === 'offI' ? ' selected' : '') + '>OFF tương đối</option><option value="ehpI"' + (U.lvMetric === 'ehpI' ? ' selected' : '') + '>EHP tương đối</option><option value="hp"' + (U.lvMetric === 'hp' ? ' selected' : '') + '>HP</option><option value="atk"' + (U.lvMetric === 'atk' ? ' selected' : '') + '>ATK</option></select>' +
+    '<input type="search" id="lq" list="lnames" placeholder="Thêm Minimon (gõ tên)…" style="width:200px"><datalist id="lnames">' + forms.map(function (f) { return '<option value="' + esc(f.key) + '">' + esc(f.chain.map(function (m) { return m.ten; }).join(' › ')) + '</option>'; }).join('') + '</datalist>' +
+    '<button class="btn sm" id="lTop">+ 3 mạnh nhất</button><button class="btn sm" id="lBot">+ 3 yếu nhất</button><button class="btn sm" id="lClr">Xóa hết</button></div>';
+  html += '<div class="chips" id="lchips" style="margin-bottom:8px">' + lines.map(function (k) { var p = M.paths.filter(function (x) { return x.key === k; })[0]; return '<span class="chip on" data-rm="' + esc(k) + '">' + esc(p.ids.map(function (id) { return M.mons[id].ten; }).join(' › ')) + ' ✕</span>'; }).join('') + '</div>';
+  html += '<div class="panel sc" id="lvBox">' + (lines.length ? '<div class="load"><div class="spin"></div>Đang tính 46 level…</div>' : '<div class="hint">Chọn 1–10 Minimon (chọn dạng cuối của đường tiến hóa) để xem sức mạnh thay đổi theo level, kèm mốc tiến hóa. Bước nhảy lớn = tiến hóa mạnh; đường dốc xuống so với trung vị = bị tụt lại.</div>') + '</div>';
+  v.innerHTML = html;
+  function setLines(a) { U.lines = a.slice(0, 10); save(); render(); }
+  $('#lm', v).onchange = function (e) { U.lvMetric = e.target.value; save(); render(); };
+  $('#lq', v).onchange = function (e) { var k = e.target.value; if (M.paths.some(function (p) { return p.key === k; }) && U.lines.indexOf(k) < 0) setLines(U.lines.concat(k)); };
+  $('#lTop', v).onclick = function () { setLines(U.lines.concat(forms.slice().sort(function (a, b) { return b.idx - a.idx; }).slice(0, 3).map(function (f) { return f.key; }))); };
+  $('#lBot', v).onclick = function () { setLines(U.lines.concat(forms.slice().sort(function (a, b) { return a.idx - b.idx; }).slice(0, 3).map(function (f) { return f.key; }))); };
+  $('#lClr', v).onclick = function () { setLines([]); };
+  $$('[data-rm]', v).forEach(function (c) { c.onclick = function () { setLines(U.lines.filter(function (k) { return k !== c.dataset.rm; })); }; });
+  if (!lines.length) return;
+  setTimeout(function () {
+    if (S.U.tab !== 'lv') return;
+    var LC = levelData(), hintMsg = '', pal = ['#0f766e', '#c26a12', '#2c6db0', '#9448b0', '#c0392b', '#2f7d4f', '#d9a60b', '#5b4a8f', '#e0568f', '#4a4350'];
+    // mỗi đường (key = dạng cuối) có chuỗi level: dùng dạng "cao nhất đạt được" của chính đường đó ở từng level
+    var series = lines.map(function (k, i) {
+      var path = M.paths.filter(function (p) { return p.key === k; })[0], pts = [], marks = [];
+      LC.lvs.forEach(function (lv) {
+        var best = null;
+        for (var n = path.ids.length; n >= 1 && !best; n--) { var pk = path.ids.slice(0, n).join('>'); if (LC.by[pk] && LC.by[pk][lv]) best = { v: LC.by[pk][lv], n: n }; }
+        if (best) { pts.push([lv, best.v[U.lvMetric]]); if (pts.length > 1 && best.n > (pts._n || 1)) marks.push([lv, best.v[U.lvMetric]]); pts._n = best.n; }
+      });
+      return { name: path.ids.map(function (id) { return M.mons[id].ten; }).join(' › '), pts: pts, marks: marks, col: pal[i % pal.length] };
+    });
+    var all = []; series.forEach(function (s) { s.pts.forEach(function (p) { all.push(p[1]); }); });
+    var W = 900, H = 460, ml = 56, mr = 16, mt = 14, mb = 40, xa = S.P.start, xb = S.data.maxLevel, ya = Math.min.apply(null, all), yb = Math.max.apply(null, all);
+    var py = (yb - ya) * .08 || 1; ya = Math.max(0, ya - py); yb += py;
+    function X(x) { return ml + (x - xa) / (xb - xa) * (W - ml - mr); } function Y(y) { return H - mb - (y - ya) / (yb - ya) * (H - mt - mb); }
+    var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%">';
+    niceTicks(xa, xb, 9).forEach(function (t) { svg += '<line class="gl" x1="' + X(t) + '" x2="' + X(t) + '" y1="' + mt + '" y2="' + (H - mb) + '"/><text x="' + X(t) + '" y="' + (H - mb + 15) + '" text-anchor="middle">' + t + '</text>'; });
+    niceTicks(ya, yb, 8).forEach(function (t) { svg += '<line class="gl" x1="' + ml + '" x2="' + (W - mr) + '" y1="' + Y(t) + '" y2="' + Y(t) + '"/><text x="' + (ml - 7) + '" y="' + (Y(t) + 3) + '" text-anchor="end">' + nf(t, 0) + '</text>'; });
+    if (U.lvMetric === 'idx' || U.lvMetric === 'offI' || U.lvMetric === 'ehpI') svg += '<line x1="' + ml + '" x2="' + (W - mr) + '" y1="' + Y(100) + '" y2="' + Y(100) + '" stroke="var(--faint)" stroke-dasharray="5 4"/>';
+    svg += '<line class="ax" x1="' + ml + '" x2="' + (W - mr) + '" y1="' + (H - mb) + '" y2="' + (H - mb) + '"/><text x="' + ((ml + W - mr) / 2) + '" y="' + (H - 4) + '" text-anchor="middle">Level</text>';
+    series.forEach(function (s) {
+      svg += '<path d="' + s.pts.map(function (p, i) { return (i ? 'L' : 'M') + X(p[0]).toFixed(1) + ' ' + Y(p[1]).toFixed(1); }).join('') + '" fill="none" stroke="' + s.col + '" stroke-width="2.2" stroke-linejoin="round"/>';
+      s.marks.forEach(function (m) { svg += '<circle cx="' + X(m[0]) + '" cy="' + Y(m[1]) + '" r="5" fill="var(--panel)" stroke="' + s.col + '" stroke-width="2"><title>Tiến hóa ở Lv ' + m[0] + '</title></circle>'; });
+    });
+    svg += '</svg><div class="legend">' + series.map(function (s) { return '<span><i style="background:' + s.col + '"></i>' + esc(s.name) + '</span>'; }).join('') + '<span>○ = đã tiến hóa</span></div><div class="hint">«Tương đối» lấy 100 = trung vị của mọi dạng cao nhất ở <b>cùng level</b>, nên đường có thể tụt xuống khi các Minimon khác tiến hóa; bước nhảy lên tại ○ là tiến hóa của chính Minimon đó.</div>';
+    var box = $('#lvBox'); if (box) box.innerHTML = svg;
+  }, 30);
+}
+
+/* ---------------- TAB: TIẾN HÓA ---------------- */
+function viewEvo(v) {
+  var M = S.M, P = S.P, U = S.U, rows = [];
+  var keyCache = {};
+  M.list.forEach(function (m) {
+    (M.kids[m.id] || []).forEach(function (e) {
+      var to = M.mons[e.to]; if (!to) return;
+      var lvE = Math.max(m.evoLev, P.start) + (P.evoDelay | 0), lv = clamp(lvE, P.start, S.data.maxLevel);
+      var A = keyCache[lv] || (keyCache[lv] = (function () { var Q = {}; Object.keys(P).forEach(function (k) { Q[k] = P[k]; }); Q.lv = lv; return analyze(M, Q, { all: true }); })());
+      var fromF = A.forms.filter(function (f) { return f.mon.id === m.id && f.cap === false; })[0] || A.forms.filter(function (f) { return f.mon.id === m.id; })[0];
+      var toF = A.forms.filter(function (f) { return f.mon.id === to.id && f.chain[f.chain.length - 2] && f.chain[f.chain.length - 2].id === m.id; })[0];
+      if (!fromF || !toF) return;
+      rows.push({ from: m, to: to, lv: lv, item: e.item, a: fromF, b: toF, gain: (toF.idx / fromF.idx - 1) * 100, key: toF.path.key });
+    });
+  });
+  var gains = rows.map(function (r) { return r.gain; }), mg = med(gains);
+  var html = '<div class="hint" style="margin-bottom:8px">Mỗi hàng là một bước tiến hóa, so <b>sức mạnh trước/sau ngay tại level tiến hóa</b> (cùng IV trung bình, cùng chuẩn trung vị). Trung vị mức tăng của toàn game: <b>' + sg(mg, 0) + '%</b>. Bước tiến hóa tăng quá ít → đáng tiến hóa muộn hay bỏ; tăng quá nhiều → có thể quá lợi.</div>';
+  rows.sort(function (a, b) { return a.gain - b.gain; });
+  html += '<div class="tw"><table><thead><tr><th class="l">Từ</th><th class="l">Lên</th><th>Lv</th><th>Đồ</th><th>Sức mạnh trước</th><th>Sau</th><th>Tăng</th><th>vs trung vị</th><th>ΔHP</th><th>ΔATK</th><th>ΔDEF</th><th>ΔSATK</th><th>ΔSDEF</th><th>ΔSPE</th></tr></thead><tbody>';
+  rows.forEach(function (r) {
+    var rel = r.gain - mg, fl = rel < -S.U.t2 ? 'xx' : rel < -S.U.t1 ? 'lo' : rel > S.U.t2 ? 'op' : rel > S.U.t1 ? 'hi' : 'ok';
+    function d(k) { return sg((r.b.final[k] / r.a.final[k] - 1) * 100, 0) + '%'; }
+    html += '<tr data-k="' + esc(r.key) + '"><td class="l nm">' + iconHTML(r.from) + '<span><b>' + esc(r.from.ten) + '</b></span></td><td class="l nm">' + iconHTML(r.to) + '<span><b>' + esc(r.to.ten) + '</b></span></td><td class="n">' + r.lv + '</td><td class="n">' + esc(r.item || '') + '</td><td class="n">' + nf(r.a.idx, 0) + '</td><td class="n">' + nf(r.b.idx, 0) + '</td><td class="n" style="font-weight:700;color:' + FCOL[fl] + '">' + sg(r.gain, 0) + '%</td><td class="n">' + sg(rel, 0) + ' <span class="flag f-' + fl + '">' + FLAGS[fl] + '</span></td><td class="n">' + d('hp') + '</td><td class="n">' + d('atk') + '</td><td class="n">' + d('def') + '</td><td class="n">' + d('satk') + '</td><td class="n">' + d('sdef') + '</td><td class="n">' + d('spe') + '</td></tr>';
+  });
+  html += '</tbody></table></div>';
+  v.innerHTML = html;
+  $$('tbody tr', v).forEach(function (tr) { tr.onclick = function () { S.sel = tr.dataset.k; drawer(S.sel); }; });
+}
+
+/* ---------------- TAB: THEO HỆ & NHÓM ---------------- */
+function viewGroups(v) {
+  var U = S.U, forms = S.R.forms, G = {}, by = U.gBy;
+  forms.forEach(function (f) {
+    var ks = by === 'type' ? f.mon.types : by === 'type1' ? [f.mon.types[0]] : by === 'rarity' ? [f.mon.rarity || 'Common'] : by === 'stage' ? ['Cấp ' + f.tier] : [f.mon.types.length === 2 ? 'Hệ kép' : 'Hệ đơn'];
+    ks.forEach(function (k) { (G[k] = G[k] || []).push(f); });
+  });
+  var rows = Object.keys(G).map(function (k) { var a = G[k], v1 = a.map(function (f) { return f.idx; }); return { k: k, n: a.length, m: mean(v1), md: med(v1), lo: Math.min.apply(null, v1), hi: Math.max.apply(null, v1), win: mean(a.map(function (f) { return f.win; })), off: mean(a.map(function (f) { return f.offI; })), ehp: mean(a.map(function (f) { return f.ehpI; })), best: a.slice().sort(function (x, y) { return y.idx - x.idx; })[0], worst: a.slice().sort(function (x, y) { return x.idx - y.idx; })[0] }; });
+  rows.sort(function (a, b) { return b.m - a.m; });
+  var html = '<div class="bar"><label class="hint">Gom theo</label><select id="gb"><option value="type"' + (by === 'type' ? ' selected' : '') + '>Mỗi hệ (hệ kép tính cho cả hai)</option><option value="type1"' + (by === 'type1' ? ' selected' : '') + '>Hệ chính</option><option value="rarity"' + (by === 'rarity' ? ' selected' : '') + '>Độ hiếm</option><option value="stage"' + (by === 'stage' ? ' selected' : '') + '>Cấp (số lần tiến hóa + 1)</option><option value="dual"' + (by === 'dual' ? ' selected' : '') + '>Hệ đơn / kép</option></select></div>';
+  var mx = Math.max.apply(null, rows.map(function (r) { return r.hi; })), W = 880, rh = 26, H = rows.length * rh + 34, ml = 120, mr = 48;
+  function X(x) { return ml + x / mx * (W - ml - mr); }
+  var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%">';
+  niceTicks(0, mx, 8).forEach(function (t) { svg += '<line class="gl" x1="' + X(t) + '" x2="' + X(t) + '" y1="14" y2="' + (H - 18) + '"/><text x="' + X(t) + '" y="' + (H - 4) + '" text-anchor="middle">' + t + '</text>'; });
+  svg += '<line x1="' + X(100) + '" x2="' + X(100) + '" y1="14" y2="' + (H - 18) + '" stroke="var(--faint)" stroke-dasharray="5 4"/>';
+  rows.forEach(function (r, i) {
+    var y = 18 + i * rh, c = by.indexOf('type') === 0 ? (TCOL[r.k] || 'var(--accent)') : 'var(--accent)';
+    svg += '<text x="' + (ml - 8) + '" y="' + (y + 10) + '" text-anchor="end" style="fill:var(--text)">' + esc(TVN[r.k] || r.k) + ' (' + r.n + ')</text>' +
+      '<line x1="' + X(r.lo) + '" x2="' + X(r.hi) + '" y1="' + (y + 6) + '" y2="' + (y + 6) + '" stroke="' + c + '" stroke-opacity=".35" stroke-width="10" stroke-linecap="round"/>' +
+      '<rect x="' + X(0) + '" y="' + (y + 1) + '" width="' + Math.max(0, X(r.m) - X(0)) + '" height="10" fill="' + c + '" rx="3"><title>' + esc(r.k) + ' · trung bình ' + nf(r.m, 0) + ' · trung vị ' + nf(r.md, 0) + '</title></rect>' +
+      '<text x="' + (X(r.hi) + 6) + '" y="' + (y + 10) + '">' + nf(r.m, 0) + '</text>';
+  });
+  svg += '</svg>';
+  html += '<div class="panel sc"><h4>Sức mạnh trung bình theo nhóm (thanh đậm = trung bình, vạch mờ = thấp nhất…cao nhất, nét đứt = trung vị toàn game 100)</h4>' + svg + '</div>';
+  html += '<div class="tw" style="max-height:none"><table><thead><tr><th class="l">Nhóm</th><th>Số dạng</th><th>Sức mạnh TB</th><th>Trung vị</th><th>Thấp nhất</th><th>Cao nhất</th><th>OFF TB</th><th>EHP TB</th><th>Thắng % TB</th><th class="l">Mạnh nhất</th><th class="l">Yếu nhất</th></tr></thead><tbody>' + rows.map(function (r) {
+    var fl = r.m - 100 > S.U.t2 ? 'op' : r.m - 100 > S.U.t1 ? 'hi' : r.m - 100 < -S.U.t2 ? 'xx' : r.m - 100 < -S.U.t1 ? 'lo' : 'ok';
+    return '<tr style="cursor:default"><td class="l"><b>' + esc(TVN[r.k] || r.k) + '</b></td><td class="n">' + r.n + '</td><td class="n" style="color:' + FCOL[fl] + ';font-weight:700">' + nf(r.m, 0) + '</td><td class="n">' + nf(r.md, 0) + '</td><td class="n">' + nf(r.lo, 0) + '</td><td class="n">' + nf(r.hi, 0) + '</td><td class="n">' + nf(r.off, 0) + '</td><td class="n">' + nf(r.ehp, 0) + '</td><td class="n">' + nf(r.win, 0) + '</td><td class="l">' + esc(fname(r.best)) + ' ' + nf(r.best.idx, 0) + '</td><td class="l">' + esc(fname(r.worst)) + ' ' + nf(r.worst.idx, 0) + '</td></tr>';
+  }).join('') + '</tbody></table></div>';
+  // Bảng phòng thủ theo hệ: hệ số nhận sát thương trung bình khi bị mọi hệ tấn công (theo mức dùng thực tế)
+  var tw = S.R.tw, byT = {};
+  E.TYPES.forEach(function (t) { var a = forms.filter(function (f) { return f.mon.types.indexOf(t) >= 0; }); if (a.length) byT[t] = mean(a.map(function (f) { return f.tavg; })); });
+  html += '<div class="panel" style="margin-top:12px"><h4>Mức sử dụng hệ tấn công trong game (trọng số dùng cho «sát thương nhận theo hệ»)</h4><div class="chips">' + E.TYPES.map(function (t) { return '<span class="chip static"><i style="width:8px;height:8px;border-radius:50%;background:' + TCOL[t] + ';display:inline-block"></i>' + TVN[t] + ' ' + nf((tw[t] || 0) * 100, 1) + '%</span>'; }).join('') + '</div><div class="hint" style="margin-top:6px">Một hệ có trọng số cao (ví dụ Thường vì ai cũng có Tackle) thì phòng thủ trước hệ đó quan trọng hơn. Hệ nào ít dùng thì điểm yếu của hệ đó gần như vô hại.</div></div>';
+  // điểm hệ theo từng tổ hợp hệ có trong game
+  var TMg = S.R.TM, combos = {};
+  S.M.list.forEach(function (m) { var k = m.types.join('/'); var c = combos[k] || (combos[k] = { k: k, types: m.types, n: 0, pw: [] }); c.n++; });
+  forms.forEach(function (f) { var c = combos[f.mon.types.join('/')]; if (c) c.pw.push(f.idx); });
+  var cr = Object.keys(combos).map(function (k) { var c = combos[k]; c.s = TMg.score(c.types); c.p = c.pw.length ? mean(c.pw) : null; return c; }).sort(function (a, b) { return b.s - a.s; });
+  html += '<div class="panel" style="margin-top:12px"><h4>Điểm hệ theo tổ hợp hệ (−100…+100)</h4><div class="hint" style="margin-bottom:6px">Mỗi hệ tấn công A đóng góp (1 − hệ số A lên hệ này) × số move hệ A × số Minimon có hệ A. Cộng 18 hệ rồi chia ' + (S.T.norm === 'two' ? 'riêng cho phía dương và phía âm' : 'một hệ số chung (' + nf(TMg.coef, 0) + ')') + '. Chỉnh cách đếm ở tab «Chỉnh thử &amp; công thức».</div><div class="tw" style="max-height:340px"><table><thead><tr><th class="l">Hệ</th><th>Số Minimon</th><th>Điểm hệ</th><th></th><th>Sức mạnh TB các dạng</th></tr></thead><tbody>' + cr.map(function (c) {
+    var w = Math.abs(c.s);
+    return '<tr style="cursor:default"><td class="l">' + tpChips(c.types) + '</td><td class="n">' + c.n + '</td><td class="n" style="font-weight:700;color:' + (c.s > 0 ? 'var(--ok)' : c.s < 0 ? 'var(--op)' : 'inherit') + '">' + sg(c.s, 0) + '</td><td style="width:180px"><div style="height:8px;position:relative;background:var(--line2);border-radius:4px"><i style="position:absolute;top:0;bottom:0;' + (c.s >= 0 ? 'left:50%' : 'right:50%') + ';width:' + (w / 2) + '%;background:' + (c.s >= 0 ? 'var(--ok)' : 'var(--op)') + ';border-radius:4px"></i></div></td><td class="n">' + (c.p == null ? '–' : nf(c.p, 0)) + '</td></tr>';
+  }).join('') + '</tbody></table></div></div>';
+  v.innerHTML = html;
+  $('#gb', v).onchange = function (e) { U.gBy = e.target.value; save(); render(); };
+}
+
+/* ---------------- TAB: ĐỐI ĐẦU ---------------- */
+function viewDuel(v) {
+  var U = S.U, M = S.M, forms = S.R.forms;
+  if (!U.dA || !M.paths.some(function (p) { return p.key === U.dA; })) U.dA = forms[0] && forms[0].key;
+  if (!U.dB || !M.paths.some(function (p) { return p.key === U.dB; })) U.dB = forms[1] && forms[1].key || U.dA;
+  var opts = function (sel) { return M.paths.map(function (p) { return '<option value="' + esc(p.key) + '"' + (p.key === sel ? ' selected' : '') + '>' + esc(p.ids.map(function (id) { return M.mons[id].ten; }).join(' › ')) + '</option>'; }).join(''); };
+  var html = '<div class="bar"><label class="hint">A</label><select id="dA">' + opts(U.dA) + '</select><input type="number" id="lA" min="' + S.P.start + '" max="' + S.data.maxLevel + '" value="' + (U.dLvA || S.P.lv) + '" style="width:60px" title="Level của A">' +
+    '<label class="hint">B</label><select id="dB">' + opts(U.dB) + '</select><input type="number" id="lB" min="' + S.P.start + '" max="' + S.data.maxLevel + '" value="' + (U.dLvB || S.P.lv) + '" style="width:60px" title="Level của B"><button class="btn sm" id="dSw">⇄</button></div><div id="dOut"></div>';
+  v.innerHTML = html;
+  function build(key, lv) {
+    var P = {}; Object.keys(S.P).forEach(function (k) { P[k] = S.P[k]; }); P.lv = lv;
+    var path = M.paths.filter(function (p) { return p.key === key; })[0], r = E.statsForPath(M, path, Pm(P));
+    if (!r) return { err: 'Level ' + lv + ' chưa đủ để đạt dạng này (cần tiến hóa trước).' };
+    return { r: r, prof: E.makeProfile(M, r.final, r.mon, lv, { targets: 1, horizon: P.horizon, holdDame: holdDame(M, P), tackleW: S.F.tackleW, ctrlW: S.F.ctrlW, tackleP: S.F.tackleP, tackleAcc: S.F.tackleAcc, tackleSec: S.F.tackleSec }) };
+  }
+  function show() {
+    var lA = clamp(+$('#lA').value | 0, S.P.start, S.data.maxLevel), lB = clamp(+$('#lB').value | 0, S.P.start, S.data.maxLevel);
+    U.dLvA = lA; U.dLvB = lB; save();
+    var A = build(U.dA, lA), B = build(U.dB, lB), out = $('#dOut');
+    if (A.err || B.err) { out.innerHTML = '<div class="warn">' + esc(A.err || B.err) + '</div>'; return; }
+    var d = E.duel(A.prof, B.prof, M), win = d.pA >= .5 ? 'A' : 'B', wp = win === 'A' ? d.pA : 1 - d.pA;
+    var tW = win === 'A' ? d.tA : d.tB, tL = win === 'A' ? d.tB : d.tA, left = isFinite(tL) ? clamp(1 - tW / tL, 0, 1) : 1;
+    function side(lbl, X, rt, dot) {
+      return '<div class="panel"><h4>' + lbl + ': ' + esc(fname(X.r)) + ' Lv ' + X.prof.lv + ' ' + tpChips(X.r.mon.types) + '</h4><div class="kv"><div><small>HP</small><b>' + nf(X.prof.hp) + '</b></div><div><small>ATK / SATK</small><b>' + nf(X.prof.atk) + ' / ' + nf(X.prof.satk) + '</b></div><div><small>DEF / SDEF</small><b>' + nf(X.prof.def) + ' / ' + nf(X.prof.sdef) + '</b></div><div><small>SPE</small><b>' + nf(X.prof.spe) + '</b></div></div>' +
+        '<table class="mini" style="margin-top:8px"><thead><tr><th class="l">Đòn</th><th class="l">Hệ</th><th>×Hệ</th><th>Sát thương/lượt</th><th>Lượt/giây</th><th>DPS</th></tr></thead><tbody>' + rt.parts.map(function (p) { return '<tr><td class="l">' + esc(p.name) + (p.stab ? ' <small>(STAB)</small>' : '') + '</td><td class="l">' + tpChips([p.type]) + '</td><td class="n" style="color:' + (p.mult > 1 ? 'var(--op)' : p.mult < 1 ? 'var(--lo)' : 'inherit') + '">×' + nf(p.mult, 2) + '</td><td class="n">' + nf(p.perUse, 1) + '</td><td class="n">' + nf(p.rate, 3) + '</td><td class="n"><b>' + nf(p.dps, 1) + '</b></td></tr>'; }).join('') + '</tbody></table>' +
+        '<div class="hint" style="margin-top:6px">Tổng ' + nf(rt.dps, 1) + ' HP/giây' + (dot > 0 ? ' + bỏng/độc ' + nf(dot, 1) + '/giây' : '') + (rt.heal > 0 ? ' · hút máu ' + nf(rt.heal, 1) + '/giây' : '') + '.</div></div>';
+    }
+    out.innerHTML = '<div class="panel" style="text-align:center"><div style="font-size:12px;color:var(--mute)">Dự đoán (mô hình xấp xỉ)</div><div style="font-size:24px;font-weight:800;margin:4px 0">' + (win === 'A' ? esc(fname(A.r)) : esc(fname(B.r))) + ' thắng · ' + nf(wp * 100, 0) + '%</div><div class="hint">' + (isFinite(tW) ? 'hạ đối thủ sau ~' + (tW > 300 ? 'hơn 5 phút' : nf(tW, 0) + 's') + ', còn khoảng ' + nf(left * 100, 0) + '% máu.' : 'không bên nào hạ được bên kia.') + '  A hạ B mất ' + (isFinite(d.tA) ? nf(d.tA, 0) + 's' : '∞') + ' · B hạ A mất ' + (isFinite(d.tB) ? nf(d.tB, 0) + 's' : '∞') + '</div></div>' +
+      '<div class="grid2">' + side('A (đánh B)', A, d.rAB, d.dotB) + side('B (đánh A)', B, d.rBA, d.dotA) + '</div>';
+  }
+  $('#dA', v).onchange = function (e) { U.dA = e.target.value; show(); }; $('#dB', v).onchange = function (e) { U.dB = e.target.value; show(); };
+  $('#lA', v).onchange = show; $('#lB', v).onchange = show; $('#dSw', v).onclick = function () { var t = U.dA; U.dA = U.dB; U.dB = t; t = $('#lA').value; $('#lA').value = $('#lB').value; $('#lB').value = t; render(); };
+  show();
+}
+
+/* ---------------- TAB: CHỈNH THỬ ---------------- */
+var OVF = ['hp', 'atk', 'def', 'satk', 'sdef', 'spe', 'crit', 'grow', 'evoLev'];
+var OVL = { hp: 'HP_base', atk: 'ATK_base', def: 'DEF_base', satk: 'SATK_base', sdef: 'SDEF_base', spe: 'SPE_base', crit: 'CRIT_base', grow: 'Grow', evoLev: 'EvoLev' };
+function fNum(key, lbl, min, max, step, hint) { return '<div class="row"><label style="flex-basis:190px">' + lbl + '</label><input type="number" data-fk="' + key + '" min="' + min + '" max="' + max + '" step="' + step + '" value="' + S.F[key] + '" style="width:80px"><span class="hint grow">' + (hint || '') + '</span></div>'; }
+function fOpt(key, lbl, ph, hint) { return '<div class="row"><label style="flex-basis:190px">' + lbl + '</label><input type="number" data-fk="' + key + '" data-opt="1" step="any" min="0" placeholder="' + ph + '" value="' + (S.F[key] == null ? '' : S.F[key]) + '" style="width:80px"><span class="hint grow">' + (hint || '') + '</span></div>'; }
+function tackleInfo() {
+  var M = S.M, F = S.F, t = E.tackleMove(M, { tackleP: F.tackleP, tackleAcc: F.tackleAcc }), sheet = E.tackleMove(M, {});
+  return { power: t.power, acc: t.acc, he: t.he, sec: F.tackleSec > 0 ? F.tackleSec : M.cfg.tackleSec, sheetP: sheet.power, sheetAcc: sheet.acc, sheetSec: M.cfg.tackleSec, fromSheet: sheet.fromSheet };
+}
+function formulaHTML() {
+  var F = S.F, T = S.T, TM = typeModel(), tw = S.R ? S.R.tw : {};
+  var h = '<div class="panel"><h4>Công thức đánh giá (tùy biến) <button class="btn sm" id="fRst" style="margin-left:8px">Mặc định</button> <button class="btn sm" id="fHow">ⓘ Cách tính</button></h4>' +
+    '<div class="hint" style="margin-bottom:8px">Sức mạnh = OFF<sup>a</sup> × EHP<sup>b</sup>. OFF là sát thương/giây lên mục tiêu chuẩn; EHP là lượng sát thương thật sự phải gánh để hạ Minimon. Mọi thay đổi áp dụng ngay cho bảng xếp hạng, biểu đồ và vòng tròn đấu.</div><div class="grid2"><div>' +
+    fNum('wOff', 'a: số mũ OFF', 0, 3, .05, '0,5 = trung bình nhân (mặc định)') + fNum('wEhp', 'b: số mũ EHP', 0, 3, .05, 'tăng b để coi trọng độ trâu') +
+    (function () { var ti = tackleInfo(); return '<div class="hint" style="margin:6px 0 2px"><b>Tackle</b> đang dùng: Power ' + ti.power + ', chính xác ' + ti.acc + '%, hệ ' + esc(ti.he) + ', chu kỳ ' + ti.sec + 's' + (ti.fromSheet ? ' (Power/chính xác lấy từ dòng MV000 của sheet Move, chu kỳ từ Config ArenaTackleSec)' : ' (sheet Move không có MV000: dùng mặc định 40/100)') + '. Để trống ô dưới = theo Sheet.</div>'; })() +
+    fOpt('tackleP', 'Power Tackle (ghi đè)', String(tackleInfo().sheetP), 'bỏ trống = Sheet') + fOpt('tackleAcc', 'Chính xác Tackle % (ghi đè)', String(tackleInfo().sheetAcc), 'bỏ trống = Sheet') + fOpt('tackleSec', 'Chu kỳ Tackle s (ghi đè)', String(tackleInfo().sheetSec), 'bỏ trống = Config') +
+    fNum('tackleW', 'Trọng số Tackle', 0, 2, .05, '1 = như game; 0 = bỏ Tackle (chỉ tính chiêu)') + fNum('ctrlW', 'Trọng số khống chế', 0, 3, .1, 'đóng băng, ngủ, tê, chậm, rối loạn') +
+    fNum('sustainW', 'Trọng số hồi/hút/giáp', 0, 3, .1, 'heal, drain, armor') + fNum('sustainH', 'Thời lượng tính hồi (s)', 5, 120, 5, 'hồi trong bấy nhiêu giây được cộng vào EHP') +
+    '</div><div>' +
+    '<div class="row"><label style="flex-basis:190px">Tỉ lệ sát thương vật lý</label><input type="checkbox" data-fk="physAuto"' + (F.physAuto ? ' checked' : '') + '> tự đo từ game (' + nf((S.R ? S.R.ps : .6) * 100, 0) + '%)<input type="number" data-fk="physVal" min="0.1" max="0.95" step="0.05" value="' + F.physVal + '" style="width:70px"' + (F.physAuto ? ' disabled' : '') + '></div>' +
+    '<div class="row"><label style="flex-basis:190px">Trọng số hệ tấn công</label><select data-fk="typeAuto" data-bool="1"><option value="1"' + (F.typeAuto ? ' selected' : '') + '>Theo mức dùng thật</option><option value="0"' + (!F.typeAuto ? ' selected' : '') + '>Đều nhau (18 hệ)</option></select></div>' +
+    fNum('refDef', 'Phòng thủ mục tiêu chuẩn ×', 0.3, 3, .1, 'chỉ đổi thang OFF, không đổi thứ hạng') + fNum('winK', 'Độ dốc thắng/thua', 1, 6, .5, '2 = định luật bình phương') +
+    fNum('wType', 'Cộng điểm hệ vào sức mạnh', 0, 1, .05, 'sức mạnh × (1 + w × điểm hệ/100); 0 = tắt') +
+    '</div></div>' +
+    '<h4 style="margin-top:12px">Điểm hệ</h4><div class="row"><label style="flex-basis:190px">Đếm move hệ A</label><select data-tk="moveCount"><option value="dmg"' + (T.moveCount === 'dmg' ? ' selected' : '') + '>Chỉ move gây sát thương (Power &gt; 0)</option><option value="all"' + (T.moveCount === 'all' ? ' selected' : '') + '>Mọi move của hệ đó</option></select></div>' +
+    '<div class="row"><label style="flex-basis:190px">Chuẩn hóa</label><select data-tk="norm"><option value="one"' + (T.norm === 'one' ? ' selected' : '') + '>Một hệ số chung (giữ tỉ lệ, cực trị = ±100)</option><option value="two"' + (T.norm === 'two' ? ' selected' : '') + '>Tách hai phía (cao nhất = +100, thấp nhất = −100)</option></select></div>' +
+    '<div class="sc" style="max-height:300px"><table class="mini"><thead><tr><th class="l">Hệ A</th><th>Số move</th><th>Số Minimon</th><th>Trọng số move×Minimon</th><th>Mức dùng thật</th></tr></thead><tbody>' + E.TYPES.map(function (t) { return '<tr><td class="l">' + tpChips([t]) + '</td><td class="n">' + TM.nMove[t] + '</td><td class="n">' + TM.nMon[t] + '</td><td class="n"><b>' + TM.w[t] + '</b></td><td class="n">' + nf((tw[t] || 0) * 100, 1) + '%</td></tr>'; }).join('') + '</tbody></table></div></div>';
+  return h;
+}
+function bindFormula(v) {
+  $$('[data-fk]', v).forEach(function (i) {
+    i.onchange = function () {
+      var k = i.dataset.fk;
+      if (i.type === 'checkbox') S.F[k] = i.checked; else if (i.dataset.bool) S.F[k] = i.value === '1'; else if (i.dataset.opt) { var n0 = parseFloat(i.value); S.F[k] = (i.value === '' || !isFinite(n0)) ? null : n0; } else { var n = parseFloat(i.value); if (isFinite(n)) S.F[k] = n; }
+      changed();
+    };
+  });
+  $$('[data-tk]', v).forEach(function (i) { i.onchange = function () { S.T[i.dataset.tk] = i.value; S.TM = null; changed(); }; });
+  if ($('#fRst', v)) $('#fRst', v).onclick = function () { S.F = JSON.parse(JSON.stringify(F_DEF)); S.T = { moveCount: 'dmg', norm: 'one' }; S.TM = null; changed(); };
+  if ($('#fHow', v)) $('#fHow', v).onclick = showHow;
+}
+function viewChg(v) {
+  var ids = Object.keys(S.ov).filter(function (id) { return Object.keys(S.ov[id]).length; });
+  var html = formulaHTML() + '<div class="hint" style="margin-bottom:8px">Chỉnh thử chỉ số gốc của Minimon để xem ngay tác động lên sức mạnh/xếp hạng (không ghi vào Sheet). Mở một dòng ở tab Cân bằng, sửa số rồi bấm «Áp dụng». Danh sách bên dưới có thể sao chép để dán vào Sheet.</div>';
+  if (!ids.length) html += '<div class="panel">Chưa có chỉnh sửa nào.</div>';
+  else {
+    html += '<div class="bar"><button class="btn pri" id="cpy">Sao chép bảng thay đổi (TSV)</button><button class="btn" id="rst">Xóa tất cả chỉnh thử</button></div><div class="tw" style="max-height:none"><table><thead><tr><th class="l">Minimon</th><th class="l">Cột Sheet</th><th>Gốc</th><th>Mới</th><th>Đổi</th></tr></thead><tbody>';
+    var tsv = ['ID\tTên\tCột\tGốc\tMới'];
+    ids.forEach(function (id) {
+      var m0 = S.data.mons.filter(function (x) { return x.id === id; })[0];
+      Object.keys(S.ov[id]).forEach(function (k) {
+        var o = m0[k], n = S.ov[id][k]; tsv.push(id + '\t' + m0.ten + '\t' + OVL[k] + '\t' + o + '\t' + n);
+        html += '<tr style="cursor:default"><td class="l"><b>' + esc(m0.ten) + '</b> <small>' + esc(id) + '</small></td><td class="l">' + OVL[k] + '</td><td class="n">' + o + '</td><td class="n"><b>' + n + '</b></td><td class="n">' + (o ? sg((n / o - 1) * 100, 0) + '%' : '') + '</td></tr>';
+      });
+    });
+    html += '</tbody></table></div><textarea id="tsv" style="width:100%;height:120px;margin-top:10px;font-family:var(--mono);font-size:12px" readonly>' + esc(tsv.join('\n')) + '</textarea>';
+  }
+  v.innerHTML = html;
+  bindFormula(v);
+  if ($('#cpy', v)) {
+    $('#cpy', v).onclick = function () { var t = $('#tsv'); t.select(); try { document.execCommand('copy'); this.textContent = 'Đã sao chép ✓'; } catch (e) { } };
+    $('#rst', v).onclick = function () { S.ov = {}; rebuildModel(); };
+  }
+}
+function rebuildModel() { S.M = E.buildModel(S.data, S.ov); S.LC = null; save(); recompute(); }
+
+/* ---------------- NGĂN CHI TIẾT ---------------- */
+function drawer(key) {
+  var d = $('#drawer'), M = S.M, f = S.R && S.R.forms.filter(function (x) { return x.key === key; })[0];
+  if (!f) { d.classList.remove('on'); return; }
+  var P = S.P, R = S.R, m = f.mon, grp = S.R.forms.filter(function (x) { return x.gKey === f.gKey; }), rank = grp.slice().sort(function (a, b) { return b.idx - a.idx; }).indexOf(f) + 1;
+  var me = METRICS[S.U.metric] || METRICS.idx;
+  var need = f.gMed && me.g(f) > 0 ? f.gMed / me.g(f) : 1, scaleP = need;
+  var html = '<div class="hd">' + iconHTML(m, 'lg') + '<div><h2>' + esc(fname(f)) + ' <small style="font-weight:400;color:var(--faint)">' + esc(m.id) + '</small></h2><div>' + tpChips(m.types) + ' <span class="chip static">' + esc(m.rarity) + '</span> <span class="chip static" title="Số lần tiến hóa tối thiểu + 1">Cấp ' + f.tier + '</span> ' + flagChip(f.flag) + '</div><div class="hint" style="margin-top:4px">' + lineName(M, f) + '</div></div><button class="x" id="dx">×</button></div><div class="bdy">';
+  html += '<div class="kv"><div><small>Sức mạnh</small><b>' + nf(f.idx, 0) + '</b></div><div><small>Thắng vòng tròn</small><b>' + nf(f.win, 0) + '%</b></div><div><small>OFF</small><b>' + nf(f.offI, 0) + '</b></div><div><small>EHP</small><b>' + nf(f.ehpI, 0) + '</b></div><div><small>Hạng trong nhóm</small><b>' + rank + '/' + grp.length + '</b></div><div><small>Lệch vs nhóm</small><b style="color:' + FCOL[f.flag] + '">' + dlTxt(f) + '</b></div><div><small>Cấp</small><b>' + f.tier + '</b></div><div><small>Điểm hệ</small><b style="color:' + (f.ts > 0 ? 'var(--ok)' : f.ts < 0 ? 'var(--op)' : 'inherit') + '">' + sg(f.ts, 0) + '</b></div></div>';
+  // đề xuất
+  var g = (f.dl > S.U.t1 || f.dl < -S.U.t1) && !me.abs;
+  if (g) {
+    var fac = f.dl > 0 ? 1 / (1 + f.dl / 100) : 1 / (1 + f.dl / 100);   // hệ số nhân cần để về trung vị (xấp xỉ theo chỉ tiêu chọn)
+    var s2 = Math.pow(fac, 2), s23 = Math.pow(fac, 2 / 3);
+    html += '<div class="panel"><h4>Gợi ý cân bằng (' + esc(me.l) + ' lệch ' + sg(f.dl, 0) + '% so với trung vị nhóm)</h4><div class="hint">Sức mạnh ≈ √(OFF × EHP) nên muốn đổi sức mạnh ×' + nf(fac, 2) + ' cần OFF×EHP đổi ×' + nf(s2, 2) + '. Chọn một trong các cách (áp ở chỉ số <b>gốc</b>):<br>• Chỉ ATK/SATK (chiêu chính) ×' + nf(s2, 2) + '<br>• Chỉ HP ×' + nf(s2, 2) + '<br>• Cân đối: HP, DEF, SDEF ×' + nf(s23, 2) + ' (hoặc ATK, HP ×' + nf(fac, 2) + ')</div><div class="row" style="margin-top:6px"><button class="btn sm" id="sgHp">Thử: HP ×' + nf(s2, 2) + '</button><button class="btn sm" id="sgAtk">Thử: ATK, SATK ×' + nf(s2, 2) + '</button><button class="btn sm" id="sgAll">Thử: ATK, HP ×' + nf(fac, 2) + '</button></div></div>';
+  }
+  // chỉ số theo giai đoạn tiến hóa
+  var st = f.stages;
+  html += '<div class="panel"><h4>Chỉ số qua các giai đoạn (đã gồm IV, lên cấp, tiến hóa, đan, Grow)</h4><div class="sc"><table class="mini"><thead><tr><th class="l">Giai đoạn</th><th>Lv</th>' + KEYS.map(function (k) { return '<th>' + STN[k] + '</th>'; }).join('') + '</tr></thead><tbody>';
+  st.forEach(function (s, i) {
+    var last = i === st.length - 1, sc = last ? f.scaled : s.atEnd;
+    html += '<tr><td class="l"><b>' + esc(M.mons[s.id].ten) + '</b> <small>lưu cuối giai đoạn</small></td><td class="n">' + s.from + '→' + s.to + '</td>' + KEYS.map(function (k) { return '<td class="n">' + nf(s.stored[k], k === 'hp' || k === 'crit' ? (k === 'hp' ? 0 : 1) : 1) + '</td>'; }).join('') + '</tr>' +
+      '<tr style="background:var(--panel2)"><td class="l"><small>chỉ số trận tại Lv ' + s.to + '</small></td><td></td>' + KEYS.map(function (k) { return '<td class="n"><b>' + nf(sc[k], k === 'hp' ? 0 : 1) + '</b></td>'; }).join('') + '</tr>';
+  });
+  html += '<tr><td class="l"><b>Cuối cùng</b> <small>' + (P.hold ? 'đồ+' : '') + (f.ab ? 'ability' : '') + '</small></td><td class="n">' + P.lv + '</td>' + KEYS.map(function (k) { return '<td class="n"><b style="color:var(--accent)">' + nf(f.final[k], k === 'hp' ? 0 : 1) + '</b></td>'; }).join('') + '</tr></tbody></table></div><div class="hint">Mốc tiến hóa: ' + (f.es.length ? f.es.map(function (e, i) { return esc(M.mons[f.chain[i].id].ten) + '→' + esc(M.mons[f.chain[i + 1].id].ten) + ' Lv ' + e; }).join(', ') : 'không tiến hóa') + '. Đan thêm: ' + KEYS.map(function (k) { return f.danAdd[k] ? STN[k] + ' +' + f.danAdd[k] : ''; }).filter(Boolean).join(', ') + (KEYS.every(function (k) { return !f.danAdd[k]; }) ? 'không' : '') + '.</div></div>';
+  // chiêu
+  html += '<div class="panel"><h4>Chiêu &amp; đòn đánh (lên mục tiêu trung tính)</h4><table class="mini"><thead><tr><th class="l">Đòn</th><th class="l">Hệ</th><th>Power</th><th>Hồi (s)</th><th>Sát thương/lượt</th><th>DPS</th><th class="l">Hiệu ứng</th></tr></thead><tbody>' + f.R.parts.map(function (p) {
+    var mv = M.moves[p.id]; return '<tr><td class="l">' + esc(p.name) + (p.stab ? ' <small>(STAB)</small>' : '') + '</td><td class="l">' + tpChips([p.type]) + '</td><td class="n">' + nf(p.power) + '</td><td class="n">' + nf(p.period, 1) + '</td><td class="n">' + nf(p.perUse, 1) + '</td><td class="n"><b>' + nf(p.dps, 1) + '</b></td><td class="l"><small>' + esc(mv ? mv.effect : '') + '</small></td></tr>';
+  }).join('') + '</tbody></table><div class="hint">Chu kỳ = Cooldown × hệ số tốc độ (cdScale) của SPE ' + nf(f.final.spe, 0) + ' = ×' + nf(f.prof.cds, 2) + '. Tackle (' + esc(tackleInfo().he) + ', Power ' + tackleInfo().power + ') dùng chu kỳ ' + nf(tackleInfo().sec, 1) + 's và chiếm <b>' + nf(tackleShare(f), 0) + '%</b> tổng DPS của Minimon này.</div></div>';
+  // phòng thủ theo hệ
+  var wk = [], rs = [], im = [];
+  E.TYPES.forEach(function (t) { var x = E.typeMult(M.chart, t, m.types); if (x === 0) im.push(t); else if (x > 1) wk.push([t, x]); else if (x < 1) rs.push([t, x]); });
+  function ch(a) { return a.map(function (x) { return '<span class="chip static"><i style="width:8px;height:8px;border-radius:50%;background:' + TCOL[x[0]] + ';display:inline-block"></i>' + TVN[x[0]] + ' ×' + x[1] + '</span>'; }).join('') || '<span class="hint">—</span>'; }
+  html += '<div class="panel"><h4>Phòng thủ theo hệ <small style="color:var(--faint)">(nhận ' + nf(f.tavg, 2) + '× sát thương trung bình theo mức dùng thực tế)</small></h4><div class="hint">Yếu</div><div class="chips">' + ch(wk) + '</div><div class="hint" style="margin-top:6px">Kháng</div><div class="chips">' + ch(rs) + '</div>' + (im.length ? '<div class="hint" style="margin-top:6px">Miễn nhiễm</div><div class="chips">' + ch(im.map(function (t) { return [t, 0]; })) + '</div>' : '') + '</div>';
+  // điểm hệ chi tiết
+  var TMd = R.TM, tparts = TMd.parts(m.types), rawT = TMd.raw(m.types);
+  html += '<div class="panel"><h4>Điểm hệ: <span style="color:' + (f.ts > 0 ? 'var(--ok)' : f.ts < 0 ? 'var(--op)' : 'inherit') + '">' + sg(f.ts, 1) + '</span> <small style="color:var(--faint)">(Σ (1 − hệ số) × số move × số Minimon = ' + nf(rawT, 0) + ', chia hệ số chuẩn hóa ' + nf(TMd.coef, 0) + ')</small></h4><div class="sc" style="max-height:300px"><table class="mini"><thead><tr><th class="l">Hệ tấn công</th><th>Hệ số</th><th>Số move</th><th>Số Minimon</th><th>Trọng số</th><th>Đóng góp</th></tr></thead><tbody>' + tparts.map(function (p) {
+    return '<tr><td class="l">' + tpChips([p.a]) + '</td><td class="n" style="color:' + (p.mult > 1 ? 'var(--op)' : p.mult < 1 ? 'var(--lo)' : 'inherit') + '">×' + p.mult + '</td><td class="n">' + p.moves + '</td><td class="n">' + p.mons + '</td><td class="n">' + p.w + '</td><td class="n" style="font-weight:600;color:' + (p.contrib > 0 ? 'var(--ok)' : p.contrib < 0 ? 'var(--op)' : 'inherit') + '">' + sg(p.contrib, 0) + '</td></tr>';
+  }).join('') + '</tbody></table></div></div>';
+  // đối thủ
+  var i = R.forms.indexOf(f), w = f.wins.slice().sort(function (a, b) { return b[1] - a[1]; });
+  function opp(a) { return a.map(function (x) { var o = R.forms[x[0]]; return '<tr data-k="' + esc(o.key) + '" style="cursor:pointer"><td class="l">' + iconHTML(o.mon) + ' ' + esc(fname(o)) + ' <small>' + tpChips(o.mon.types) + '</small></td><td class="n"><b>' + nf(x[1] * 100, 0) + '%</b></td></tr>'; }).join(''); }
+  html += '<div class="grid2"><div class="panel"><h4>Thắng nhiều nhất trước</h4><table class="mini"><tbody>' + opp(w.slice(0, 6)) + '</tbody></table></div><div class="panel"><h4>Thua nhiều nhất trước</h4><table class="mini"><tbody>' + opp(w.slice(-6).reverse()) + '</tbody></table></div></div>';
+  // chỉnh thử
+  var ov = S.ov[m.id] || {}, base = S.data.mons.filter(function (x) { return x.id === m.id; })[0];
+  html += '<div class="panel"><h4>Chỉnh thử chỉ số gốc của ' + esc(m.ten) + '</h4><div class="edit">' + OVF.map(function (k) { return '<div class="' + (ov[k] !== undefined ? 'chg' : '') + '"><label>' + OVL[k] + '</label><input type="number" step="any" data-ov="' + k + '" value="' + (ov[k] !== undefined ? ov[k] : base[k]) + '"></div>'; }).join('') + '</div><div class="row" style="margin-top:8px"><button class="btn pri sm" id="ovGo">Áp dụng</button><button class="btn sm" id="ovRs">Hoàn tác ' + esc(m.ten) + '</button></div><div class="hint">Chỉnh thử ảnh hưởng cả dòng tiến hóa chứa Minimon này. Thay đổi được liệt kê ở tab «Chỉnh thử».</div></div>';
+  html += '</div>';
+  d.innerHTML = html; d.classList.add('on'); paintIcons(d);
+  $('#dx').onclick = function () { S.sel = ''; d.classList.remove('on'); $$('tbody tr.sel').forEach(function (x) { x.classList.remove('sel'); }); };
+  $$('tr[data-k]', d).forEach(function (tr) { tr.onclick = function () { S.sel = tr.dataset.k; drawer(S.sel); }; });
+  function setOv(chg) { var o = S.ov[m.id] || (S.ov[m.id] = {}); Object.keys(chg).forEach(function (k) { if (chg[k] === base[k]) delete o[k]; else o[k] = chg[k]; }); if (!Object.keys(o).length) delete S.ov[m.id]; rebuildModel(); }
+  if ($('#sgHp')) {
+    $('#sgHp').onclick = function () { setOv({ hp: Math.round(base.hp * (S.ov[m.id] && S.ov[m.id].hp ? 1 : 1) * Math.pow(need, 2)) }); };
+    $('#sgAtk').onclick = function () { setOv({ atk: E.f1(base.atk * Math.pow(need, 2)), satk: E.f1(base.satk * Math.pow(need, 2)) }); };
+    $('#sgAll').onclick = function () { setOv({ atk: E.f1(base.atk * need), satk: E.f1(base.satk * need), hp: Math.round(base.hp * need) }); };
+  }
+  $('#ovGo').onclick = function () { var chg = {}; $$('[data-ov]', d).forEach(function (i2) { var n = parseFloat(i2.value); if (isFinite(n)) chg[i2.dataset.ov] = n; }); setOv(chg); };
+  $('#ovRs').onclick = function () { delete S.ov[m.id]; rebuildModel(); };
+}
+
+/* ---------------- CÁCH TÍNH ---------------- */
+function showHow() {
+  var R = S.R, F = S.F, c = S.M.cfg; if (!R) return;
+  var f = R.forms.filter(function (x) { return x.key === S.sel; })[0] || R.forms.slice().sort(function (a, b) { return b.idx - a.idx; })[0];
+  var rr = f.R, p = f.prof, tAvgTop = E.TYPES.slice().sort(function (a, b) { return (R.tw[b] || 0) - (R.tw[a] || 0); }).slice(0, 4).map(function (t) { return (TVN[t] || t) + ' ' + nf((R.tw[t] || 0) * 100, 0) + '%'; }).join(', ');
+  var h = '<div class="box"><div class="row"><h3 style="margin:0">Cách tính sức mạnh</h3><button class="x" id="mx">×</button></div>' +
+    '<div class="formula"><b>OFF</b> (sát thương/giây)\n= Σ cho Tackle và 2 chiêu: [sát thương một lượt] × [số lượt mỗi giây]  (+ bỏng/độc % máu của mục tiêu chuẩn)\nsát thương một lượt = (ATK|SATK × Power ÷ DEF|SDEF của mục tiêu chuẩn) × (0,8 + 0,05 × Lv) × STAB × (1 + 0,5 × tỉ lệ chí mạng) × 0,925 × độ chính xác\nsố lượt mỗi giây = 1 ÷ (Cooldown × hệ số tốc độ của SPE). Tackle: Power ' + tackleInfo().power + ', chính xác ' + tackleInfo().acc + '%, chu kỳ ' + tackleInfo().sec + 's. Mục tiêu chuẩn: hệ trung tính (hệ số 1), DEF/SDEF = trung vị các dạng đang xét × ' + F.refDef + '.\n\n' +
+    '<b>EHP</b> (HP hiệu dụng) = lượng sát thương "gốc" phải gây để hạ Minimon, đã tính phòng thủ:\nEHP = HP ÷ (p ÷ DEF + (1 − p) ÷ SDEF) ÷ hệ_số_hệ_trung_bình ÷ (1 − khiên) × hồi_phục\n• p = tỉ lệ sát thương vật lý trong game = ' + nf(R.ps * 100, 0) + '%' + (F.physAuto ? ' (tự đo từ mọi đòn Tackle và chiêu)' : ' (nhập tay)') + '\n• hệ_số_hệ_trung_bình = Σ trọng số hệ A × hệ số A lên hệ của Minimon (' + (F.typeAuto ? 'trọng số theo mức dùng thật: ' + tAvgTop + '…' : 'đều nhau 18 hệ') + ')\n• khiên = % thời gian miễn sát thương (Protect, Wood Shield…)\n• hồi_phục = 1 + (hồi %HP/giây + giáp + hút máu) × ' + F.sustainH + 's × ' + F.sustainW + '\n\n' +
+    '<b>Sức mạnh</b> = OFF^' + F.wOff + ' × EHP^' + F.wEhp + (F.wType > 0 ? ' × (1 + ' + F.wType + ' × điểm hệ/100)' : '') + '; số hiển thị chia cho trung vị rồi nhân 100.\n<b>Thắng %</b> = đấu 1-1 với mọi dạng khác (có hệ khắc, chiêu và hiệu ứng của cả hai): thời gian hạ nhau tA, tB → xác suất = tB^' + F.winK + ' ÷ (tA^' + F.winK + ' + tB^' + F.winK + '), lấy trung bình.\n<b>Điểm hệ</b> = Σ 18 hệ A của (1 − hệ số A lên Minimon) × số move hệ A × số Minimon có hệ A, chia hệ số chuẩn hóa, ra −100…+100.\n<b>Cấp</b> = số lần tiến hóa tối thiểu cần để đạt được + 1 (không cần tiến hóa = cấp 1).</div>' +
+    '<h4 style="margin:12px 0 6px">Ví dụ: ' + esc(fname(f)) + ' (Lv ' + S.P.lv + ')</h4><table class="mini"><tbody>' +
+    '<tr><td class="l">HP / ATK / DEF / SATK / SDEF / SPE</td><td class="l n">' + nf(p.hp) + ' / ' + nf(p.atk) + ' / ' + nf(p.def) + ' / ' + nf(p.satk) + ' / ' + nf(p.sdef) + ' / ' + nf(p.spe) + '</td></tr>' +
+    '<tr><td class="l">OFF (sát thương/giây lên mục tiêu chuẩn)</td><td class="l n">' + nf(rr.off, 1) + ' → chỉ số ' + nf(f.offI, 0) + ' (trung vị = ' + nf(R.mo, 1) + ')</td></tr>' +
+    '<tr><td class="l">Gánh sát thương quy đổi p/DEF + (1−p)/SDEF</td><td class="l n">' + (rr.dm * 1000).toFixed(2) + ' ×10⁻³</td></tr>' +
+    '<tr><td class="l">Hệ số hệ trung bình</td><td class="l n">×' + nf(rr.typeAvg, 2) + '</td></tr>' +
+    '<tr><td class="l">Khiên / hồi phục</td><td class="l n">' + nf(p.shield * 100, 0) + '% / ×' + nf(rr.sustain, 2) + '</td></tr>' +
+    '<tr><td class="l">EHP (đơn vị tùy ý, chỉ có nghĩa khi so tỉ lệ)</td><td class="l n">' + nf(rr.ehp, 0) + ' → chỉ số ' + nf(f.ehpI, 0) + ' (trung vị = ' + nf(R.me, 0) + ')</td></tr>' +
+    '<tr><td class="l">Sức mạnh</td><td class="l n"><b>' + nf(f.idx, 0) + '</b></td></tr></tbody></table>' +
+    '<div class="hint" style="margin-top:8px">Đổi các thông số ở tab «Chỉnh thử &amp; công thức».</div></div>';
+  var m = $('#modal'); m.innerHTML = h; m.classList.add('on');
+  $('#mx').onclick = function () { m.classList.remove('on'); }; m.onclick = function (e) { if (e.target === m) m.classList.remove('on'); };
+}
+
+/* ---------------- CÔNG THỨC & THÔNG SỐ ---------------- */
+function showCfg() {
+  var c = S.M.cfg, g = c.grow;
+  function row(a, b) { return '<tr><td class="l">' + a + '</td><td class="l n">' + b + '</td></tr>'; }
+  var h = '<div class="box"><div class="row"><h3 style="margin:0">Công thức &amp; thông số game đang dùng</h3><button class="x" id="mx">×</button></div>' +
+    '<div class="formula">1) Nhận Minimon (Lv ' + c.startLevel + '): 2 trong 7 chỉ số ngẫu nhiên ×1,2 (CRIT +10 điểm), HP làm tròn nguyên, còn lại 1 số lẻ.\n' +
+    '2) Lên cấp: mỗi chỉ số (HP, ATK, DEF, SATK, SDEF, SPE) nhận ngẫu nhiên 0…n điểm, n = 1 đến Lv ' + c.lvStart + ', rồi +1 mỗi ' + c.lvStep + ' cấp. HP ×' + c.lvHpMul + ', cả bộ × ' + c.lvMul + '. Chế độ «Trung bình» dùng n/2.\n' +
+    '3) Tiến hóa: mới = cũ × F × (1+' + nf(c.evoBonus * 100, 0) + '%) với F = q nếu q = base_mới/base_cũ ≥ 1, ngược lại q + R·(1−q) (R: ' + nf(c.evoRec.atk, 2) + ' cho HP/ATK/DEF/SATK/SDEF, ' + nf(c.evoRec.spe, 2) + ' cho SPE). CRIT mới = crit gốc mới + ' + nf(c.evoRec.crit, 2) + '×max(0, crit cũ − crit gốc mới).\n' +
+    '4) Đan dược: mỗi viên cộng ceil(base × ' + c.danPct + '%) vào chỉ số lưu (tối đa ' + c.danPer + '/chỉ số, ' + c.danTotal + ' tổng); khi tiến hóa tính lại theo base loài mới.\n' +
+    '5) Chỉ số trận (Grow V2): GL = max(0, Grow×(Lv−1) − GrowAdj); HP, ATK, DEF, SATK, SDEF = lưu × (1 + g×GL); SPE tương tự với g riêng; CRIT không đổi. GrowAdj cộng dồn (Grow mới − Grow cũ)×(Lv tiến hóa − 1).\n' +
+    '6) Sát thương Đấu trường: (ATK|SATK × Power ÷ DEF|SDEF) × (0,8 + 0,05×Lv) × hệ × STAB(×' + nf(1 + c.stab / 100, 2) + ') × (1 + 0,5×tỉ lệ chí mạng) × ngẫu nhiên(0,85–1). Hồi chiêu = Cooldown × cdScale(SPE).</div>' +
+    '<table class="mini" style="margin-top:10px"><tbody>' +
+    row('Grow V2: HP / ATK-DEF-SATK-SDEF / SPE', g.hp + ' / ' + g.off + ' / ' + g.spe + (g.hp > 0 ? '' : ' (trống = công thức cộng phẳng cũ)')) +
+    row('Lên cấp: mốc, bước, HP×, nhân chung', c.lvStart + ', ' + c.lvStep + ', ' + c.lvHpMul + ', ' + c.lvMul) +
+    row('Tiến hóa: thưởng, hồi phục, hồi SPE, hồi CRIT', nf(c.evoBonus * 100, 1) + '%, ' + c.evoRec.atk + ', ' + c.evoRec.spe + ', ' + c.evoRec.crit) +
+    row('Đan: % base, tối đa/chỉ số, tổng', c.danPct + '%, ' + c.danPer + ', ' + c.danTotal) +
+    row('STAB', c.stab + '%') +
+    row('Tackle: giây giữa hai lần / hệ số chiêu', c.tackleSec + ' / ' + c.moveCdMul) +
+    row('Tốc độ: SPE chuẩn, SPE chạm sàn, hệ số hồi nhỏ/lớn nhất', c.speRef + ', ' + c.speTop + ', ' + c.speMinCd + ' / ' + c.speMaxCd) +
+    '</tbody></table><div class="hint" style="margin-top:8px">Các giá trị đọc từ sheet Config. START_LEVEL và MAX_LEVEL nằm trong Code.gs (đồng bộ với CFG của game).</div>' +
+    '<div class="warn" style="margin-top:10px"><b>Giới hạn của mô hình chiến đấu:</b> là xấp xỉ giá trị kỳ vọng cho đấu 1-1. Không mô phỏng di chuyển, tầm đánh, né đòn bằng vị trí, đẩy/kéo, thời tiết, hiệu ứng theo máu và phần lớn Ability dạng điều kiện. Dùng để so sánh tương đối và phát hiện lệch lớn, không phải kết quả chính xác từng trận.</div></div>';
+  var m = $('#modal'); m.innerHTML = h; m.classList.add('on');
+  $('#mx').onclick = function () { m.classList.remove('on'); }; m.onclick = function (e) { if (e.target === m) m.classList.remove('on'); };
+}
+
+/* ---------------- KHỞI TẠO ---------------- */
+function init(data) {
+  S.data = data; S.M = E.buildModel(data, S.ov);
+  S.P.lv = clamp(S.P.lv, S.P.start, data.maxLevel);
+  $('#side').innerHTML = ctlHTML(); bindCtl();
+  recompute();
+}
+function boot() {
+  $('#view').innerHTML = '<div class="load"><div class="spin"></div>Đang đọc dữ liệu từ Sheet…</div>';
+  function ok(d) {
+    $('#view').innerHTML = '';
+    if (!d || !d.mons || !d.mons.length) { $('#err').innerHTML = '<div class="err">Không đọc được dữ liệu Minimon từ Sheet.</div>'; return; }
+    init(d);
+  }
+  function fail(e) { $('#view').innerHTML = ''; $('#err').innerHTML = '<div class="err"><b>Không đọc được dữ liệu:</b> ' + esc(e && e.message || e) + '<br>Kiểm tra SHEET_ID trong Code.gs và chạy testRead() để cấp quyền.</div>'; }
+  if (typeof google !== 'undefined' && google.script) google.script.run.withSuccessHandler(ok).withFailureHandler(fail).getData(false);
+  else if (window.__DATA__) ok(window.__DATA__); else fail('Không có google.script (đang chạy ngoài Apps Script).');
+}
+window.MBL = { S: S, analyze: analyze, applyFlags: applyFlags, init: init, boot: boot, render: render, drawer: drawer };
+document.addEventListener('DOMContentLoaded', function () {
+  load();
+  $('#reload').onclick = function () {
+    $('#reload').disabled = true;
+    function done() { $('#reload').disabled = false; }
+    if (typeof google !== 'undefined' && google.script) google.script.run.withSuccessHandler(function (d) { done(); IMG = {}; init(d); }).withFailureHandler(function (e) { done(); $('#err').innerHTML = '<div class="err">' + esc(e && e.message || e) + '</div>'; }).getData(true);
+    else done();
+  };
+  $('#resetUi').onclick = function () { try { localStorage.removeItem(STORE); } catch (e) { } location.reload(); };
+  boot();
+});
+})();
+
+</script>
+</body>
+</html>
