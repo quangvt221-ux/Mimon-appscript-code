@@ -521,7 +521,9 @@ function roomCoinSync(){
     var parts=String(b.dataset.rmfurn||'').split('|'),f=(ROOM.st.furnCat||[]).filter(function(x){return x.id===parts[1]})[0];
     var price=Number(f&&f.price||0),insufficient=!!f&&Number(S.coins||0)<price;
     b.disabled=blocked||insufficient;
-    if(insufficient)b.title='Không đủ xu để mua nội thất';else b.removeAttribute('title');
+    if(insufficient)b.title='Không đủ xu để mua nội thất';
+    else if(f)b.title='+'+f.pct+'% '+(f.stats||[]).map(function(k){return FURN_ST[k]||k}).join(' + ')+' nếu tập đủ 1 giờ (dùng 1 lần Đấu trường + 1 lần Phiêu lưu)';
+    else b.removeAttribute('title');
   });
   var buy=$('#room-buy');
   if(buy)buy.disabled=blocked||Number(S.coins||0)<Number(ROOM.st.nextCost||0);
