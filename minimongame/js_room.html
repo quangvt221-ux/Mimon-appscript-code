@@ -18,7 +18,7 @@ var ROOM={st:null,off:0,raf:0,units:{},imgs:{},busy:false,last:0,parts:{},wob:{}
   '.rmslot{display:flex;gap:8px;align-items:center;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:8px;min-height:120px;height:120px;min-width:0}'+
   '.rmslot .avatar{width:44px;height:44px;flex:none}.rmslot .nm{flex:1;min-width:0}.rmslot .nm b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'+
   '.rmslot.empty{justify-content:center;border-style:dashed}.rmslot:not(.empty){flex-wrap:wrap}.rmslot .nm{flex:1 1 calc(100% - 56px)}.rmslot:not(.empty) .btn{width:100%}'+
-  '.rmpick{display:flex;gap:10px;align-items:center;padding:8px;border-radius:10px;background:var(--panel2);border:2px solid transparent;margin-bottom:6px;cursor:pointer}.rmpick:hover{border-color:var(--accent)}.rmpick .avatar{width:44px;height:44px}'+
+  '.rmpick{display:flex;gap:10px;align-items:center;padding:8px;border-radius:10px;background:var(--panel2);border:2px solid transparent;margin-bottom:6px;cursor:pointer}.rmpick:hover{border-color:var(--accent)}.rmpick.unavailable{opacity:.38;filter:grayscale(1);cursor:not-allowed}.rmpick.unavailable:hover{border-color:transparent}.rmpick .avatar{width:44px;height:44px}'+
   '.rmbox{position:relative;width:min(520px,100%);max-height:90vh;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}'+
   '.rmbox .x{position:absolute;top:8px;right:8px}.rmsum{display:grid;gap:6px;margin:10px 0}.rmsum div{display:flex;justify-content:space-between;gap:10px;padding:6px 10px;background:var(--panel2);border-radius:8px}'+
   '.rm-tr{position:fixed;inset:0;z-index:96;background:rgba(6,8,14,.9);display:grid;place-items:center;padding:16px;animation:ubFade .15s}.rm-trbox{display:flex;flex-direction:column;align-items:center;gap:16px;width:min(340px,90vw);text-align:center}'+
@@ -363,10 +363,10 @@ function roomModal(id,html){
   roomClose(id);var m=document.createElement('div');m.className='dmodal';m.id=id;m.innerHTML='<div class="rmbox"><button class="btn small x" data-rmclose="'+id+'">✕</button>'+html+'</div>';document.body.appendChild(m);playSfx('select');
 }
 function roomPick(no){
-  var cand=S.inv.filter(function(i){return !inRoom(i.iid)&&!(S.rpgActive&&S.rpgActive===i.iid)}).sort(function(a,b){return b.level-a.level});
+  var cand=S.inv.slice().sort(function(a,b){return b.level-a.level});
   var h='<h2 style="margin:0 0 8px">Chọn Minimon vào phòng '+no+'</h2>';
   if(!cand.length)h+='<div class="muted">Không còn Minimon nào rảnh.</div>';
-  cand.forEach(function(i){var sp=getSp(i.sid);if(!sp)return;h+='<div class="rmpick" data-rmpick="'+esc(i.iid)+'" data-room="'+no+'">'+avatar(sp)+'<div><b>'+esc(monName(i,sp))+'</b> <span class="muted small">Lv '+i.level+'</span></div></div>'});
+  cand.forEach(function(i){var sp=getSp(i.sid);if(!sp)return;var why=inRoom(i.iid)?'Đang ở Phòng huấn luyện hoặc đang vận chuyển về.':(S.rpgActive&&String(S.rpgActive)===String(i.iid)?'Đang trong lượt Phiêu lưu.':'');h+='<div class="rmpick'+(why?' unavailable':'')+'" data-rmpick="'+esc(i.iid)+'" data-room="'+no+'" tabindex="0" role="button"'+(why?' aria-disabled="true" title="'+esc(why)+'"':'')+'>'+avatar(sp)+'<div><b>'+esc(monName(i,sp))+'</b> <span class="muted small">Lv '+i.level+'</span>'+(why?'<div class="muted small">'+esc(why)+'</div>':'')+'</div></div>'});
   roomModal('rm-pick',h);
 }
 /* Màn chờ có animation: hiện ngay khi bấm, chặn mọi thao tác khác, tối thiểu 900ms để người chơi kịp nhìn */
@@ -429,9 +429,11 @@ function roomLeaveAll(){
   playSfx('select');roomDraw();toast('🚚 '+ids.length+' Minimon đang vận chuyển về. Bấm “Nhận thu hoạch” khi muốn nhận kết quả.');
 }
 function roomEnterDo(no,iid,quiet){
-  var rm=ROOM.st&&ROOM.st.rooms.filter(function(r){return r.no===+no})[0],it=roomInst(iid),sp=it?getSp(it.sid):null;roomClose('rm-pick');
+  var rm=ROOM.st&&ROOM.st.rooms.filter(function(r){return r.no===+no})[0],it=roomInst(iid),sp=it?getSp(it.sid):null;
   if(!rm||!it)return;
   if(inRoom(iid)){toast('Minimon này đang ở trong phòng hoặc đang vận chuyển.');return}
+  if(S.rpgActive&&String(S.rpgActive)===String(iid)){toast('Minimon đang trong lượt Phiêu lưu, kết thúc lượt đó trước.');return}
+  roomClose('rm-pick');
   var free=rm.slots.indexOf(null);if(free<0){toast('Phòng đã đầy.');return}
   rm.slots[free]={iid:String(iid),since:roomNow(),pps:0};roomSync();     /* hiện ngay */
   if(!quiet){playSfx('select');roomDraw();toast((sp?sp.ten:'Minimon')+' đã vào phòng '+no)}
