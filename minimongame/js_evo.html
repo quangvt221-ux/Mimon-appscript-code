@@ -63,8 +63,6 @@ function evoActionBlockReason(it){
   if(typeof inRoom==='function'&&inRoom(it.iid))return 'Đang ở Phòng huấn luyện hoặc đang vận chuyển về.';
   if(S.rpgActive&&String(S.rpgActive)===String(it.iid))return 'Đang trong lượt Phiêu lưu.';
   if(typeof hubLocked==='function'&&hubLocked(it.iid))return 'Còn thưởng chờ nhận tại Trung tâm vận chuyển.';
-  if(typeof gcInPool==='function'&&gcInPool(it.iid))return 'Đang ở trong pool Global Champion.';
-  if(typeof RAID!=='undefined'&&RAID&&RAID.act&&(RAID.act.squad||[]).some(function(u){return String(u.id)===String(it.iid)}))return 'Đang đi Raid hoặc còn chờ nhận kết quả Raid.';
   return '';
 }
 function evoBtnHtml(it){
