@@ -288,6 +288,7 @@ declare
   v_drops jsonb := '[]'::jsonb;
   v_kv record;
   v_xp_pair record;
+  v_drop jsonb;
   v_key text;
   v_iid uuid;
   v_amount numeric;
@@ -465,16 +466,11 @@ begin
   end if;
 
   -- Drops are one item per entry, including repeated item IDs.
-  for v_log in
-    select null::uuid as id, p_player_id as player_id, 'drop'::text as mode, ''::text as run_key,
-           now() as created_at, 'Claimed'::text as status, ''::text as title,
-           jsonb_build_object('id', value->>'id') as bundle, '{}'::jsonb as view,
-           now() as claimed_at, '{}'::uuid[] as xp_instance_ids
-    from jsonb_array_elements(v_drops)
+  for v_drop in select value from jsonb_array_elements(v_drops)
   loop
-    if coalesce(v_log.bundle->>'id', '') = '' then continue; end if;
+    if coalesce(v_drop->>'id', '') = '' then continue; end if;
     insert into public.player_items(player_id, item_id, quantity)
-    values (p_player_id, v_log.bundle->>'id', 1)
+    values (p_player_id, v_drop->>'id', 1)
     on conflict (player_id, item_id)
     do update set quantity = public.player_items.quantity + 1;
   end loop;
