@@ -901,7 +901,7 @@ function danLine(it){
 }
 function detailHtml(it){
   var sp=getSp(it.sid);if(!sp)return '';
-  var inTeam=S.team.indexOf(it.iid)>=0,trainLockReason=minimonBusyReason(it.iid,{training:true,raid:true,rpg:true}),teamLockReason=arenaMinimonBlockReason(it.iid),releaseLockReason=minimonBusyReason(it.iid);
+  var inTeam=S.team.indexOf(it.iid)>=0,trainLockReason=minimonBusyReason(it.iid,{training:true,raid:true,rpg:true,hub:true}),teamLockReason=arenaMinimonBlockReason(it.iid),releaseLockReason=minimonBusyReason(it.iid);
   var h='<div class="mon'+(inTeam?' inteam':'')+(it.busy?' saving':'')+'" data-iid="'+it.iid+'"><button class="btn small x" data-close="1">✕</button>'+(it.busy?'<span class="savebadge"><i></i>Đang lưu</span>':'')+'<div class="head">'+avatar(sp,'lg')+'<div style="min-width:0"><h3>'+esc(monName(it,sp))+'<span class="tidtag">'+iidTag(it)+'</span> <button class="btn small nickbtn" data-nick="'+it.iid+'" title="Đặt biệt danh">✎</button> <span class="muted small lvtxt">Lv'+it.level+'</span></h3>'+chips(sp)+' '+it.iv.map(function(k){return '<span class="iv">+20% '+k.toUpperCase()+'</span>'}).join(' ')+'</div></div>';
   var maxed=it.level>=S.cfg.maxLevel,need=xpNeed(it.level);
   h+='<div><div class="row" style="justify-content:space-between"><span class="small">'+(maxed?'Level tối đa':'Exp '+Math.floor(it.exp)+' / '+need)+'</span>'+restChip(it)+'</div>'+(maxed?'':'<div class="xpbar"><i data-xpb="1" style="width:'+clamp(100*it.exp/need,0,100)+'%"></i></div>')+'</div>';
