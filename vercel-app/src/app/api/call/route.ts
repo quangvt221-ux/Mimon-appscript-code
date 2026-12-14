@@ -659,15 +659,24 @@ export async function POST(request: NextRequest) {
       }
       if (fn === 'actionStart') {
         const instanceId = String(args[1] || ''), tierKey = String(args[2] || ''), tier = tierInfo[tierKey];
+        const requestId = String(args[3] || '');
         if (!tier) throw new Error('Mức đấu không hợp lệ.');
+        if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestId)) {
+          throw new Error('Mã yêu cầu bắt đầu trận không hợp lệ. Vui lòng thử lại.');
+        }
         const catalog = await loadGameCatalog();
         const pool = (catalog.minimon || []).filter((mon: Record<string, any>) => String(mon.doHiem || '').toLowerCase() === tier.rarity.toLowerCase());
         if (!pool.length) throw new Error(`Chưa có đối thủ hạng ${tier.rarity} trong catalog.`);
         const foe = pool[Math.floor(Math.random() * pool.length)];
-        const { data, error } = await db.rpc('action_battle_start', { p_player_id: session.player_id, p_instance_id: instanceId,
-          p_tier: tierKey, p_foe_minimon_id: String(foe.id) });
+        const { data, error } = await db.rpc('action_battle_start', {
+          p_player_id: session.player_id,
+          p_instance_id: instanceId,
+          p_tier: tierKey,
+          p_foe_minimon_id: String(foe.id),
+          p_request_id: requestId,
+        });
         if (error || !data) throw new Error(error?.message || 'Không thể bắt đầu trận 1vs1.');
-        return NextResponse.json({ ...data, foeId: foe.id });
+        return NextResponse.json({ ...data, foeId: data.foeId || foe.id });
       }
       const runId = String(args[1] || ''), outcome = String(args[2] || '').toLowerCase();
       const { data, error } = await db.rpc('action_battle_finish', { p_player_id: session.player_id, p_run_id: runId, p_outcome: outcome });
