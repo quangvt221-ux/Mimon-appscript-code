@@ -136,21 +136,22 @@ function tsHomeTimer() {
 }
 function tsHomeDraw() {
   var el = $('#v-ts'), r = TS.home; if (!el || !r) return;
-  var left = r.readyAt - tsNow(), ready = left <= 0, tk = r.tickets || 0, tid = r.ticketId && itemById(r.ticketId);
+  var left = r.readyAt - tsNow(), ready = left <= 0, tk = r.tickets || 0, tid = r.ticketId && itemById(r.ticketId), hasActiveRun = !!(r.activeRun && r.activeRun.stageId);
   var team = tsTeamInsts();
   var h = '<div class="panel tsh"><h2>♟️ Chiến thuật</h2><p class="muted small" style="margin:0 0 8px">Đánh theo lượt trên bản đồ 10×10: mỗi Minimon được đi rồi đánh. 3 wave rồi tới Wave BOSS (boss 2×2, miễn hiệu ứng sân; mỗi 1/4 máu hạ được = 1/4 xu thưởng, không cần hạ hết). Hết wave cả đội hồi ' + esc(String(r.cfg.waveHeal)) + '% máu. Thoát giữa chừng là mất ván.</p>' + (r.eng === TS_ENG ? '' : '<div class="tsfc" style="border-color:#ff6a6a"><b>⚠ Máy chủ chưa cập nhật bản mới.</b> Hãy dán đủ các file .gs trong gói mới (Code, SetupSheets, RpgEngine, TsEngine, TsStatic) rồi Triển khai › Quản lý triển khai › Chỉnh sửa › Phiên bản mới.</div>') +
-    '<div class="tsrow"><span class="pill ' + (ready ? 'ok' : '') + '" id="ts-cd" data-rdy="' + (ready ? 1 : 0) + '">' + (ready ? '✅ Sẵn sàng chơi' : 'Hồi chế độ: ' + tsFmtLeft(left)) + '</span>' +
+    '<div class="tsrow"><span class="pill ' + (ready || hasActiveRun ? 'ok' : '') + '" id="ts-cd" data-rdy="' + (ready ? 1 : 0) + '">' + (hasActiveRun ? '▶ Có ván đang dở' : (ready ? '✅ Sẵn sàng chơi' : 'Hồi chế độ: ' + tsFmtLeft(left))) + '</span>' +
     '<span class="pill tkp"><span class="tki">' + (tid ? itemIcon(tid, 26) : '🎫') + '</span><span>' + esc(tid ? tid.ten : 'StaticTicket') + '</span><b>×' + tk + '</b></span></div>' +
     '<div class="tsrow" style="margin-top:10px"><b class="small">Minimon chính:</b>' + (team.length ? '<span class="muted small">+ 🎲 2 con hệ thống bốc ngẫu nhiên từ kho mỗi ván · riêng với Đấu trường/Phiêu lưu, không xét máu hay dưỡng sức</span>' : '<span class="muted small">Kho trống, hãy mua Minimon.</span>') + '<span style="margin-left:auto;display:flex;gap:6px"><button class="btn small pri" data-tspkopen="1">✏️ Chọn Minimon</button><button class="btn small gold" data-tsauto="1">⚡ Con mạnh nhất</button></span></div>' +
     '<div class="tstc">' + team.map(function (t) { return tsTeamCard(t, r); }).join('') + '</div>' +
     '<div class="tsleg"><span>Đi ngang/dọc = SPE/10 bước</span><span>Tầm: A bước · B vuông · C chữ thập · D chéo · E viền · F toàn map · G bước+nổ</span><span>🪨 Tường</span><span>〰 Đầm lầy (tốn 2 bước)</span><span>🔥 Cháy cuối lượt</span><span>☠ Độc cuối lượt</span><span>✚ Xóa hiệu ứng xấu</span></div></div>';
   var ri = 0, la = lvAddClient(team.map(function (t) { return t.level; }));
   r.stages.forEach(function (s) {
-    var can = team.length && (ready || tk > 0) && r.eng === TS_ENG;
+    var resume = !!(r.activeRun && r.activeRun.stageId === s.id);
+    var can = r.eng === TS_ENG && (resume || (team.length && (ready || tk > 0)));
     var as = tsArenaStage(s.id);
     h += '<div class="tsstage tsgrow" data-tsimg="' + esc(s.id) + '" style="animation-delay:' + (ri++ * 60) + 'ms"><div><b>' + esc(s.ten) + '</b> <span class="muted small">Độ khó ' + s.doKho + '</span>' + (as ? '<div class="row" style="margin:4px 0">' + stageTypes(as).map(function (t) { return chip(t); }).join('') + '</div>' : '') +
       '<div class="mut">Wave: ' + s.waves.map(function (w) { return w.boss ? '👑Boss Lv' + (w.lv + la) : w.n + '×Lv' + (w.lv + la); }).join(' → ') + (la ? ' (+' + la + ' theo con chính, cộng thêm tùy 2 con ngẫu nhiên)' : '') + ' · Thưởng ≈ ' + Math.round(s.vangThuong * r.cfg.rewardMul) + ' xu</div></div>' +
-      '<button class="btn pri" data-tsgo="' + esc(s.id) + '"' + (can ? '' : ' disabled') + '>' + (ready ? 'Vào ván' : (tk > 0 ? 'Dùng vé' : 'Chưa hồi')) + '</button></div>';
+      '<button class="btn pri" data-tsgo="' + esc(s.id) + '"' + (can ? '' : ' disabled') + '>' + (resume ? 'Tiếp tục ván' : (ready ? 'Vào ván' : (tk > 0 ? 'Dùng vé' : 'Chưa hồi'))) + '</button></div>';
   });
   el.innerHTML = h; tsWarm();
   $$('[data-tsimg]', el).forEach(function (c) {
