@@ -103,7 +103,7 @@ function renderRpg(){
     if(rb.length)h+='<div class="panel" style="margin-top:10px"><h3>Mang theo (tối đa 2, dùng cho lượt sắp vào, bị trừ khi vào)</h3><div class="row" style="flex-wrap:wrap;gap:6px">'+rb.map(function(x){var on=RPG.buffSel.indexOf(x.id)>=0;return '<button class="btn small'+(on?' pri':'')+'" data-rgbuff="'+esc(x.id)+'" title="'+esc(x.moTa||'')+'">'+esc(x.ten)+' ×'+S.myItems[x.id]+(on?' ✓':'')+'</button>'}).join('')+'</div></div>';
     h+='<div class="grid rg-list" style="margin-top:10px">';
     live.forEach(function(it){
-      var sp=getSp(it.sid);if(!sp)return;var f=rgInfo(it),act=S.rpgActive===it.iid,inTraining=!!(typeof inRoom==='function'&&inRoom(it.iid)),blockReason=inTraining?'Đang ở Phòng huấn luyện hoặc đang vận chuyển về.':'',pct=Math.max(0,Math.min(100,Math.round(100*f.hp/f.max)));
+      var sp=getSp(it.sid);if(!sp)return;var f=rgInfo(it),act=S.rpgActive===it.iid,blockReason=minimonBusyReason(it.iid,{training:true,raid:true}),inTraining=!!blockReason,pct=Math.max(0,Math.min(100,Math.round(100*f.hp/f.max)));
       var pp=f.ids.map(function(id,i){var m=MOVES[id];return m?esc(m.name)+' '+f.pp[i]+'/'+f.mx[i]:''}).filter(Boolean).join(' · ');
       h+='<div class="mon'+(inTraining?' blocked':(f.ok||act?'':' low'))+'"'+(blockReason?' title="'+esc(blockReason)+'" aria-label="'+esc(monName(it,sp)+'. '+blockReason)+'"':'')+'><div class="head">'+avatar(sp)+'<div style="min-width:0"><h3>'+esc(monName(it,sp))+'<span class="mid">'+esc(sp.id)+'</span> <span class="muted small">Lv'+it.level+'</span></h3>'+chips(sp)+'</div></div>'+
         '<div class="rgb"><i style="width:'+pct+'%"></i></div><div class="small">HP '+f.hp+'/'+f.max+' <span class="muted">('+pct+'%)</span></div><div class="rg-pp">'+(pp||'Chưa có chiêu')+'</div>'+
@@ -123,7 +123,7 @@ function rgLoading(){
 }
 RPG.buffSel=RPG.buffSel||[];
 function rgStart(iid,btn){
-  if(typeof inRoom==='function'&&inRoom(iid)){toast('Minimon đang tập trong Phòng huấn luyện, cho ra khỏi phòng trước.');return}
+  var unavailable=minimonBusyReason(iid,{training:true,raid:true});if(unavailable){toast(unavailable);return}
   if(RPG.q.length||RPG.sending){toast('Đang lưu lượt chơi trước, đợi vài giây rồi vào lại.');rgFlush();return}
   if(btn)btn.disabled=true;rgLoading();
   var bf=RPG.buffSel.filter(function(id){return (S.myItems[id]||0)>0}).slice(0,2);
