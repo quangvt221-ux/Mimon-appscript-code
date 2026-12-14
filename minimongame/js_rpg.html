@@ -11,7 +11,7 @@ function rgCss(){
   var s=document.createElement('style');s.id='rpg-css';
   s.textContent=
   '.rg-list .mon .rgb{height:9px;background:rgba(255,255,255,.1);border-radius:5px;overflow:hidden;margin:6px 0 2px}.rg-list .mon .rgb i{display:block;height:100%;background:var(--good);border-radius:5px}'+
-  '.rg-list .mon.low .rgb i{background:var(--bad)}.rg-list .mon.low{opacity:.72}.rg-pp{font-size:12px;color:var(--mute)}'+
+  '.rg-list .mon.low .rgb i{background:var(--bad)}.rg-list .mon.low{opacity:.72}.rg-list .mon.blocked{opacity:.38;filter:grayscale(1)}.rg-list .mon.blocked .btn{cursor:not-allowed}.rg-pp{font-size:12px;color:var(--mute)}'+
   '.rpg{max-width:1260px;margin:0 auto;display:flex;flex-direction:column;gap:8px;position:relative}'+
   '.rg-hud{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--panel);border-radius:12px;padding:8px 12px}.rg-hud .sp{flex:1}'+
   '.rg-field{position:relative;border-radius:14px;min-height:clamp(240px,38vh,340px);background:radial-gradient(120% 90% at 50% 0%,#2a3a58 0%,#151b2b 55%,#0d111b 100%);display:grid;grid-template-columns:minmax(150px,215px) minmax(0,1fr) minmax(0,1fr) minmax(150px,215px);grid-template-areas:"mi ms fs fi";align-items:center;gap:8px;padding:14px;overflow:hidden}'+
@@ -103,12 +103,12 @@ function renderRpg(){
     if(rb.length)h+='<div class="panel" style="margin-top:10px"><h3>Mang theo (tối đa 2, dùng cho lượt sắp vào, bị trừ khi vào)</h3><div class="row" style="flex-wrap:wrap;gap:6px">'+rb.map(function(x){var on=RPG.buffSel.indexOf(x.id)>=0;return '<button class="btn small'+(on?' pri':'')+'" data-rgbuff="'+esc(x.id)+'" title="'+esc(x.moTa||'')+'">'+esc(x.ten)+' ×'+S.myItems[x.id]+(on?' ✓':'')+'</button>'}).join('')+'</div></div>';
     h+='<div class="grid rg-list" style="margin-top:10px">';
     live.forEach(function(it){
-      var sp=getSp(it.sid);if(!sp)return;var f=rgInfo(it),act=S.rpgActive===it.iid,pct=Math.max(0,Math.min(100,Math.round(100*f.hp/f.max)));
+      var sp=getSp(it.sid);if(!sp)return;var f=rgInfo(it),act=S.rpgActive===it.iid,inTraining=!!(typeof inRoom==='function'&&inRoom(it.iid)),blockReason=inTraining?'Đang ở Phòng huấn luyện hoặc đang vận chuyển về.':'',pct=Math.max(0,Math.min(100,Math.round(100*f.hp/f.max)));
       var pp=f.ids.map(function(id,i){var m=MOVES[id];return m?esc(m.name)+' '+f.pp[i]+'/'+f.mx[i]:''}).filter(Boolean).join(' · ');
-      h+='<div class="mon'+(f.ok||act?'':' low')+'"><div class="head">'+avatar(sp)+'<div style="min-width:0"><h3>'+esc(monName(it,sp))+'<span class="mid">'+esc(sp.id)+'</span> <span class="muted small">Lv'+it.level+'</span></h3>'+chips(sp)+'</div></div>'+
+      h+='<div class="mon'+(inTraining?' blocked':(f.ok||act?'':' low'))+'"'+(blockReason?' title="'+esc(blockReason)+'" aria-label="'+esc(monName(it,sp)+'. '+blockReason)+'"':'')+'><div class="head">'+avatar(sp)+'<div style="min-width:0"><h3>'+esc(monName(it,sp))+'<span class="mid">'+esc(sp.id)+'</span> <span class="muted small">Lv'+it.level+'</span></h3>'+chips(sp)+'</div></div>'+
         '<div class="rgb"><i style="width:'+pct+'%"></i></div><div class="small">HP '+f.hp+'/'+f.max+' <span class="muted">('+pct+'%)</span></div><div class="rg-pp">'+(pp||'Chưa có chiêu')+'</div>'+
         '<div class="row" style="justify-content:flex-end;align-items:center;gap:8px;flex-wrap:wrap">'+(act||f.hp>=f.max?'':consItems().filter(function(x){return x.kind==='hp'&&(S.myItems[x.id]||0)>0}).map(function(x){return '<button class="btn small" data-rgcons="'+esc(it.iid)+'|'+esc(x.id)+'">'+esc(x.ten)+' ×'+S.myItems[x.id]+'</button>'}).join(''))+(f.ok||act?'':'<span class="muted small">Cần '+f.need+' HP · còn ~'+f.wait+' phút</span>')+
-        '<button class="btn gold" data-rgstart="'+esc(it.iid)+'"'+(f.ok||act?'':' disabled')+'>'+(act?'Tiếp tục':'Vào')+'</button></div></div>';
+        '<button class="btn gold" data-rgstart="'+esc(it.iid)+'"'+((f.ok||act)&&!inTraining?'':' disabled')+(inTraining?' title="'+esc(blockReason)+'"':'')+'>'+(act?'Tiếp tục':'Vào')+'</button></div></div>';
     });
     h+='</div>';
   }
