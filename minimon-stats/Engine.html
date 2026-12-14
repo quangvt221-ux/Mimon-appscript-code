@@ -50,7 +50,8 @@
       moveRef: n('ArenaMoveRef', 110), moveMin: n('ArenaMoveMin', 60), moveMax: n('ArenaMoveMax', 170),
       meleeRange: n('ArenaMeleeRange', 25, 0), chaseMul: n('ArenaChaseMul', 1.25), kiteMul: n('ArenaKiteMul', .7), kiteCap: n('ArenaKiteCap', .85),
       avgCrit: clamp(n('AvgCritRate', 5, 0), 0, 100), critDmg: clamp(n('CritDmgBonus', 50, 0), 0, 300) / 100,
-      avgAcc: clamp(n('AvgAccRate', 100, 1), 1, 200), avgEva: clamp(n('AvgEvaRate', 0, 0), 0, 90)
+      avgAcc: clamp(n('AvgAccRate', 100, 1), 1, 200), avgEva: clamp(n('AvgEvaRate', 0, 0), 0, 90),
+      cloneDmg: clamp(n('CloneDmgRatio', 50, 0), 0, 300) / 100, cloneHp: clamp(n('CloneHpRatio', 50, 0), 0, 300) / 100
     };
   }
 
@@ -248,7 +249,7 @@
   var FX_ALIAS = { paralysis: 'para', paralyze: 'para', stun: 'para', silence: 'silent', dmg: 'dame', damage: 'dame', dam: 'dame', taken: 'hurt', dmgtaken: 'hurt' };
   var FX_SCOPES = { self: 'self', target: 'target', foe: 'target', all: 'all', ali: 'ali', ally: 'ali' };
   var FX_DEFSCOPE = { behind: 'self', weather: 'self', wxclear: 'self', mpow: 'self', msure: 'self', mtype: 'self', recharge: 'self', flinch: 'target', blind: 'target', reflect: 'self', armor: 'self', fix: 'target', move: 'self', heal: 'self', drain: 'target', recoil: 'self', hp: 'target', push: 'target', taunt: 'self', thorn: 'self', mirror: 'self' };
-  var FX_DEFN = { heal: 50, drain: 50, recoil: 25, movecrit: 10, hp: 10, ko: 10, hpo: 10, push: 1, thorn: 30, fix: 10, reflect: 10, armor: 10, clone: 50, summon: 50 };
+  var FX_DEFN = { heal: 50, drain: 50, recoil: 25, movecrit: 10, hp: 10, ko: 10, hpo: 10, push: 1, thorn: 30, fix: 10, reflect: 10, armor: 10 };
   function fxLegacy(t) {
     var m;
     if ((m = t.match(/^(self|target):(atk|def|spe|acc)([+-]\d+)(?:@(\d+))?$/))) return m[2] + m[3] + '@' + m[1] + (m[4] ? '%' + m[4] : '');
@@ -301,7 +302,7 @@
       else if (code === 'heal' || code === 'drain' || code === 'recoil' || code === 'movecrit' || code === 'hp' || code === 'push') { f.k = code; if (f.n === null) f.n = FX_DEFN[code] || 0; if (code === 'hp' && m[2] && !/^[+-]/.test(m[2])) f.n = Math.abs(f.n); if (code === 'push') f.n = clamp(Math.round(Math.abs(f.n) || 1), 1, 10); }
       else if (code === 're') { f.k = 're'; f.n = clamp(Math.round(f.n === null ? 1 : f.n), 1, 10); }
       else if (code === 'ko' || code === 'hpo') { f.k = code; f.n = clamp(f.n === null ? FX_DEFN[code] : Math.abs(f.n), 0, 100); }
-      else if (code === 'clone' || code === 'summon') { f.k = code; f.n = clamp(f.n === null ? FX_DEFN[code] : Math.abs(f.n), 0, 200); }
+      else if (code === 'clone' || code === 'summon') { f.k = code; f.n = f.n === null ? null : clamp(Math.abs(f.n), 0, 300); }
       else if (code === 'clear' || code === 'clean') f.k = code;
       else if (code === 'behind' || code === 'flank') { f.k = 'behind'; f.n = null; }
       else if (code === 'move') { f.k = 'move'; f.n = clamp(f.n === null ? 1 : f.n, -10, 10); if (!f.n) return; }
@@ -394,7 +395,7 @@
     var u = {
       id: mon.id, name: mon.ten, types: mon.types, lv: lv, hp: stats.hp, atk: stats.atk, def: stats.def, satk: stats.satk, sdef: stats.sdef, spe: stats.spe, crit: stats.crit,
       cfg: c, cds: cdScale(stats.spe, c), src: [], selfStg: emptyStg(), oppStg: emptyStg(), selfCrit: 0, oppSt: emptySt(),
-      selfDame: [], oppDame: [], selfHurt: [], oppHurt: [], shield: 0, mirror: 0, hidden: 0, healPS: 0, armorPS: 0, reflectPS: [], lostTime: 0, dotPS: 0, cloneDpsMul: 0, cloneEhpMul: 0, hold: opt.holdDame || null
+      selfDame: [], oppDame: [], selfHurt: [], oppHurt: [], shield: 0, mirror: 0, hidden: 0, healPS: 0, armorPS: 0, reflectPS: [], lostTime: 0, dotPS: 0, cloneDpsMul: 0, cloneEhpMul: 0, statusOff: 0, hold: opt.holdDame || null
     };
     var tk = tackleMove(M, opt), tsec = opt.tackleSec > 0 ? opt.tackleSec : c.tackleSec;
     u.tackle = { power: tk.power, acc: tk.acc, he: tk.he, sec: tsec, fromSheet: tk.fromSheet };
@@ -414,7 +415,11 @@
       (mv.fx || []).forEach(function (f) {
         var chance = f.rate / 100, onHit = dmgMove ? hitP : 1, cOpp = chance * onHit, cSelf = chance;
         var dur = f.time === null ? (f.k === 'status' ? (ST[f.code] || 0) : 10) : (f.time === 0 ? Infinity : f.time);
-        var toSelf = f.scopes.indexOf('self') >= 0 || f.scopes.indexOf('all') >= 0, toOpp = f.scopes.indexOf('target') >= 0 || f.scopes.indexOf('all') >= 0;
+        var toSelf = f.scopes.indexOf('self') >= 0 || f.scopes.indexOf('all') >= 0, toOpp = f.scopes.indexOf('target') >= 0 || f.scopes.indexOf('all') >= 0, toAli = f.scopes.indexOf('ali') >= 0;
+        if (toAli && !toSelf && !toOpp) {
+          var supUp = dur === Infinity ? 1 : uptime(cSelf, dur, p);
+          u.statusOff += supUp * (f.k === 'heal' ? (f.n || 30) / 100 : .25) * (mv.target === 'aoe' ? 1.5 : 1);
+        }
         if (f.k === 'fix') src.fix = f.n;
         else if (f.k === 'drain') src.drain += f.n / 100;
         else if (f.k === 'recoil') src.recoil += f.n / 100;
@@ -423,6 +428,13 @@
         else if (f.k === 'hpo') { if (toOpp) src.hpoPct += f.n / 100 * cOpp; }
         else if (f.k === 'hp') { if (f.n < 0 && toOpp) src.hpoPct += Math.abs(f.n) / 100 * cOpp; else if (f.n > 0 && toSelf) u.healPS += f.n / 100 * cSelf / p; else if (f.n < 0 && toSelf) u.healPS -= Math.abs(f.n) / 100 * cSelf / p; }
         else if (f.k === 'dby') src.dby.push({ st: f.by, pct: f.n });
+        else if (f.k === 'clone' || f.k === 'summon') {
+          if (toSelf) {
+            var cup = dur === Infinity ? 1 : uptime(cSelf, dur, p);
+            u.cloneDpsMul += (f.n != null ? f.n / 100 : (c.cloneDmg != null ? c.cloneDmg : .5)) * cup;
+            u.cloneEhpMul += (f.n != null ? f.n / 100 : (c.cloneHp != null ? c.cloneHp : .5)) * cup;
+          }
+        }
         else if (f.k === 'dmod') {
           var dd = f.time === null ? 10 : (f.time === 0 ? Infinity : f.time);
           var e = { pct: f.n, cat: f.cat, types: f.types.map(function (t) { return t.toLowerCase(); }) };
@@ -440,7 +452,15 @@
         }
         else if (f.k === 'status') {
           var code = f.code;
-          if (stTmp[code] !== undefined) { if (toOpp) { var up = dur === Infinity ? 1 : uptime(cOpp, dur, p); stTmp[code] = Math.min(1, stTmp[code] + up * (1 - stTmp[code])); } }
+          var tMul = mv.target === 'aoe' ? 2.2 : mv.target === 'double' ? 1.5 : 1;
+          var stW = { freeze: .35, sleep: .35, fear: .28, para: .25, silent: .22, taunt: .2, slow: .18, confuse: .18, blind: .15, burn: .15, poison: .12 };
+          if (stTmp[code] !== undefined) {
+            if (toOpp) {
+              var up = dur === Infinity ? 1 : uptime(cOpp, dur, p);
+              stTmp[code] = Math.min(1, stTmp[code] + up * (1 - stTmp[code]));
+              u.statusOff += up * (stW[code] || .12) * tMul;
+            }
+          }
           else if (code === 'shield') { if (toSelf) u.shield = Math.min(.95, u.shield + uptime(cSelf, dur, p)); }
           else if (code === 'mirror') { if (toSelf) u.mirror = Math.min(.95, u.mirror + uptime(cSelf, dur, p)); }
           else if (code === 'hidden') { if (toSelf) u.hidden = Math.min(.9, u.hidden + uptime(cSelf, dur, p) * .5); }
@@ -571,9 +591,10 @@
     var refDpsIn = (ref.dps > 0 ? ref.dps : r.dps) * avg * (1 - P.shield) * pHitOnP * critInMul;
     var reflectDps = reflectPct * refDpsIn;
     var cloneDps = r.dps * (P.cloneDpsMul || 0);
-    var off = r.dps + P.dotPS * ref.hp + reflectDps + cloneDps;
+    var statusOffDps = (P.statusOff || 0) * (ref.dps > 0 ? ref.dps : r.dps);
+    var off = r.dps + P.dotPS * ref.hp + reflectDps + cloneDps + statusOffDps;
     var a = F.wOff == null ? .5 : F.wOff, b = F.wEhp == null ? .5 : F.wEhp;
-    return { off: off, ehp: ehp, power: Math.pow(Math.max(off, 1e-9), a) * Math.pow(Math.max(ehp, 1e-9), b), typeAvg: avg, parts: r.parts, dm: dm, sustain: sustain, reflectDps: reflectDps, cloneDps: cloneDps, pHitOnP: pHitOnP };
+    return { off: off, ehp: ehp, power: Math.pow(Math.max(off, 1e-9), a) * Math.pow(Math.max(ehp, 1e-9), b), typeAvg: avg, parts: r.parts, dm: dm, sustain: sustain, reflectDps: reflectDps, cloneDps: cloneDps, statusOffDps: statusOffDps, pHitOnP: pHitOnP };
   }
 
   /* ---------------- ĐIỂM HỆ ----------------
