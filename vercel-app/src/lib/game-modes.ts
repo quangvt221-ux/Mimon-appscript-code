@@ -615,10 +615,13 @@ async function tsStatus(db: any, playerId: string, catalog: any) {
   const [profile, inventory, itemRows] = await Promise.all([
     loadProfile(db, playerId, 'ts'), loadOwned(db, playerId, catalog), loadItems(db, playerId),
   ]);
+  const activeRow = await getActiveRun(db, playerId, 'ts');
+  const activeRun = activeRow && !(await abandonExpiredRun(db, playerId, activeRow))
+    ? { stageId: String(activeRow.stage_id || '') } : null;
   const saved = String(profile.data?.mainId || ''), live = inventory.some((item) => item.instanceId === saved);
   const main = live ? saved : chooseTsMain(inventory, catalog);
   const ticketId = itemKindId(catalog, 'staticticket'), counts = itemCounts(itemRows);
-  return { success: true, eng: TS_ENG, serverNow: Date.now(), readyAt: num(profile.readyAt),
+  return { success: true, eng: TS_ENG, serverNow: Date.now(), readyAt: num(profile.readyAt), activeRun,
     tickets: ticketId ? num(counts[ticketId]) : 0, ticketId, cfg: catalog.tsCfg || {},
     team: main ? [main] : [], stages: catalog.tsStages || [] };
 }
@@ -797,8 +800,11 @@ async function tsFinish(db: any, playerId: string, args: any[], catalog: any) {
 }
 async function tdStatus(db: any, playerId: string, catalog: any) {
   const [profile, itemRows] = await Promise.all([loadProfile(db, playerId, 'td'), loadItems(db, playerId)]);
+  const activeRow = await getActiveRun(db, playerId, 'td');
+  const activeRun = activeRow && !(await abandonExpiredRun(db, playerId, activeRow))
+    ? { stageId: String(activeRow.stage_id || '') } : null;
   const counts = itemCounts(itemRows), ticketId = itemKindId(catalog, 'tdticket');
-  return { success: true, eng: TD_ENG, data: null, serverNow: Date.now(), readyAt: num(profile.readyAt),
+  return { success: true, eng: TD_ENG, data: null, serverNow: Date.now(), readyAt: num(profile.readyAt), activeRun,
     tickets: ticketId ? num(counts[ticketId]) : 0, ticketId, cfg: tdCfgPublic(catalog), stages: (catalog.tdStages || []).map(tdStageInfo), run: null };
 }
 async function tdStart(db: any, playerId: string, args: any[], catalog: any) {
