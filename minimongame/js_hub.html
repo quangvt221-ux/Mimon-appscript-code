@@ -25,7 +25,7 @@ function hubSig(){return HUB.items.map(function(x){return x.id+':'+x.status}).jo
 })();
 
 function hubBadge(){var b=document.getElementById('hub-bd');if(!b)return;b.hidden=!(HUB.n>0);b.textContent=HUB.n>99?'99+':HUB.n}
-function hubLockSet(){var l={};HUB.items.forEach(function(x){if(x.status==='Pending'&&x.view&&x.view.units)x.view.units.forEach(function(u){l[u.iid]=1})});HUB.lock=l}
+function hubLockSet(){var l={},ids=[];HUB.items.forEach(function(x){if(x.status==='Pending'&&x.view&&x.view.units)x.view.units.forEach(function(u){l[u.iid]=1;if(ids.indexOf(String(u.iid))<0)ids.push(String(u.iid))})});HUB.lock=l;S.hubIids=ids;if(typeof syncMinimonBusyIds==='function')syncMinimonBusyIds()}
 function hubLocked(iid){return !!HUB.lock[iid]}
 /* Tải danh sách (gộp các lần gọi dồn dập); cb(items) khi xong */
 function hubFetch(cb){
