@@ -109,7 +109,7 @@ function roomDraw(){
   var r=ROOM.st;if(!r||CUR!=='room')return;
   var info=$('#room-info'),buy=$('#room-buy'),list=$('#room-list');if(!list)return;
   var c=r.cfg;
-  var lk=ROOM.ready&&!ROOM.busy?'':' disabled';
+  var lk=ROOM.ready&&!ROOM.busy&&!ROOM.pend?'':' disabled';
   if(ROOM.ready)setTimeout(roomPrepIfNeeded,0);
   if(info&&ROOM.ready)info.innerHTML='Minimon trong phòng <b>hồi máu, PP và thời gian nghỉ nhanh</b> theo cấp phòng, mỗi đủ 1 giờ có xác suất nhặt đồ và nhận xu. Nâng cấp phòng để tăng tốc độ, tỉ lệ nhặt đồ, xu thưởng, giờ tính tối đa; cấp cao nhất mở thêm ô thứ 3. Trong phòng, Minimon không đi Đấu trường hay Phiêu lưu được.';
   var nUse=0,nFree=0;r.rooms.forEach(function(rm0){var ns0=rm0.nslots||c.slots;rm0.slots.forEach(function(s0,i0){if(i0>=ns0)return;if(s0)nUse++;else nFree++})});
@@ -130,7 +130,7 @@ function roomDraw(){
     });
     h+='</div></div>';
   });
-  list.innerHTML=h;roomTick();
+  list.innerHTML=h;roomCoinSync();roomTick();
   if(!ROOM.raf){ROOM.last=0;ROOM.raf=requestAnimationFrame(roomLoop)}
 }
 function roomTransBar(rm,lk){
@@ -143,7 +143,8 @@ function roomRobotBar(rm,lk){
   var rb=rm.robot,sh=rm.robotShop||{};
   if(rb){var hpn=Math.round(roomRobotLive(rm)),pc=Math.max(0,Math.min(100,hpn/rb.max*100));
     return '<div class="rmrb"><div class="rmrbh"><b>🤖 Robot luyện tập</b><span class="muted small" data-rmhp="'+rm.no+'">'+(rb.done?'Đã bị phá xong, đang chốt thưởng':hpn.toLocaleString('vi-VN')+' / '+rb.max.toLocaleString('vi-VN')+' máu')+'</span></div><div class="rmrbar"><i data-rmbar="'+rm.no+'" style="width:'+pc+'%"></i></div></div>'}
-  return '<div class="rmrb"><button class="btn small" data-rmrobot="'+rm.no+'"'+lk+'>🤖 Lắp Robot luyện tập (🪙 '+sh.price+')</button><span class="muted small"> '+(sh.hp||0).toLocaleString('vi-VN')+' máu · thưởng '+sh.goldMin+'–'+sh.goldMax+' xu + '+sh.xp+' XP khi phá xong</span></div>';
+  var insufficient=Number(S.coins||0)<Number(sh.price||0);
+  return '<div class="rmrb"><button class="btn small" data-rmrobot="'+rm.no+'"'+(lk||insufficient?' disabled':'')+(insufficient?' title="Không đủ xu để mua Robot"':'')+'>🤖 Lắp Robot luyện tập (🪙 '+sh.price+')</button><span class="muted small"> '+(sh.hp||0).toLocaleString('vi-VN')+' máu · thưởng '+sh.goldMin+'–'+sh.goldMax+' xu + '+sh.xp+' XP khi phá xong</span></div>';
 }
 
 /* ===================== DỤNG CỤ PHÒNG TẬP =====================
@@ -199,13 +200,17 @@ function roomFurnBar(rm,lk){
   return '<div class="rmfurn">'+cat.map(function(f,ci){
     var tip='+'+f.pct+'% '+f.stats.map(function(k){return FURN_ST[k]||k}).join(' + ')+' nếu tập đủ 1 giờ (dùng 1 lần Đấu trường + 1 lần Phiêu lưu)';
     var ic=roomFurnIcon(f,ci);
-    return own.indexOf(f.id)>=0?'<span class="rmfi on" title="'+esc(tip)+'">'+ic+' '+esc(f.ten)+' ✔</span>':'<button class="btn small" data-rmfurn="'+rm.no+'|'+f.id+'" title="'+esc(tip)+'"'+lk+'>'+ic+' '+esc(f.ten)+' (🪙 '+f.price+')</button>'
+    var insufficient=Number(S.coins||0)<Number(f.price||0);
+    return own.indexOf(f.id)>=0?'<span class="rmfi on" title="'+esc(tip)+'">'+ic+' '+esc(f.ten)+' ✔</span>':'<button class="btn small" data-rmfurn="'+rm.no+'|'+f.id+'" title="'+esc(tip)+(insufficient?' · Không đủ xu để mua':'')+'"'+(lk||insufficient?' disabled':'')+'>'+ic+' '+esc(f.ten)+' (🪙 '+f.price+')</button>'
   }).join('')+'<span class="muted small">+'+(cat[0]?cat[0].pct:10)+'% chỉ số khi tập đủ 1 giờ</span></div>';
 }
 function roomFurnDo(v){
-  var a=v.split('|'),no=+a[0],f=((ROOM.st&&ROOM.st.furnCat)||[]).filter(function(x){return x.id===a[1]})[0];if(!f||ROOM.busy)return;
+  var a=v.split('|'),no=+a[0],f=((ROOM.st&&ROOM.st.furnCat)||[]).filter(function(x){return x.id===a[1]})[0];if(!f||ROOM.busy||ROOM.pend||!ROOM.ready)return;
+  if(Number(S.coins||0)<Number(f.price||0)){toast('Không đủ xu để mua '+f.ten+'.');roomCoinSync();return}
   gconfirm('Lắp '+f.ten+' vào phòng '+no+'?','Vĩnh viễn cho phòng này. Minimon tập đủ 1 giờ rồi rời phòng nhận +'+f.pct+'% '+f.stats.map(function(k){return FURN_ST[k]||k}).join(' + ')+', dùng được 1 lần ở Đấu trường và 1 lần ở Phiêu lưu.','Mua ('+f.price+' xu)',function(){
-    if(ROOM.busy||ROOM.pend||!ROOM.ready)return;ROOM.busy=true;coinSpend(f.price,null);roomDraw();
+    if(ROOM.busy||ROOM.pend||!ROOM.ready)return;
+    if(Number(S.coins||0)<Number(f.price||0)){toast('Không đủ xu để mua '+f.ten+'.');roomCoinSync();return}
+    ROOM.busy=true;coinSpend(f.price,null);roomDraw();
     api('roomBuyFurn',[S.token,no,f.id]).then(function(r){
       ROOM.busy=false;if(!r.success){toast(r.message||'Không mua được.');roomDraw();return}
       roomApply(r);if(r.gold!=null){S.coins=r.gold;refreshCoins()}roomDraw();toast(r.message);playSfx('buy');
@@ -213,11 +218,14 @@ function roomFurnDo(v){
   });
 }
 function roomRobotDo(no){
-  var rm=ROOM.st&&ROOM.st.rooms.filter(function(r){return r.no===+no})[0];if(!rm||rm.robot||ROOM.busy||ROOM.pend)return;var sh=rm.robotShop;
+  var rm=ROOM.st&&ROOM.st.rooms.filter(function(r){return r.no===+no})[0];if(!rm||rm.robot||ROOM.busy||ROOM.pend||!ROOM.ready)return;var sh=rm.robotShop;
+  if(Number(S.coins||0)<Number(sh.price||0)){toast('Không đủ xu để mua Robot luyện tập.');roomCoinSync();return}
   gconfirm('Lắp Robot luyện tập?','Robot '+sh.hp.toLocaleString('vi-VN')+' máu. Minimon trong phòng sẽ tấn công Robot (cả khi bạn không online). Phá xong nhận '+sh.goldMin+'–'+sh.goldMax+' xu và '+sh.xp+' XP chia theo phần sát thương của từng Minimon.','Mua ('+sh.price+' xu)',function(){roomRobotGo(no,sh.price)});
 }
 function roomRobotGo(no,price){
-  if(ROOM.busy||ROOM.pend||!ROOM.ready)return;ROOM.busy=true;coinSpend(price,null);roomDraw();
+  if(ROOM.busy||ROOM.pend||!ROOM.ready)return;
+  if(Number(S.coins||0)<Number(price||0)){toast('Không đủ xu để mua Robot luyện tập.');roomCoinSync();return}
+  ROOM.busy=true;coinSpend(price,null);roomDraw();
   var tr=roomTransit('buy',null,'Đang lắp Robot','🤖');
   api('roomBuyRobot',[S.token,+no]).then(function(r){
     if(!r.success){roomTransitEnd(tr,false,'',function(){ROOM.busy=false;toast(r.message||'Không mua được Robot.');roomDraw()});return}
@@ -496,12 +504,27 @@ function roomSumBody(s,sp){
 }
 function roomCoinSync(){
   if(CUR!=='room'||!ROOM.st)return;
+  var blocked=!ROOM.ready||ROOM.busy||ROOM.pend;
   document.querySelectorAll('[data-rmup]').forEach(function(b){
     var no=+b.dataset.rmup,rm=ROOM.st.rooms.filter(function(r){return r.no===no})[0];
-    var insufficient=!!rm&&+S.coins<+rm.upCost;
-    b.disabled=!ROOM.ready||ROOM.busy||ROOM.pend||insufficient;
+    var insufficient=!!rm&&Number(S.coins||0)<Number(rm.upCost||0);
+    b.disabled=blocked||insufficient;
     if(insufficient)b.title='Không đủ xu để nâng cấp';else b.removeAttribute('title');
   });
+  document.querySelectorAll('[data-rmrobot]').forEach(function(b){
+    var no=+b.dataset.rmrobot,rm=ROOM.st.rooms.filter(function(r){return r.no===no})[0];
+    var price=Number(rm&&rm.robotShop&&rm.robotShop.price||0),insufficient=!!rm&&Number(S.coins||0)<price;
+    b.disabled=blocked||insufficient;
+    if(insufficient)b.title='Không đủ xu để mua Robot';else b.removeAttribute('title');
+  });
+  document.querySelectorAll('[data-rmfurn]').forEach(function(b){
+    var parts=String(b.dataset.rmfurn||'').split('|'),f=(ROOM.st.furnCat||[]).filter(function(x){return x.id===parts[1]})[0];
+    var price=Number(f&&f.price||0),insufficient=!!f&&Number(S.coins||0)<price;
+    b.disabled=blocked||insufficient;
+    if(insufficient)b.title='Không đủ xu để mua nội thất';else b.removeAttribute('title');
+  });
+  var buy=$('#room-buy');
+  if(buy)buy.disabled=blocked||Number(S.coins||0)<Number(ROOM.st.nextCost||0);
 }
 function roomUpDo(no){
   var rm=ROOM.st&&ROOM.st.rooms.filter(function(r){return r.no===+no})[0];if(!rm||!rm.upCost||ROOM.busy||ROOM.pend)return;
@@ -520,11 +543,13 @@ function roomUpGo(no){
   }).catch(function(e){ROOM.busy=false;roomDraw();netErr(e)});
 }
 function roomBuyDo(){
-  if(ROOM.busy||ROOM.pend||!ROOM.st)return;
+  if(ROOM.busy||ROOM.pend||!ROOM.ready||!ROOM.st)return;
+  if(Number(S.coins||0)<Number(ROOM.st.nextCost||0)){toast('Không đủ xu để mua phòng.');roomCoinSync();return}
   gconfirm('Mua thêm phòng?','Mua thêm 1 phòng huấn luyện với '+ROOM.st.nextCost+' xu.','Mua ('+ROOM.st.nextCost+' xu)',roomBuyGo);
 }
 function roomBuyGo(){
-  if(ROOM.busy||ROOM.pend||!ROOM.st)return;
+  if(ROOM.busy||ROOM.pend||!ROOM.ready||!ROOM.st)return;
+  if(Number(S.coins||0)<Number(ROOM.st.nextCost||0)){toast('Không đủ xu để mua phòng.');roomCoinSync();return}
   ROOM.busy=true;coinSpend(ROOM.st.nextCost,$('#room-buy'));var rb=$('#room-buy');if(rb){rb.disabled=true;rb.classList.add('using')}
   api('roomBuy',[S.token]).then(function(r){
     ROOM.busy=false;
