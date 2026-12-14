@@ -134,6 +134,7 @@ svg .gl{stroke:var(--line2);stroke-width:1}
   .bar select{max-width:100%}
   .drawer{width:100vw}
 }
+.draw{width:min(880px,96vw)!important}.draw .bdy{overflow-x:hidden}
 </style>
 </head>
 <body>
@@ -227,6 +228,8 @@ function analyze(M, P, opts) {
   var tw = E.typeWeights(profs), ps = F.physAuto ? E.physShare(profs) : F.physVal;
   if (!F.typeAuto) { tw = {}; E.TYPES.forEach(function (t) { tw[t] = 1 / E.TYPES.length; }); }
   var ref = { hp: 1000, spe: 50, atk: med(forms.map(function (f) { return f.final.atk; })), def: med(forms.map(function (f) { return f.final.def; })), satk: med(forms.map(function (f) { return f.final.satk; })), sdef: med(forms.map(function (f) { return f.final.sdef; })) };
+  var refDummy = { types: ['Normal'], hp: ref.hp, atk: ref.atk, def: ref.def, satk: ref.satk, sdef: ref.sdef, spe: ref.spe, crit: 0, lv: P.lv, cfg: (forms[0] && forms[0].prof && forms[0].prof.cfg) || {}, selfStg: { atk: 1, def: 1, satk: 1, sdef: 1, spe: 1, acc: 1, eva: 1 }, oppStg: { atk: 1, def: 1, satk: 1, sdef: 1, spe: 1, acc: 1, eva: 1 }, oppSt: {}, selfDame: [], oppDame: [], selfHurt: [], oppHurt: [], shield: 0, mirror: 0, healPS: 0, armorPS: 0, reflectPS: [], lostTime: 0, dotPS: 0, src: [] };
+  ref.dps = med(profs.map(function (pr) { return E.rates(pr, refDummy, null).dps; }));
   forms.forEach(function (f) { f.R = E.rating(M, f.prof, ref, tw, ps, F); if (F.wType > 0) f.R.power *= Math.max(.05, 1 + F.wType * f.ts / 100); });
   var mp = med(forms.map(function (f) { return f.R.power; })), mo = med(forms.map(function (f) { return f.R.off; })), me = med(forms.map(function (f) { return f.R.ehp; }));
   forms.forEach(function (f) {
@@ -734,6 +737,7 @@ function formulaHTML() {
     fOpt('tackleP', 'Power Tackle (ghi đè)', String(tackleInfo().sheetP), 'bỏ trống = Sheet') + fOpt('tackleAcc', 'Chính xác Tackle % (ghi đè)', String(tackleInfo().sheetAcc), 'bỏ trống = Sheet') + fOpt('tackleSec', 'Chu kỳ Tackle s (ghi đè)', String(tackleInfo().sheetSec), 'bỏ trống = Config') +
     fNum('tackleW', 'Trọng số Tackle', 0, 2, .05, '1 = như game; 0 = bỏ Tackle (chỉ tính chiêu)') + fNum('ctrlW', 'Trọng số khống chế', 0, 3, .1, 'đóng băng, ngủ, tê, chậm, rối loạn') +
     fNum('sustainW', 'Trọng số hồi/hút/giáp', 0, 3, .1, 'heal, drain, armor') + fNum('sustainH', 'Thời lượng tính hồi (s)', 5, 120, 5, 'hồi trong bấy nhiêu giây được cộng vào EHP') +
+    fNum('cloneDmg', 'Tỉ lệ dame Clone/Summon (%)', 0, 300, 5, 'trống = theo Config CloneDmgRatio (50%)') +
     '</div><div>' +
     '<div class="row"><label style="flex-basis:190px">Tỉ lệ sát thương vật lý</label><input type="checkbox" data-fk="physAuto"' + (F.physAuto ? ' checked' : '') + '> tự đo từ game (' + nf((S.R ? S.R.ps : .6) * 100, 0) + '%)<input type="number" data-fk="physVal" min="0.1" max="0.95" step="0.05" value="' + F.physVal + '" style="width:70px"' + (F.physAuto ? ' disabled' : '') + '></div>' +
     '<div class="row"><label style="flex-basis:190px">Trọng số hệ tấn công</label><select data-fk="typeAuto" data-bool="1"><option value="1"' + (F.typeAuto ? ' selected' : '') + '>Theo mức dùng thật</option><option value="0"' + (!F.typeAuto ? ' selected' : '') + '>Đều nhau (18 hệ)</option></select></div>' +
@@ -790,13 +794,29 @@ function drawer(key) {
   var me = METRICS[S.U.metric] || METRICS.idx;
   var need = f.gMed && me.g(f) > 0 ? f.gMed / me.g(f) : 1, scaleP = need;
   var html = '<div class="hd">' + iconHTML(m, 'lg') + '<div><h2>' + esc(fname(f)) + ' <small style="font-weight:400;color:var(--faint)">' + esc(m.id) + '</small></h2><div>' + tpChips(m.types) + ' <span class="chip static">' + esc(m.rarity) + '</span> <span class="chip static" title="Số lần tiến hóa tối thiểu + 1">Cấp ' + f.tier + '</span> ' + flagChip(f.flag) + '</div><div class="hint" style="margin-top:4px">' + lineName(M, f) + '</div></div><button class="x" id="dx">×</button></div><div class="bdy">';
-  html += '<div class="kv"><div><small>Sức mạnh</small><b>' + nf(f.idx, 0) + '</b></div><div><small>Thắng vòng tròn</small><b>' + nf(f.win, 0) + '%</b></div><div><small>OFF</small><b>' + nf(f.offI, 0) + '</b></div><div><small>EHP</small><b>' + nf(f.ehpI, 0) + '</b></div><div><small>Hạng trong nhóm</small><b>' + rank + '/' + grp.length + '</b></div><div><small>Lệch vs nhóm</small><b style="color:' + FCOL[f.flag] + '">' + dlTxt(f) + '</b></div><div><small>Cấp</small><b>' + f.tier + '</b></div><div><small>Điểm hệ</small><b style="color:' + (f.ts > 0 ? 'var(--ok)' : f.ts < 0 ? 'var(--op)' : 'inherit') + '">' + sg(f.ts, 0) + '</b></div></div>';
+  html += '<div class="kv"><div><small>Sức mạnh</small><b>' + nf(f.idx, 0) + '</b></div><div><small>Thắng vòng tròn</small><b>' + nf(f.win, 0) + '%</b></div><div><small>OFF</small><b>' + nf(f.offI, 0) + '</b></div><div><small>EHP</small><b>' + nf(f.ehpI, 0) + '</b></div><div><small>Hỗ trợ (Status)</small><b>+' + nf(f.R.statusOffDps || 0, 1) + '</b></div><div><small>Hạng trong nhóm</small><b>' + rank + '/' + grp.length + '</b></div><div><small>Lệch vs nhóm</small><b style="color:' + FCOL[f.flag] + '">' + dlTxt(f) + '</b></div><div><small>Cấp</small><b>' + f.tier + '</b></div><div><small>Điểm hệ</small><b style="color:' + (f.ts > 0 ? 'var(--ok)' : f.ts < 0 ? 'var(--op)' : 'inherit') + '">' + sg(f.ts, 0) + '</b></div></div>';
   // đề xuất
   var g = (f.dl > S.U.t1 || f.dl < -S.U.t1) && !me.abs;
   if (g) {
-    var fac = f.dl > 0 ? 1 / (1 + f.dl / 100) : 1 / (1 + f.dl / 100);   // hệ số nhân cần để về trung vị (xấp xỉ theo chỉ tiêu chọn)
+    var fac = 1 / (1 + f.dl / 100);   // hệ số nhân cần để về trung vị (xấp xỉ theo chỉ tiêu chọn)
     var s2 = Math.pow(fac, 2), s23 = Math.pow(fac, 2 / 3);
-    html += '<div class="panel"><h4>Gợi ý cân bằng (' + esc(me.l) + ' lệch ' + sg(f.dl, 0) + '% so với trung vị nhóm)</h4><div class="hint">Sức mạnh ≈ √(OFF × EHP) nên muốn đổi sức mạnh ×' + nf(fac, 2) + ' cần OFF×EHP đổi ×' + nf(s2, 2) + '. Chọn một trong các cách (áp ở chỉ số <b>gốc</b>):<br>• Chỉ ATK/SATK (chiêu chính) ×' + nf(s2, 2) + '<br>• Chỉ HP ×' + nf(s2, 2) + '<br>• Cân đối: HP, DEF, SDEF ×' + nf(s23, 2) + ' (hoặc ATK, HP ×' + nf(fac, 2) + ')</div><div class="row" style="margin-top:6px"><button class="btn sm" id="sgHp">Thử: HP ×' + nf(s2, 2) + '</button><button class="btn sm" id="sgAtk">Thử: ATK, SATK ×' + nf(s2, 2) + '</button><button class="btn sm" id="sgAll">Thử: ATK, HP ×' + nf(fac, 2) + '</button></div></div>';
+    var prev = (f.chain && f.chain.length > 1) ? f.chain[f.chain.length - 2] : null;
+    function propStat(k, mul) {
+      var cur = m[k] || 0, nxt = Math.round(cur * mul);
+      if (prev && cur >= (prev[k] || 0) && nxt < (prev[k] || 0)) nxt = prev[k];
+      return m[k] + ' → <b>' + nxt + '</b>' + (prev && nxt === prev[k] && nxt < cur ? ' <small>(giữ ≥ ' + esc(prev.ten) + ')</small>' : '');
+    }
+    var mvParts = (f.R.parts || []).filter(function (p) { return p.id !== 'TACKLE' && p.power > 0; }).sort(function (a, b) { return b.dps - a.dps; });
+    var mvHint = '';
+    if (mvParts.length) {
+      var topMv = M.moves[mvParts[0].id];
+      if (topMv) {
+        var newPow = Math.max(10, Math.round((topMv.power * s2) / 5) * 5);
+        var newCd = Math.max(1, Math.round((topMv.cd / s2) * 2) / 2);
+        mvHint = '<br>• Hoặc chỉnh chiêu <b>' + esc(topMv.ten) + '</b>: Power ' + topMv.power + ' → <b>' + newPow + '</b>, hoặc Cooldown ' + topMv.cd + 's → <b>' + newCd + 's</b>';
+      }
+    }
+    html += '<div class="panel"><h4>Gợi ý cân bằng (' + esc(me.l) + ' lệch ' + sg(f.dl, 0) + '% so với trung vị nhóm)</h4><div class="hint">Sức mạnh ≈ √(OFF × EHP) nên muốn đổi sức mạnh ×' + nf(fac, 2) + ' cần OFF×EHP đổi ×' + nf(s2, 2) + '. Chọn một trong các cách (áp ở chỉ số <b>gốc</b>' + (prev ? ', không giảm dưới ' + esc(prev.ten) : '') + '):<br>• Chỉ ATK/SATK: ATK ' + propStat('atk', s2) + ' / SATK ' + propStat('satk', s2) + '<br>• Chỉ HP: ' + propStat('hp', s2) + '<br>• Cân đối: HP ' + propStat('hp', s23) + ', DEF ' + propStat('def', s23) + ', SDEF ' + propStat('sdef', s23) + mvHint + '</div><div class="row" style="margin-top:6px"><button class="btn sm" id="sgHp">Thử: HP ×' + nf(s2, 2) + '</button><button class="btn sm" id="sgAtk">Thử: ATK, SATK ×' + nf(s2, 2) + '</button><button class="btn sm" id="sgAll">Thử: ATK, HP ×' + nf(fac, 2) + '</button></div></div>';
   }
   // chỉ số theo giai đoạn tiến hóa
   var st = f.stages;
@@ -858,6 +878,7 @@ function showHow() {
     '<tr><td class="l">Hệ số hệ trung bình</td><td class="l n">×' + nf(rr.typeAvg, 2) + '</td></tr>' +
     '<tr><td class="l">Khiên / hồi phục</td><td class="l n">' + nf(p.shield * 100, 0) + '% / ×' + nf(rr.sustain, 2) + '</td></tr>' +
     '<tr><td class="l">EHP (đơn vị tùy ý, chỉ có nghĩa khi so tỉ lệ)</td><td class="l n">' + nf(rr.ehp, 0) + ' → chỉ số ' + nf(f.ehpI, 0) + ' (trung vị = ' + nf(R.me, 0) + ')</td></tr>' +
+    (rr.statusOffDps > 0 ? '<tr><td class="l">Hỗ trợ / Status (quy đổi vào OFF)</td><td class="l n">+' + nf(rr.statusOffDps, 1) + ' HP/s</td></tr>' : '') +
     '<tr><td class="l">Sức mạnh</td><td class="l n"><b>' + nf(f.idx, 0) + '</b></td></tr></tbody></table>' +
     '<div class="hint" style="margin-top:8px">Đổi các thông số ở tab «Chỉnh thử &amp; công thức».</div></div>';
   var m = $('#modal'); m.innerHTML = h; m.classList.add('on');
