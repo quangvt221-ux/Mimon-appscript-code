@@ -30,10 +30,12 @@ function trFree(sid){
 function trRow(id,it,kind){
   var m=S.rawMoves[id];if(!m)return '';
   var cat={Physical:'Vật lý',Special:'Phép',Status:'Trạng thái'}[m.category]||m.category||'';
-  var lvr=m.lvr||0,lock=kind==='pool'&&it.level<lvr;
-  var right=kind==='pool'?(lock?'<span class="need">Cần Lv '+lvr+'</span>':'<span class="price">🪙 '+trCost(id)+'</span>'):(kind==='learned'?'<span class="own">Đã học</span>':'<span class="own">Miễn phí</span>');
-  return '<div class="trmv'+(TR.pick===id?' on':'')+(lock?' lock':'')+'" data-trpick="'+esc(id)+'"'+(lock?' data-lock="1"':'')+'><div class="r1">'+chip(m.he)+'<b>'+esc(m.ten)+'</b><span class="tag">'+esc(cat)+'</span>'+(m.power?'<span class="tag">Sức mạnh '+m.power+'</span>':'')+'<span class="tag">Chính xác '+m.accuracy+'%</span>'+(m.pp?'<span class="tag">PP '+m.pp+'</span>':'')+(lvr&&kind==='pool'?'<span class="tag">LvR '+lvr+'</span>':'')+right+'</div>'+(m.moTa?'<div class="d">'+esc(m.moTa)+'</div>':'')+'</div>';
+  var lvr=m.lvr||0,levelLock=kind==='pool'&&it.level<lvr,cost=kind==='pool'?trCost(id):0,goldLock=kind==='pool'&&!levelLock&&S.coins<cost,lock=levelLock||goldLock;
+  var why=levelLock?'Cần Lv '+lvr+' để học.':(goldLock?'Không đủ xu — cần '+cost+', hiện có '+S.coins+'.':'');
+  var right=kind==='pool'?(levelLock?'<span class="need">Cần Lv '+lvr+'</span>':(goldLock?'<span class="need">Thiếu xu · cần '+cost+'</span>':'<span class="price">🪙 '+cost+'</span>')):(kind==='learned'?'<span class="own">Đã học</span>':'<span class="own">Miễn phí</span>');
+  return '<div class="trmv'+(TR.pick===id?' on':'')+(lock?' lock':'')+'" data-trpick="'+esc(id)+'"'+(lock?' data-lock="'+(levelLock?'level':'gold')+'" title="'+esc(why)+'"':'')+'><div class="r1">'+chip(m.he)+'<b>'+esc(m.ten)+'</b><span class="tag">'+esc(cat)+'</span>'+(m.power?'<span class="tag">Sức mạnh '+m.power+'</span>':'')+'<span class="tag">Chính xác '+m.accuracy+'%</span>'+(m.pp?'<span class="tag">PP '+m.pp+'</span>':'')+(lvr&&kind==='pool'?'<span class="tag">LvR '+lvr+'</span>':'')+right+'</div>'+(m.moTa?'<div class="d">'+esc(m.moTa)+'</div>':'')+'</div>';
 }
+function trPickCost(it,id){if(!it||!id)return 0;var free=trFree(it.sid),learned={};(it.learned||[]).forEach(function(m){learned[m]=1});if(free[id]||learned[id])return 0;return ((S.movePool||{})[it.sid]||[]).indexOf(id)>=0?trCost(id):0;}
 function trDraw(){
   var it=S.inv.filter(function(i){return i.iid===TR.iid})[0],box=$('#tr-box');if(!it||!box)return;
   var sp=getSp(it.sid),free=trFree(it.sid),learned={};(it.learned||[]).forEach(function(m){learned[m]=1});
@@ -51,8 +53,8 @@ function trDraw(){
   h+='<div class="trsec">Chiêu cơ bản (đặt lại miễn phí)</div>'+(freeIds.map(function(id){return trRow(id,it,'free')}).join('')||'<div class="small muted">Không có.</div>');
   if(learnedIds.length)h+='<div class="trsec">Đã học</div>'+learnedIds.map(function(id){return trRow(id,it,'learned')}).join('');
   h+='<div class="trsec">Move pool (học 1 lần, sau đó đổi tự do)</div>'+(pool.map(function(id){return trRow(id,it,'pool')}).join('')||'<div class="small muted">'+(((S.movePool||{})[it.sid]||[]).length?'Đã học hết các chiêu trong pool.':'Minimon này chưa có chiêu nào trong Move pool.')+'</div>');
-  var pm=TR.pick&&S.rawMoves[TR.pick];
-  h+='<div class="trfoot">'+(pm?'<span class="small">Chọn: <b>'+esc(pm.ten)+'</b> · thay vào:</span><button class="btn pri small" data-trslot="1"'+(TR.busy?' disabled':'')+'>Ô 1 ('+esc((S.rawMoves[it.move1]||{}).ten||'-')+')</button><button class="btn pri small" data-trslot="2"'+(TR.busy?' disabled':'')+'>Ô 2 ('+esc((S.rawMoves[it.move2]||{}).ten||'-')+')</button>':'<span class="small muted">Chọn một chiêu ở trên để học hoặc đặt vào ô chiêu.</span>')+'<span class="msg" id="tr-msg"></span></div>';
+  var pm=TR.pick&&S.rawMoves[TR.pick],pickCost=pm?trPickCost(it,TR.pick):0,shortGold=!!pm&&S.coins<pickCost,lockTitle=shortGold?'Không đủ xu — cần '+pickCost+', hiện có '+S.coins+'.':'';
+  h+='<div class="trfoot">'+(pm?'<span class="small">Chọn: <b>'+esc(pm.ten)+'</b> · thay vào:</span><button class="btn pri small" data-trslot="1"'+(TR.busy||shortGold?' disabled':'')+(lockTitle?' title="'+esc(lockTitle)+'"':'')+'>Ô 1 ('+esc((S.rawMoves[it.move1]||{}).ten||'-')+')</button><button class="btn pri small" data-trslot="2"'+(TR.busy||shortGold?' disabled':'')+(lockTitle?' title="'+esc(lockTitle)+'"':'')+'>Ô 2 ('+esc((S.rawMoves[it.move2]||{}).ten||'-')+')</button>':'<span class="small muted">Chọn một chiêu ở trên để học hoặc đặt vào ô chiêu.</span>')+'<span class="msg" id="tr-msg"></span></div>';
   box.innerHTML=h;
 }
 function trIvBody(it){
@@ -67,13 +69,14 @@ function trIvBody(it){
 function mgMoveLite(id){var m=S.rawMoves[id];return m?chip(m.he)+' <b>'+esc(m.ten)+'</b>':esc(id)}
 function trOpen(iid,tab){
   var it=S.inv.filter(function(i){return i.iid===iid})[0];if(!it)return;
+  if(typeof inRoom==='function'&&inRoom(iid)){toast('Minimon đang ở Phòng huấn luyện hoặc đang vận chuyển về.');return}
   if(S.rpgActive&&String(S.rpgActive)===String(iid)){toast('Minimon đang trong lượt Phiêu lưu, kết thúc lượt đó trước.');return}
   TR.iid=iid;TR.pick=null;TR.busy=false;TR.tab=tab==='iv'?'iv':'mv';TR.ivNew=null;
   var m=document.createElement('div');m.className='dmodal';m.id='tr-modal';m.innerHTML='<div class="trbox" id="tr-box"></div>';document.body.appendChild(m);trDraw();playSfx('select');
 }
 function trClose(){var m=$('#tr-modal');if(m)m.remove();TR.iid=null}
 function trDo(slot){
-  if(TR.busy||!TR.pick)return;TR.busy=true;trDraw();
+  if(TR.busy||!TR.pick)return;var it=S.inv.filter(function(i){return i.iid===TR.iid})[0],cost=trPickCost(it,TR.pick);if(!it)return;if(typeof inRoom==='function'&&inRoom(TR.iid)){toast('Minimon đang ở Phòng huấn luyện hoặc đang vận chuyển về.');return}if(S.rpgActive&&String(S.rpgActive)===String(TR.iid)){toast('Minimon đang trong lượt Phiêu lưu.');return}if(S.coins<cost){toast('Không đủ xu: cần '+cost+', hiện có '+S.coins+'.');trDraw();return}TR.busy=true;trDraw();
   api('learnMove',[S.token,TR.iid,TR.pick,slot]).then(function(r){
     TR.busy=false;
     if(!r.success){trDraw();var m=$('#tr-msg');if(m){m.className='msg err';m.textContent=r.message||'Không học được.'}return}
@@ -86,11 +89,15 @@ function trDo(slot){
 function trIvDo(){
   if(TR.busy)return;
   var it=S.inv.filter(function(i){return i.iid===TR.iid})[0];if(!it)return;
+  var cost=S.ivCost==null?500:S.ivCost;if(S.coins<cost){toast('Không đủ xu: cần '+cost+', hiện có '+S.coins+'.');return}
   gconfirm('Đổi đặc tính?','Đổi ngẫu nhiên 2 đặc tính của '+((getSp(it.sid)||{}).ten||'Minimon')+' '+iidTag(it)+' với '+(S.ivCost==null?500:S.ivCost)+' xu.','Đổi ('+(S.ivCost==null?500:S.ivCost)+' xu)',trIvGo);
 }
 function trIvGo(){
   if(TR.busy)return;
   var it=S.inv.filter(function(i){return i.iid===TR.iid})[0];if(!it)return;
+  var cost=S.ivCost==null?500:S.ivCost;if(S.coins<cost){toast('Không đủ xu: cần '+cost+', hiện có '+S.coins+'.');return}
+  if(typeof inRoom==='function'&&inRoom(TR.iid)){toast('Minimon đang ở Phòng huấn luyện.');return}
+  if(S.rpgActive&&String(S.rpgActive)===String(TR.iid)){toast('Minimon đang trong lượt Phiêu lưu.');return}
   TR.busy=true;trDraw();coinSpend(S.ivCost==null?500:S.ivCost,$('[data-trivgo]'));
   api('changeIv',[S.token,TR.iid]).then(function(r){
     TR.busy=false;
@@ -107,7 +114,7 @@ document.addEventListener('click',function(e){
   if(t.dataset.trtab){TR.tab=t.dataset.trtab;trDraw();return}
   if(t.dataset.trivgo){trIvDo();return}
 
-  if(t.dataset.trpick){if(t.dataset.lock){toast('Chưa đủ level để học chiêu này.');return}TR.pick=t.dataset.trpick;trDraw();return}
+  if(t.dataset.trpick){if(t.dataset.lock){var it=S.inv.filter(function(i){return i.iid===TR.iid})[0],id=t.dataset.trpick;toast(t.dataset.lock==='gold'?'Không đủ xu: cần '+trCost(id)+', hiện có '+S.coins+'.':'Chưa đủ level để học chiêu này.');return}TR.pick=t.dataset.trpick;trDraw();return}
   if(t.dataset.trslot){trDo(+t.dataset.trslot);return}
   if(t.dataset.trclose||(t.id==='tr-modal'&&e.target===t))trClose();
 });
