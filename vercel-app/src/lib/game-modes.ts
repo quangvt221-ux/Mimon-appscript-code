@@ -713,7 +713,7 @@ async function tsStart(db: any, playerId: string, args: any[], catalog: any) {
     readyAt, ticketUsed, tickets: ticketId ? Math.max(0, num(counts[ticketId]) - (ticketUsed ? 1 : 0)) : 0,
     myItems: { ...counts, ...(ticketUsed ? { [ticketId]: Math.max(0, num(counts[ticketId]) - 1) } : {}) } };
 }
-function tsFinishRewards(st: any, run: any, stage: any, catalog: any) {
+async function tsFinishRewards(st: any, run: any, stage: any, catalog: any) {
   const data = tsData(stage, catalog), cfg = data.cfg, total = Math.round(num(stage.vangThuong) * num(cfg.rewardMul, 1));
   const killPool = Math.round(total * num(catalog.stageModeCfg?.goldKillShare, 0.8));
   const ours = (st.units || []).filter((unit: any) => unit.side === 'p' && unit.iid);
