@@ -253,7 +253,7 @@ var RAID_WHY={time:'Hết thời lượng',recall:'Đã gọi về',auto_recall:
 (function(){
   var st=document.createElement('style');
   st.textContent='#v-raid .rd-hero{display:flex;gap:14px;align-items:center;flex-wrap:wrap;justify-content:space-between}#v-raid .rd-sel{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:10px 0}'+
-  '#v-raid .rd-mon{display:flex;gap:8px;align-items:center;padding:8px;border:2px solid var(--line);border-radius:12px;background:var(--panel2);cursor:pointer;min-width:0;text-align:left;color:inherit;font:inherit}#v-raid .rd-mon.on{border-color:var(--gold,#ffd34e);background:rgba(255,211,78,.12)}#v-raid .rd-mon[disabled]{opacity:.38;filter:grayscale(1);cursor:not-allowed}'+
+  '#v-raid .rd-mon{display:flex;gap:8px;align-items:center;padding:8px;border:2px solid var(--line);border-radius:12px;background:var(--panel2);cursor:pointer;min-width:0;text-align:left;color:inherit;font:inherit}#v-raid .rd-mon.on{border-color:var(--gold,#ffd34e);background:rgba(255,211,78,.12)}#v-raid .rd-mon[disabled],#v-raid .rd-mon.unavailable{opacity:.38;filter:grayscale(1);cursor:not-allowed}#v-raid .rd-mon.unavailable.on{opacity:.55}'+
   '#v-raid .rd-mon b{display:block;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#v-raid .rd-opts{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 12px}#v-raid .rd-opts .btn.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}'+
   '#v-raid .rd-sq{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin:10px 0}#v-raid .rd-u{padding:8px 10px;border:1px solid var(--line);border-radius:12px;background:var(--panel2)}#v-raid .rd-u.dead{opacity:.5}'+
   '#v-raid .rd-bar{height:8px;border-radius:6px;background:rgba(255,255,255,.1);overflow:hidden;margin-top:6px}#v-raid .rd-bar i{display:block;height:100%;background:linear-gradient(90deg,#e0524c,#ffd34e,#4fd67b)}'+
@@ -310,7 +310,7 @@ function raidMonCards(){
   var cfg=RAID.info.cfg,list=S.inv.slice().sort(function(a,b){return b.level-a.level});
   return list.map(function(t){
     var sp=getSp(t.sid),why=raidMonReason(t),on=RAID.sel.indexOf(t.iid)>=0;
-    return '<button type="button" class="rd-mon'+(on?' on':'')+'" data-rsel="'+esc(t.iid)+'"'+(why?' disabled aria-disabled="true" title="'+esc(why)+'"':'')+'>'+avatar(sp)+'<span style="min-width:0"><b>'+esc(monName(t,sp))+'</b><span class="muted small">Lv'+t.level+(restLeft(t)>0?' · 💤 ×'+restMult(t):'')+(why?' · '+esc(why):'')+'</span></span></button>';
+    return '<button type="button" class="rd-mon'+(on?' on':'')+(why?' unavailable':'')+'" data-rsel="'+esc(t.iid)+'"'+(why&&!on?' disabled':'')+(why?' title="'+esc(why)+'" aria-label="'+esc(monName(t,sp)+'. '+why+(on?' Đang được chọn; bấm để bỏ chọn.':''))+'"':'')+'>'+avatar(sp)+'<span style="min-width:0"><b>'+esc(monName(t,sp))+'</b><span class="muted small">Lv'+t.level+(restLeft(t)>0?' · 💤 ×'+restMult(t):'')+(why?' · '+esc(why):'')+'</span></span></button>';
   }).join('');
 }
 function raidDraw(){
