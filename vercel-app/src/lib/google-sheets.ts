@@ -297,8 +297,10 @@ function buildCatalog(sheets: Record<string, unknown[][]>) {
     furnPrice: Math.round(cfgNum('FurnPrice', 1500)), furnPct: cfgNum('FurnPct', 10),
     templates: records(sheets.PhongHuanLuyen).filter((row) => text(field(row, 'ID'))).map((row) => ({ id: text(field(row, 'ID')), ten: text(field(row, 'Ten')),
       imageId: text(field(row, 'ImageId')), biaId: text(field(row, 'BiaId')), moTa: text(field(row, 'MoTa')) })) };
+  const hubFlag = text(config.HubEnable, '1').trim().toLowerCase();
+  const hubEnabled = !['0', 'false', 'off', 'no', 'tat', 'tắt'].includes(hubFlag);
   return { minimon, moves, typeChart: chart, stages, items, evolutions, movePool, assets, assetDuo,
-    dungeonCfg, arenaCfg, summonStatRate: (() => { const v = number(config.SummonStatRate, 0.5); return v > 0 ? v : 0.5; })(), battleRewardCfg: { ...battleRewardCfg, rarityMul, levelBonus: levelBonusCfg }, trainingCfg, trainingRoomCfg, evolutionCfg, gachaCfg, endlessCfg, globalChampionCfg, actionCfg, raidData, raidCfg,
+    hubEnabled, dungeonCfg, arenaCfg, summonStatRate: (() => { const v = number(config.SummonStatRate, 0.5); return v > 0 ? v : 0.5; })(), battleRewardCfg: { ...battleRewardCfg, rarityMul, levelBonus: levelBonusCfg }, trainingCfg, trainingRoomCfg, evolutionCfg, gachaCfg, endlessCfg, globalChampionCfg, actionCfg, raidData, raidCfg,
     assetCfg: { server: ['github', 'lh3', 'drive'].includes(duoServer) ? duoServer : 'github', mode: text(config.AssetMode).toLowerCase(),
       base: text(config.AssetGithubBase), timeoutMs: Math.max(1000, number(config.AssetTimeoutMs, 6000)) },
     typeIcons: { id: iconRef, url: iconRef ? `https://drive.google.com/uc?export=view&id=${encodeURIComponent(iconRef)}` : '',
