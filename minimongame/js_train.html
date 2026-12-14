@@ -69,14 +69,14 @@ function trIvBody(it){
 function mgMoveLite(id){var m=S.rawMoves[id];return m?chip(m.he)+' <b>'+esc(m.ten)+'</b>':esc(id)}
 function trOpen(iid,tab){
   var it=S.inv.filter(function(i){return i.iid===iid})[0];if(!it)return;
-  if(typeof inRoom==='function'&&inRoom(iid)){toast('Minimon đang ở Phòng huấn luyện hoặc đang vận chuyển về.');return}
+  var unavailable=minimonBusyReason(iid,{training:true,raid:true,rpg:true,hub:true});if(unavailable){toast(unavailable);return}
   if(S.rpgActive&&String(S.rpgActive)===String(iid)){toast('Minimon đang trong lượt Phiêu lưu, kết thúc lượt đó trước.');return}
   TR.iid=iid;TR.pick=null;TR.busy=false;TR.tab=tab==='iv'?'iv':'mv';TR.ivNew=null;
   var m=document.createElement('div');m.className='dmodal';m.id='tr-modal';m.innerHTML='<div class="trbox" id="tr-box"></div>';document.body.appendChild(m);trDraw();playSfx('select');
 }
 function trClose(){var m=$('#tr-modal');if(m)m.remove();TR.iid=null}
 function trDo(slot){
-  if(TR.busy||!TR.pick)return;var it=S.inv.filter(function(i){return i.iid===TR.iid})[0],cost=trPickCost(it,TR.pick);if(!it)return;if(typeof inRoom==='function'&&inRoom(TR.iid)){toast('Minimon đang ở Phòng huấn luyện hoặc đang vận chuyển về.');return}if(S.rpgActive&&String(S.rpgActive)===String(TR.iid)){toast('Minimon đang trong lượt Phiêu lưu.');return}if(S.coins<cost){toast('Không đủ xu: cần '+cost+', hiện có '+S.coins+'.');trDraw();return}TR.busy=true;trDraw();
+  if(TR.busy||!TR.pick)return;var it=S.inv.filter(function(i){return i.iid===TR.iid})[0],cost=trPickCost(it,TR.pick);if(!it)return;var unavailable=minimonBusyReason(TR.iid,{training:true,raid:true,rpg:true,hub:true});if(unavailable){toast(unavailable);return}if(S.coins<cost){toast('Không đủ xu: cần '+cost+', hiện có '+S.coins+'.');trDraw();return}TR.busy=true;trDraw();
   api('learnMove',[S.token,TR.iid,TR.pick,slot]).then(function(r){
     TR.busy=false;
     if(!r.success){trDraw();var m=$('#tr-msg');if(m){m.className='msg err';m.textContent=r.message||'Không học được.'}return}
@@ -96,8 +96,7 @@ function trIvGo(){
   if(TR.busy)return;
   var it=S.inv.filter(function(i){return i.iid===TR.iid})[0];if(!it)return;
   var cost=S.ivCost==null?500:S.ivCost;if(S.coins<cost){toast('Không đủ xu: cần '+cost+', hiện có '+S.coins+'.');return}
-  if(typeof inRoom==='function'&&inRoom(TR.iid)){toast('Minimon đang ở Phòng huấn luyện.');return}
-  if(S.rpgActive&&String(S.rpgActive)===String(TR.iid)){toast('Minimon đang trong lượt Phiêu lưu.');return}
+  var unavailable=minimonBusyReason(TR.iid,{training:true,raid:true,rpg:true,hub:true});if(unavailable){toast(unavailable);return}
   TR.busy=true;trDraw();coinSpend(S.ivCost==null?500:S.ivCost,$('[data-trivgo]'));
   api('changeIv',[S.token,TR.iid]).then(function(r){
     TR.busy=false;
