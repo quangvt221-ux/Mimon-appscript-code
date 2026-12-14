@@ -58,7 +58,7 @@ function gcUpdate() {
   var seek = !GC.info && !GC.fail;
   var tk = $('#gc-tk'); if (tk) tk.innerHTML = GC.info ? '🎫 Vé gacha: <b id="gc-n">' + gcTickets() + '</b>' : (GC.fail ? '🎫 Không tải được vé' : '🎫 Đang tìm vé…');
   var hr = document.querySelector('.gc-hero'); if (hr) { hr.classList.toggle('busy', !!GC.busy); hr.classList.toggle('seek', seek); }
-  var g = $('#gc-go'); if (g) { g.disabled = (!GC.info && !GC.fail) || GC.busy; g.textContent = GC.fail ? '↻ Thử lại' : (!GC.info ? 'Đang tìm vé…' : (gcTickets() < 1 ? 'Hết vé' : '🎫 Quay (1 vé)')); }
+  var g = $('#gc-go'); if (g) { var noTicket=!!GC.info&&gcTickets()<1,full=!!GC.info&&invCount()>=S.player.invCap; g.disabled = (!GC.info && !GC.fail) || GC.busy || (!!GC.info&&(noTicket||full)); g.title=full?'Kho Minimon đã đầy':(noTicket?'Đã hết vé Gacha':''); g.textContent = GC.fail ? '↻ Thử lại' : (!GC.info ? 'Đang tìm vé…' : (noTicket ? 'Hết vé' : (full?'Kho đầy':'🎫 Quay (1 vé)'))); }
   var h = $('#gc-hist'); if (h) h.innerHTML = GC.hist.length ? '<div class="gc-hist">' + GC.hist.slice(0, 8).map(function (x) { var sp = getSp(x.sid); return '<span class="h">' + (sp ? avatar(sp, '') : '') + '<span>' + esc(sp ? sp.ten : x.sid) + '</span></span>'; }).join('') + '</div>' : '';
   var rt = $('#gc-rates'); if (rt) {
     if (!GC.showRates || !GC.info) rt.innerHTML = '';
