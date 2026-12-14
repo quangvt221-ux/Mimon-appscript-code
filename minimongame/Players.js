@@ -194,6 +194,11 @@ function bootstrap(token) {
     var mons = minimonList_();
     var inv = abFill_(pid, inventoryList_(pid, mons), mons);
     var p = getPlayer_(pid);
+    var trainingIids = [], gcLocks = [], raidLocks = [];
+    try { trainingIids = roomIids_(pid); } catch (e0) {}
+    try { gcLocks = gcIids_(pid); } catch (e1) {}
+    try { raidLocks = raidIids_(pid); } catch (e2) {}
+    var busyIids = trainingIids.concat(gcLocks, raidLocks).map(String).filter(function (id, i, all) { return id && all.indexOf(id) === i; });
     return {
       success: true,
       player: playerInfo_(pid, p),
@@ -214,7 +219,7 @@ function bootstrap(token) {
       evoHeri: evoHeriCfg_(),
       movePool: movePoolMap_(),
       learnCost: learnCosts_(),
-      roomIids: (function () { var r = []; try { r = roomIids_(pid); } catch (e) { r = []; } try { r = r.concat(gcIids_(pid)); } catch (e2) { /* chưa có GC */ } try { r = r.concat(raidIids_(pid)); } catch (e3) { /* chưa có Raid */ } return r; })(),
+      roomIids: busyIids, trainingIids: trainingIids, gcIids: gcLocks, raidIids: raidLocks,
       ivCost: Math.max(0, Math.round(num_(configGet_('IvChangeCost'), 500))),
       danCfg: danCfg_(),
       abilities: abilityList_(),
