@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import * as Engine from './game-engines.generated.js';
 import { loadGameCatalog } from './google-sheets';
 
-const RPG_TTL_MS = 6 * 60 * 60 * 1000;
+const MODE_RUN_TTL_MS = 6 * 60 * 60 * 1000;
 const { setRpgGrowConfig, rpgScaled, rpgRegen, rpgRegenPP, rpgKillReward_, rpgNew, rpgStep, rpgSig,
   TS_ENG, TS_N, tsNew, tsStep, TD_ENG, TD_DT, tdParseMap, tdLineage, tdShownSid, tdWaveSpec } = Engine;
 
@@ -318,6 +318,7 @@ function rpgViewData(st: any) {
 }
 async function assertNoConflictingRun(db: any, playerId: string, mode: string) {
   const active = await getActiveRun(db, playerId);
+  if (active && await abandonExpiredRun(db, playerId, active)) return null;
   if (active && active.snapshot?.mode !== mode) {
     throw new Error('Bạn còn một lượt ' + String(active.snapshot?.mode || active.stage_id || 'khác') + ' chưa kết thúc. Hãy hoàn tất lượt đó trước.');
   }
@@ -335,6 +336,29 @@ async function getActiveRun(db: any, playerId: string) {
   const { data, error } = await db.from('arena_runs').select('*').eq('player_id', playerId).eq('status', 'Active').order('started_at', { ascending: false }).limit(1).maybeSingle();
   if (error) throw new Error(error.message);
   return data;
+}
+function runLastActivityAt(run: any) {
+  const snapshot = run?.snapshot || {};
+  const raw = snapshot.mode === 'rpg'
+    ? (snapshot.lastActivityAt ?? snapshot.startedAt)
+    : (snapshot.startedAt ?? snapshot.t ?? snapshot.run?.t0);
+  const value = Number(raw);
+  if (Number.isFinite(value) && value > 0) return value;
+  const stored = Date.parse(String(run?.started_at || ''));
+  return Number.isFinite(stored) ? stored : 0;
+}
+function runExpired(run: any, now = Date.now()) {
+  const mode = String(run?.snapshot?.mode || '');
+  if (!['rpg', 'ts', 'td'].includes(mode)) return false;
+  const activityAt = runLastActivityAt(run);
+  return activityAt > 0 && now - activityAt >= MODE_RUN_TTL_MS;
+}
+async function abandonExpiredRun(db: any, playerId: string, run: any, now = Date.now()) {
+  if (!runExpired(run, now)) return false;
+  const { error } = await db.from('arena_runs').update({ status: 'Abandoned' })
+    .eq('player_id', playerId).eq('run_id', run.run_id).eq('status', 'Active');
+  if (error) throw new Error(error.message);
+  return true;
 }
 async function finishHub(db: any, playerId: string, runId: string, mode: string, title: string, bundle: any, view: any, response: any) {
   const { data, error } = await db.rpc('arena_finish_hub_once', { p_player_id: playerId, p_run_id: runId,
@@ -429,7 +453,7 @@ function tdView(run: any, inventory: any[], catalog: any, simIds: any) {
 async function rpgStart(db: any, playerId: string, args: any[], catalog: any) {
   const iid = String(args[1] || ''), buffs = Array.isArray(args[2]) ? args[2].map(String).slice(0, 2) : [];
   const active = await assertNoConflictingRun(db, playerId, 'rpg'), now = Date.now(), data = rpgData(catalog);
-  if (active?.snapshot?.mode === 'rpg' && now - num(active.snapshot.startedAt, now) < RPG_TTL_MS) {
+  if (active?.snapshot?.mode === 'rpg') {
     return { success: true, resumed: true, iid: String(active.snapshot.iid), state: active.snapshot.state, data, serverNow: now };
   }
   const inventory = await loadOwned(db, playerId, catalog), owned = inventory.find((item) => item.instanceId === iid);
@@ -485,7 +509,7 @@ async function rpgStart(db: any, playerId: string, args: any[], catalog: any) {
   const initialState = rpgInitialState(st, trainBuff);
   Object.assign(itemUse, used);
   const runId = randomUUID();
-  const snapshot = { mode: 'rpg', iid, startedAt: now, state: st };
+  const snapshot = { mode: 'rpg', iid, startedAt: now, lastActivityAt: now, state: st };
   const { data: started, error } = await db.rpc('rpg_start_once', { p_player_id: playerId, p_run_id: runId,
     p_instance_id: iid, p_snapshot: snapshot, p_item_use: itemUse, p_initial_state: initialState });
   if (error || !started) throw new Error(error?.message || 'Không tạo được lượt Phiêu lưu.');
@@ -495,6 +519,7 @@ async function rpgAct(db: any, playerId: string, args: any[], catalog: any) {
   const n0 = Math.max(0, Math.floor(num(args[1]))), actions = Array.isArray(args[2]) ? args[2].slice(0, 40) : [];
   const run = await getActiveRun(db, playerId);
   if (!run || run.snapshot?.mode !== 'rpg') return { success: false, code: 'NORUN', message: 'Lượt Phiêu lưu không còn (đã kết thúc hoặc hết hạn).' };
+  if (await abandonExpiredRun(db, playerId, run)) return { success: false, code: 'NORUN', message: 'Lượt Phiêu lưu không còn (đã kết thúc hoặc hết hạn).' };
   const data = rpgData(catalog), oldState = run.snapshot.state;
   if (!oldState) throw new Error('Dữ liệu lượt Phiêu lưu bị thiếu.');
   if (n0 > oldState.n) return { success: true, resync: true, state: oldState, sig: rpgSig(oldState), n: oldState.n, over: oldState.over };
@@ -535,7 +560,7 @@ async function rpgAct(db: any, playerId: string, args: any[], catalog: any) {
   if (errorMessage) response.state = st;
   const { data: saved, error: saveError } = await db.rpc('rpg_action_once', {
     p_player_id: playerId, p_run_id: run.run_id, p_expected_n: nBefore,
-    p_snapshot: { ...run.snapshot, state: st }, p_mon_update: monUpdate,
+    p_snapshot: { ...run.snapshot, lastActivityAt: now, state: st }, p_mon_update: monUpdate,
     p_gold_delta: Math.max(0, Math.round(gain)), p_drop_ids: drops.map((drop) => ({ id: drop.id })),
     p_finalize: Boolean(st.over), p_end_xp: st.over ? num(st.xp) : 0,
     p_xp_charge: xpCharge, p_candy_id: candyItem(catalog), p_response: response,
@@ -662,7 +687,8 @@ function tsFinishRewards(st: any, run: any, stage: any, catalog: any) {
   return { result, kills, tot: st.tot, killGold, winGold, reward, goldMultiplier, xpMap, xpTotal, units: unitReports, drop };
 }
 async function tsFinish(db: any, playerId: string, args: any[], catalog: any) {
-  const run = await getActiveRun(db, playerId);
+  let run = await getActiveRun(db, playerId);
+  if (run && await abandonExpiredRun(db, playerId, run)) run = null;
   if (run && run.snapshot?.mode !== 'ts') throw new Error('Bạn còn một lượt mode khác chưa kết thúc.');
   if (!run) {
     const { data: recentRows, error: recentError } = await db.from('arena_runs').select('finish_response,snapshot')
@@ -755,7 +781,8 @@ async function tdStart(db: any, playerId: string, args: any[], catalog: any) {
     myItems: { ...counts, ...(ticketUsed ? { [ticketId]: Math.max(0, num(counts[ticketId]) - 1) } : {}) } };
 }
 async function tdFinish(db: any, playerId: string, args: any[], catalog: any) {
-  const runRow = await getActiveRun(db, playerId);
+  let runRow = await getActiveRun(db, playerId);
+  if (runRow && await abandonExpiredRun(db, playerId, runRow)) runRow = null;
   if (runRow && runRow.snapshot?.mode !== 'td') throw new Error('Bạn còn một lượt mode khác chưa kết thúc.');
   if (!runRow) {
     const { data: recentRows, error: recentError } = await db.from('arena_runs').select('finish_response,snapshot,stage_id')
