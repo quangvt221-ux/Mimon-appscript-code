@@ -155,6 +155,7 @@ function releaseMinimon(token, instanceId) {
     var pid = auth_(token);
     return withLock_(function () {
       hubGuard_(pid, instanceId);
+      assertNotInRoom_(pid, instanceId);
       var sh = sheet_(SH.INV), last = sh.getLastRow();
       if (last < 2) throw new Error('Kho trống.');
       var data = sh.getRange(2, 1, last - 1, 3).getValues(), row = -1, mid = '';
