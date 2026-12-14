@@ -58,6 +58,15 @@ function evoStatus(it){
   }
   return {show:true,ok:true,opts:opts,avail:avail};
 }
+function evoActionBlockReason(it){
+  if(!it)return 'Không tìm thấy Minimon.';
+  if(typeof inRoom==='function'&&inRoom(it.iid))return 'Đang ở Phòng huấn luyện hoặc đang vận chuyển về.';
+  if(S.rpgActive&&String(S.rpgActive)===String(it.iid))return 'Đang trong lượt Phiêu lưu.';
+  if(typeof hubLocked==='function'&&hubLocked(it.iid))return 'Còn thưởng chờ nhận tại Trung tâm vận chuyển.';
+  if(typeof gcInPool==='function'&&gcInPool(it.iid))return 'Đang ở trong pool Global Champion.';
+  if(typeof RAID!=='undefined'&&RAID&&RAID.act&&(RAID.act.squad||[]).some(function(u){return String(u.id)===String(it.iid)}))return 'Đang đi Raid hoặc còn chờ nhận kết quả Raid.';
+  return '';
+}
 function evoBtnHtml(it){
   var st=evoStatus(it);if(!st.show||it.busy)return '';
   if(st.ok)return '<div class="row"><button class="btn gold evo-ready" data-evo="'+it.iid+'">✨ Tiến hóa</button></div>';
@@ -151,7 +160,7 @@ function closeEvoDlg(){var el=$('#evo-dlg');if(el)el.hidden=true;EVO.it=null}
 function drawEvoDlg(){
   var it=EVO.it,el=$('#evo-dlg');if(!it||!el)return;
   var sp=getSp(it.sid),opts=evoOptions(it),h='<div class="evo-box"><h2>Tiến hóa '+esc(monName(it,sp))+' <span class="muted small">Lv'+it.level+'</span></h2>';
-  var cur=instStats(it),anyOk=false;
+  var cur=instStats(it),anyOk=false,actionBlock=evoActionBlockReason(it);
   h+='<div><h3>'+(opts.length>1?'Chọn dạng tiến hóa ('+opts.length+' nhánh)':'Dạng tiến hóa')+'</h3><div class="evo-br">'+opts.map(function(e){
     var n=getSp(e.to),have=e.item?(S.myItems[e.item]||0):1,ok=!e.item||have>0;if(ok)anyOk=true;
     var nw=evoStatsAt(it,e.to),dt=['hp','atk','def','satk','sdef','spe'].reduce(function(a,k){return a+(nw[k]-cur[k])},0);
@@ -171,10 +180,10 @@ function drawEvoDlg(){
     h+='<div><h3>Chỉ số tại Lv'+it.level+' ('+esc(sp.ten)+' → '+esc(n.ten)+')</h3><div class="evo-prev">'+rows.map(function(r){
       var k=r[1],x=k==='crit'?Math.round(a[k]*10)/10:Math.round(a[k]),y=k==='crit'?Math.round(b[k]*10)/10:Math.round(b[k]),d=Math.round((y-x)*10)/10;
       return '<b>'+r[0]+'</b><span>'+x+'</span><span>→ '+y+'</span><span class="d">'+(d>0?'+'+d:(d<0?d:'='))+'</span>'}).join('')+'</div></div>';
-    canGo=EVO.moves.length===Math.min(2,pool.length)&&!EVO.busy;
+    canGo=EVO.moves.length===Math.min(2,pool.length)&&!EVO.busy&&!actionBlock;
   }
-  h+='<p class="hint" style="margin:0">Giữ nguyên level và IV. Hành động này không hoàn tác được.</p><p class="msg" id="evo-msg"></p>'+
-    '<div class="row" style="justify-content:flex-end"><button class="btn" data-ecancel="1">'+(anyOk?'Hủy':'Đóng')+'</button><button class="btn gold" data-ego="1"'+(canGo?'':' disabled')+'>'+(EVO.busy?'Đang tiến hóa...':'Tiến hóa')+'</button></div></div>';
+  h+=(actionBlock?'<p class="hint" style="color:var(--bad)">🔒 '+esc(actionBlock)+'</p>':'')+'<p class="hint" style="margin:0">Giữ nguyên level và IV. Hành động này không hoàn tác được.</p><p class="msg" id="evo-msg"></p>'+
+    '<div class="row" style="justify-content:flex-end"><button class="btn" data-ecancel="1">'+(anyOk?'Hủy':'Đóng')+'</button><button class="btn gold" data-ego="1"'+(canGo?'':' disabled')+(actionBlock?' title="'+esc(actionBlock)+'"':'')+'>'+(EVO.busy?'Đang tiến hóa...':'Tiến hóa')+'</button></div></div>';
   el.innerHTML=h;
   evoSheetWatch();
 }
@@ -192,7 +201,7 @@ function evoDlgClick(e){
   if(t.dataset.ego)doEvolve();
 }
 function doEvolve(){
-  var it=EVO.it;if(!it)return;EVO.busy=true;drawEvoDlg();
+  var it=EVO.it;if(!it)return;var why=evoActionBlockReason(it);if(why){toast(why);drawEvoDlg();return}EVO.busy=true;drawEvoDlg();
   var oldInst=it,oldSp=getSp(it.sid),newSp=getSp(EVO.to);
   api('evolve',[S.token,it.iid,EVO.to,EVO.moves]).then(function(r){
     if(!r.success){EVO.busy=false;drawEvoDlg();var m=$('#evo-msg');if(m){m.className='msg err';m.textContent=r.message||'Không tiến hóa được.'}return}
