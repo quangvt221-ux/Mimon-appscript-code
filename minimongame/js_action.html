@@ -14,8 +14,12 @@ var AC=(function(){
     {k:'medium',n:'Vừa',rarity:'Rare',reward:50,icon:'💠',dodge:.3,react:.5,lead:.25,stat:1},
     {k:'hard',n:'Khó',rarity:'Ultra',reward:100,icon:'🔥',dodge:.55,react:.3,lead:.55,stat:1.12},
     {k:'terror',n:'Khủng bố',rarity:'Legend',reward:150,icon:'👑',dodge:.75,react:.16,lead:.85,stat:1.28}];
-  var sel={iid:'',lv:'easy'},filter={q:'',type:'',sort:'desc'},actionState=null,actionInfoAt=0,actionInfoBusy=false,actionRefreshTimer=0,keys={},stick={id:null,x:0,y:0,ox:0,oy:0},ov=null,els={},loading=false,run=0;
+  var sel={iid:'',lv:'easy'},filter={q:'',type:'',sort:'desc'},actionState=null,actionInfoAt=0,actionInfoBusy=false,actionRefreshTimer=0,pendingStartRequestId='',keys={},stick={id:null,x:0,y:0,ox:0,oy:0},ov=null,els={},loading=false,run=0;
 
+  function newStartRequestId(){
+    if(window.crypto&&typeof window.crypto.randomUUID==='function')return window.crypto.randomUUID();
+    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,function(ch){var r=Math.random()*16|0;return (ch==='x'?r:(r&3|8)).toString(16)});
+  }
   function active(){return !!(B&&B.act)}
   function damageMultiplier(){if(!active())return 1;var left=CFG.limit-B.t;return left<=30?5:left<=60?2:1}
   function lvCfg(){return LV.filter(function(l){return l.k===B.act.lv})[0]||LV[1]}
@@ -58,8 +62,8 @@ var AC=(function(){
   }
   document.addEventListener('click',function(e){
     var t=e.target&&e.target.closest?e.target.closest('[data-acme],[data-aclv],#ac-go'):null;if(!t)return;
-    if(t.dataset.acme){if(t.disabled||actionLockUntil(t.dataset.acme)>Date.now()){playSfx('miss');return}sel.iid=t.dataset.acme;playSfx('select');render();return}
-    if(t.dataset.aclv){sel.lv=t.dataset.aclv;playSfx('select');render();return}
+    if(t.dataset.acme){if(t.disabled||actionLockUntil(t.dataset.acme)>Date.now()){playSfx('miss');return}if(t.dataset.acme!==sel.iid)pendingStartRequestId='';sel.iid=t.dataset.acme;playSfx('select');render();return}
+    if(t.dataset.aclv){if(t.dataset.aclv!==sel.lv)pendingStartRequestId='';sel.lv=t.dataset.aclv;playSfx('select');render();return}
     start();
   });
   document.addEventListener('input',function(e){if(e.target&&e.target.id==='ac-search'){filter.q=e.target.value;applyPoolFilter()}});
@@ -73,8 +77,11 @@ var AC=(function(){
     var msp=getSp(it.sid);if(!msp)return;
     if(S.demo){loading=true;var pool=allSpecies().filter(function(s){return s&&String(s.doHiem||'').toLowerCase()===selLv().rarity.toLowerCase()}),demoFoe=pool[Math.floor(Math.random()*pool.length)]||allSpecies()[0];if(demoFoe)prepareStart(it,msp,demoFoe,null).then(function(){loading=false;if(CUR==='action')render()});return}
     loading=true;var btn=$('#ac-go');if(btn){btn.disabled=true;btn.textContent='Ghép đối thủ…'}
-    api('actionStart',[S.token,it.iid,sel.lv]).then(function(r){
+    if(!pendingStartRequestId)pendingStartRequestId=newStartRequestId();
+    var requestId=pendingStartRequestId;
+    api('actionStart',[S.token,it.iid,sel.lv,requestId]).then(function(r){
       if(!r||!r.success){toast((r&&r.message)||'Không thể bắt đầu trận.');loadActionInfo(true);return}
+      pendingStartRequestId='';
       actionState=r;actionInfoAt=Date.now();var fsp=getSp(r.foeId);if(!fsp){toast('Không tìm thấy đối thủ trong catalog.');api('actionFinish',[S.token,r.runId,'quit']);return}
       return prepareStart(it,msp,fsp,r);
     }).catch(netErr).then(function(){loading=false;if(CUR==='action')render()});
