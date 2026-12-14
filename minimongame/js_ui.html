@@ -408,6 +408,7 @@ function dropTo(id,from,fromIdx,toSlot){
 })();
 function saveDraft(btn){
   var ids=draftIds();if(!ids.length){toast('Đội cần ít nhất 1 Minimon.');return}
+  var blocked=arenaTeamBlockReason(ids.map(function(id){return instById(id)}).filter(Boolean));if(blocked){toast(blocked);if($('#team-ed'))renderTeamEd();return}
   if(btn){btn.disabled=true;btn.textContent='Đang lưu...'}
   api('saveTeam',[S.token,ids]).then(function(r){
     if(!r.success){toast(r.message||'Không lưu được đội hình.');if($('#team-ed'))renderTeamEd();if(CUR==='battle')renderBattle();return}
