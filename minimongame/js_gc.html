@@ -21,9 +21,9 @@ var GCP={st:null,busy:false,tick:0,styleSel:'atk',pick:null};
 
 function gcNow(){return Date.now()+(S.off||0)}
 function gcInPool(iid){return (GCP.st&&GCP.st.mine||[]).some(function(m){return m.iid===iid})}
-function gcJoinUnavailableReason(it){if(!it)return'Không tìm thấy Minimon.';if(it.pending)return'Minimon đang được xử lý.';if(inRoom(it.iid))return'Đang ở Phòng huấn luyện hoặc đang vận chuyển về.';if(gcInPool(it.iid))return'Đã có trong pool Global Champion.';if(typeof hubLocked==='function'&&hubLocked(it.iid))return'Còn thưởng chờ nhận tại Trung tâm.';return''}
+function gcJoinUnavailableReason(it){if(!it)return'Không tìm thấy Minimon.';if(it.pending||it.busy)return'Minimon đang được xử lý.';var reason=minimonBusyReason(it.iid,{training:true,raid:true,hub:true});if(reason)return reason;if(gcInPool(it.iid))return'Đã có trong pool Global Champion.';return''}
 function gcStyleName(k){return (GCP.st&&GCP.st.styles&&GCP.st.styles[k])||k}
-function gcLoad(cb){return api('gcStatus',[S.token]).then(function(r){if(r&&r.success){GCP.st=r;S.off=r.serverNow-Date.now();if(cb)cb(r)}else toast((r&&r.message)||'Không tải được Global Champion.')}).catch(function(e){netErr(e)})}
+function gcLoad(cb){return api('gcStatus',[S.token]).then(function(r){if(r&&r.success){GCP.st=r;S.gcIids=(r.mine||[]).map(function(m){return String(m.iid)});if(typeof syncMinimonBusyIds==='function')syncMinimonBusyIds();S.off=r.serverNow-Date.now();if(cb)cb(r)}else toast((r&&r.message)||'Không tải được Global Champion.')}).catch(function(e){netErr(e)})}
 function renderGc(){
   var el=document.getElementById('v-gc');
   if(!GCP.st)el.innerHTML='<div class="card">'+loadingHtml('Đang tải Global Champion',3)+'</div>';
@@ -95,7 +95,7 @@ function gcWithdraw(id){
   }).catch(function(e){GCP.busy=false;netErr(e)});
 }
 /* ---- Thách đấu: tự động 1v1 thời gian thực bằng engine Đấu trường ---- */
-function gcFightUnavailableReason(it){if(!it)return 'Không tìm thấy Minimon.';if(it.pending||it.busy)return 'Minimon đang được xử lý.';if(inRoom(it.iid))return 'Đang ở Phòng huấn luyện hoặc đang vận chuyển về.';if(gcInPool(it.iid))return 'Đã có trong pool Global Champion.';return '';}
+function gcFightUnavailableReason(it){if(!it)return 'Không tìm thấy Minimon.';if(it.pending||it.busy)return 'Minimon đang được xử lý.';var reason=minimonBusyReason(it.iid,{training:true,raid:true});if(reason)return reason;if(gcInPool(it.iid))return 'Đang ở trong pool Global Champion.';return '';}
 function gcFightDlg(){
   var cand=S.inv.filter(function(i){return i.status==='Live'}).sort(function(a,b){return b.level-a.level});
   if(!cand.length){toast('Kho không có Minimon khả dụng để thách đấu.');return}
