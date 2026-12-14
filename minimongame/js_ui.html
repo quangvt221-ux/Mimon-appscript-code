@@ -348,10 +348,7 @@ function ensureDraft(){
   S.draft=S.draft.map(function(id){return id&&S.inv.some(function(i){return i.iid===id&&i.status==='Live'})?id:null});
 }
 function instById(id){return S.inv.filter(function(i){return i.iid===id&&i.status==='Live'})[0]}
-function arenaMinimonBlockReason(iid){
-  if(typeof inRoom==='function'&&inRoom(iid))return 'Đang ở Phòng huấn luyện hoặc đang vận chuyển về.';
-  return '';
-}
+function arenaMinimonBlockReason(iid){return minimonBusyReason(iid,{training:true,raid:true});}
 function arenaTeamBlockReason(team){var hit=(team||[]).map(function(it){return {it:it,why:arenaMinimonBlockReason(it.iid)}}).filter(function(x){return !!x.why})[0];return hit?((getSp(hit.it.sid)||{}).ten||'Minimon')+': '+hit.why:'';}
 function renderTeamEd(){
   ensureDraft();
@@ -360,7 +357,7 @@ function renderTeamEd(){
   h+='<p class="hint" style="margin:6px 0 0">Kéo Minimon từ khung bên dưới thả vào ô đội, kéo giữa các ô để đổi chỗ, kéo ra ngoài để bỏ khỏi đội (chạm vào cũng được). Bấm <b>Lưu đội hình</b> để ghi lại.</p><div class="team-strip" style="margin-top:10px">';
   for(var i=0;i<3;i++){
     var t=S.draft[i]?instById(S.draft[i]):null;
-    if(t){var sp=getSp(t.sid),why=arenaMinimonBlockReason(t.iid);h+='<div class="slot has'+(why?' unavailable':'')+(inRoom(t.iid)?' inroomglow':'')+'" data-slot="'+i+'" data-drag="'+t.iid+'" data-from="slot"'+(why?' title="'+esc(why)+'" style="opacity:.4;filter:grayscale(1)"':'')+'>'+avatar(sp,'lg')+'<div style="min-width:0"><b>'+esc(monName(t,sp))+'<span class="tidtag">'+iidTag(t)+'</span></b> <span class="muted small">Lv'+t.level+'</span><br>'+chips(sp)+' '+(why?'<span class="inroomtag">🔒 '+esc(why)+'</span> ':'')+restTime(t)+'</div><button class="rm" data-trm="'+i+'" aria-label="Bỏ khỏi đội">✕</button></div>'}
+    if(t){var sp=getSp(t.sid),why=arenaMinimonBlockReason(t.iid);h+='<div class="slot has'+(why?' unavailable':'')+(isTrainingRoom(t.iid)?' inroomglow':'')+'" data-slot="'+i+'" data-drag="'+t.iid+'" data-from="slot"'+(why?' title="'+esc(why)+'" style="opacity:.4;filter:grayscale(1)"':'')+'>'+avatar(sp,'lg')+'<div style="min-width:0"><b>'+esc(monName(t,sp))+'<span class="tidtag">'+iidTag(t)+'</span></b> <span class="muted small">Lv'+t.level+'</span><br>'+chips(sp)+' '+(why?'<span class="inroomtag">🔒 '+esc(why)+'</span> ':'')+restTime(t)+'</div><button class="rm" data-trm="'+i+'" aria-label="Bỏ khỏi đội">✕</button></div>'}
     else h+='<div class="slot empty" data-slot="'+i+'">Ô trống</div>';
   }
   h+='</div><div class="fbar" style="margin-top:10px"><input type="search" data-fq="tray" placeholder="Tìm Minimon trong kho để thêm vào đội..." value="'+esc(ft0.q)+'"><span class="muted small">Kho: '+S.inv.filter(function(i){return i.status==="Live"}).length+' con</span></div><div id="tray" data-tray="1">';
@@ -368,7 +365,7 @@ function renderTeamEd(){
   if(ft.page*TP>=rest.length)ft.page=Math.max(0,Math.ceil(rest.length/TP)-1);
   var restAll=rest.length;rest=rest.slice(ft.page*TP,ft.page*TP+TP);
   if(!rest.length)h+='<span class="muted small" style="align-self:center">'+(S.inv.length?'Tất cả Minimon đã ở trong đội.':'Kho trống. Ghé Cửa hàng để mua Minimon.')+'</span>';
-  rest.forEach(function(it){var sp=getSp(it.sid);if(!sp)return;var why=arenaMinimonBlockReason(it.iid);h+='<div class="tchip'+(why?' unavailable':'')+(inRoom(it.iid)?' inroomglow':'')+'"'+(why?' aria-disabled="true" title="'+esc(why)+'" style="opacity:.4;filter:grayscale(1)"':' data-drag="'+it.iid+'" data-from="tray"')+'>'+avatar(sp)+'<div><b class="small">'+esc(monName(it,sp))+'<span class="tidtag">'+iidTag(it)+'</span></b> <span class="muted small">Lv'+it.level+'</span><br>'+chip(sp.he)+(why?'<span class="inroomtag">🔒 '+esc(why)+'</span> ':'')+(restLeft(it)?' '+restTime(it):'')+'</div></div>'});
+  rest.forEach(function(it){var sp=getSp(it.sid);if(!sp)return;var why=arenaMinimonBlockReason(it.iid);h+='<div class="tchip'+(why?' unavailable':'')+(isTrainingRoom(it.iid)?' inroomglow':'')+'"'+(why?' aria-disabled="true" title="'+esc(why)+'" style="opacity:.4;filter:grayscale(1)"':' data-drag="'+it.iid+'" data-from="tray"')+'>'+avatar(sp)+'<div><b class="small">'+esc(monName(it,sp))+'<span class="tidtag">'+iidTag(it)+'</span></b> <span class="muted small">Lv'+it.level+'</span><br>'+chip(sp.he)+(why?'<span class="inroomtag">🔒 '+esc(why)+'</span> ':'')+(restLeft(it)?' '+restTime(it):'')+'</div></div>'});
   h+='</div>'+pager('tray',ft.page,restAll||1,TP);
   el.innerHTML=h;
   $('[data-stage]').forEach(function(b){var blocked=arenaTeamBlockReason(teamInsts()),cooldown=!!b.dataset.estart&&endLeft()>0;b.disabled=dirty||!S.team.length||!!blocked||cooldown;b.title=blocked||(dirty?'Hãy lưu đội hình trước khi ra trận.':(cooldown?'Chế độ đang hồi cooldown.':''))});
@@ -830,13 +827,7 @@ function useCons(iid,itemId,after,ok,stat,qty){
   }).catch(function(e){it.busy=false;chip.stop();btns.forEach(function(b){b.classList.remove('using')});if(card)setBadge(card,'bad','Lỗi kết nối');netErr(e)});
 }
 /* ---- Dùng item trong Quản lý: chỉ hiện item liên quan, khoá khi Minimon đang bận ---- */
-function lockReason(it){
-  if(it.busy)return 'đang xử lý...';
-  if(S.rpgActive&&S.rpgActive===it.iid)return 'đang Phiêu lưu';
-  if(typeof hubLocked==='function'&&hubLocked(it.iid))return 'đang làm nhiệm vụ';
-  if(inRoom(it.iid))return 'đang trong phòng tập / thám hiểm / nhiệm vụ';
-  return '';
-}
+function lockReason(it){if(it.busy)return 'Đang xử lý Minimon.';return minimonBusyReason(it.iid);}
 function consRelevant(it,x){
   switch(x.kind){
     case 'hp':{var r=rgInfo(it);return r.hp<r.max}
@@ -851,7 +842,7 @@ function consBtns(it){
   var ci=consItems().filter(function(x){return (S.myItems[x.id]||0)>0&&consRelevant(it,x)});
   if(!ci.length)return '';
   var lk=lockReason(it);
-  if(lk)return '<div class="row"><span class="chip lockchip" title="Không dùng được item khi Minimon đang bận">⏳ Đang '+esc(lk.replace(/^đang\s+/,''))+'</span></div>';
+  if(lk)return '<div class="row"><span class="chip lockchip" title="'+esc(lk)+'">🔒 '+esc(lk)+'</span></div>';
   return '<div class="row">'+ci.map(function(x){return '<button class="btn small" data-cons="'+it.iid+'|'+esc(x.id)+'" title="'+esc(x.moTa||'')+'">'+esc(x.ten)+' ×'+S.myItems[x.id]+(x.kind==='dan'?' · dùng nhiều':'')+'</button>'}).join('')+'</div>';
 }
 /* Khu vật phẩm dùng chung cho cả đội (Đồng hồ cát...) */
@@ -910,19 +901,19 @@ function danLine(it){
 }
 function detailHtml(it){
   var sp=getSp(it.sid);if(!sp)return '';
-  var inTeam=S.team.indexOf(it.iid)>=0,trainLockReason=(typeof inRoom==='function'&&inRoom(it.iid))?'Đang ở Phòng huấn luyện hoặc đang vận chuyển về.':(S.rpgActive&&String(S.rpgActive)===String(it.iid)?'Đang trong lượt Phiêu lưu.':''),teamLockReason=arenaMinimonBlockReason(it.iid);
+  var inTeam=S.team.indexOf(it.iid)>=0,trainLockReason=minimonBusyReason(it.iid,{training:true,raid:true,rpg:true}),teamLockReason=arenaMinimonBlockReason(it.iid),releaseLockReason=minimonBusyReason(it.iid);
   var h='<div class="mon'+(inTeam?' inteam':'')+(it.busy?' saving':'')+'" data-iid="'+it.iid+'"><button class="btn small x" data-close="1">✕</button>'+(it.busy?'<span class="savebadge"><i></i>Đang lưu</span>':'')+'<div class="head">'+avatar(sp,'lg')+'<div style="min-width:0"><h3>'+esc(monName(it,sp))+'<span class="tidtag">'+iidTag(it)+'</span> <button class="btn small nickbtn" data-nick="'+it.iid+'" title="Đặt biệt danh">✎</button> <span class="muted small lvtxt">Lv'+it.level+'</span></h3>'+chips(sp)+' '+it.iv.map(function(k){return '<span class="iv">+20% '+k.toUpperCase()+'</span>'}).join(' ')+'</div></div>';
   var maxed=it.level>=S.cfg.maxLevel,need=xpNeed(it.level);
   h+='<div><div class="row" style="justify-content:space-between"><span class="small">'+(maxed?'Level tối đa':'Exp '+Math.floor(it.exp)+' / '+need)+'</span>'+restChip(it)+'</div>'+(maxed?'':'<div class="xpbar"><i data-xpb="1" style="width:'+clamp(100*it.exp/need,0,100)+'%"></i></div>')+'</div>';
   h+=statBox(instStats(it))+moveLine(it.move1)+moveLine(it.move2);
-  if(!maxed){var have=S.myItems[S.cfg.levelItem]||0,need2=levelCost(it.level);h+='<div class="row"><button class="btn small" data-lv="'+it.iid+'"'+(have<need2?' disabled':'')+'>Lên cấp: cần '+need2+' kẹo (có '+have+')</button></div>';var xb=S.items.filter(function(x){return x.loai==='XP'&&(S.myItems[x.id]||0)>0});
-    if(xb.length)h+='<div class="row">'+xb.map(function(x){return '<button class="btn small" data-xp="'+it.iid+'|'+esc(x.id)+'">'+esc(x.ten)+' ×'+S.myItems[x.id]+'</button>'}).join('')+'</div>'}
+  if(!maxed){var have=S.myItems[S.cfg.levelItem]||0,need2=levelCost(it.level);h+='<div class="row"><button class="btn small" data-lv="'+it.iid+'"'+(have<need2||releaseLockReason?' disabled':'')+(releaseLockReason?' title="'+esc(releaseLockReason)+'"':'')+'>Lên cấp: cần '+need2+' kẹo (có '+have+')</button></div>';var xb=S.items.filter(function(x){return x.loai==='XP'&&(S.myItems[x.id]||0)>0});
+    if(xb.length)h+='<div class="row">'+xb.map(function(x){return '<button class="btn small" data-xp="'+it.iid+'|'+esc(x.id)+'"'+(releaseLockReason?' disabled title="'+esc(releaseLockReason)+'"':'')+'>'+esc(x.ten)+' ×'+S.myItems[x.id]+'</button>'}).join('')+'</div>'}
   h+=abLine(it);
   h+=danLine(it);
   h+=holdPanel(it);
   h+=(typeof evoBtnHtml==='function'?evoBtnHtml(it):'');
   h+=consBtns(it);
-  return h+'<div class="mgact">'+'<button class="btn '+(inTeam?'':'pri')+'" data-tmtoggle="'+it.iid+'"'+(!inTeam&&teamLockReason?' disabled title="'+esc(teamLockReason)+'"':'')+'>'+(inTeam?'Đưa ra khỏi đội':'Đưa vào đội')+'</button>'+'<button class="btn" data-train="'+it.iid+'" data-tr0="iv"'+(trainLockReason?' disabled title="'+esc(trainLockReason)+'"':'')+'>💠 Huấn luyện IV</button><button class="btn" data-train="'+it.iid+'" data-tr0="mv"'+(trainLockReason?' disabled title="'+esc(trainLockReason)+'"':'')+'>🎓 Huấn luyện chiêu</button>'+'<button class="btn" data-sell="'+it.iid+'">Thả (+'+Math.floor(sp.gia/2)+')</button></div></div>';
+  return h+'<div class="mgact">'+'<button class="btn '+(inTeam?'':'pri')+'" data-tmtoggle="'+it.iid+'"'+(!inTeam&&teamLockReason?' disabled title="'+esc(teamLockReason)+'"':'')+'>'+(inTeam?'Đưa ra khỏi đội':'Đưa vào đội')+'</button>'+'<button class="btn" data-train="'+it.iid+'" data-tr0="iv"'+(trainLockReason?' disabled title="'+esc(trainLockReason)+'"':'')+'>💠 Huấn luyện IV</button><button class="btn" data-train="'+it.iid+'" data-tr0="mv"'+(trainLockReason?' disabled title="'+esc(trainLockReason)+'"':'')+'>🎓 Huấn luyện chiêu</button>'+'<button class="btn" data-sell="'+it.iid+'"'+(releaseLockReason?' disabled title="'+esc(releaseLockReason)+'"':'')+'>Thả (+'+Math.floor(sp.gia/2)+')</button></div></div>';
 }
 /* ---- Vật phẩm cầm ---- */
 function holdItems(){return S.items.filter(function(x){return x.kind==='hold'})}
