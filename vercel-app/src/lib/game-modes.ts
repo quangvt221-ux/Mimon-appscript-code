@@ -534,10 +534,12 @@ async function rpgAct(db: any, playerId: string, args: any[], catalog: any) {
   if (run && await abandonExpiredRun(db, playerId, run)) run = null;
   if (!run) {
     const { data: recentRows, error: recentError } = await db.from('game_mode_runs')
-      .select('finish_response').eq('player_id', playerId).eq('mode', 'rpg').eq('status', 'Finished')
+      .select('status,finish_response').eq('player_id', playerId).eq('mode', 'rpg')
       .order('started_at', { ascending: false }).limit(1);
     if (recentError) throw new Error(recentError.message);
-    if (recentRows?.[0]?.finish_response) return { ...recentRows[0].finish_response, duplicate: true };
+    if (recentRows?.[0]?.status === 'Finished' && recentRows[0].finish_response) {
+      return { ...recentRows[0].finish_response, duplicate: true };
+    }
     return { success: false, code: 'NORUN', message: 'Lượt Phiêu lưu không còn (đã kết thúc hoặc hết hạn).' };
   }
   const data = rpgData(catalog), oldState = run.snapshot.state;
@@ -749,11 +751,13 @@ async function tsFinish(db: any, playerId: string, args: any[], catalog: any) {
   let run = await getActiveRun(db, playerId, 'ts');
   if (run && await abandonExpiredRun(db, playerId, run)) run = null;
   if (!run) {
-    const { data: recentRows, error: recentError } = await db.from('game_mode_runs').select('finish_response')
-      .eq('player_id', playerId).eq('mode', 'ts').eq('status', 'Finished')
+    const { data: recentRows, error: recentError } = await db.from('game_mode_runs').select('status,finish_response')
+      .eq('player_id', playerId).eq('mode', 'ts')
       .order('started_at', { ascending: false }).limit(1);
     if (recentError) throw new Error(recentError.message);
-    if (recentRows?.[0]?.finish_response) return { ...recentRows[0].finish_response, duplicate: true };
+    if (recentRows?.[0]?.status === 'Finished' && recentRows[0].finish_response) {
+      return { ...recentRows[0].finish_response, duplicate: true };
+    }
     throw new Error('Ván Chiến thuật không còn (đã kết thúc hoặc hết hạn).');
   }
   const stage = (catalog.tsStages || []).find((x: any) => x.id === run.stage_id);
@@ -866,11 +870,13 @@ async function tdFinish(db: any, playerId: string, args: any[], catalog: any) {
   let runRow = await getActiveRun(db, playerId, 'td');
   if (runRow && await abandonExpiredRun(db, playerId, runRow)) runRow = null;
   if (!runRow) {
-    const { data: recentRows, error: recentError } = await db.from('game_mode_runs').select('finish_response')
-      .eq('player_id', playerId).eq('mode', 'td').eq('status', 'Finished')
+    const { data: recentRows, error: recentError } = await db.from('game_mode_runs').select('status,finish_response')
+      .eq('player_id', playerId).eq('mode', 'td')
       .order('started_at', { ascending: false }).limit(1);
     if (recentError) throw new Error(recentError.message);
-    if (recentRows?.[0]?.finish_response) return { ...recentRows[0].finish_response, duplicate: true };
+    if (recentRows?.[0]?.status === 'Finished' && recentRows[0].finish_response) {
+      return { ...recentRows[0].finish_response, duplicate: true };
+    }
     throw new Error('Ván Tháp thủ không còn (đã kết thúc hoặc hết hạn).');
   }
   const run = clone(runRow.snapshot.run), c = catalog.tdCfg || {}, report = args[1] || {};
