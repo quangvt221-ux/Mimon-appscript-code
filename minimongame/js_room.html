@@ -120,7 +120,7 @@ function roomDraw(){
     var lv=rm.lv||1,mx=rm.maxLv||1,ns=rm.nslots||c.slots,sp0=rm.speed||c.speed,ip0=rm.itemPct!=null?rm.itemPct:c.itemPct,gm=rm.goldMul||1,mh=rm.maxHours||c.maxHours;
     h+='<div class="rmcard"><div class="rmh"><b>'+esc(rm.ten)+' <span class="rmlv">Lv '+lv+(mx>1?'/'+mx:'')+'</span></b><span class="muted small">Phòng '+rm.no+' · '+rm.slots.filter(Boolean).length+'/'+ns+' Minimon</span></div>'+
       '<div class="rmfx"><span title="Tốc độ hồi máu, PP, nghỉ">⏩ ×'+(+sp0.toFixed(2))+'</span><span title="Xác suất nhặt đồ mỗi giờ">🎁 '+ip0+'%</span><span title="Xu thưởng mỗi giờ">🪙 ×'+(+gm.toFixed(2))+'</span><span title="Giờ tính tối đa mỗi lần">⏳ '+mh+'h</span>'+
-      (rm.upCost?'<button class="btn small gold" data-rmup="'+rm.no+'"'+lk+'>⬆ Nâng cấp 🪙 '+rm.upCost+'</button>':(mx>1?'<span class="rmmax">MAX</span>':''))+'</div>'+
+      (rm.upCost?'<button class="btn small gold" data-rmup="'+rm.no+'"'+(lk||(+S.coins<+rm.upCost)?' disabled':'')+(+S.coins<+rm.upCost?' title="Không đủ xu để nâng cấp"':'')+'>⬆ Nâng cấp 🪙 '+rm.upCost+'</button>':(mx>1?'<span class="rmmax">MAX</span>':''))+'</div>'+
       '<div class="rmrow">'+roomTransBar(rm,lk)+'</div><div class="rmrow">'+roomRobotBar(rm,lk)+'</div><div class="rmrow">'+roomFurnBar(rm,lk)+'</div>'+
       '<canvas class="rmcv" width="640" height="300" data-rmcv="'+rm.no+'"></canvas><div class="rmslots">';
     rm.slots.forEach(function(s,i){
@@ -494,13 +494,26 @@ function roomSumBody(s,sp){
     (s.robot&&s.robot.max?'<div><span>Robot luyện tập</span><b style="color:var(--gold)">'+(s.robot.destroyed?'ĐÃ PHÁ'+(s.robot.gold?' · +'+s.robot.gold+' xu':''):'còn '+s.robot.hp.toLocaleString('vi-VN')+'/'+s.robot.max.toLocaleString('vi-VN'))+(s.robot.xp?' · +'+s.robot.xp+' XP':'')+'</b></div>':'')+
     '<div style="align-items:flex-start"><span>Nhặt đồ ('+s.rolls+' lần tung, '+s.pct+'% mỗi lần)</span><b style="color:var(--gold)">'+items+'</b></div></div>';
 }
+function roomCoinSync(){
+  if(CUR!=='room'||!ROOM.st)return;
+  document.querySelectorAll('[data-rmup]').forEach(function(b){
+    var no=+b.dataset.rmup,rm=ROOM.st.rooms.filter(function(r){return r.no===no})[0];
+    var insufficient=!!rm&&+S.coins<+rm.upCost;
+    b.disabled=!ROOM.ready||ROOM.busy||ROOM.pend||insufficient;
+    if(insufficient)b.title='Không đủ xu để nâng cấp';else b.removeAttribute('title');
+  });
+}
 function roomUpDo(no){
   var rm=ROOM.st&&ROOM.st.rooms.filter(function(r){return r.no===+no})[0];if(!rm||!rm.upCost||ROOM.busy||ROOM.pend)return;
+  if(+S.coins<+rm.upCost){toast('Không đủ xu để nâng cấp phòng.');roomCoinSync();return}
   var n=rm.next||{},f=function(x){return +(+x).toFixed(2)};
   gconfirm('Nâng cấp phòng '+rm.no+' lên Lv '+(rm.lv+1)+'?','Tốc độ hồi ×'+f(rm.speed)+' → ×'+f(n.speed)+' · nhặt đồ '+rm.itemPct+'% → '+n.itemPct+'% · xu ×'+f(rm.goldMul)+' → ×'+f(n.goldMul)+' · tối đa '+rm.maxHours+'h → '+n.maxHours+'h'+(n.slots>rm.nslots?' · MỞ Ô THỨ 3':''),'Nâng cấp ('+rm.upCost+' xu)',function(){roomUpGo(no)});
 }
 function roomUpGo(no){
-  if(ROOM.busy||ROOM.pend||!ROOM.ready)return;ROOM.busy=true;roomDraw();
+  if(ROOM.busy||ROOM.pend||!ROOM.ready)return;
+  var rm=ROOM.st&&ROOM.st.rooms.filter(function(r){return r.no===+no})[0];
+  if(!rm||!rm.upCost||+S.coins<+rm.upCost){toast('Không đủ xu để nâng cấp phòng.');roomCoinSync();return}
+  ROOM.busy=true;roomDraw();
   api('roomUpgrade',[S.token,+no]).then(function(r){
     ROOM.busy=false;if(!r.success){toast(r.message||'Không nâng cấp được.');roomDraw();return}
     roomApply(r);if(r.gold!=null){S.coins=r.gold;refreshCoins()}roomDraw();toast(r.message);playSfx('levelup');
@@ -535,4 +548,12 @@ document.addEventListener('click',function(e){
   if(t.dataset.rmleave){var lid=t.dataset.rmleave,li=roomInst(lid),ls=li&&getSp(li.sid);gconfirm('Cho Minimon rời phòng?',(ls?ls.ten+' '+iidTag(li)+' sẽ ':'Minimon sẽ ')+'ra khỏi phòng ngay và chuyển sang trạng thái vận chuyển. Bấm “Nhận thu hoạch” để nhận kết quả (máu, PP, xu, vật phẩm, XP) và dùng lại Minimon.','Rời phòng',function(){roomLeaveDo(lid)});return}
   if(t.dataset.rmclose){roomClose(t.dataset.rmclose);return}
 });
+/* Đồng bộ trạng thái nút Nâng cấp khi số xu trên giao diện thay đổi. */
+(function(){
+  if(typeof refreshCoins!=='function'||refreshCoins.__roomCoinSync)return;
+  var original=refreshCoins;
+  var wrapped=function(){var result=original.apply(this,arguments);roomCoinSync();return result};
+  wrapped.__roomCoinSync=true;
+  refreshCoins=wrapped;
+})();
 </script>
