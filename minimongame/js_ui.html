@@ -919,10 +919,11 @@ function detailHtml(it){
 function holdItems(){return S.items.filter(function(x){return x.kind==='hold'})}
 function holdPanel(it){
   var all=holdItems();if(!all.length)return '';
+  var lock=minimonBusyReason(it.iid,{training:true,raid:true,rpg:true,hub:true}),lockAttr=lock?' disabled title="'+esc(lock)+'"':'';
   var cur=it.hold?S.items.filter(function(x){return x.id===it.hold})[0]:null,own=all.filter(function(x){return (S.myItems[x.id]||0)>0&&x.id!==it.hold});
-  var h='<div class="holdp"><div class="row" style="justify-content:space-between"><b class="small">🎒 Vật phẩm cầm</b>'+(cur?'<button class="btn small" data-hold="'+esc(it.iid)+'|">Gỡ</button>':'')+'</div>';
+  var h='<div class="holdp"><div class="row" style="justify-content:space-between"><b class="small">🎒 Vật phẩm cầm</b>'+(cur?'<button class="btn small" data-hold="'+esc(it.iid)+'|"'+lockAttr+'>Gỡ</button>':'')+'</div>'+(lock?'<div class="small muted">🔒 '+esc(lock)+'</div>':'');
   h+=cur?'<div class="row">'+itemIcon(cur,30)+'<div><b>'+esc(cur.ten)+'</b><div class="small" style="color:var(--good)">'+esc(holdText(cur.hold))+'</div></div></div>':'<div class="muted small">Chưa cầm gì. Mua ở Cửa hàng Vật phẩm › Vật phẩm cầm.</div>';
-  if(own.length)h+='<div class="row" style="margin-top:6px">'+own.map(function(x){return '<button class="btn small" data-hold="'+esc(it.iid)+'|'+esc(x.id)+'" title="'+esc(holdText(x.hold))+'">'+esc(x.ten)+' ×'+S.myItems[x.id]+'<br><small>'+esc(holdText(x.hold))+'</small></button>'}).join('')+'</div>';
+  if(own.length)h+='<div class="row" style="margin-top:6px">'+own.map(function(x){return '<button class="btn small" data-hold="'+esc(it.iid)+'|'+esc(x.id)+'" title="'+esc(lock||holdText(x.hold))+'"'+lockAttr+'>'+esc(x.ten)+' ×'+S.myItems[x.id]+'<br><small>'+esc(holdText(x.hold))+'</small></button>'}).join('')+'</div>';
   return h+'</div>';
 }
 document.addEventListener('click',function(e){
