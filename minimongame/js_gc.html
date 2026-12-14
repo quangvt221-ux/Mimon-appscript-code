@@ -95,20 +95,22 @@ function gcWithdraw(id){
   }).catch(function(e){GCP.busy=false;netErr(e)});
 }
 /* ---- Thách đấu: tự động 1v1 thời gian thực bằng engine Đấu trường ---- */
+function gcFightUnavailableReason(it){if(!it)return 'Không tìm thấy Minimon.';if(it.pending||it.busy)return 'Minimon đang được xử lý.';if(inRoom(it.iid))return 'Đang ở Phòng huấn luyện hoặc đang vận chuyển về.';if(gcInPool(it.iid))return 'Đã có trong pool Global Champion.';return '';}
 function gcFightDlg(){
-  var cand=S.inv.filter(function(i){return i.status==='Live'&&!i.pending&&!inRoom(i.iid)&&!gcInPool(i.iid)}).sort(function(a,b){return b.level-a.level});
-  if(!cand.length){toast('Không có Minimon rảnh để thách đấu.');return}
+  var cand=S.inv.filter(function(i){return i.status==='Live'}).sort(function(a,b){return b.level-a.level});
+  if(!cand.length){toast('Kho không có Minimon khả dụng để thách đấu.');return}
   var o=document.createElement('div');o.className='gcf';o.id='gc-dlg';
-  o.innerHTML='<div class="gcd" style="width:min(460px,100%)!important;max-height:90vh;overflow:auto"><h3>⚔️ Chọn Minimon thách đấu</h3><p class="small muted">Trận 1v1 tự động như Đấu trường: Minimon của bạn tự đuổi, tự đánh và tự tung chiêu.</p><div class="gcpk">'+cand.map(function(it){var sp=getSp(it.sid);return sp?'<div class="rmpick" data-gcgo="'+it.iid+'">'+avatar(sp)+'<div><b>'+esc(monName(it,sp))+'</b> <small class="muted">Lv'+it.level+'</small></div></div>':''}).join('')+'</div><div class="gcr"><button class="btn" data-gcx="no">Huỷ</button></div></div>';
+  o.innerHTML='<div class="gcd" style="width:min(460px,100%)!important;max-height:90vh;overflow:auto"><h3>⚔️ Chọn Minimon thách đấu</h3><p class="small muted">Trận 1v1 tự động như Đấu trường: Minimon của bạn tự đuổi, tự đánh và tự tung chiêu.</p><div class="gcpk">'+cand.map(function(it){var sp=getSp(it.sid),why=gcFightUnavailableReason(it);return sp?'<div class="rmpick'+(why?' unavailable':'')+'" data-gcgo="'+it.iid+'" tabindex="0" role="button"'+(why?' aria-disabled="true" title="'+esc(why)+'"':'')+'>'+avatar(sp)+'<div><b>'+esc(monName(it,sp))+'</b> <small class="muted">Lv'+it.level+'</small>'+(why?'<div class="small muted">'+esc(why)+'</div>':'')+'</div></div>':''}).join('')+'</div><div class="gcr"><button class="btn" data-gcx="no">Huỷ</button></div></div>';
   o.addEventListener('click',function(e){
-    var p=e.target.closest('[data-gcgo]');if(p){o.remove();gcStartFight(p.dataset.gcgo);return}
+    var p=e.target.closest('[data-gcgo]');if(p){var it=S.inv.filter(function(x){return String(x.iid)===String(p.dataset.gcgo)})[0],why=gcFightUnavailableReason(it);if(why){toast(why);return}o.remove();gcStartFight(p.dataset.gcgo);return}
     if(e.target===o||e.target.closest('[data-gcx]'))o.remove();
   });
   document.body.appendChild(o);
 }
 function gcStartFight(iid){
-  if(GCP.busy||B)return;GCP.busy=true;
-  var it=S.inv.filter(function(i){return i.iid===iid})[0];
+  if(GCP.busy||B)return;
+  var it=S.inv.filter(function(i){return String(i.iid)===String(iid)})[0],why=gcFightUnavailableReason(it);if(why){toast(why);if(CUR==='gc')gcLoad(function(){gcDraw()});return}
+  GCP.busy=true;
   var ld=document.createElement('div');ld.className='tsl';ld.id='gc-ld';ld.textContent='Đang tìm đối thủ…';document.body.appendChild(ld);
   var hide=function(){var e=document.getElementById('gc-ld');if(e)e.remove()};
   (SYNC.arenaP?SYNC.arenaP.catch(function(){}):Promise.resolve()).then(function(){return (SYNC.gcP?SYNC.gcP.catch(function(){}):Promise.resolve())}).then(function(){return api('gcStart',[S.token,iid])}).then(function(x){
