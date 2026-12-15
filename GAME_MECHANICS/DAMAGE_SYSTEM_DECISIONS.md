@@ -112,3 +112,36 @@ Các quyết định trên không tự giải quyết:
 5. Giá trị không hữu hạn (NaN/Infinity) vẫn không hợp lệ và phải bị từ chối.
 
 Quyết định này là quy tắc validation đầu vào; không thay đổi công thức Base Damage, Effect Order hoặc thứ tự xử lý Damage.
+
+
+## DMG-23 — Shield toàn phần và quy tắc Reflect
+
+**Trạng thái: APPROVED — 2026-12-15**
+
+### DMG-23A — Shield là trạng thái chặn toàn bộ sát thương có thời hạn
+
+- Cú pháp thời hạn như `Shield&5` biểu thị Shield có hiệu lực trong 5 giây.
+- Trong thời gian hiệu lực, Shield chặn toàn bộ sát thương nhận vào; Damage bị chặn hoàn toàn, không có phần sát thương tràn qua.
+- Shield không có Shield HP, không phải lớp hấp thụ sát thương và không bị phá bởi sát thương.
+- Shield không tiêu hao sau mỗi lần chặn; chỉ kết thúc khi hết thời hạn hoặc theo cơ chế kết thúc trạng thái riêng đã được định nghĩa.
+- Shield đứng trước Armor trong Defense Order. Khi Shield đang hoạt động, Damage không đi tiếp đến Armor, Damage Reduction hoặc các bước xử lý sát thương phía sau.
+- Shield áp dụng với mọi nguồn sát thương, bao gồm Move Attack, Fixed Damage, True Damage, DoT, Weather, Reflect, Thorn, Recoil, Confusion tự đánh và sát thương môi trường.
+- Quy tắc này cũng áp dụng với sát thương tự gây lên bản thân.
+- Khi Shield chặn Damage, không áp dụng các hiệu ứng phụ phụ thuộc vào sát thương thực tế/HP Lost; không phát sinh Reflect hoặc Thorn từ Damage đã bị chặn.
+- Không sử dụng `SHIELD_BROKEN` cho Shield hết thời hạn. Các sự kiện trạng thái phù hợp là `SHIELD_ACTIVATED`, `SHIELD_BLOCKED_DAMAGE` và `SHIELD_EXPIRED`.
+
+### DMG-23B — Reflect là Fixed Damage, không thể Reflect tiếp
+
+- Reflect tạo một Damage Request mới theo nhánh `FIXED`; Reflect không phải True Damage.
+- Reflect Basis được chốt tại mốc **sau Shield và trước Armor**.
+- Khi Shield đang hoạt động và chặn đòn gốc, Reflect Basis bằng 0 và không phát sinh Reflect.
+- Khi Shield không hoạt động, Reflect Basis là lượng Damage đi vào Armor, trước khi Armor xử lý.
+- Sát thương Reflect được tính theo tỷ lệ cấu hình trên Reflect Basis.
+- Damage Request có Source = `REFLECT` là Fixed Damage; không gọi Base Damage Function.
+- Fixed Damage từ Reflect không được kích hoạt Reflect lần nữa. Không tạo chuỗi Reflect lặp vô hạn.
+- Request Reflect vẫn đi qua Defense của mục tiêu nhận Reflect, bao gồm Shield; nếu mục tiêu đang có Shield thì sát thương Reflect bị chặn.
+
+### Phạm vi chưa được quyết định
+
+- Event sequence chi tiết và thứ tự dispatch các phản ứng gameplay theo ORD-01..ORD-07 vẫn cần được Owner duyệt riêng.
+- Cách biểu diễn/đếm thời gian Shield trong từng Mode (giây thực, tick hoặc clock của Mode) cần được Adapter quy đổi đúng với thời hạn tính bằng giây; không được tự đổi `&5` thành 5 lượt.
