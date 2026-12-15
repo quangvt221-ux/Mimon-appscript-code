@@ -1,8 +1,8 @@
 # DAMAGE SYSTEM — CORE CONTRACT
 
-Cập nhật: 2026-12-15  
+Cập nhật: 2026-12-16  
 Branch: `migration/damage-system-core`  
-Trạng thái: **SPECIFICATION + FOUNDATION 0.1.0 — chưa nối vào Mode runtime**
+Trạng thái: **SPECIFICATION + FOUNDATION 0.2.0 — chưa nối vào Mode runtime**
 
 ## 1. Mục tiêu và nguyên tắc
 
@@ -472,7 +472,7 @@ Shield là trạng thái chặn toàn phần theo thời gian; Armor là lớp p
 Các Event trạng thái Shield ở mục 13.1 thay thế cách hiểu Shield Broken. Thứ tự dispatch chi tiết giữa Shield Blocked, Damage Received, HP Lost, KO/Faint, Reflect và các handler gameplay vẫn phải tuân theo quyết định ORD-01..ORD-07 được Owner duyệt; không suy ra event sequence mới chỉ từ contract này.
 
 
-## 13.5. Foundation implementation 0.1.0
+## 13.5. Foundation implementation 0.2.0
 
 Source: `minimongame/DamageCore.js`.
 
@@ -480,6 +480,8 @@ Source: `minimongame/DamageCore.js`.
 - `damageCoreGetReflectBasis(result)`: lấy `damageBeforeArmor`; Shield-blocked result trả 0.
 - `damageCoreCanReflect(request)`: chặn Reflect với mọi Fixed Damage, Source REFLECT và self-target request.
 - `damageCoreBuildReflectIntent(request, result, ratio)`: tạo intent riêng mode FIXED/source REFLECT; không trừ HP trực tiếp. Adapter phải hoàn thiện DamageType mapping và gửi intent qua Defense của mục tiêu nhận.
-- `damageCoreSelfTest()`: bộ smoke checks gọi tường minh, không tự chạy khi load project. Đã chạy trực tiếp trên source commit hiện tại: **9/9 checks PASS** (unit-level helper checks; không phải gameplay/runtime test).
+- `damageCoreCalculateBaseDamage(input)`: tính Base Damage theo công thức Pokémon Gen V; kiểm tra số hữu hạn/stat âm, riêng DEF/SDEF được chuẩn hóa mẫu số tối thiểu bằng 1; giữ số thập phân.
+- `damageCoreBuildBaseComponents(input, trueRatio)`: tách Normal/True component; True component tính riêng với D = 1; chưa áp Effect 1–9 hoặc Defense.
+- `damageCoreSelfTest()`: bộ smoke checks gọi tường minh, không tự chạy khi load project. Bộ test trong source đã mở rộng từ 9 lên **15 checks**; chưa chạy lại sau lần mở rộng này. Đây là unit-level test, không phải gameplay/runtime test.
 
-Đây là foundation độc lập, chưa phải tích hợp gameplay. Không đánh dấu Mode nào là IMPLEMENTED theo contract mới cho đến khi Adapter gọi các helper này và hoàn tất các đường Damage tương ứng.
+Đây là foundation độc lập phiên bản 0.2.0, đã có helper tính Base Damage nhưng chưa phải tích hợp gameplay. Không đánh dấu Mode nào là IMPLEMENTED theo contract mới cho đến khi Adapter gọi các helper này và hoàn tất các đường Damage tương ứng.
