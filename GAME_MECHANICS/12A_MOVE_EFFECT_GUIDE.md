@@ -149,3 +149,18 @@ Luôn phân biệt:
 - `TESTED`: chỉ ghi khi có bằng chứng test thực sự chạy.
 
 Nếu code hiện tại chưa khớp quy tắc mới, Catalog phải mô tả rõ phần đã triển khai và phần còn cần chuẩn hóa; không sửa mô tả thành IMPLEMENTED chỉ vì thiết kế đã được duyệt.
+
+
+## 11. Quyết định bổ sung — Effect trừ HP trực tiếp (`hp-`, `hpo-`)
+
+Quy tắc đã được Owner xác nhận:
+
+- `hp-N`: trừ N% **HP tối đa** của đơn vị nhận hiệu ứng.
+- `hpo-N`: trừ N% **HP hiện tại** của đơn vị nhận hiệu ứng.
+- Cả hai có thể làm HP về 0 và kết liễu đơn vị.
+- Nếu đơn vị nhận hiệu ứng chính là người tung chiêu (`t === a`), hiệu ứng xuyên qua Shield của bản thân.
+- Nếu đơn vị nhận là mục tiêu khác, kể cả đối phương hoặc đồng minh, Shield đang hoạt động sẽ chặn hiệu ứng.
+- Cả hai bỏ qua Armor và trừ trực tiếp HP; không phải Damage Request thông thường trong Damage System.
+- Không được đánh đồng hai mã với `fix`, True Damage hoặc sát thương Base Damage.
+
+Phạm vi triển khai hiện tại: Arena/1vs1/Champion qua `js_status.html`. Các engine RPG, TD, Dungeon và Vercel cần được rà soát/cập nhật riêng; không suy rộng trạng thái triển khai.
