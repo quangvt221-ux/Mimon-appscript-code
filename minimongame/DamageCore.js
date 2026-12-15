@@ -202,6 +202,21 @@ function damageCoreSelfTest() {
   check('Negative multiplier is rejected', damageCoreApplyEffectOrder({ mode: 'FIXED', fixedDamage: 10, modifiers: { stab: -1 } }).status === 'INVALID');
   var final = damageCoreFinalizeDamage(17.6, 12);
   check('Final rounding and HP/overkill accounting', final.status === 'OK' && final.finalDamage === 18 && final.hpLost === 12 && final.hpAfter === 0 && final.overkill === 6);
+  var req = { requestId: 'math-1', source: 'MOVE', mode: 'NORMAL', damageType: 'PHY',
+    attacker: { id: 'A' }, target: { id: 'B' }, attribution: {},
+    base: { level: 50, power: 80, attack: 100, defense: 100 }, trueRatio: 0 };
+  var reqResult = damageCoreCalculateRequest(req, { shieldActive: false });
+  check('Unified request calculator validates, Shield-preflights, and calculates', reqResult.status === 'CALCULATED' && reqResult.preflightStatus === 'PASS' && Math.abs(reqResult.combinedDamage - 37.2) < 1e-10);
+  var blockedReq = damageCoreCalculateRequest(req, { shieldActive: true });
+  check('Unified request calculator stops at active Shield', blockedReq.status === 'BLOCKED' && blockedReq.hpLost === 0 && blockedReq.damageBeforeArmor === 0);
+  var fixedReq = { requestId: 'fixed-1', source: 'REFLECT', mode: 'FIXED', damageType: 'PHY',
+    attacker: { id: 'B' }, target: { id: 'A' }, attribution: {}, fixed: { amount: 25 } };
+  check('Reflect request is validated as Fixed Damage', damageCoreCalculateRequest(fixedReq, { shieldActive: false }).combinedDamage === 25);
+  var trueReq = { requestId: 'true-1', source: 'MOVE', mode: 'TRUE_ONLY', damageType: 'TRUE',
+    attacker: { id: 'A' }, target: { id: 'B' }, attribution: {},
+    base: { level: 50, power: 80, attack: 100, defense: 100 } };
+  check('True-only request uses D=1 calculation', damageCoreCalculateRequest(trueReq, { shieldActive: false }).combinedDamage === 3522);
+  check('Unified request rejects missing required structure', damageCoreCalculateRequest({ requestId: 'bad' }, {}).status === 'INVALID');
   var fail = checks.filter(function (x) { return !x.passed; });
   return { total: checks.length, passed: checks.length - fail.length, failed: fail.length, checks: checks };
 }
@@ -370,5 +385,118 @@ function damageCoreFinalizeDamage(combinedDamage, hpBefore) {
     hpAfter: hpAfter,
     hpLost: hpLost,
     overkill: Math.max(0, finalDamage - hpBefore)
+  };
+}
+
+
+/**
+ * Kiểm tra cấu trúc Damage Request theo contract trước Shield preflight.
+ * Adapter phải hoàn tất immunity/sharing và chọn đúng một target trước khi gọi.
+ */
+function damageCoreValidateRequest(request) {
+  var errors = [];
+  if (!request || typeof request !== 'object') {
+    return { status: 'INVALID', errors: [{ code: 'INVALID_REQUEST', message: 'Damage Request không hợp lệ.' }] };
+  }
+  if (typeof request.requestId !== 'string' || !request.requestId.trim()) errors.push({ code: 'MISSING_REQUEST_ID', message: 'Thiếu requestId.' });
+  if (['MOVE', 'DOT', 'REFLECT', 'THORN', 'RECOIL', 'WEATHER', 'GAME_MECHANIC', 'MODE_RULE', 'ADDITIONAL_DAMAGE'].indexOf(request.source) < 0) {
+    errors.push({ code: 'INVALID_SOURCE', message: 'Damage Source không thuộc danh mục contract.' });
+  }
+  if (['NORMAL', 'FIXED', 'TRUE_ONLY'].indexOf(request.mode) < 0) errors.push({ code: 'INVALID_MODE', message: 'Damage Mode không hợp lệ.' });
+  if (['PHY', 'SPE', 'TRUE'].indexOf(request.damageType) < 0) errors.push({ code: 'INVALID_DAMAGE_TYPE', message: 'Damage Type không hợp lệ.' });
+  if (!request.attacker || typeof request.attacker.id !== 'string' || !request.attacker.id) errors.push({ code: 'MISSING_ATTACKER', message: 'Thiếu attacker.id.' });
+  if (!request.target || typeof request.target.id !== 'string' || !request.target.id) errors.push({ code: 'MISSING_TARGET', message: 'Thiếu target.id.' });
+  if (!request.attribution || typeof request.attribution !== 'object' || Array.isArray(request.attribution)) errors.push({ code: 'MISSING_ATTRIBUTION', message: 'Thiếu attribution object.' });
+  if (request.mode === 'NORMAL' || request.mode === 'TRUE_ONLY') {
+    if (!request.base || typeof request.base !== 'object') errors.push({ code: 'MISSING_BASE_INPUT', message: 'Normal/True request cần Base Damage input.' });
+  }
+  if (request.mode === 'FIXED') {
+    if (!request.fixed || typeof request.fixed.amount !== 'number' || !isFinite(request.fixed.amount) || request.fixed.amount < 0) {
+      errors.push({ code: 'INVALID_FIXED_INPUT', message: 'Fixed Damage cần amount hữu hạn không âm.' });
+    }
+  }
+  if (request.trueRatio != null && (typeof request.trueRatio !== 'number' || !isFinite(request.trueRatio) || request.trueRatio < 0 || request.trueRatio > 100)) {
+    errors.push({ code: 'INVALID_TRUE_RATIO', message: 'trueRatio phải nằm trong khoảng 0–100.' });
+  }
+  if (request.source === 'REFLECT' && request.mode !== 'FIXED') {
+    errors.push({ code: 'REFLECT_MUST_BE_FIXED', message: 'Reflect phải dùng Damage Mode FIXED.' });
+  }
+  return errors.length ? { status: 'INVALID', errors: errors } : { status: 'VALID', errors: [] };
+}
+
+/**
+ * Tính một Damage Request qua structural validation, Shield preflight,
+ * Base Damage/Fixed calculation và Effect Order. Defense sau Shield (Armor...),
+ * final rounding, HP commit và event dispatch do bước/Adapter tiếp theo đảm nhiệm.
+ *
+ * Adapter phải xử lý Immunity/Negation và Sharing trước lời gọi này, sau đó
+ * cung cấp shieldActive đúng cho target đã resolve.
+ */
+function damageCoreCalculateRequest(request, defense) {
+  var validation = damageCoreValidateRequest(request);
+  if (validation.status !== 'VALID') return { status: 'INVALID', errors: validation.errors };
+
+  var gate = damageCoreShieldGate(request, defense || {});
+  if (gate.status === 'BLOCKED') {
+    return {
+      requestId: request.requestId,
+      status: 'BLOCKED',
+      preflightStatus: 'BLOCKED',
+      shieldBlocked: true,
+      combinedDamage: 0,
+      damageBeforeArmor: 0,
+      postDefenseDamage: 0,
+      finalDamage: 0,
+      hpBefore: request.target.hp,
+      hpAfter: request.target.hp,
+      hpLost: 0,
+      overkill: 0,
+      attribution: request.attribution,
+      events: gate.events || []
+    };
+  }
+  if (gate.status !== 'PASS') return { requestId: request.requestId, status: 'INVALID', errors: gate.errors || [] };
+
+  var effectInput, components = null;
+  if (request.mode === 'FIXED') {
+    effectInput = { mode: 'FIXED', fixedDamage: request.fixed.amount, modifiers: request.modifiers || {} };
+  } else {
+    var ratio = request.mode === 'TRUE_ONLY' ? 100 : (request.trueRatio == null ? 0 : request.trueRatio);
+    components = damageCoreBuildBaseComponents(request.base, ratio);
+    if (components.status !== 'OK') return { requestId: request.requestId, status: 'INVALID', errors: components.errors || [] };
+    effectInput = {
+      mode: request.mode,
+      normalDamage: components.normalDamage,
+      trueDamage: components.trueDamage,
+      modifiers: request.modifiers || {}
+    };
+  }
+
+  var effected = damageCoreApplyEffectOrder(effectInput);
+  if (effected.status === 'INVALID') return { requestId: request.requestId, status: 'INVALID', errors: effected.errors || [] };
+  var combined = effected.combinedDamage;
+  return {
+    requestId: request.requestId,
+    status: combined > 0 ? 'CALCULATED' : 'NO_DAMAGE',
+    preflightStatus: 'PASS',
+    shieldBlocked: false,
+    mode: request.mode,
+    source: request.source,
+    damageType: request.damageType,
+    baseDamage: components ? components.normalDamage + components.trueDamage : undefined,
+    normalDamage: components ? components.normalDamage : undefined,
+    trueDamage: components ? components.trueDamage : undefined,
+    fixedDamage: request.mode === 'FIXED' ? request.fixed.amount : undefined,
+    combinedDamage: combined,
+    damageBeforeArmor: combined,
+    postDefenseDamage: null,
+    finalDamage: null,
+    hpBefore: request.target.hp,
+    hpAfter: null,
+    hpLost: null,
+    overkill: null,
+    attribution: request.attribution,
+    defenseResults: [],
+    events: []
   };
 }
