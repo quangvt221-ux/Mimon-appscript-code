@@ -386,6 +386,31 @@ function applyFxT(fl,a,d,fx,dmg,mv){
   }
   applyFx(a,d,fx,dmg,mv,fl&&fl.cs);
 }
+/* Arena Damage Adapter: mọi sát thương Fixed phụ (Confusion, Reflect/Thorn, Recoil, DoT/Weather)
+   phải qua Shield trước Armor. Không dùng cho HP cost/heal. */
+function arenaShieldGate(target){
+  if(!target||!(target.shieldT>0))return false;
+  floater(target.x,target.y-target.r-6,'SHIELD','#bfe6ff',15);
+  ring(target.x,target.y,'#8fd0ff',target.r+18,.3);
+  playSfx('miss');
+  return true;
+}
+function arenaApplyFixedDamage(owner,target,amount,source,opts){
+  opts=opts||{};
+  if(!target||!alive(target)||arenaShieldGate(target))return 0;
+  var raw=Math.max(0,Math.round(Number(amount)||0));if(raw<=0)return 0;
+  var lost=armorTake(target,raw);
+  if(opts.preventLethal)lost=Math.min(lost,Math.max(0,target.hp-1));
+  if(lost<=0)return 0;
+  target.hp-=lost;target.hurtT=.2;
+  if(opts.track!==false){
+    if(target.side==='p')target.taken=(target.taken||0)+lost;
+    if(owner&&owner!==target&&owner.side==='p'){owner.dmg=(owner.dmg||0)+lost;dmgBy(owner,DMG_OTHER,lost)}
+  }
+  floater(target.x,target.y-target.r-10,(source||'DAMAGE')+' -'+lost,source==='REFLECT'?'#d2a8ff':'#ffb36b',15);
+  if(target.hp<=0)killUnit(target,owner||null);
+  return lost;
+}
 function hit(a,d,power,type,fx,isTackle,acc,mv,fl){
   fx=fx||[];fl=fl||{};if(acc===undefined||acc===null)acc=100;
   if(fl.re&&fl.tl)tlRe(mv,a,d);      /* Timeline: mỗi lần Re phát lại lớp T tại mục tiêu */
@@ -394,12 +419,12 @@ function hit(a,d,power,type,fx,isTackle,acc,mv,fl){
   if(FLW)flowHitSeen(mv,fl.cs,d);
   if(B.act&&AC.blocked(a,d,mv,fl)){if(FLW)flowMiss(mv,fl.cs,d);return}      /* Đấu trực tiếp (js_action): né / ra khỏi tầm */
   if(!alive(d)||(d.hiddenT>0&&!fx.some(function(f){return f.pierce}))){if(FLW)flowMiss(mv,fl.cs,d);return}
-  if(d.shieldT>0&&a!==d){floater(d.x,d.y-d.r-6,'SHIELD','#bfe6ff',15);ring(d.x,d.y,'#8fd0ff',d.r+18,.3);playSfx('miss');if(FLW)flowMiss(mv,fl.cs,d);return}
+  if(arenaShieldGate(d)){if(FLW)flowMiss(mv,fl.cs,d);return}
   if(!fl.noAcc&&!wxSure&&!(B.sim&&SIM.always)&&!rollAcc(a,acc,d)){playSfx('miss');a.miss=(a.miss||0)+1;floater(d.x,d.y-d.r-6,'MISS','#9aa5b8',16);if(FLW)flowMiss(mv,fl.cs,d);return}
   if(!fl.noConf&&a.confuseT>0&&Math.random()<FX_CFG.confuseSelf){
     var cr=calcDamage(a,a,Math.max(power,tkl().power),type,isTackle,0),cd=Math.max(1,Math.round(cr.dmg*FX_CFG.confuseDmg));
-    a.hp-=cd;a.hurtT=.25;if(a.side==='p')a.taken=(a.taken||0)+cd;floater(a.x,a.y-a.r-6,'CONFUSED -'+cd,'#ffb36b',15);playSfx('hit');
-    if(FLW)flowMiss(mv,fl.cs,d);if(a.hp<=0)killUnit(a,null);return;
+    arenaApplyFixedDamage(null,a,cd,'CONFUSED',{track:false});
+    if(FLW)flowMiss(mv,fl.cs,d);return;
   }
   /* move#after: di chuyển trước (hiệu ứng move chỉ áp 1 lần), sát thương đến sau khi di chuyển xong */
   var isMvA=function(f){return (f.k==='move'&&f.order==='after')||f.k==='behind'};      /* behind luôn đi trước, sát thương đến sau khi bay xong */
@@ -450,10 +475,7 @@ function hit(a,d,power,type,fx,isTackle,acc,mv,fl){
   if(rawDmg>0&&alive(a)&&a!==d){      // thorn / reflect: phản % sát thương nhận vào (thật, không qua chỉ số) cho kẻ đánh; thornP/thornS và reflect P/S chỉ phản đúng loại
     [['THORN',d.thornT>0&&d.thornN>0&&(!d.thornCat||d.thornCat===dcat)?d.thornN:0,'#b6ff7a'],['REFLECT',d.reflectT>0&&d.reflN>0&&(!d.reflCat||d.reflCat===dcat)?d.reflN:0,'#d2a8ff']].forEach(function(q){
       if(!q[1]||!alive(a))return;
-      var rf=armorTake(a,Math.max(1,Math.round(rawDmg*q[1]/100)));if(rf<=0)return;
-      a.hp-=rf;a.hurtT=.2;
-      if(a.side==='p')a.taken=(a.taken||0)+rf;if(d.side==='p'){d.dmg=(d.dmg||0)+rf;dmgBy(d,DMG_OTHER,rf)}
-      floater(a.x,a.y-a.r-10,q[0]+' -'+rf,q[2],15);if(a.hp<=0)killUnit(a,d);
+      var rf=arenaApplyFixedDamage(d,a,Math.max(1,Math.round(rawDmg*q[1]/100)),q[0],{track:true});
     });
   }
   abHit_(a,d,r,mv,isTackle);      // Ability: trigger
