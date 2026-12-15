@@ -1,6 +1,6 @@
 /**
  * MINIMON BATTLE — Damage Core (foundation)
- * Version: 0.4.0
+ * Version: 0.5.0
  *
  * Phạm vi slice đầu tiên:
  * - Shield gate: chặn toàn bộ Damage Request trước mọi bước tính/defense.
@@ -9,6 +9,7 @@
  * - Gen V Base Damage và Normal/True component split.
  * - Effect Order 1–9 cho Normal/True/Fixed và final HP/overkill calculation.
  * - Validated Damage Request entrypoint with Shield preflight.
+ * - Ordered post-Shield Defense handler runner (Armor through Reflection).
  *
  * Chưa nối vào các Mode Adapter. Không được gọi trực tiếp để thay thế các
  * luồng HP loss legacy cho đến khi Adapter của từng Mode được chuyển đổi.
@@ -219,6 +220,26 @@ function damageCoreSelfTest() {
   check('True-only request uses D=1 calculation', damageCoreCalculateRequest(trueReq, { shieldActive: false }).combinedDamage === 3522);
   check('Unified request rejects missing required structure', damageCoreCalculateRequest({ requestId: 'bad' }, {}).status === 'INVALID');
   check('Unified request rejects invalid target HP snapshot', damageCoreCalculateRequest({ requestId: 'bad-hp', source: 'MOVE', mode: 'NORMAL', damageType: 'PHY', attacker: { id: 'A' }, target: { id: 'B' }, attribution: {}, base: { level: 1, power: 1, attack: 1, defense: 1 } }, {}).status === 'INVALID');
+  var trace = [];
+  var defended = damageCoreApplyDefenseOrder(reqResult, {
+    ARMOR: function (c) { trace.push('ARMOR'); return { outputDamage: c.damage - 20 }; },
+    DAMAGE_REDUCTION: function (c) { trace.push('DAMAGE_REDUCTION'); return { outputDamage: c.damage * .5 }; },
+    DAMAGE_CAP: function (c) { trace.push('DAMAGE_CAP'); return { outputDamage: Math.min(c.damage, 10) }; },
+    ENDURE_SURVIVAL: function (c) { trace.push('ENDURE_SURVIVAL'); return { outputDamage: c.damage }; },
+    CONVERSION: function (c) { trace.push('CONVERSION'); return { outputDamage: c.damage }; },
+    REFLECTION: function (c) { trace.push('REFLECTION'); return { outputDamage: c.damage, nestedRequests: [{ source: 'REFLECT', mode: 'FIXED' }] }; }
+  });
+  check('Defense handlers execute in approved post-Shield order', trace.join(',') === 'ARMOR,DAMAGE_REDUCTION,DAMAGE_CAP,ENDURE_SURVIVAL,CONVERSION,REFLECTION');
+  check('Defense pipeline preserves pre-Armor Reflect Basis and returns post-defense damage', defended.status === 'DEFENDED' && defended.damageBeforeArmor === 37.2 && defended.postDefenseDamage === 10);
+  check('Reflection handler returns a nested request without recursively executing it', defended.nestedRequests.length === 1 && defended.nestedRequests[0].source === 'REFLECT');
+  var stopped = damageCoreApplyDefenseOrder(reqResult, {
+    ARMOR: function (c) { return { outputDamage: c.damage, blocked: true }; },
+    DAMAGE_REDUCTION: function () { throw new Error('must not execute after block'); }
+  });
+  check('Blocked defense step stops later handlers', stopped.status === 'BLOCKED' && stopped.postDefenseDamage === 0);
+  check('Invalid negative defense output is rejected', damageCoreApplyDefenseOrder(reqResult, {
+    ARMOR: function () { return { outputDamage: -1 }; }
+  }).status === 'INVALID');
   var fail = checks.filter(function (x) { return !x.passed; });
   return { total: checks.length, passed: checks.length - fail.length, failed: fail.length, checks: checks };
 }
@@ -504,5 +525,98 @@ function damageCoreCalculateRequest(request, defense) {
     attribution: request.attribution,
     defenseResults: [],
     events: []
+  };
+}
+
+
+/**
+ * Chạy các handler phòng thủ sau Shield theo thứ tự mặc định đã duyệt.
+ * Immunity/Negation và Sharing phải được Adapter resolve trước request preflight;
+ * Shield đã được kiểm tra trong damageCoreCalculateRequest().
+ *
+ * Handler là pure adapter callback, nhận damage hiện tại và trả outputDamage,
+ * blocked, nextState, metadata hoặc nestedRequests. Không dispatch event/commit HP.
+ */
+function damageCoreApplyDefenseOrder(calculation, handlers, initialState) {
+  if (!calculation || calculation.preflightStatus !== 'PASS' ||
+      typeof calculation.damageBeforeArmor !== 'number' ||
+      !isFinite(calculation.damageBeforeArmor) || calculation.damageBeforeArmor < 0) {
+    if (calculation && calculation.status === 'NO_DAMAGE' && calculation.preflightStatus === 'PASS') {
+      return { status: 'NO_DAMAGE', damageBeforeArmor: 0, postDefenseDamage: 0, defenseResults: [], nestedRequests: [], state: initialState };
+    }
+    return { status: 'INVALID', errors: [{ code: 'INVALID_DEFENSE_INPUT', message: 'Cần calculation đã qua Shield preflight PASS.' }] };
+  }
+
+  handlers = handlers || {};
+  var damage = calculation.damageBeforeArmor;
+  var state = initialState;
+  var results = [{
+    step: 'SHIELD',
+    inputDamage: damage,
+    outputDamage: damage,
+    blocked: false,
+    metadata: { preflight: 'PASS' }
+  }];
+  var nestedRequests = [];
+  var steps = ['ARMOR', 'DAMAGE_REDUCTION', 'DAMAGE_CAP', 'ENDURE_SURVIVAL', 'CONVERSION', 'REFLECTION'];
+
+  for (var i = 0; i < steps.length; i++) {
+    var step = steps[i], handler = handlers[step], before = damage;
+    if (typeof handler !== 'function') {
+      results.push({ step: step, inputDamage: before, outputDamage: before, blocked: false, metadata: { skipped: true } });
+      continue;
+    }
+
+    var response;
+    try {
+      response = handler({
+        step: step,
+        requestId: calculation.requestId,
+        damage: before,
+        damageBeforeArmor: calculation.damageBeforeArmor,
+        calculation: calculation,
+        state: state
+      }) || {};
+    } catch (error) {
+      return { status: 'INVALID', errors: [{ code: 'DEFENSE_HANDLER_ERROR', step: step, message: String(error && error.message || error) }], defenseResults: results };
+    }
+
+    var blocked = response.blocked === true;
+    var after = response.outputDamage == null ? (blocked ? 0 : before) : response.outputDamage;
+    if (typeof after !== 'number' || !isFinite(after) || after < 0) {
+      return { status: 'INVALID', errors: [{ code: 'INVALID_DEFENSE_OUTPUT', step: step, message: 'outputDamage phải là số hữu hạn không âm.' }], defenseResults: results };
+    }
+    if (response.absorbedDamage != null && (typeof response.absorbedDamage !== 'number' || !isFinite(response.absorbedDamage) || response.absorbedDamage < 0)) {
+      return { status: 'INVALID', errors: [{ code: 'INVALID_ABSORBED_DAMAGE', step: step, message: 'absorbedDamage không hợp lệ.' }], defenseResults: results };
+    }
+    if (response.convertedDamage != null && (typeof response.convertedDamage !== 'number' || !isFinite(response.convertedDamage) || response.convertedDamage < 0)) {
+      return { status: 'INVALID', errors: [{ code: 'INVALID_CONVERTED_DAMAGE', step: step, message: 'convertedDamage không hợp lệ.' }], defenseResults: results };
+    }
+
+    var stepResult = {
+      step: step,
+      inputDamage: before,
+      outputDamage: after,
+      blocked: blocked
+    };
+    if (response.absorbedDamage != null) stepResult.absorbedDamage = response.absorbedDamage;
+    if (response.convertedDamage != null) stepResult.convertedDamage = response.convertedDamage;
+    if (response.metadata != null) stepResult.metadata = response.metadata;
+    results.push(stepResult);
+
+    damage = after;
+    if (response.nextState !== undefined) state = response.nextState;
+    if (Array.isArray(response.nestedRequests)) nestedRequests = nestedRequests.concat(response.nestedRequests);
+    if (blocked || damage <= 0) break;
+  }
+
+  return {
+    status: damage > 0 ? 'DEFENDED' : 'NO_DAMAGE',
+    requestId: calculation.requestId,
+    damageBeforeArmor: calculation.damageBeforeArmor,
+    postDefenseDamage: damage,
+    defenseResults: results,
+    nestedRequests: nestedRequests,
+    state: state
   };
 }
