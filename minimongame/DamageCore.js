@@ -180,11 +180,11 @@ function damageCoreSelfTest() {
   check('Reflect creates separate Fixed Damage intent', intent.status === 'READY' && intent.mode === 'FIXED' && intent.source === 'REFLECT' && intent.amount === 30);
   check('Reflect intent requires target-side defenses', intent.requiresTargetDefense === true);
   var base = damageCoreCalculateBaseDamage({ level: 50, power: 80, attack: 100, defense: 100 });
-  check('Gen V Base Damage formula', base.status === 'OK' && Math.abs(base.baseDamage - 44) < 1e-10);
+  check('Gen V Base Damage formula', base.status === 'OK' && Math.abs(base.baseDamage - 37.2) < 1e-10);
   var lowDef = damageCoreCalculateBaseDamage({ level: 50, power: 80, attack: 100, defense: 0 });
   check('DEF/SDEF denominator is floored at 1 without mutating input', lowDef.status === 'OK' && lowDef.normalizedDefense === 1);
   check('Negative attack stat is rejected', damageCoreCalculateBaseDamage({ level: 50, power: 80, attack: -1, defense: 100 }).status === 'INVALID');
-  check('Negative multiplier policy is not bypassed by base calculator', damageCoreCalculateBaseDamage({ level: 50, power: -1, attack: 100, defense: 100 }).status === 'INVALID');
+  check('Negative Power is rejected by base calculator', damageCoreCalculateBaseDamage({ level: 50, power: -1, attack: 100, defense: 100 }).status === 'INVALID');
   var split = damageCoreBuildBaseComponents({ level: 50, power: 80, attack: 100, defense: 100 }, 50);
   check('True ratio splits Normal and True components with D=1', split.status === 'OK' && split.trueRatio === 50 && split.trueDamage > split.normalDamage);
   check('True ratio above 100 is rejected', damageCoreBuildBaseComponents({ level: 50, power: 80, attack: 100, defense: 100 }, 101).status === 'INVALID');
