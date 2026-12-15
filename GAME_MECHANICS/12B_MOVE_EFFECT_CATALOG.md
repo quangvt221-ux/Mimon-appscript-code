@@ -1,5 +1,5 @@
 # MINIMON BATTLE — MOVE EFFECT CATALOG
-## Nhóm 01: Hiệu ứng tăng/giảm chỉ số và trạng thái phòng thủ
+## Nhóm 01: Hiệu ứng tăng/giảm chỉ số, trạng thái phòng thủ và trừ HP
 
 - **Phiên bản:** 1.1 — Bổ sung đặc tả Shield và Reflect theo quyết định Damage System
 - **Ngày đối chiếu nguồn:** 15/12/2026
@@ -502,3 +502,44 @@ Bảng dưới đây là dữ liệu lọc từ Google Sheet `Move`, giữ chu�
 - `minimongame/js_dungeon.html` — `ehit()`, Shield one-hit, Armor và Reflect.
 
 **Trạng thái:** Quy tắc thiết kế `CONFIRMED`; một phần cơ chế cũ `IMPLEMENTED`; chuẩn hóa gameplay theo quy tắc mới `NOT IMPLEMENTED`. Đã tạo foundation `minimongame/DamageCore.js` (Shield gate/Reflect intent), helper smoke test `UNIT-TESTED` 9/9 PASS, nhưng chưa nối vào Mode Adapter; gameplay test `NOT RUN`.
+
+
+---
+
+## 13. Nhóm hiệu ứng trừ HP trực tiếp
+
+### HP-01 — `hp-N`: Trừ theo HP tối đa
+
+**Hiểu nhanh:** Trừ một tỷ lệ phần trăm tính trên HP tối đa của đơn vị nhận hiệu ứng, không phải HP hiện tại.
+
+- **Cú pháp:** `hp-50@target` = trừ 50% HP tối đa của mục tiêu.
+- **Công thức:** `HP Lost = round(MaxHP × N / 100)`.
+- Có thể làm HP về 0 và kết liễu đơn vị.
+- Nếu tự áp dụng lên bản thân (`@self`), hiệu ứng xuyên qua Shield của bản thân.
+- Nếu áp dụng lên đơn vị khác, dù là đối phương hay đồng minh, Shield đang hoạt động chặn hiệu ứng.
+- Bỏ qua Armor và trừ trực tiếp HP.
+- `hp+N` vẫn là nhánh hồi HP theo hành vi hiện tại; quy tắc mới ở đây áp dụng cho nhánh `hp-N`.
+
+### HP-02 — `hpo-N`: Trừ theo HP hiện tại
+
+**Hiểu nhanh:** Trừ một tỷ lệ phần trăm tính trên lượng HP hiện tại tại thời điểm hiệu ứng được áp dụng.
+
+- **Cú pháp:** `hpo-50@target` = trừ 50% HP hiện tại của mục tiêu. Dữ liệu cũ dạng `hpo50` vẫn được parser hiểu là trừ 50% HP hiện tại.
+- **Công thức:** `HP Lost = round(CurrentHP × N / 100)`, giới hạn tối đa bằng HP hiện tại.
+- Có thể làm HP về 0 và kết liễu đơn vị.
+- Nếu tự áp dụng lên bản thân (`@self`), hiệu ứng xuyên qua Shield của bản thân.
+- Nếu áp dụng lên đơn vị khác, dù là đối phương hay đồng minh, Shield đang hoạt động chặn hiệu ứng.
+- Bỏ qua Armor và trừ trực tiếp HP.
+
+### Phân biệt và phạm vi triển khai
+
+| Tiêu chí | `hp-N` | `hpo-N` |
+|---|---|---|
+| Cơ sở tính | HP tối đa | HP hiện tại |
+| Có thể kết liễu | Có | Có |
+| Shield bản thân khi tự áp dụng | Xuyên qua | Xuyên qua |
+| Shield đối phương/đồng minh | Bị chặn | Bị chặn |
+| Armor | Bỏ qua | Bỏ qua |
+| Phân loại | HP trực tiếp, không qua Damage Request thông thường | HP trực tiếp, không qua Damage Request thông thường |
+
+**Lưu ý:** Đây là quy tắc thiết kế đã được Owner xác nhận. Code Arena/1vs1/Champion vừa được cập nhật trong `minimongame/js_status.html`; chưa có gameplay test. RPG, TD, Dungeon và Vercel chưa được cập nhật hoặc xác minh theo quy tắc này.
