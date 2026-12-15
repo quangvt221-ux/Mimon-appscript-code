@@ -246,6 +246,17 @@ function damageCoreSelfTest() {
   check('Event builder preserves request attribution and sequence', event.status === 'OK' && event.event.eventId === 'math-1:1' && event.event.targetId === 'B' && event.event.amount === 12);
   check('Event builder rejects unknown event type', damageCoreBuildEvent(req, 'UNKNOWN_EVENT', 2, {}).status === 'INVALID');
   check('Event builder rejects invalid sequence', damageCoreBuildEvent(req, 'HP_LOST', -1, {}).status === 'INVALID');
+  var full = damageCoreProcessRequest(req, { shieldActive: false }, {
+    ARMOR: function (c) { return { outputDamage: c.damage - 10, absorbedDamage: 10 }; }
+  });
+  check('End-to-end Damage Request reaches final HP accounting', full.status === 'APPLIED' && full.damageBeforeArmor === 37.2 && Math.abs(full.postDefenseDamage - 27.2) < 1e-10 && full.finalDamage === 27 && full.hpLost === 27 && full.hpAfter === 73);
+  var fullBlocked = damageCoreProcessRequest(req, { shieldActive: true }, {});
+  check('End-to-end request returns blocked Shield result without HP loss', fullBlocked.status === 'BLOCKED' && fullBlocked.hpLost === 0 && fullBlocked.hpAfter === 100);
+  var defenseBlocked = damageCoreProcessRequest(req, { shieldActive: false }, {
+    ARMOR: function () { return { blocked: true }; }
+  });
+  check('End-to-end request stops when a Defense handler blocks', defenseBlocked.status === 'BLOCKED' && defenseBlocked.blockedAt === 'ARMOR' && defenseBlocked.hpLost === 0);
+  check('Finalization reports no damage when target HP is already zero', damageCoreFinalizeDamage(10, 0).status === 'NO_DAMAGE');
   var fail = checks.filter(function (x) { return !x.passed; });
   return { total: checks.length, passed: checks.length - fail.length, failed: fail.length, checks: checks };
 }
@@ -416,7 +427,7 @@ function damageCoreFinalizeDamage(combinedDamage, hpBefore) {
   var hpLost = Math.min(finalDamage, hpBefore);
   var hpAfter = Math.max(0, hpBefore - hpLost);
   return {
-    status: finalDamage > 0 ? 'APPLIED' : 'NO_DAMAGE',
+    status: hpLost > 0 ? 'APPLIED' : 'NO_DAMAGE',
     finalDamage: finalDamage,
     hpBefore: hpBefore,
     hpAfter: hpAfter,
