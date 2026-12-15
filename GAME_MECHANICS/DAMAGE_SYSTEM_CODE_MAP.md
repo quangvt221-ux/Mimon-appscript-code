@@ -299,3 +299,13 @@ Source: `minimongame/DamageCore.js`.
 - Syntax parse PASS for `js_battle.html`, `js_status.html`, `js_core.html`, `js_damagecore.html`.
 - Parser spot checks PASS: `true30`, `true[30]?rain`, Ability `true: +30`.
 - No browser gameplay/runtime test. The Arena integration remains source-level only.
+
+
+## 20. Arena secondary Fixed Damage — source mapping update (2026-12-16)
+
+- Burn, Blind and Poison DoT now pass `damageType:'TRUE'` with FIXED mode into `arenaApplyFixedDamage()` and Damage Core.
+- Weather Damage and Clone Explosion also pass `damageType:'TRUE'` as FIXED requests.
+- Reflect/Thorn inherit `r.damageType` when the original hit is PHY/SPE and are routed through Damage Core. If original type is TRUE, `damageType` is intentionally null and the old adapter remains in use pending a separate mapping rule.
+- Confusion and Recoil continue to use originating Move category PHY/SPE.
+- All typed requests use Shield and Armor through Damage Core; fixed amount is not treated as Base Damage or TRUE_ONLY.
+- No browser gameplay/runtime test yet.
