@@ -125,3 +125,42 @@ Quyết định này thay thế hoàn toàn quyết định trước đó về v
 - Chưa xác nhận chính xác hành vi runtime giữa Apps Script, browser và Vercel.
 - Công thức Base Damage Pokémon Gen V đã được Owner phê duyệt về mặt thiết kế; chưa triển khai vào Damage Core hoặc các Mode Adapter.
 - Các khác biệt về thứ tự Damage trước/sau Armor trong Thorn/Reflect cần được xử lý theo quyết định đã duyệt, không tự suy diễn.
+
+
+## 10. Audit Move Effect — Shield và Reflect (2026-12-15)
+
+Phạm vi rà soát: các luồng Shield/Reflect trong `js_status.html`, `js_battle.html`, `js_rpgengine.html`, `Rpgengine.js` và `js_dungeon.html` trên branch phát triển. Đây là ghi nhận code hiện tại, không phải xác nhận runtime đã được chuẩn hóa.
+
+### Kết quả theo Mode
+
+| Mode / file | Hành vi Shield được tìm thấy | Sai khác so với quyết định mới |
+|---|---|---|
+| Arena / 1vs1 — `js_battle.html` | Kiểm tra `shieldT` trước khi áp dụng Damage ở đường đánh chính; có chặn đòn khi Shield còn thời gian. | Một số nguồn trừ HP trực tiếp ở các lớp khác không đi qua cùng một gate Shield. Cần kiểm kê đầy đủ trước khi chuyển sang Core. |
+| Shared status — `js_status.html` | Có các đường kiểm tra `shieldT`; có đường status/fx chặn hostile effect, đồng thời có ngoại lệ riêng cho `drain`/`recoil`. | Ngoại lệ hiện tại không còn phù hợp với quyết định Shield chặn cả sát thương tự gây; cần phân biệt Damage với các hiệu ứng không phải Damage khi migrate. |
+| RPG — `js_rpgengine.html` / `Rpgengine.js` | `rpgDeal_` có gate `d.s.shield > 0` và trả về event shield trước khi trừ HP. | Shield được xử lý theo state/turn hiện có; cần xác minh bộ đếm thời gian và parser Move Effect để bảo đảm `Shield&5` là 5 giây, không phải 5 lượt. |
+| Tactical / TD — `Tsengine.js`, `Tdenegine.js` | Dùng chung một phần pipeline RPG/Tactical. | Cần rà soát clock/tick riêng của Mode và các nguồn HP loss không đi qua hit handler. |
+| Dungeon — `js_dungeon.html` | `ehit()` xóa `P.status.shield` ngay khi chặn một đòn; các nguồn môi trường có đường trừ HP riêng. | Hiện là one-hit shield, không phải Shield có thời hạn; cần thay đổi khi triển khai Adapter. |
+
+### Reflect audit
+
+- Arena: nhánh đánh ghi nhận `rawDmg` trước Armor và dùng làm cơ sở Reflect; phù hợp với quyết định Reflect Basis trước Armor.
+- RPG/Tactical: đường `rpgDeal_` xử lý Armor trước khi gọi `rpgThorn_`; Reflect hiện có nguy cơ lấy lượng sau Armor, không phù hợp quyết định mới.
+- Dungeon: `ehit()` tính Reflect từ biến `dm` sau Armor; khác quyết định mới.
+- Các đường Reflect legacy cần được phân loại rõ Fixed Damage và thêm guard để Fixed Damage/Reflect không thể Reflect tiếp.
+
+### Danh sách vị trí cần chuẩn hóa khi triển khai
+
+1. Move Effect parser và state application cho `Shield&seconds`: thống nhất đơn vị giây và thời điểm hết hạn trên từng Mode.
+2. Arena/1vs1: giữ gate Shield ở trước mọi bước tính/trừ Damage; rà các đường Fixed, DoT/status, môi trường và HP loss trực tiếp.
+3. RPG: thay cách tính thời hạn theo lượt bằng thời hạn quy đổi từ giây; đồng bộ `Rpgengine.js` và `js_rpgengine.html`.
+4. Tactical/TD: rà clock/tick và các đường Damage kế thừa RPG/Tactical; bảo đảm không bỏ sót Damage Source.
+5. Dungeon: bỏ hành vi tiêu thụ Shield sau một đòn; dùng trạng thái hết hạn theo thời gian; rà cả enemy hit và environmental damage.
+6. Reflect: chụp Reflect Basis sau Shield/trước Armor ở mọi Mode; tạo Fixed Damage Request; không Reflect Fixed Damage hoặc Reflect Request.
+7. Event: thay event semantics Shield Broken bằng Activated/Blocked/Expired; chỉ dispatch hiệu ứng phụ khi thỏa điều kiện đã duyệt.
+
+### Trạng thái
+
+- Đây là code audit và migration checklist.
+- Chưa sửa Runtime Code, Move Effect parser hoặc bất kỳ engine nào.
+- Chưa chạy baseline runtime tests.
+- Chưa merge vào `main` và chưa deploy.
