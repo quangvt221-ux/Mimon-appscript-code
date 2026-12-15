@@ -2,7 +2,7 @@
 
 Cập nhật: 2026-12-15  
 Branch: `migration/damage-system-core`  
-Trạng thái: **SPECIFICATION — chưa triển khai runtime**
+Trạng thái: **SPECIFICATION + FOUNDATION 0.1.0 — chưa nối vào Mode runtime**
 
 ## 1. Mục tiêu và nguyên tắc
 
@@ -232,6 +232,8 @@ Core xử lý theo pipeline chung, với nhánh theo Damage Mode/Source:
 9. Xác định Damage sau phòng thủ, HP Lost và Overkill.
 10. Tạo Damage Events theo Event Order; Adapter commit HP/state rồi phát các event tương ứng.
 
+**Shield preflight:** Sau khi request đã được chuẩn hóa và đã xác định đúng một target (bao gồm xử lý target-sharing theo Defense Order), Adapter/Core phải gọi Shield gate cho target đó trước khi tính Damage hoặc áp dụng Effect. Nếu Shield active, dừng request ngay: không tính Damage, không đi tiếp Armor, không trừ HP và không chạy trigger phụ thuộc HP Lost. Request bị chặn chỉ ghi nhận Shield Blocked theo event contract.
+
 ### 4.1 Effect Order
 
 | Thứ tự | Effect |
@@ -292,6 +294,8 @@ type DamageResult = {
   trueDamage?: number;
   fixedDamage?: number;
   combinedDamage: number;
+  damageBeforeArmor?: number; // giá trị sau Effect Order/Shield, ngay trước Armor; dùng làm Reflect Basis
+  shieldBlocked?: boolean;
 
   postDefenseDamage: number;
   finalDamage: number;
@@ -309,6 +313,7 @@ type DamageResult = {
 
 Ý nghĩa:
 - `combinedDamage`: Damage sau Effect Order, trước Defense.
+- `damageBeforeArmor`: Damage thực sự đi vào Armor sau khi Shield đã cho qua; đây là Reflect Basis đã được Owner chốt. Nếu Shield chặn, trường này bằng 0 và không có Reflect.
 - `postDefenseDamage`: lượng Damage còn lại sau các bước phòng thủ, trước HP subtraction.
 - `finalDamage`: lượng Damage đã làm tròn và dùng để trừ HP.
 - `hpLost`: HP thực tế bị mất.
@@ -349,7 +354,9 @@ Các event type đã được xác định:
 - `DAMAGE_RECEIVED`
 - `HP_LOST`
 - `CRITICAL_HIT`
-- `SHIELD_BROKEN`
+- `SHIELD_ACTIVATED`
+- `SHIELD_BLOCKED_DAMAGE`
+- `SHIELD_EXPIRED`
 - `ARMOR_BROKEN`
 - `FAINT`
 - `SURVIVE_LETHAL`
@@ -419,14 +426,15 @@ Quy tắc đã chốt: D tối thiểu là 1; các stat đầu vào âm (ngoại
 ## 11. Những điểm cần Owner quyết định trước runtime
 
 1. Chi tiết state transition cho từng Defense handler và event sequence cụ thể theo ORD-01..ORD-07.
+2. Mapping DamageType hợp lệ cho Reflect Fixed Damage Request trong trường hợp đòn gốc là True Damage; Damage Mode của Reflect đã chốt là FIXED, nhưng không tự gán Reflect thành TRUE.
 
 Không tự giải quyết các điểm còn mở bằng cách thêm quy tắc ngầm trong code.
 
 ## 12. Trạng thái
 
 - Owner đã chốt: D dùng trong công thức có giá trị tối thiểu 1; mỗi Damage Request chỉ có một target; tỷ lệ true[x] từ Move và Ability cộng trực tiếp, tổng tối đa 100%; stat âm (trừ DEF/SDEF được clamp làm D) và multiplier âm bị từ chối; multiplier lớn không có hard cap chung, giới hạn riêng thuộc cấu hình hiệu ứng.
-- Đây là contract thiết kế, chưa phải runtime implementation.
-- Chưa sửa các engine RPG, Tactical, TD, Arena, 1vs1 hoặc Dungeon.
+- Contract đã có foundation code tại `minimongame/DamageCore.js` (v0.1.0): Shield gate, Reflect Basis, Fixed/Reflect recursion guard và Reflect intent.
+- Foundation hiện chưa được nối vào engine RPG, Tactical, TD, Arena, 1vs1 hoặc Dungeon; các luồng HP loss legacy chưa thay đổi.
 - Chưa tạo browser copy hoặc Vercel generated build.
 - Chưa chạy runtime test (theo phạm vi đã thống nhất).
 - Giai đoạn tiếp theo: Owner review contract; sau khi duyệt mới tạo Damage Core độc lập và unit-level checks cho các phép tính thuần, không chạy baseline runtime test.
@@ -462,3 +470,16 @@ Shield là trạng thái chặn toàn phần theo thời gian; Armor là lớp p
 ### 13.4 Event sequencing — chưa chốt toàn bộ
 
 Các Event trạng thái Shield ở mục 13.1 thay thế cách hiểu Shield Broken. Thứ tự dispatch chi tiết giữa Shield Blocked, Damage Received, HP Lost, KO/Faint, Reflect và các handler gameplay vẫn phải tuân theo quyết định ORD-01..ORD-07 được Owner duyệt; không suy ra event sequence mới chỉ từ contract này.
+
+
+## 13.5. Foundation implementation 0.1.0
+
+Source: `minimongame/DamageCore.js`.
+
+- `damageCoreShieldGate(request, defense)`: trả PASS hoặc BLOCKED; khi Shield active trả HP Lost = 0, skip Armor và suppress damage triggers.
+- `damageCoreGetReflectBasis(result)`: lấy `damageBeforeArmor`; Shield-blocked result trả 0.
+- `damageCoreCanReflect(request)`: chặn Reflect với mọi Fixed Damage, Source REFLECT và self-target request.
+- `damageCoreBuildReflectIntent(request, result, ratio)`: tạo intent riêng mode FIXED/source REFLECT; không trừ HP trực tiếp. Adapter phải hoàn thiện DamageType mapping và gửi intent qua Defense của mục tiêu nhận.
+- `damageCoreSelfTest()`: bộ smoke checks gọi tường minh, không tự chạy khi load project.
+
+Đây là foundation độc lập, chưa phải tích hợp gameplay. Không đánh dấu Mode nào là IMPLEMENTED theo contract mới cho đến khi Adapter gọi các helper này và hoàn tất các đường Damage tương ứng.
