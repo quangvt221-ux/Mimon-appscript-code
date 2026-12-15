@@ -1,8 +1,8 @@
 # MINIMON BATTLE — HƯỚNG DẪN SỬ DỤNG VÀ CẬP NHẬT TÀI LIỆU MOVE EFFECT
 
 - **Tài liệu:** Hướng dẫn tra cứu, bổ sung và kiểm chứng mã `Move.Effect`
-- **Phiên bản:** 1.0
-- **Phạm vi hiện tại:** Nhóm hiệu ứng tăng/giảm chỉ số
+- **Phiên bản:** 1.1
+- **Phạm vi:** Hiệu ứng tăng/giảm chỉ số và nhóm trạng thái phòng thủ/sát thương liên quan (Shield, Reflect).
 - **Tài liệu đi kèm:** `12B_MOVE_EFFECT_CATALOG.md`
 
 ## 1. Mục đích và cách sử dụng
@@ -118,3 +118,34 @@ Danh sách trên là phạm vi của đợt tài liệu hiện tại, không kh�
 Nguồn ban đầu của Catalog hiện tại gồm Google Sheet `Minimon` (`MoveGuide`, `Move`) và repository `quangvt221-ux/Mimon-appscript-code`. Các SHA, file và giới hạn xác minh cụ thể được ghi trong Catalog.
 
 Khi cập nhật dữ liệu, phải ghi ngày đối chiếu mới và commit/SHA tương ứng. Không coi thông tin cũ là bằng chứng cho phiên bản code mới nếu chưa rà soát lại.
+
+
+## 10. Nhóm trạng thái phòng thủ và phản sát thương
+
+Từ phiên bản 1.1, tài liệu Move Effect mở rộng thêm hai cơ chế có ảnh hưởng trực tiếp đến Damage System:
+
+- `shield`: trạng thái chặn toàn bộ sát thương trong thời hạn.
+- `reflect`: trạng thái phản lại một tỷ lệ sát thương nhận vào, tạo một Fixed Damage Request riêng.
+
+Khi cập nhật các mã này, phải đối chiếu đồng thời:
+1. Cú pháp trong MoveGuide và các chuỗi Move thực tế.
+2. Parser trong `js_status.html` (Arena/1vs1/Champion) và `Rpgengine.js` / `js_rpgengine.html` (RPG và engine dùng chung).
+3. Đường Damage trong Tactical/TD và Dungeon.
+4. Quyết định Owner tại `DAMAGE_SYSTEM_DECISIONS.md` và contract tại `DAMAGE_SYSTEM_CORE_CONTRACT.md`.
+
+### Quy tắc đã được Owner phê duyệt
+
+- Shield là trạng thái chặn toàn phần, không phải lớp Armor, không có Shield HP và không bị tiêu hao sau mỗi hit.
+- `shield&5` hoặc `shield@self&5` biểu thị thời hạn 5 giây. Adapter từng Mode phải quy đổi thời gian đúng; không tự chuyển thành 5 lượt.
+- Khi Shield đang hoạt động, mọi Damage Request đều bị chặn, kể cả Fixed/True Damage và sát thương tự gây. Không trừ HP, không đi tiếp sang Armor và không chạy hiệu ứng phụ phụ thuộc HP Lost.
+- Reflect Basis là Damage sau Shield, trước Armor. Nếu Shield chặn đòn gốc thì Reflect Basis bằng 0.
+- Reflect tạo Fixed Damage Request; Fixed Damage không được Reflect tiếp. Request Reflect vẫn phải chịu Shield của mục tiêu nhận.
+
+### Quy tắc ghi nhận trạng thái
+
+Luôn phân biệt:
+- `CONFIRMED`: quyết định thiết kế đã được Owner chốt.
+- `IMPLEMENTED`: đã tìm thấy code thực thi; chưa đồng nghĩa đã đúng với quyết định mới.
+- `TESTED`: chỉ ghi khi có bằng chứng test thực sự chạy.
+
+Nếu code hiện tại chưa khớp quy tắc mới, Catalog phải mô tả rõ phần đã triển khai và phần còn cần chuẩn hóa; không sửa mô tả thành IMPLEMENTED chỉ vì thiết kế đã được duyệt.
