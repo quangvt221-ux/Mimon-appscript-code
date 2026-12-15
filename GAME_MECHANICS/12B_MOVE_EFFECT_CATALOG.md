@@ -560,5 +560,6 @@ Mục này không bổ sung cú pháp mới; nó quy định cách các Effect c
 7. Chỉ làm tròn Damage cuối cùng một lần ngay trước HP subtraction; giữ số thập phân ở Base Damage và các component.
 8. Mỗi Damage Request chỉ có một target. Adapter resolve Immunity/Sharing trước; Damage Core chạy Shield preflight rồi mới tính Damage. Shield chặn thì không chạy Effect Order hoặc Armor.
 9. Kết quả `CALCULATED` từ Damage Core là kết quả trung gian trước Armor/Defense; không được coi là HP Lost hoặc damage cuối cùng.
+10. Sau Shield, Adapter cung cấp handler cho Armor → Damage Reduction → Damage Cap → Endure/Survival → Conversion → Reflection. Core chỉ điều phối thứ tự và kiểm tra output; không tự suy ra state transition riêng của từng Mode.
 
 **Trạng thái:** Quy tắc thiết kế CONFIRMED theo Damage System contract. Helper Base Damage, Effect Order và finalization đã có trong DamageCore.js 0.3.0; chưa nối vào Mode runtime, chưa có gameplay test.
