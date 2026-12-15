@@ -173,7 +173,7 @@ Phạm vi triển khai hiện tại: Arena/1vs1/Champion qua `js_status.html`. C
 - True Damage ratio từ Move và Ability được cộng theo quyết định Damage System; tổng tối đa 100%. True component được tính riêng với D = 1 và bỏ qua Effect 1–8.
 - Normal áp dụng Effect 1–8; sau đó cộng True component và áp dụng Effect 9. Fixed Damage áp dụng Effect 1–9; không gọi Base Damage Function.
 - Chỉ làm tròn Damage cuối cùng một lần ngay trước HP subtraction; không làm tròn riêng Base Damage hoặc các component giữa pipeline.
-- Damage Request phải có đúng một target. Adapter resolve Immunity/Sharing trước, sau đó Core chạy Shield preflight trước khi tính Damage; Shield chặn thì dừng ngay.
+- Damage Request phải có đúng một target. Adapter resolve Immunity/Negation và Sharing trước; Core nhận kết quả Immunity/Negation, sau đó mới chạy Shield preflight. Shield chặn thì dừng ngay.
 - Sau Shield, các Defense handler mặc định chạy theo thứ tự Armor → Damage Reduction → Damage Cap → Endure/Survival → Conversion → Reflection. Handler cụ thể do Adapter từng Mode cung cấp; không tự gán hành vi khi chưa có đặc tả.
 - Damage Event payload được tạo riêng; thứ tự event và sequence phải theo quyết định ORD-04 do Owner duyệt, không suy ra từ thứ tự gọi hàm.
 - Damage Core có thể trả kết quả thuần đến bước HP accounting; Adapter mới là nơi commit HP, dispatch events và thực thi nested requests.
