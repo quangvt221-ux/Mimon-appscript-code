@@ -176,4 +176,5 @@ Phạm vi triển khai hiện tại: Arena/1vs1/Champion qua `js_status.html`. C
 - Damage Request phải có đúng một target. Adapter resolve Immunity/Sharing trước, sau đó Core chạy Shield preflight trước khi tính Damage; Shield chặn thì dừng ngay.
 - Sau Shield, các Defense handler mặc định chạy theo thứ tự Armor → Damage Reduction → Damage Cap → Endure/Survival → Conversion → Reflection. Handler cụ thể do Adapter từng Mode cung cấp; không tự gán hành vi khi chưa có đặc tả.
 - Damage Event payload được tạo riêng; thứ tự event và sequence phải theo quyết định ORD-04 do Owner duyệt, không suy ra từ thứ tự gọi hàm.
+- Damage Core có thể trả kết quả thuần đến bước HP accounting; Adapter mới là nơi commit HP, dispatch events và thực thi nested requests.
 - Đây là quy tắc phối hợp giữa Move Effect layer và Damage Core, không tạo cú pháp Move Effect mới. Runtime từng Mode chỉ được đánh dấu IMPLEMENTED sau khi Adapter thực sự nối pipeline.
