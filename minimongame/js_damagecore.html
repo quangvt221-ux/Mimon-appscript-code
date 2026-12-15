@@ -207,7 +207,7 @@ function damageCoreSelfTest() {
   check('Fixed Damage applies Effect 1–9', fixed.status === 'OK' && Math.abs(fixed.combinedDamage - 72) < 1e-10);
   check('Negative multiplier is rejected', damageCoreApplyEffectOrder({ mode: 'FIXED', fixedDamage: 10, modifiers: { stab: -1 } }).status === 'INVALID');
   var final = damageCoreFinalizeDamage(17.6, 12);
-  check('Final rounding and HP/overkill accounting', final.status === 'OK' && final.finalDamage === 18 && final.hpLost === 12 && final.hpAfter === 0 && final.overkill === 6);
+  check('Final rounding and HP/overkill accounting', final.status === 'APPLIED' && final.finalDamage === 18 && final.hpLost === 12 && final.hpAfter === 0 && final.overkill === 6);
   var req = { requestId: 'math-1', source: 'MOVE', mode: 'NORMAL', damageType: 'PHY',
     attacker: { id: 'A' }, target: { id: 'B', hp: 100 }, attribution: {},
     base: { level: 50, power: 80, attack: 100, defense: 100 }, trueRatio: 0 };
