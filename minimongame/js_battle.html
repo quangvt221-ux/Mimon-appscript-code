@@ -472,7 +472,7 @@ function hit(a,d,power,type,fx,isTackle,acc,mv,fl){
   if(FLW)flowLand(a,d,mv,fl.cs,{crit:r.crit,mult:r.mult,dmg:r.dmg,big:r.dmg>=d.maxhp*.25});
   impactFx(a,d,type,mv,isTackle||(mv&&mv.range<PROJ_R));
   applyFxT(fl,a,d,fx,r.dmg,mv);
-  if(rawDmg>0&&alive(a)&&a!==d){      // thorn / reflect: phản % sát thương nhận vào (thật, không qua chỉ số) cho kẻ đánh; thornP/thornS và reflect P/S chỉ phản đúng loại
+  if(rawDmg>0&&!fixF&&alive(a)&&a!==d){      // Fixed Damage không kích hoạt Thorn/Reflect; thorn / reflect: phản % sát thương nhận vào (thật, không qua chỉ số) cho kẻ đánh; thornP/thornS và reflect P/S chỉ phản đúng loại
     [['THORN',d.thornT>0&&d.thornN>0&&(!d.thornCat||d.thornCat===dcat)?d.thornN:0,'#b6ff7a'],['REFLECT',d.reflectT>0&&d.reflN>0&&(!d.reflCat||d.reflCat===dcat)?d.reflN:0,'#d2a8ff']].forEach(function(q){
       if(!q[1]||!alive(a))return;
       var rf=arenaApplyFixedDamage(d,a,Math.max(1,Math.round(rawDmg*q[1]/100)),q[0],{track:true});
