@@ -188,7 +188,7 @@ Phạm vi rà soát: các luồng Shield/Reflect trong `js_status.html`, `js_bat
 - Chưa nối foundation vào RPG/Tactical/TD/Arena/1vs1/Dungeon.
 - Chưa sửa Move Effect parser. Arena đã có các thay đổi riêng cho `hp-`/`hpo-`; các đường HP loss khác vẫn cần được phân loại theo contract.
 - Reflect intent chưa tự hoàn thiện DamageType; mapping cần được chốt/đưa vào Adapter, đặc biệt khi đòn gốc có DamageType TRUE. Không gán Reflect thành True Damage.
-- Trước khi bổ sung Base Damage, bản foundation 0.1.0 đã có 9/9 helper checks PASS. Phiên bản hiện tại mở rộng bộ test trong source lên 15 checks; chưa chạy lại sau thay đổi. Không coi đây là gameplay/runtime test.
+- Trước khi bổ sung Base Damage, bản foundation 0.1.0 đã có 9/9 helper checks PASS. Phiên bản hiện tại mở rộng bộ test trong source lên 26 checks; chưa chạy lại sau thay đổi. Không coi đây là gameplay/runtime test.
 - Chưa chạy baseline runtime tests; chưa tuyên bố gameplay đã hoạt động theo contract mới.
 - Chưa merge vào `main`, chưa deploy.
 
@@ -247,5 +247,5 @@ Source: `minimongame/DamageCore.js`.
 - Rejects non-finite values and negative Level/Power/Attack. DEF/SDEF is the explicit exception: values below 1, including negative values, are normalized to D = 1 for calculation only; the input snapshot is not mutated.
 - Added `damageCoreBuildBaseComponents(input, trueRatio)`: Normal component uses selected D; True component is calculated separately with D = 1; both retain decimals.
 - These helpers do not yet apply Effect Order 1–9, Defense Order, HP subtraction, or Mode-specific state transitions.
-- Self-test source expanded from 9 to 15 checks; the expanded suite has not yet been executed. No gameplay/runtime test.
+- Self-test source expanded from 9 to 26 checks; the expanded suite has not yet been executed. No gameplay/runtime test.
 - DamageCore remains unconnected to Arena/RPG/Tactical/TD/Dungeon runtime. No merge/deploy.
