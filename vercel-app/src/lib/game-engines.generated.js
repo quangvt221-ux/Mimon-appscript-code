@@ -316,8 +316,27 @@ function rpgHitPct(a, d, acc) {
   var base = acc + a.stg.acc.p - d.stg.eva.p;
   return rpgClamp(base * rpgAccMul(a, d) * abM * (a.s.para > 0 ? RPG_FX.paraAccMul : 1) * stM + rpgSzHitBonus(d), 0, 100);
 }
-/* % chí mạng: bảng theo bậc crit (bậc âm = 0, mỗi bậc +10%, tối đa +6 = 60%) + điểm p + (chỉ số crit Minimon - critRef) + movecrit (critB), kẹp 0..100 */
-function rpgCritPct(a, critB) { var n = rpgClamp(rpgStgN(a, 'crit'), 0, 6); return rpgClamp(RPG_FX.critTab[n] + a.stg.crit.p + ((a.crit || 0) - RPG_FX.critRef) + (critB || 0), 0, 100); }
+/* % chí mạng thống nhất (TASK #44):
+   CritRate = Clamp((5 + CritStage*10 + MoveCrit) * IVMultiplier * AbilityMultiplier * ItemMultiplier * OtherMultiplier, 0, 100)
+   Lưu ý TASK Ability: AbilityMultiplier tạm thời = 1.0; IVMultiplier/ItemMultiplier/OtherMultiplier mặc định = 1.0 (chưa tích hợp nguồn dữ liệu riêng). */
+function rpgCritRate(critStageN, moveCrit, opts) {
+  var o = opts || {};
+  var stg = rpgClamp(Number(critStageN) || 0, -6, 6) * 10;
+  var mv = Number(moveCrit) || 0;
+  var ivM = o.ivMul != null ? Number(o.ivMul) : 1.0;
+  var abM = 1.0; // TASK Ability: tích hợp AbilityMultiplier tại đây
+  var itM = o.itemMul != null ? Number(o.itemMul) : 1.0;
+  var otM = o.otherMul != null ? Number(o.otherMul) : 1.0;
+  return rpgClamp((5 + stg + mv) * ivM * abM * itM * otM, 0, 100);
+}
+function rpgCritDmgMult(opts) {
+  var o = opts || {};
+  var abB = 0; // TASK Ability: tích hợp AbilityBonus tại đây
+  var mvB = Number(o.moveBonus) || 0;
+  var blk = Number(o.critBlock) || 0; // CritBlock giảm phần cộng thêm, không tự động hủy Crit
+  return 1 + 0.5 + abB + mvB - blk;
+}
+function rpgCritPct(a, critB, opts) { return rpgCritRate(rpgStgN(a, 'crit'), critB, opts); }
 function rpgLocked_(d) { return d.s.para > 0 || d.s.freeze > 0 || d.s.sleep > 0; }     // tê liệt / đóng băng / ngủ: luôn bị đánh trúng
 function rpgEff(u, k) {
   if (k === 'spe' && u.pushT > 0) return 0;          // bị push: coi như tốc độ 0 (đi sau) trong x vòng
@@ -513,11 +532,11 @@ function rpgCalc(st, D, a, d, power, type, isTackle, critB, cat, fx, tags) {
   var crit = rpgRand(st) * 100 < rpgCritPct(a, critB);
   var base = (rpgEff(a, sp_ ? 'satk' : 'atk') * power / Math.max(rpgEff(d, sp_ ? 'sdef' : 'def'), 1)) * (0.8 + a.lv * 0.05);
   var mm = rpgModMul(a, d, type, cat) * rpgWxMul(st, a, d, type, cat); if (mm === 0) mult = 0;
-  var ab = rpgAbMods_(a, d, { type: type, power: power, mult: mult, cat: cat, tags: tags }); if (ab.critBlock) crit = false;   // Ability (sheet Ability)
+  var ab = rpgAbMods_(a, d, { type: type, power: power, mult: mult, cat: cat, tags: tags });   // TASK Ability: không thực thi critBlock/critdmg cũ trong luồng Crit mới
   var hd = (a.hd && a.hd.type === type) ? 1 + a.hd.pct / 100 : 1;      // vật phẩm cầm tăng sát thương chiêu cùng hệ
   var stab = (type && (a.type === type || a.type2 === type)) ? 1 + (((D.cfg && D.cfg.stab != null) ? D.cfg.stab : 20) + ab.stabAdd) / 100 : 1;   // STAB: chiêu cùng hệ với Minimon (Config StabPct, mặc định +20%)
   var dby = rpgDbyPct_(st, fx, a, d);
-  var dmg = base * mult * (crit ? 1.5 + ab.critAdd / 100 : 1) * rpgRange(st, 0.85, 1) * (st.dm || 1) * mm * hd * stab * (1 + dby / 100) * ab.mul;
+  var dmg = base * mult * (crit ? rpgCritDmgMult() : 1) * rpgRange(st, 0.85, 1) * (st.dm || 1) * mm * hd * stab * (1 + dby / 100) * ab.mul;
   return { dmg: Math.max(mult === 0 ? 0 : 1, Math.round(dmg)), mult: mult, crit: crit, dby: dby, ab: absP };
 }
 function rpgApplyStat(u, stat, n, pts, turns) {
@@ -1236,7 +1255,7 @@ function tsForecast(st, D, a, d, mi) {
   var mm = rpgModMul(a, d, mv.he, mv.category), k = base * mult * st.dm * mm;
   var acc = (mv.accuracy == null ? 100 : mv.accuracy), hit = rpgHitPct(a, d, acc);
   var lo = mult === 0 ? 0 : Math.max(1, Math.round(k * 0.85)), hi = mult === 0 ? 0 : Math.max(1, Math.round(k));
-  var cr = rpgCritPct(a, 0);
+  var cr = rpgCritPct(a, cbAll_(info.fx));
   return { dmg: Math.round((lo + hi) / 2), lo: lo, hi: hi, mult: mult, hit: Math.round(hit), crit: Math.round(cr), status: false };
 }
 

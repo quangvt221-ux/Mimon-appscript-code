@@ -336,7 +336,27 @@ function summonSpawn(a,f){
   (a.side==='p'?B.units:B.creeps).push(u);
   ring(u.x,u.y,'#ffd86b',u.r+30,.4);floater(u.x,u.y-u.r-14,'SUMMON Lv'+lv,'#ffd86b',14);
 }
-function critChance(u,critB){var n=clamp(stgN(u,'crit'),0,6);return clamp(FX_CFG.critTab[n]+u.stg.crit.p+((u.crit||0)-FX_CFG.critRef)+(critB||0),0,100)}
+/* % chí mạng thống nhất (TASK #44):
+   CritRate = Clamp((5 + CritStage*10 + MoveCrit) * IVMultiplier * AbilityMultiplier * ItemMultiplier * OtherMultiplier, 0, 100)
+   Lưu ý TASK Ability: AbilityMultiplier tạm thời = 1.0; IVMultiplier/ItemMultiplier/OtherMultiplier mặc định = 1.0. */
+function calcCritRate(critStageN,moveCrit,opts){
+  var o=opts||{};
+  var stg=clamp(Number(critStageN)||0,-6,6)*10;
+  var mv=Number(moveCrit)||0;
+  var ivM=o.ivMul!=null?Number(o.ivMul):1.0;
+  var abM=1.0; // TASK Ability: tích hợp AbilityMultiplier tại đây
+  var itM=o.itemMul!=null?Number(o.itemMul):1.0;
+  var otM=o.otherMul!=null?Number(o.otherMul):1.0;
+  return clamp((5+stg+mv)*ivM*abM*itM*otM,0,100);
+}
+function calcCritDmgMult(opts){
+  var o=opts||{};
+  var abB=0; // TASK Ability: tích hợp AbilityBonus tại đây
+  var mvB=Number(o.moveBonus)||0;
+  var blk=Number(o.critBlock)||0; // CritBlock giảm phần cộng thêm, không tự động hủy Crit
+  return 1+0.5+abB+mvB-blk;
+}
+function critChance(u,critB,opts){return calcCritRate(stgN(u,'crit'),critB,opts)}
 function effSpe(u){return statEff(u,'spe')}
 function rollAcc(a,acc,d){
   if(d&&d.fearT>0)return true;

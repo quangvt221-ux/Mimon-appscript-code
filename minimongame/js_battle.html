@@ -349,10 +349,10 @@ function calcDamage(a,d,power,type,isTackle,critB,cat,tags){
   var crit=Math.random()*100<critChance(a,critB);
   var base=(statEff(a,spc?'satk':'atk')*power/Math.max(statEff(d,spc?'sdef':'def'),1))*(.8+a.lv*.05);
   var mm=modMul(a,d,type,cat);if(mm===0)mult=0;
-  var ab=abMods_(a,d,{type:type,power:power,mult:mult,cat:cat,tags:tags});if(ab.critBlock)crit=false;   // Ability
+  var ab=abMods_(a,d,{type:type,power:power,mult:mult,cat:cat,tags:tags});   // TASK Ability: không thực thi critBlock/critdmg cũ trong luồng Crit mới
   var hd=(a.hd&&a.hd.type===type)?1+a.hd.pct/100:1;      // vật phẩm cầm: +% sát thương chiêu cùng hệ
   var sp0=S.rpgCfg&&S.rpgCfg.stab!=null?S.rpgCfg.stab:20,stab=(type&&(a.type===type||a.type2===type))?1+(sp0+ab.stabAdd)/100:1;   // STAB: chiêu cùng hệ với Minimon (Config StabPct, mặc định +20%)
-  var dmg=base*mult*(crit?1.5+ab.critAdd/100:1)*rnd(.85,1)*mm*hd*stab*ab.mul;
+  var dmg=base*mult*(crit?calcCritDmgMult():1)*rnd(.85,1)*mm*hd*stab*ab.mul;
   return {dmg:Math.max(mult===0?0:1,Math.round(dmg)),mult:mult,crit:crit,ab:absP};
 }
 function floater(x,y,text,color,size,opt){B.fl.push({x:x,y:y,text:text,color:color,size:size||16,t:0,o:opt||null})}

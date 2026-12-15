@@ -302,7 +302,7 @@ function tsForecast(st, D, a, d, mi) {
   var mm = rpgModMul(a, d, mv.he, mv.category), k = base * mult * st.dm * mm;
   var acc = (mv.accuracy == null ? 100 : mv.accuracy), hit = rpgHitPct(a, d, acc);
   var lo = mult === 0 ? 0 : Math.max(1, Math.round(k * 0.85)), hi = mult === 0 ? 0 : Math.max(1, Math.round(k));
-  var cr = rpgCritPct(a, 0);
+  var cr = rpgCritPct(a, cbAll_(info.fx));
   return { dmg: Math.round((lo + hi) / 2), lo: lo, hi: hi, mult: mult, hit: Math.round(hit), crit: Math.round(cr), status: false };
 }
 

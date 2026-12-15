@@ -166,7 +166,7 @@ var DG=(function(){
   function hit(e,dmg,crit,col){e.hp-=dmg;e.flash=1;e.st='hurt';e.at=now();shake=crit?10:5;pop(e.x,e.y,(crit?'¡':'')+'-'+dmg,crit?'#ffc933':'#ff4d6d',crit);burst(e.x,e.y,crit?'#ffc933':(col||'#ff6b6b'),crit?18:10);hitFx(e.x,e.y)}
   async function attack(e,m){P.face=e.x<P.x?-1:e.x>P.x?1:P.face;m.t=m.cd?m.cd+1:0;P.st='atk';P.at=now();announceMove(m);
     if(m.rng>1){D.pr={x0:P.x,y0:P.y,x1:e.x,y1:e.y,t:0,c:tcol(m.type)};await sleep(260);D.pr=null}else{P.lx=(e.x-P.x)*18;P.ly=(e.y-P.y)*18;await sleep(130)}
-    if(R()*100<pacc(m)){var cr=R()*100<Math.max(0,Math.min(100,(P.crit||5)+P.stg.crit*5)),tm=tmul(m.type,e.sp.he,e.sp.he2),dg=Math.max(1,Math.round(pdm(m,e)*(.9+R()*.2)*(cr?1.5:1)));var sb=summonBonus(e);dg+=sb;hit(e,dg,cr,tcol(m.type));if(tm!==1)pop(e.x,e.y-.45,tm>1?'Khắc hệ!':'Kháng',tm>1?'#7dff9a':'#b9b3d6');
+    if(R()*100<pacc(m)){var cr=R()*100<rpgCritRate(P.stg.crit,0),tm=tmul(m.type,e.sp.he,e.sp.he2),dg=Math.max(1,Math.round(pdm(m,e)*(.9+R()*.2)*(cr?rpgCritDmgMult():1)));var sb=summonBonus(e);dg+=sb;hit(e,dg,cr,tcol(m.type));if(tm!==1)pop(e.x,e.y-.45,tm>1?'Khắc hệ!':'Kháng',tm>1?'#7dff9a':'#b9b3d6');
       log(pn()+' dùng '+esc(m.n)+': '+dg+' sát thương'+(sb?' (gồm +'+sb+' từ giáp Summon)':'')+(cr?' (chí mạng!)':'')+'.'+tnote(tm));
       if(e.hp<=0){D.kills++;var gd=3+D.floor*2;D.gold+=gd;burst(e.x,e.y,'#ffd75a',22);e.st='die';e.at=now();log(esc(e.sp.ten)+' bị hạ gục! +'+gd+' 🪙');gainXp(e.big?30+D.floor*5:8+D.floor*3)}}
     else{pop(e.x,e.y,'Trượt','#a597c9');log(esc(m.n)+' đã trượt.')}
