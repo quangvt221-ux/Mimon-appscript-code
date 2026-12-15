@@ -554,7 +554,9 @@ Mục này không bổ sung cú pháp mới; nó quy định cách các Effect c
 1. `Power` của Move được đưa vào Base Damage theo công thức Pokémon Gen V. Không nhân Power lần thứ hai trong Move Modifier.
 2. Các hiệu ứng làm thay đổi lượng sát thương phải được resolve thành multiplier/flag thuộc đúng Effect Order; không tự viết lại Base Damage.
 3. `true[x]` từ Move và Ability cộng trực tiếp, tổng tối đa 100%. Phần Normal dùng DEF/SDEF đã chọn; phần True được tính riêng với D = 1 và bỏ qua Effect 1–8.
-4. Fixed Damage (`fix[x]`) không gọi Base Damage Function. Không đồng nhất Fixed Damage với True Damage.
-5. `hp-N` và `hpo-N` tiếp tục là HP trực tiếp theo mục 13; không chuyển chúng thành Base Damage, Fixed Damage hoặc True Damage.
+4. Normal áp dụng Effect 1–8, sau đó cộng True component và áp dụng Effect 9. True-only bỏ qua Effect 1–8 và vẫn áp dụng Effect 9.
+5. Fixed Damage (`fix[x]`) không gọi Base Damage Function nhưng áp dụng Effect 1–9. Không đồng nhất Fixed Damage với True Damage.
+6. `hp-N` và `hpo-N` tiếp tục là HP trực tiếp theo mục 13; không chuyển chúng thành Base Damage, Fixed Damage hoặc True Damage.
+7. Chỉ làm tròn Damage cuối cùng một lần ngay trước HP subtraction; giữ số thập phân ở Base Damage và các component.
 
-**Trạng thái:** Quy tắc thiết kế CONFIRMED theo Damage System contract. Helper Base Damage đã có trong DamageCore.js 0.2.0; chưa nối vào Mode runtime, chưa có gameplay test.
+**Trạng thái:** Quy tắc thiết kế CONFIRMED theo Damage System contract. Helper Base Damage, Effect Order và finalization đã có trong DamageCore.js 0.3.0; chưa nối vào Mode runtime, chưa có gameplay test.
