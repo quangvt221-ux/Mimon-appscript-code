@@ -1,0 +1,432 @@
+# MINIMON BATTLE — MOVE EFFECT CATALOG
+## Nhóm 01: Hiệu ứng tăng/giảm chỉ số
+
+- **Phiên bản:** 1.0 — Tách từ tài liệu Move Effect v3.1
+- **Ngày đối chiếu nguồn:** 15/12/2026
+- **Nguồn:** Google Sheet `Minimon` (`MoveGuide`, `Move`) và repository `quangvt221-ux/Mimon-appscript-code`
+- **Phạm vi:** `atk`, `def`, `satk`, `sdef`, `spe`, `acc`, `eva`, `crit`
+- **Tài liệu hướng dẫn:** `12A_MOVE_EFFECT_GUIDE.md`
+
+> Đây là tài liệu tra cứu dành cho cả người thiết kế game và người phát triển. Phần “Hiểu nhanh” giải thích hiệu ứng bằng ngôn ngữ thông thường; phần kỹ thuật cung cấp cú pháp, công thức và nguồn đối chiếu. Các kết luận chỉ áp dụng trong phạm vi code/nguồn đã kiểm tra.
+
+## 1. Hiểu nhanh về nhóm tăng/giảm chỉ số
+
+Nhóm Effect này thay đổi khả năng chiến đấu của Minimon. Có hai cách thay đổi:
+
+- **Tăng/giảm theo bậc:** Ví dụ `atk+2` là tăng 2 bậc tấn công. Bậc càng cao thì hiệu quả càng lớn; bậc âm làm chỉ số yếu đi.
+- **Cộng/trừ điểm trực tiếp:** Có chữ `p`, ví dụ `crit+10p`. Đây không phải tăng 10 bậc; nó cộng trực tiếp 10 điểm vào đại lượng được tính.
+
+| Mã | Tên dễ hiểu | Tác dụng chính |
+|---|---|---|
+| `atk` | Tấn công vật lý | Tăng/giảm sức mạnh đòn Physical |
+| `def` | Phòng thủ vật lý | Tăng/giảm khả năng chống đòn Physical |
+| `satk` | Tấn công đặc biệt | Tăng/giảm sức mạnh đòn Special |
+| `sdef` | Phòng thủ đặc biệt | Tăng/giảm khả năng chống đòn Special |
+| `spe` | Tốc độ | Ảnh hưởng chỉ số tốc độ trong trận |
+| `acc` | Chính xác | Ảnh hưởng khả năng đánh trúng |
+| `eva` | Né tránh | Ảnh hưởng khả năng tránh đòn |
+| `crit` | Chí mạng | Ảnh hưởng tỷ lệ gây đòn chí mạng |
+
+## 2. Cách đọc cú pháp
+
+Cú pháp tổng quát được parser RPG ghi nhận:
+
+```text
+<mã_chỉ_số>[+|-]<giá_trị>[p][@đích][%tỉ_lệ][&thời_hạn][#thứ_tự]
+```
+
+Các thành phần có thể kết hợp theo quy tắc parser. Ví dụ:
+
+| Chuỗi Effect | Diễn giải |
+|---|---|
+| `atk+2@self&10` | Tăng 2 bậc ATK cho bản thân trong thời hạn 10 theo quy ước của chế độ |
+| `def-1@target&0` | Giảm 1 bậc DEF của mục tiêu; `&0` có ý nghĩa theo vòng đời của chế độ |
+| `acc-1%50&5` | Có 50% tỷ lệ áp dụng giảm 1 bậc ACC; thời hạn 5 theo quy ước của chế độ |
+| `crit+10p@self` | Cộng trực tiếp 10 điểm vào thành phần điểm của CRIT |
+| `atk+2@self;def+1@self` | Áp dụng hai hiệu ứng chỉ số trong cùng chuỗi |
+
+**Các đích thường gặp trong MoveGuide:** `@self` (bản thân), `@target` (mục tiêu), `@ali` (đồng minh), `@all` (tất cả đơn vị trong phạm vi engine). Số lượng mục tiêu thực tế còn phụ thuộc `Move.Target` và engine của chế độ.
+
+**Lưu ý quan trọng:** `&10` không được hiểu mặc định là 10 giây ở mọi chế độ. Arena và RPG hiện có quy ước thời hạn khác nhau; xem mục 4.
+
+## 3. Cách tính các chỉ số theo bậc
+
+### 3.1. ATK, DEF, SATK, SDEF và SPE
+
+Năm chỉ số này dùng hệ số theo bậc:
+
+\[
+M(n)=\begin{cases}(2+n)/2,&n\geq0\\2/(2+|n|),&n<0\end{cases}
+\]
+
+| Bậc | Hệ số chỉ số | Cách hiểu |
+|---:|---:|---|
+| +1 | 1,5× | Chỉ số hiệu dụng bằng 150% |
+| +2 | 2× | Bằng 200% |
+| +3 | 2,5× | Bằng 250% |
+| +4 | 3× | Bằng 300% |
+| +5 | 3,5× | Bằng 350% |
+| +6 | 4× | Bằng 400% |
+| -1 | 0,667× | Còn khoảng 66,7% |
+| -2 | 0,5× | Còn 50% |
+| -3 | 0,4× | Còn 40% |
+| -4 | 0,333× | Còn khoảng 33,3% |
+| -5 | 0,286× | Còn khoảng 28,6% |
+| -6 | 0,25× | Còn 25% |
+
+Giới hạn bậc được code Arena và RPG đặt là **-6 đến +6**.
+
+**Ví dụ:** Một Minimon có ATK gốc 100. Khi được tăng `atk+2`, hệ số là 2×, nên ATK hiệu dụng là 200 (chưa tính các điểm `p` hoặc hiệu ứng khác).
+
+Công thức chỉ số hiệu dụng theo code:
+
+```text
+(Chỉ số gốc + điểm p) × hệ số bậc
+```
+
+ATK/DEF áp dụng cho đòn Physical; SATK/SDEF áp dụng cho đòn Special.
+
+### 3.2. ACC và EVA
+
+ACC và EVA phối hợp với nhau. Khi một Minimon tấn công, engine lấy bậc ACC của người đánh trừ bậc EVA của mục tiêu:
+
+```text
+Bậc hiệu dụng = ACC người đánh - EVA mục tiêu
+```
+
+Kết quả được giới hạn trong khoảng -6 đến +6, sau đó đổi thành hệ số:
+
+\[
+A(s)=\begin{cases}(3+s)/3,&s\geq0\\3/(3+|s|),&s<0\end{cases}
+\]
+
+| Chênh lệch ACC - EVA | Hệ số |
+|---:|---:|
+| +1 | 1,333× |
+| +2 | 1,667× |
+| +3 | 2× |
+| +4 | 2,333× |
+| +5 | 2,667× |
+| +6 | 3× |
+| 0 | 1× |
+| -1 | 0,75× |
+| -2 | 0,60× |
+| -3 | 0,50× |
+| -4 | 0,429× |
+| -5 | 0,375× |
+| -6 | 0,333× |
+
+**Ví dụ:** Người đánh có ACC +2, mục tiêu có EVA +1 thì chênh lệch là +1, hệ số chính xác là 1,333×. Nếu ACC +1 nhưng mục tiêu EVA +3 thì chênh lệch -2, hệ số là 0,6×.
+
+Xác suất trúng cuối cùng còn chịu ảnh hưởng bởi Accuracy gốc của chiêu, điểm `p`, Ability, trạng thái như tê liệt và một số bonus riêng. Vì vậy hệ số trên không phải xác suất trúng trực tiếp.
+
+### 3.3. CRIT
+
+CRIT có cách tính riêng, không dùng hệ số ATK/DEF:
+
+- Bậc âm được xem như 0 khi tính tỷ lệ chí mạng.
+- Mỗi bậc dương tăng 10 điểm phần trăm.
+- Bậc +6 đóng góp tối đa +60 điểm phần trăm.
+- `crit+10p` cộng trực tiếp 10 điểm phần trăm.
+- Chỉ số CRIT gốc của Minimon và bonus `movecrit` của chiêu cũng tham gia phép tính.
+- Tỷ lệ cuối cùng được giới hạn trong 0–100%.
+
+| Bậc CRIT | Phần trăm cộng từ bậc |
+|---:|---:|
+| 0 hoặc âm | 0% |
+| +1 | +10% |
+| +2 | +20% |
+| +3 | +30% |
+| +4 | +40% |
+| +5 | +50% |
+| +6 | +60% |
+
+**Ví dụ:** `crit+2` đóng góp +20 điểm phần trăm; `crit+10p` đóng góp thêm 10 điểm phần trăm. Các thành phần khác vẫn được cộng theo công thức engine.
+
+Theo MoveGuide, đòn chí mạng gây sát thương ×1,5.
+
+## 4. Thời hạn và cách duy trì hiệu ứng
+
+| Nội dung | Arena — theo `js_status.html` | RPG — theo `js_rpgengine.html` |
+|---|---|---|
+| Thời hạn mặc định của bậc stat | 10 giây (`FX_CFG.stageTime`) | 4 lượt (`RPG_FX.stageTurns`) |
+| `&0` | Giữ đến hết trận | Giữ đến hết lượt phiêu lưu |
+| Áp dụng lại cùng chỉ số | Cộng/trừ bậc tiếp, giới hạn ±6 | Cộng/trừ bậc tiếp, giới hạn ±6 |
+| Làm mới thời hạn | Giữ thời hạn lớn hơn giữa hiệu ứng đang còn và mới | Giữ thời hạn lớn hơn giữa hiệu ứng đang có và mới |
+| Khi hết thời hạn | Xóa bậc và điểm `p` của chỉ số đó | Hiệu ứng không vĩnh viễn bị xóa theo vòng đời trận/tầng |
+| Boss | Code Arena có hệ số giảm tỷ lệ và thời hạn cho stat/status | Chưa xác nhận có cùng quy tắc Boss như Arena |
+
+Không chuyển đổi mặc định giữa giây và lượt. Các con số ở hai cột là quy tắc riêng của từng engine, không phải hai cách hiển thị của cùng một đơn vị.
+
+## 5. Danh mục chi tiết từng mã
+
+### STAT-01 — `atk`: Tăng/Giảm tấn công vật lý
+
+**Hiểu nhanh:** Làm đòn đánh Physical mạnh hơn hoặc yếu hơn. Không làm tăng sức mạnh của đòn Special.
+
+| Cách viết | Ý nghĩa |
+|---|---|
+| `atk+1` | Tăng 1 bậc ATK |
+| `atk+3` | Tăng 3 bậc ATK |
+| `atk-2` | Giảm 2 bậc ATK |
+| `atk+10p` | Cộng trực tiếp 10 điểm ATK |
+
+- **Công thức:** Theo hệ số bậc ở mục 3.1; điểm `p` được cộng vào chỉ số gốc trước khi nhân hệ số.
+- **Giới hạn:** Bậc -6 đến +6. Chưa thấy giới hạn riêng cho giá trị `p` trong các hàm đã kiểm tra; chỉ số hiệu dụng có sàn tối thiểu 1.
+- **Thời hạn:** Arena mặc định 10 giây; RPG mặc định 4 lượt. `&0` có ý nghĩa riêng theo chế độ.
+- **Tương tác:** Burn làm ATK hiệu dụng giảm thêm 50% trong thời gian bỏng theo code Arena và RPG. Đây là tác động riêng của trạng thái Burn, không phải thay đổi bậc ATK.
+- **Phạm vi:** Phụ thuộc đích `@self`, `@target`, `@ali`, `@all` và cấu hình mục tiêu của Move.
+- **Tình trạng:** MoveGuide có mô tả; đã thấy triển khai trong Arena và RPG. TD/Static cần truy vết thêm; Vercel chưa xác minh.
+
+### STAT-02 — `def`: Tăng/Giảm phòng thủ vật lý
+
+**Hiểu nhanh:** Tăng DEF giúp chống đỡ đòn Physical tốt hơn; giảm DEF khiến Minimon dễ chịu sát thương Physical hơn.
+
+| Cách viết | Ý nghĩa |
+|---|---|
+| `def+1` | Tăng 1 bậc DEF |
+| `def+3` | Tăng 3 bậc DEF |
+| `def-2` | Giảm 2 bậc DEF |
+| `def+10p` | Cộng trực tiếp 10 điểm DEF |
+
+- **Công thức:** Theo mục 3.1.
+- **Giới hạn:** Bậc -6 đến +6.
+- **Thời hạn:** Arena mặc định 10 giây; RPG mặc định 4 lượt.
+- **Tương tác:** MoveGuide có cú pháp `#pre` để áp dụng trước khi tính sát thương trong Arena; không suy rộng quy tắc này sang mode khác.
+- **Tình trạng:** MoveGuide có mô tả; đã thấy triển khai trong Arena và RPG. Các mode khác cần xác minh.
+
+### STAT-03 — `satk`: Tăng/Giảm tấn công đặc biệt
+
+**Hiểu nhanh:** Làm đòn đánh Special mạnh hơn hoặc yếu hơn. Không thay thế ATK của đòn Physical.
+
+| Cách viết | Ý nghĩa |
+|---|---|
+| `satk+1` | Tăng 1 bậc SATK |
+| `satk+2` | Tăng 2 bậc SATK |
+| `satk-1` | Giảm 1 bậc SATK |
+| `satk+10p` | Cộng trực tiếp 10 điểm SATK |
+
+- **Công thức:** Theo mục 3.1.
+- **Giới hạn:** Bậc -6 đến +6.
+- **Thời hạn:** Arena mặc định 10 giây; RPG mặc định 4 lượt.
+- **Tương tác:** SATK được dùng cho đòn Special.
+- **Tình trạng:** MoveGuide có mô tả; đã thấy triển khai trong Arena và RPG. Các mode khác cần xác minh.
+
+### STAT-04 — `sdef`: Tăng/Giảm phòng thủ đặc biệt
+
+**Hiểu nhanh:** Tăng SDEF giúp chống đỡ đòn Special tốt hơn; giảm SDEF khiến Minimon dễ chịu sát thương Special hơn.
+
+| Cách viết | Ý nghĩa |
+|---|---|
+| `sdef+1` | Tăng 1 bậc SDEF |
+| `sdef+2` | Tăng 2 bậc SDEF |
+| `sdef-2` | Giảm 2 bậc SDEF |
+| `sdef+10p` | Cộng trực tiếp 10 điểm SDEF |
+
+- **Công thức:** Theo mục 3.1.
+- **Giới hạn:** Bậc -6 đến +6.
+- **Thời hạn:** Arena mặc định 10 giây; RPG mặc định 4 lượt.
+- **Tương tác:** SDEF được dùng để phòng thủ trước đòn Special.
+- **Tình trạng:** MoveGuide có mô tả; đã thấy triển khai trong Arena và RPG. Các mode khác cần xác minh.
+
+### STAT-05 — `spe`: Tăng/Giảm tốc độ
+
+**Hiểu nhanh:** Thay đổi chỉ số tốc độ của Minimon, qua đó ảnh hưởng việc xác định thứ tự hành động theo quy tắc của chế độ.
+
+| Cách viết | Ý nghĩa |
+|---|---|
+| `spe+1` | Tăng 1 bậc SPE |
+| `spe+2` | Tăng 2 bậc SPE |
+| `spe-1` | Giảm 1 bậc SPE |
+| `spe+10p` | Cộng trực tiếp 10 điểm SPE |
+
+- **Công thức:** Theo mục 3.1.
+- **Giới hạn:** Bậc -6 đến +6.
+- **Thời hạn:** Arena mặc định 10 giây; RPG mặc định 4 lượt.
+- **Tương tác:** Trong RPG, trạng thái Slow còn có hệ số riêng; trạng thái bị push có thể khiến SPE hiệu dụng được xử lý là 0 trong thời gian push. Không đồng nhất `spe-1` với trạng thái `slow`.
+- **Tình trạng:** MoveGuide có mô tả; đã thấy triển khai trong Arena và RPG. Các mode khác cần xác minh.
+
+### STAT-06 — `acc`: Tăng/Giảm độ chính xác
+
+**Hiểu nhanh:** ACC của người tấn công phối hợp với EVA của mục tiêu để xác định khả năng đánh trúng.
+
+| Cách viết | Ý nghĩa |
+|---|---|
+| `acc+1` | Tăng 1 bậc ACC |
+| `acc-1` | Giảm 1 bậc ACC |
+| `acc+10p` | Cộng trực tiếp 10 điểm ACC |
+
+- **Công thức:** Theo mục 3.2. Điểm `p` được cộng trực tiếp vào phép tính xác suất trúng.
+- **Giới hạn:** Bậc ACC và chênh lệch ACC–EVA được kẹp trong ±6.
+- **Thời hạn:** Arena mặc định 10 giây; RPG mặc định 4 lượt.
+- **Tương tác:** Có Ability điều chỉnh độ chính xác của người đánh/đối tượng nhận đòn; trạng thái tê liệt làm giảm hệ số chính xác theo code. Một số cơ chế khác như Size Shift có bonus trúng riêng.
+- **Tình trạng:** MoveGuide có mô tả; đã thấy triển khai trong Arena và RPG. Các mode khác cần xác minh.
+
+### STAT-07 — `eva`: Tăng/Giảm né tránh
+
+**Hiểu nhanh:** EVA làm thay đổi khả năng tránh đòn của Minimon. Khi đối thủ có ACC cao hơn, lợi thế né tránh có thể bị triệt tiêu một phần hoặc toàn bộ.
+
+| Cách viết | Ý nghĩa |
+|---|---|
+| `eva+1` | Tăng 1 bậc EVA |
+| `eva+2` | Tăng 2 bậc EVA |
+| `eva-1` | Giảm 1 bậc EVA |
+| `eva+10p` | Cộng trực tiếp 10 điểm EVA |
+
+- **Công thức:** Theo mục 3.2; EVA được trừ khỏi bậc ACC của người tấn công.
+- **Giới hạn:** Bậc EVA và chênh lệch ACC–EVA được kẹp trong ±6.
+- **Thời hạn:** Arena mặc định 10 giây; RPG mặc định 4 lượt.
+- **Tương tác:** Không đồng nhất EVA với Size Shift. Theo code Arena, Size Shift điều chỉnh hit bonus riêng, không sửa bậc EVA.
+- **Tình trạng:** MoveGuide có mô tả; đã thấy triển khai trong Arena và RPG. Các mode khác cần xác minh.
+
+### STAT-08 — `crit`: Tăng/Giảm tỷ lệ chí mạng
+
+**Hiểu nhanh:** Tăng CRIT làm tăng cơ hội gây đòn chí mạng. Trong quy tắc được ghi ở MoveGuide, đòn chí mạng gây sát thương ×1,5.
+
+| Cách viết | Ý nghĩa |
+|---|---|
+| `crit+1` | Tăng 1 bậc, đóng góp +10 điểm phần trăm |
+| `crit+3` | Tăng 3 bậc, đóng góp +30 điểm phần trăm |
+| `crit+6` | Tăng 6 bậc, đóng góp +60 điểm phần trăm |
+| `crit-1` | Lưu bậc âm; khi tính tỷ lệ, code kẹp bậc về 0 |
+| `crit+10p` | Cộng trực tiếp 10 điểm phần trăm vào tỷ lệ CRIT |
+
+- **Công thức:** Theo mục 3.3; tổng tỷ lệ cuối cùng kẹp 0–100%.
+- **Giới hạn:** Bậc lưu trong khoảng ±6; bậc dùng tính CRIT được kẹp 0–6.
+- **Thời hạn:** Arena mặc định 10 giây; RPG mặc định 4 lượt.
+- **Tương tác:** `movecrit` là bonus riêng của chiêu, không phải mã stat `crit`.
+- **Lưu ý:** `crit-1` hiện không làm tỷ lệ CRIT thấp hơn mức bậc 0 theo công thức đã thấy; cần xác nhận đây có phải chủ ý thiết kế không.
+- **Tình trạng:** MoveGuide có mô tả; đã thấy triển khai trong Arena và RPG. Các mode khác cần xác minh.
+
+## 6. Khác biệt theo chế độ — trạng thái xác minh
+
+| Chế độ | Bằng chứng hiện có | Trạng thái |
+|---|---|---|
+| Arena | `js_status.html`: parser, áp dụng stat, tính bậc, ACC/EVA và CRIT | `IMPLEMENTED` |
+| 1vs1 | Có dấu hiệu dùng chung một số engine với Arena; chưa truy hết route khởi tạo trận | `NEEDS TRACE` |
+| Global Champion | Chưa truy hết route khởi tạo và cấu hình trong lần rà này | `NEEDS TRACE` |
+| RPG / Phiêu lưu | `js_rpgengine.html`, `Rpgengine.js`: parser và xử lý stat, ACC/EVA, CRIT | `IMPLEMENTED` |
+| Static / TS | Có code xử lý lưới/TS trong RPG engine; chưa lần hết đường áp dụng cho từng thao tác | `PARTIAL — NEEDS TRACE` |
+| TD | `js_tdengine.html` có tham chiếu `RPG_FX`; chưa chứng minh đủ đường parse → chọn mục tiêu → apply stat | `PARTIAL — NEEDS TRACE` |
+| Dungeon | Chưa xác minh engine/đường chạy riêng | `UNKNOWN` |
+| Gallery / mô phỏng | Có mô phỏng dùng engine Arena; không thay thế kiểm thử gameplay | `SIMULATION ONLY` |
+| Vercel | Chưa đối chiếu implementation tương ứng | `UNKNOWN` |
+
+## 7. Các Move đang sử dụng nhóm chỉ số
+
+Bảng dưới đây là dữ liệu lọc từ Google Sheet `Move`, giữ chuỗi Effect tại thời điểm đối chiếu. Đây là ví dụ sử dụng thực tế trong dữ liệu, không phải kết quả kiểm thử.
+
+| Move ID | Tên | Effect |
+|---|---|---|
+| MV076 | Powder Beam | `acc-6&5` |
+| MV085 | String Shot | `spe-1&30` |
+| MV086 | Sticky Web | `spe-3&5` |
+| MV186 | Moth Hum | `Hurt50@target~bug~normal; atk-2@target&15` |
+| MV058 | Gamble | `ko30; atk-3@self&0; satk-3@self&0` |
+| MV119 | Backstab | `behind; def-3@target#pre` |
+| MV151 | Hole Swam | `blind; spe-6byrecharge; spe-6byflinch; spe-6byblind%50` |
+| MV152 | Blackhole | `spe-1@all; flinch%30@all; confuse%30@target@ali` |
+| SM008 | All Readed | `slow&20; spe-2&22; atk-3&10; satk-2&10` |
+| MV181 | Black Voice | `Hurt30@target~dark~normal; sleep%10; def+1@self&0; sdef+1@self&0` |
+| MV183 | Burst Speaker | `eva+3@self&20; sdef+2@self&10` |
+| MV025 | Dragon Dance | `atk+3@self&20` |
+| MV072 | Drake Smoke | `clean@self; acc+3@target@self@ali` |
+| MV185 | Dragon Roar | `Hurt50@target~dragon~normal; def-2@target&15` |
+| MV043 | Mega Canon | `push; Paralysis%50; SAtk-2@self&15` |
+| MV083 | Charge | `heal10@self; sdef+3@self&5; satk+1@self&3` |
+| MV039 | Charm | `atk-1` |
+| MV040 | FairyDust | `acc-2%40` |
+| MV143 | Play Rough | `atk-1%30` |
+| MV162 | Horn Mist | `atk-5&5, satk-5&5` |
+| MV020 | Focus | `crit+3@self&0; crit+10p@self` |
+| MV061 | Crazy Drum | `hpo50@self; atk+6@self&0` |
+| MV138 | Brick Break | `def-1%40&0` |
+| MV167 | Fire Tail | `move2@self; spe+1@self; hurt30@target~Fire` |
+| MV174 | Circle Flame | `burn%60; eva-1` |
+| MV075 | Torrano | `slow&5; satk-3&8; confuse@self%50` |
+| MV079 | Tailwind | `clean@self@ali; spe+2@self@ali&15` |
+| MV089 | Air Punch | `acc-1&20` |
+| MV176 | Acelerust | `spe+4&7` |
+| MV106 | Soul Awake | `acc-6@self&30#before` |
+| MV169 | Halloween | `blind@target; def+3@self; sdef+3@self` |
+| MV032 | Wood Shield | `def+1@self&0; shield@self&2` |
+| MV034 | Petal Rain | `acc-2&15` |
+| MV103 | Flowerlight | `acc-1&8` |
+| MV127 | Bark Fortress | `armor15-6; def+1@self&10; recharge2` |
+| MV157 | In and Out | `eva+3@self&6; recharge&6; hp-50@target` |
+| MV166 | Wood Slam | `def+1@self&30` |
+| MV015 | Sand Attack | `acc-1&0` |
+| MV067 | Mug Bullet | `acc-1%20` |
+| MV128 | Mud Shot | `acc-1%30` |
+| MV017 | Ice Fang | `spe-2&20; freeze%10` |
+| MV132 | Icy Wind | `spe-2&10` |
+| MV168 | Slide Frost | `move2@target; spe+2@target; acc-3@target&13; hurt30@target~Ice` |
+| MV010 | Harden | `def+1@self&0` |
+| MV013 | Muscle | `atk+1@self` |
+| MV014 | Leer | `def-1&0` |
+| MV038 | Growl | `atk-1` |
+| MV051 | Mega Punch | `confuse%10; paralysis%10; def-1%10&0` |
+| MV154 | Meme | `atk-6@self&0; satk-6@self&0; atk-3@ali&20; satk-3@ali&20; atk-4@target&20; satk-4@target&20` |
+| MV159 | Minimal | `eva+2@self&0; hurt20@self&0` |
+| MV161 | Hurryup | `crit+2&10; spe+1&0` |
+| MV170 | Gift Card | `crit+6@15; hp-10@self` |
+| MV192 | Super Small | `size-50@self&15; eva+3@self&5` |
+| MV139 | Acid Spray | `sdef-1%50&0` |
+| MV065 | Cloudy Cloak | `eva+5@self&10; Hurt80@Self&10` |
+| MV093 | Trafic Slam | `spe+2&8` |
+| MV158 | Pround | `shield@self&5; heal10; sdef+1@self&0` |
+| MV004 | Bubble | `spe-1` |
+| MV037 | Wet Ball | `spe-2%50` |
+| SM009 | Horse Jutsu | `spe+3@self&5; acc-2@target&10` |
+| MV193 | Minus You | `atk-1@target&0; satk-1@target&0` |
+| MV194 | Surplus | `atk+1@self&0; satk+1@self&0` |
+| MV195 | Half All | `atk-6@all&10; satk-6@all&10` |
+| MV199 | Moss | `eva+1&0; hurt-50&15~water` |
+| MV200 | Flying Rock | `acc+6&5#after` |
+
+> Danh sách trên được lọc theo chuỗi Effect của Sheet. Một số chuỗi có alias, chữ hoa/thường, điều kiện hoặc cú pháp cũ; cần kiểm parser trước khi dùng làm mẫu tạo Move mới.
+
+## 8. Điểm cần xác minh
+
+| ID | Nội dung | Vì sao cần xác minh |
+|---|---|---|
+| OPEN-STAT-01 | Giới hạn đầu vào cho điểm `p` | Đã thấy cộng trực tiếp vào `stg[k].p`; chưa thấy clamp riêng cho `p` trong các hàm đã kiểm tra. |
+| OPEN-STAT-02 | Quy tắc thời hạn khi áp lại hiệu ứng có thời hạn khác nhau | Arena và RPG cùng giữ thời hạn lớn hơn nhưng đơn vị thời gian khác nhau. |
+| OPEN-STAT-03 | Ý đồ thiết kế của `crit-1` | Code kẹp bậc CRIT về 0 khi tính tỷ lệ, nên bậc âm không làm giảm tỷ lệ dưới mức bậc 0. |
+| OPEN-STAT-04 | Hỗ trợ 1vs1, Champion, Static/TS, TD, Dungeon và Vercel | Chưa truy vết đầy đủ route/call path từng chế độ. |
+| OPEN-STAT-05 | `#pre` trong RPG/Static/TD | MoveGuide giới hạn #pre ở Arena; cần xác minh thứ tự thực thi ở các engine khác. |
+
+## 9. Checklist kiểm thử
+
+- [ ] Parser nhận đủ 8 mã stat.
+- [ ] Không ghi số thì mặc định +1 bậc.
+- [ ] Kiểm tra bậc ±1, ±3, ±6 và giới hạn khi cộng dồn.
+- [ ] `p` cộng điểm trực tiếp, không bị hiểu thành bậc.
+- [ ] ACC và EVA được tính theo chênh lệch hai phía.
+- [ ] CRIT bậc âm và +6 hoạt động đúng quy tắc đã ghi.
+- [ ] Kiểm tra `@self`, `@target`, `@ali`, `@all`.
+- [ ] Kiểm tra `%` thành công/thất bại và trường hợp Boss nếu mode có Boss.
+- [ ] Kiểm tra thời hạn mặc định, `&0`, hết hạn và áp lại hiệu ứng.
+- [ ] Kiểm tra miễn nhiễm stat-down và Ability trigger `statdrop`.
+- [ ] Kiểm tra Burn giảm ATK Physical nhưng không sửa bậc ATK đang lưu.
+- [ ] Kiểm tra `#pre` riêng từng mode.
+- [ ] Chạy riêng Arena, 1vs1, Champion, RPG, Static/TS, TD, Dungeon và Vercel; lưu bằng chứng.
+
+## 10. Nguồn kỹ thuật đã đối chiếu
+
+| Nguồn | Nội dung | Ghi chú |
+|---|---|---|
+| Google Sheet `Minimon` → `MoveGuide` | 85 dòng | Có cú pháp, giải thích, quy tắc chung và ví dụ; dòng đầu ghi nguồn chuẩn `js_status.html`, cập nhật 02/12/2026. |
+| Google Sheet `Minimon` → `Move` | 210 dòng | Dữ liệu Move dùng để lọc các Effect trong mục 7. |
+| `minimongame/js_status.html` | Parser và engine hiệu ứng thời gian thực | SHA: `8d1b529f4a12c9a9e946f6223791e3504691722b`. |
+| `minimongame/js_rpgengine.html` | Parser và xử lý hiệu ứng theo lượt; có phần xử lý lưới/Static | SHA: `bdad48191aff9c2b30cd146ec4e93d95ad810ff6`. |
+| `minimongame/js_tdengine.html` | Tham chiếu `RPG_FX` | SHA: `2177048bf03a1ae2aecc44070fad829c1f3e20c8`; chưa đủ để kết luận TD hỗ trợ đầy đủ. |
+| `minimongame/Rpgengine.js` | Engine RPG độc lập | SHA: `9c444b348fbdc6f2d49b55332d3dcae8923e3525`; quy tắc stat có cấu trúc tương tự `js_rpgengine.html`. |
+
+**Chưa xác minh:** Implementation Vercel và mức tương đương GAS/Vercel. Không suy ra Vercel hỗ trợ chỉ từ code GAS.
+
+## 11. Nhật ký cập nhật
+
+| Phiên bản | Nội dung |
+|---|---|
+| 1.0 | Tách phần hướng dẫn và phần danh mục chi tiết từ tài liệu Move Effect v3.1; trình bày lại phần danh mục theo hướng người thiết kế và người đọc game có thể tra cứu. |

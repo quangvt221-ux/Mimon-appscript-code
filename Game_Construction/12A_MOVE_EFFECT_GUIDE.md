@@ -1,0 +1,120 @@
+# MINIMON BATTLE — HƯỚNG DẪN SỬ DỤNG VÀ CẬP NHẬT TÀI LIỆU MOVE EFFECT
+
+- **Tài liệu:** Hướng dẫn tra cứu, bổ sung và kiểm chứng mã `Move.Effect`
+- **Phiên bản:** 1.0
+- **Phạm vi hiện tại:** Nhóm hiệu ứng tăng/giảm chỉ số
+- **Tài liệu đi kèm:** `12B_MOVE_EFFECT_CATALOG.md`
+
+## 1. Mục đích và cách sử dụng
+
+Bộ tài liệu Move Effect được tách thành hai phần:
+
+| File | Dùng để làm gì? | Đối tượng sử dụng |
+|---|---|---|
+| `12A_MOVE_EFFECT_GUIDE.md` | Hướng dẫn cấu trúc, cách đọc, quy ước xác minh và cách cập nhật | Người phát triển, người kiểm tra và AI cộng tác |
+| `12B_MOVE_EFFECT_CATALOG.md` | Tra cứu ý nghĩa, cú pháp, công thức, giới hạn, ví dụ và phạm vi hỗ trợ của từng mã Effect | Người thiết kế game, người quản trị dữ liệu, người đọc tài liệu và người phát triển |
+
+Người chỉ cần tra cứu cách một hiệu ứng hoạt động có thể đọc trực tiếp file Catalog. Không cần đọc hướng dẫn kỹ thuật này trước.
+
+## 2. Nguyên tắc nguồn thông tin
+
+Khi bổ sung hoặc sửa nội dung, phải phân biệt rõ:
+
+1. **MoveGuide:** Quy tắc/cú pháp được ghi trong Google Sheet `MoveGuide`.
+2. **Move:** Các chuỗi Effect thực tế đang được sử dụng trong Google Sheet `Move`.
+3. **Code:** Hành vi thực tế được triển khai trong mã nguồn.
+4. **Quyết định thiết kế:** Quy tắc đã được chủ dự án xác nhận.
+5. **Kiểm thử:** Kết quả thực sự đã chạy, kèm môi trường và bằng chứng.
+
+Không tự coi các nguồn trên là tương đương. Nếu chúng khác nhau, ghi rõ điểm khác biệt và trạng thái cần xác minh; không âm thầm sửa cho khớp.
+
+## 3. Quy ước trạng thái
+
+| Trạng thái | Ý nghĩa |
+|---|---|
+| `CONFIRMED` | Có nội dung rõ ràng trong tài liệu thiết kế hoặc quyết định đã được xác nhận. Phải ghi nguồn. |
+| `IMPLEMENTED` | Đã tìm thấy đường triển khai trong code. Không đồng nghĩa đã kiểm thử gameplay. |
+| `UNIT-TESTED` | Có unit test thực sự chạy và có kết quả. Ghi số lượng test hoặc đường dẫn bằng chứng nếu có. |
+| `GALLERY-TESTED` | Đã thử trong Gallery/môi trường xem trước. Không thay thế gameplay test. |
+| `GAMEPLAY-TESTED` | Đã kiểm tra trong trận thực tế của đúng chế độ. Ghi mode, phiên bản và kết quả. |
+| `NEEDS TRACE` | Đã thấy một phần code nhưng chưa lần đủ đường thực thi. |
+| `UNKNOWN` | Chưa có đủ bằng chứng để kết luận. |
+| `NOT IMPLEMENTED` | Đã xác minh code chưa triển khai chức năng trong phạm vi được nêu. |
+| `NOT APPLICABLE` | Hiệu ứng không áp dụng cho chế độ đó theo thiết kế đã xác nhận. |
+
+Không dùng `IMPLEMENTED` thay cho `TESTED`. Không dùng kết quả Gallery để kết luận gameplay đã đạt.
+
+## 4. Cấu trúc bắt buộc cho mỗi mã Effect
+
+Mỗi mã trong Catalog cần có các nội dung sau:
+
+1. **Tên dễ hiểu:** Tên tiếng Việt và tên/viết tắt tiếng Anh nếu có.
+2. **Mã và cú pháp:** Viết đúng chính tả, phân biệt chữ hoa/thường nếu parser có quy định.
+3. **Ý nghĩa:** Giải thích ngắn gọn mã làm gì trong trận đấu.
+4. **Cách tính:** Công thức, đơn vị và ví dụ số cụ thể.
+5. **Giới hạn:** Min/max, giới hạn cộng dồn, số tầng hoặc trần hiệu ứng.
+6. **Thời hạn:** Mặc định, cách ghi thời hạn, điều kiện hết hạn và làm mới.
+7. **Đối tượng/phạm vi:** Người tung, mục tiêu, đồng minh, tất cả đơn vị hoặc phạm vi khác.
+8. **Tương tác:** Các Effect, trạng thái, Ability hoặc cơ chế có liên quan.
+9. **Khác biệt theo chế độ:** Nêu rõ Arena, 1vs1, Champion, RPG, Static/TS, TD, Dungeon, Gallery và Vercel khi có bằng chứng.
+10. **Ví dụ:** Ví dụ cú pháp và diễn giải bằng ngôn ngữ thông thường.
+11. **Lưu ý cho người thiết kế:** Trường hợp dễ dùng sai hoặc cần cân nhắc khi tạo Move.
+12. **Nguồn và trạng thái:** Sheet, file code, commit/SHA, test hoặc quyết định làm căn cứ.
+
+Không để công thức hoặc thuật ngữ nội bộ đứng riêng mà thiếu lời giải thích dễ hiểu cho người đọc thông thường.
+
+## 5. Quy tắc trình bày để người đọc dễ tra cứu
+
+- Viết tên hiệu ứng bằng tiếng Việt trước; mã kỹ thuật đặt trong dấu code.
+- Mỗi mã Effect có một mục riêng, cùng một bố cục để dễ so sánh.
+- Giải thích ý nghĩa trước, công thức kỹ thuật sau.
+- Khi có công thức, phải có ít nhất một ví dụ tính ra kết quả.
+- Phân biệt rõ **bậc**, **điểm cộng trực tiếp**, **phần trăm**, **giây**, **lượt** và **tỷ lệ kích hoạt**.
+- Dùng bảng cho nội dung so sánh; dùng đoạn văn ngắn để giải thích cơ chế.
+- Các chế độ chưa xác minh phải ghi `Chưa xác minh`, không để ô trống khiến người đọc hiểu nhầm là có hỗ trợ.
+- Không đưa thông tin nội bộ không cần thiết vào phần giải thích dành cho người đọc; tên hàm/file code đặt trong phần nguồn kỹ thuật.
+
+## 6. Quy trình cập nhật khi thêm hiệu ứng
+
+1. Đọc dòng tương ứng trong `MoveGuide`.
+2. Lọc toàn bộ các dòng `Move` đang sử dụng mã đó và các biến thể cú pháp.
+3. Tìm parser để xác định mã được nhận diện và chuẩn hóa như thế nào.
+4. Tìm hàm áp dụng hiệu ứng và hàm tính toán có liên quan.
+5. Truy vết từng chế độ; không suy rộng từ engine dùng chung nếu chưa xác minh đường gọi.
+6. Kiểm tra GAS và Vercel riêng biệt.
+7. Ghi nhận test hiện có; nếu chưa chạy thì đánh dấu `NOT RUN`/`UNKNOWN`.
+8. Cập nhật Catalog và nhật ký phiên bản.
+9. Nếu phát hiện khác biệt giữa MoveGuide, Move và code, ghi thành mục cần xử lý; không tự sửa dữ liệu hoặc code.
+
+## 7. Quy tắc phân biệt các khái niệm
+
+| Khái niệm | Cách hiểu |
+|---|---|
+| Bậc hiệu ứng | Mức tăng/giảm theo nấc, ví dụ `atk+2`. |
+| Điểm cộng trực tiếp | Giá trị cộng thẳng vào chỉ số hoặc đại lượng được mô tả, ví dụ `crit+10p`. |
+| Tỷ lệ kích hoạt | Xác suất hiệu ứng được áp dụng, thường thể hiện bằng `%`. |
+| Thời hạn | Thời gian hiệu ứng tồn tại; đơn vị có thể là giây hoặc lượt tùy chế độ. |
+| Cộng dồn | Nhiều lần áp dụng làm tăng cường độ/tầng hiệu ứng. |
+| Làm mới thời hạn | Áp dụng lại làm thay đổi thời gian tồn tại nhưng không nhất thiết tăng cường độ. |
+| Phạm vi mục tiêu | Ai nhận hiệu ứng: bản thân, mục tiêu, đồng minh, tất cả hoặc nhóm khác. |
+
+## 8. Phạm vi danh mục
+
+Catalog được mở rộng từng nhóm để tránh trộn lẫn các cơ chế khác nhau. Nhóm hiện tại là tăng/giảm chỉ số:
+
+- `atk` — Tấn công vật lý
+- `def` — Phòng thủ vật lý
+- `satk` — Tấn công đặc biệt
+- `sdef` — Phòng thủ đặc biệt
+- `spe` — Tốc độ
+- `acc` — Chính xác
+- `eva` — Né tránh
+- `crit` — Tỷ lệ chí mạng
+
+Danh sách trên là phạm vi của đợt tài liệu hiện tại, không khẳng định đây là toàn bộ mã Effect của game.
+
+## 9. Nguồn dữ liệu và lịch sử
+
+Nguồn ban đầu của Catalog hiện tại gồm Google Sheet `Minimon` (`MoveGuide`, `Move`) và repository `quangvt221-ux/Mimon-appscript-code`. Các SHA, file và giới hạn xác minh cụ thể được ghi trong Catalog.
+
+Khi cập nhật dữ liệu, phải ghi ngày đối chiếu mới và commit/SHA tương ứng. Không coi thông tin cũ là bằng chứng cho phiên bản code mới nếu chưa rà soát lại.
