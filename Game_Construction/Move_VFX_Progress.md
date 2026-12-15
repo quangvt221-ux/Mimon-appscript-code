@@ -11,3 +11,7 @@
 ## Batch 2B — Fire / Electric Moves Without VFX (2026-12-15)
 - **Scope:** 6 Moves (`MV136`, `MV175`, `MV180`, `MV167`, `MV174`, `MV178`).
 - **Status:** `IMPLEMENTED` (written directly to Google Sheet `Move` tab; pending Gameplay/Gallery test).
+
+## Batch 2C-1 — Physical Moves Without VFX (2026-12-15)
+- **Scope:** 10 Moves (`MV118`, `MV146`, `MV119`, `MV163`, `MV143`, `MV111`, `MV137`, `MV138`, `MV164`, `MV177`).
+- **Status:** `IMPLEMENTED` (written directly to Google Sheet `Move` tab; pending Gameplay/Gallery test).
