@@ -156,7 +156,7 @@ function fxLegacy(t){
 function parseFx(str){
   var out=[];
   String(str||'').split(/[;,|]/).forEach(function(raw){
-    var tok=fxLegacy(raw.trim().toLowerCase().replace(/\s+/g,''));if(!tok)return;var trm=tok.match(/^true\[(\d+(?:\.\d+)?)\]$/);if(trm)tok='true'+trm[1];
+    var tok=fxLegacy(raw.trim().toLowerCase().replace(/\s+/g,''));if(!tok)return;var trm=tok.match(/^true\[(\d+(?:\.\d+)?)\]((?:[@%&#^~?].*)?)$/);if(trm)tok='true'+trm[1]+trm[2];
     /* stack[x]: cho phép cộng dồn hiệu ứng tối đa x lần (mặc định 5; armor: x = % máu tối đa giáp được cộng dồn tới, mặc định 50). Dùng cho hurt/dame, burn/poison, flinch, armor. Đặt ở đâu sau mã cũng được: hurt20stack3 · burn%80stack5 · armor20-5stack50 */
     var stk=null,sm=tok.match(/stack(\d*\.?\d*)/);if(sm){stk=sm[1]===''?-1:parseFloat(sm[1]);tok=tok.replace(sm[0],'')}
     /* dame[x]by[burn/poison/...]: tách danh sách trạng thái ra trước khi đọc cú pháp thường */
