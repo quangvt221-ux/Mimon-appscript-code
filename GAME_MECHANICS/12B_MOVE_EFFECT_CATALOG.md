@@ -501,4 +501,4 @@ Bảng dưới đây là dữ liệu lọc từ Google Sheet `Move`, giữ chu�
 - `minimongame/Tsengine.js` — `tsHit_()`, gọi pipeline RPG/Tactical.
 - `minimongame/js_dungeon.html` — `ehit()`, Shield one-hit, Armor và Reflect.
 
-**Trạng thái:** Quy tắc thiết kế `CONFIRMED`; một phần cơ chế cũ `IMPLEMENTED`; chuẩn hóa gameplay theo quy tắc mới `NOT IMPLEMENTED`. Đã tạo foundation `minimongame/DamageCore.js` (Shield gate/Reflect intent) nhưng chưa nối vào Mode Adapter; gameplay test `NOT RUN`.
+**Trạng thái:** Quy tắc thiết kế `CONFIRMED`; một phần cơ chế cũ `IMPLEMENTED`; chuẩn hóa gameplay theo quy tắc mới `NOT IMPLEMENTED`. Đã tạo foundation `minimongame/DamageCore.js` (Shield gate/Reflect intent), helper smoke test `UNIT-TESTED` 9/9 PASS, nhưng chưa nối vào Mode Adapter; gameplay test `NOT RUN`.
