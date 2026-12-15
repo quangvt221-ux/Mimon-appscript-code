@@ -558,5 +558,7 @@ Mục này không bổ sung cú pháp mới; nó quy định cách các Effect c
 5. Fixed Damage (`fix[x]`) không gọi Base Damage Function nhưng áp dụng Effect 1–9. Không đồng nhất Fixed Damage với True Damage.
 6. `hp-N` và `hpo-N` tiếp tục là HP trực tiếp theo mục 13; không chuyển chúng thành Base Damage, Fixed Damage hoặc True Damage.
 7. Chỉ làm tròn Damage cuối cùng một lần ngay trước HP subtraction; giữ số thập phân ở Base Damage và các component.
+8. Mỗi Damage Request chỉ có một target. Adapter resolve Immunity/Sharing trước; Damage Core chạy Shield preflight rồi mới tính Damage. Shield chặn thì không chạy Effect Order hoặc Armor.
+9. Kết quả `CALCULATED` từ Damage Core là kết quả trung gian trước Armor/Defense; không được coi là HP Lost hoặc damage cuối cùng.
 
 **Trạng thái:** Quy tắc thiết kế CONFIRMED theo Damage System contract. Helper Base Damage, Effect Order và finalization đã có trong DamageCore.js 0.3.0; chưa nối vào Mode runtime, chưa có gameplay test.
