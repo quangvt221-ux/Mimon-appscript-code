@@ -438,8 +438,7 @@ function applyFxT(fl,a,d,fx,dmg,mv){
   }
   applyFx(a,d,fx,dmg,mv,fl&&fl.cs);
 }
-/* Arena Damage Adapter: mọi sát thương Fixed phụ (Confusion, Reflect/Thorn, Recoil, DoT/Weather)
-   phải qua Shield trước Armor. Không dùng cho HP cost/heal. */
+/* Arena Fixed Damage adapter: request có DamageType được xử lý bởi Damage Core (Shield -> Effect/Defense -> HP); request chưa có mapping hợp lệ mới dùng legacy fallback. Không dùng cho HP cost/heal. */
 function arenaShieldGate(target){
   if(!target)return false;
   var gate=damageCoreShieldGate({
