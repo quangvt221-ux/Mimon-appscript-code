@@ -404,7 +404,7 @@ function calcDamage(a,d,power,type,isTackle,critB,cat,tags,fx,weatherPowPct,acti
   if(!core||core.status==='INVALID')return {invalid:true,dmg:0,rawDmg:0,mult:mult,crit:crit,ab:absP,trueRatio:trueRatio,core:core};
   return {
     dmg:core.finalDamage||0,rawDmg:core.damageBeforeArmor||0,hpLost:core.hpLost||0,hpAfter:core.hpAfter,
-    nextState:core.nextState||arenaArmorState(d),mult:mult,crit:crit,ab:absP,trueRatio:trueRatio,core:core
+    nextState:core.nextState||arenaArmorState(d),mult:mult,crit:crit,ab:absP,trueRatio:trueRatio,damageType:damageType,core:core
   };
 }
 function floater(x,y,text,color,size,opt){B.fl.push({x:x,y:y,text:text,color:color,size:size||16,t:0,o:opt||null})}
@@ -454,9 +454,49 @@ function arenaShieldGate(target){
 }
 function arenaApplyFixedDamage(owner,target,amount,source,opts){
   opts=opts||{};
-  if(!target||!alive(target)||arenaShieldGate(target))return 0;
-  var raw=Math.max(0,Math.round(Number(amount)||0));if(raw<=0)return 0;
-  var lost=armorTake(target,raw);
+  if(!target||!alive(target))return 0;
+  var raw=Math.max(0,Number(amount)||0);if(raw<=0)return 0;
+
+  /* Fixed Damage có DamageType rõ ràng thì đi qua Damage Core; các nguồn chưa chốt mapping giữ legacy adapter. */
+  if(opts.damageType){
+    var elementType=opts.elementType||null;
+    var absorb=(elementType&&owner!==target)?abAbsorb_(target,elementType):0;
+    if(!absorb&&arenaShieldGate(target))return 0;
+    var srcMap={CONFUSED:'GAME_MECHANIC',CLONE:'GAME_MECHANIC',BURN:'DOT',BLIND:'DOT',POISON:'DOT',REFLECT:'REFLECT',THORN:'THORN',RECOIL:'RECOIL',WEATHER:'WEATHER'};
+    var src=srcMap[source]||'ADDITIONAL_DAMAGE';
+    var mods={typeEffectiveness:1,stab:1,criticalMultiplier:1,randomMultiplier:1,weatherMultiplier:1,abilityMultiplier:1,itemMultiplier:1,moveMultiplier:1,gameMechanicMultiplier:1};
+    if(opts.modifiers)Object.keys(opts.modifiers).forEach(function(k){mods[k]=opts.modifiers[k]});
+    if(elementType)mods.typeEffectiveness=typeMult(elementType,target.type,target.type2);
+    var attackerId=owner?String(uidOf(owner)):'SYSTEM';
+    var req={requestId:arenaDamageId(),source:src,mode:'FIXED',damageType:opts.damageType,
+      attacker:{id:attackerId},target:{id:String(uidOf(target)),hp:target.hp},
+      attribution:{originalAttackerId:attackerId,damageOwnerId:attackerId,source:source||'DAMAGE'},
+      fixed:{amount:raw},modifiers:mods};
+    var handlers={ARMOR:arenaArmorHandler(target)};
+    if(opts.preventLethal)handlers.ENDURE_SURVIVAL=function(ctx){return {outputDamage:Math.min(ctx.damage,Math.max(0,target.hp-1)),metadata:{preventLethal:true}}};
+    var result=damageCoreProcessRequest(req,{immunityActive:absorb>0,shieldActive:!!(target.shieldT>0)},handlers,arenaArmorState(target));
+    if(result.status==='BLOCKED'){
+      if(result.blockedBy==='SHIELD')arenaShieldGate(target);
+      else if(result.blockedBy==='IMMUNITY_NEGATION'&&absorb>0&&alive(target))healUnit(target,Math.max(1,Math.round(target.maxhp*absorb/100)),'ABSORB');
+      return 0;
+    }
+    if(result.status==='INVALID')return 0;
+    arenaCommitArmorState(target,result.nextState);
+    var dealt=result.finalDamage||0,lostHp=result.hpLost||0;
+    if(lostHp<=0)return 0;
+    target.hp=result.hpAfter;target.hurtT=.2;
+    if(opts.track!==false){
+      if(target.side==='p')target.taken=(target.taken||0)+dealt;
+      if(owner&&owner!==target&&owner.side==='p'){owner.dmg=(owner.dmg||0)+dealt;dmgBy(owner,DMG_OTHER,dealt)}
+    }
+    floater(target.x,target.y-target.r-10,(source||'DAMAGE')+' -'+dealt,source==='REFLECT'?'#d2a8ff':'#ffb36b',15);
+    if(target.hp<=0)killUnit(target,owner||null);
+    return dealt;
+  }
+
+  if(arenaShieldGate(target))return 0;
+  var rawLegacy=Math.max(0,Math.round(raw));if(rawLegacy<=0)return 0;
+  var lost=armorTake(target,rawLegacy);
   if(opts.preventLethal)lost=Math.min(lost,Math.max(0,target.hp-1));
   if(lost<=0)return 0;
   target.hp-=lost;target.hurtT=.2;
