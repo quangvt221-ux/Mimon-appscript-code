@@ -489,7 +489,7 @@ Source: `minimongame/DamageCore.js`.
 - `damageCoreApplyDefenseOrder(calculation, handlers, state)`: chạy các handler sau Shield theo thứ tự Armor → Damage Reduction → Damage Cap → Endure/Survival → Conversion → Reflection. Handler là callback thuần do Adapter cung cấp; Core kiểm tra output, giữ state trả về và gom nested request, không dispatch hoặc đệ quy.
 - `damageCoreBuildEvent(request, type, sequence, details)`: tạo payload Damage Event theo contract; sequence phải do Adapter cung cấp, helper không tự quyết định Event Order.
 - `damageCoreProcessRequest(request, defense, handlers, state)`: điều phối validate → Shield preflight → Base/Fixed → Effect Order → post-Shield Defense handlers → final rounding/HP accounting. Không mutate runtime, commit HP hoặc dispatch events.
-- `damageCoreSelfTest()`: bộ smoke checks gọi tường minh, không tự chạy khi load project. Bộ test trong source hiện có **39 checks**; chưa chạy lại sau các lần mở rộng gần nhất. Đây là unit-level test, không phải gameplay/runtime test.
+- `damageCoreSelfTest()`: bộ smoke checks gọi tường minh, không tự chạy khi load project. Bộ test trong source có **39 checks**; đã chạy trên cả `DamageCore.js` và `js_damagecore.html`: **39/39 PASS**. Đây là unit-level test, không phải gameplay/runtime test.
 
 Đây là foundation độc lập phiên bản 0.3.0, đã có helper tính toán Base Damage, Effect Order và final damage nhưng chưa phải tích hợp gameplay. Không đánh dấu Mode nào là IMPLEMENTED theo contract mới cho đến khi Adapter gọi các helper này và hoàn tất các đường Damage tương ứng.
 
