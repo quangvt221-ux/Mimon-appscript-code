@@ -5,7 +5,7 @@
 - **Ngày:** 15/12/2026
 - **Phạm vi:** Google Sheet `Move`, cột `VfxMode` và `VfxTl`; chuẩn bị asset và mô tả Move.
 - **Code tham chiếu:** GAS, commit `9ec1cc0bef5329d5924fd7948c59f916dc29475e`
-- **Trạng thái:** C/P/T/G đã có trong parser hiện tại; W (đường/sàn lưu lại của projectile) là đề xuất mới, chưa được code hỗ trợ.
+- **Trạng thái:** C/P/T/G đã có trong parser hiện tại; H (đường/sàn lưu lại của projectile) là đề xuất mới, chưa được code hỗ trợ.
 
 > Đây là tài liệu phát triển theo từng Move. Không tự sửa code hoặc mở rộng cú pháp trong Sheet trước khi phần mở rộng được xác nhận và triển khai.
 
@@ -108,17 +108,17 @@ Diễn giải:
 
 Đây là ví dụ minh họa cú pháp từ code, không phải cấu hình mặc định cho mọi Move.
 
-## 6. Đề xuất mở rộng lớp W — Projectile Ground Trail
+## 6. Đề xuất mở rộng lớp H — Projectile Ground Trail
 
 <badge color="warning">Đề xuất — chưa được triển khai</badge>
 
 ### 6.1. Mục tiêu
 
-Bổ sung lớp `W` cho Timeline để tạo **vệt/sàn năng lượng lưu lại trên mặt đất dọc theo đường bay của projectile**, nối từ vị trí người tung đến vị trí mục tiêu.
+Bổ sung lớp `H` cho Timeline để tạo **vệt/sàn năng lượng lưu lại trên mặt đất dọc theo đường bay của projectile**, nối từ vị trí người tung đến vị trí mục tiêu.
 
 Lớp này gần với G ở chỗ được vẽ ở mặt phẳng nền, nhưng khác G về hình học và cách định vị:
 
-| Tiêu chí | G — Ground hiện tại | W — Ground Trail đề xuất |
+| Tiêu chí | G — Ground hiện tại | H — Ground Trail đề xuất |
 |---|---|---|
 | Hình học | Vùng/hiệu ứng nền có tâm tại người tung | Dải/vệt kéo dài theo đường từ người tung đến mục tiêu |
 | Định vị | Một tâm và vùng phủ | Hai đầu mút hoặc một đường path |
@@ -129,19 +129,19 @@ Lớp này gần với G ở chỗ được vẽ ở mặt phẳng nền, nhưng
 
 ### 6.2. Hành vi hình ảnh mong muốn
 
-1. Khi projectile bắt đầu di chuyển, W bắt đầu hình thành dọc theo tuyến đường từ caster đến target.
-2. W nối hai đầu tuyến đường bay, không chỉ vẽ một vòng tròn tại caster.
+1. Khi projectile bắt đầu di chuyển, H bắt đầu hình thành dọc theo tuyến đường từ caster đến target.
+2. H nối hai đầu tuyến đường bay, không chỉ vẽ một vòng tròn tại caster.
 3. Phần vệt phía sau projectile được giữ lại sau khi projectile đi qua, tạo cảm giác năng lượng/đường cháy/vệt băng còn nằm trên sàn.
 4. Vệt tồn tại đến hết cửa sổ tick đã cấu hình hoặc đến thời điểm kết thúc được thiết kế.
-5. Với nhiều mục tiêu, cần xác định W được tạo riêng theo từng tuyến caster–target hay chỉ theo một tuyến. Đề xuất mặc định: một W cho mỗi mục tiêu thực tế của projectile.
-6. W là hình ảnh thuần. Không tự tạo vùng sát thương, hiệu ứng chậm, va chạm hay địa hình gameplay.
+5. Với nhiều mục tiêu, cần xác định H được tạo riêng theo từng tuyến caster–target hay chỉ theo một tuyến. Đề xuất mặc định: một W cho mỗi mục tiêu thực tế của projectile.
+6. H là hình ảnh thuần. Không tự tạo vùng sát thương, hiệu ứng chậm, va chạm hay địa hình gameplay.
 
-### 6.3. Phân biệt W Timeline với W Flow
+### 6.3. Phân biệt H Timeline với H Flow
 
-Trong parser Flow hiện tại, `W` đã được dùng cho hiệu ứng thời tiết toàn sân. Đề xuất W ở tài liệu này thuộc parser Timeline, mang nghĩa Projectile Ground Trail.
+Trong parser Flow hiện tại, `W` đã được dùng cho hiệu ứng thời tiết toàn sân. Đề xuất H ở tài liệu này thuộc parser Timeline, mang nghĩa Projectile Ground Trail. Trong Flow, `H` hiện là hiệu ứng trúng tại mục tiêu.
 
 Hai vai có thể cùng ký tự vì nằm trong hai ngôn ngữ cấu hình khác nhau, nhưng đây là nguy cơ gây nhầm lẫn khi đọc Sheet và tài liệu. Trước khi triển khai cần quyết định:
-- Giữ ký tự `W` trong Timeline và ghi rõ namespace là Timeline; hoặc
+- Giữ ký tự `H` trong Timeline và ghi rõ namespace là Timeline; hoặc
 - Chọn một ký tự khác để tránh trùng nghĩa với W của Flow.
 
 Chưa thay đổi parser hoặc dữ liệu Move ở giai đoạn này.
@@ -152,11 +152,11 @@ Chưa thay đổi parser hoặc dữ liệu Move ở giai đoạn này.
 - **Hình dạng:** dải có chiều rộng, chuỗi decal lặp, hay sprite kéo giãn.
 - **Hướng/biến dạng:** sprite có cần xoay theo vector đường bay và co giãn theo khoảng cách hay không.
 - **Thời điểm tạo:** xuất hiện đồng thời khi projectile bay, hay xuất hiện dần phía sau projectile.
-- **Thời gian lưu:** giữ đến cuối cửa sổ W, hay có thời gian fade riêng.
+- **Thời gian lưu:** giữ đến cuối cửa sổ H, hay có thời gian fade riêng.
 - **Đa mục tiêu:** tạo một vệt cho từng mục tiêu hay một vùng chung.
 - **Layering:** xác nhận W nằm dưới Minimon và dưới các lớp projectile/target.
 - **Hủy cast/miss:** vệt đã tạo có tiếp tục tồn tại hay bị xóa khi cast bị hủy/hụt.
-- **Giới hạn parser:** độ dài cấu hình, số lớp W tối đa và giới hạn tick.
+- **Giới hạn parser:** độ dài cấu hình, số lớp H tối đa và giới hạn tick.
 - **Tương thích mode:** xác minh từng mode có khởi tạo Timeline và render pass tương ứng.
 
 ### 6.5. Nguyên tắc dữ liệu dự kiến
@@ -166,7 +166,7 @@ Chưa chốt cú pháp cuối cùng. Không tự ý nhập W vào Sheet trước
 Một cấu trúc ý tưởng có thể giữ cùng dạng cửa sổ tick như các lớp khác:
 
 ```text
-W=VFX_CODE(start-end)
+H=VFX_CODE(start-end)
 ```
 
 Tuy nhiên, cú pháp trên chưa đủ để mô tả đầy đủ hai đầu mút, đường cong, độ rộng và thời gian lưu. Cần chốt mô hình dữ liệu trước khi đưa vào parser.
@@ -176,7 +176,7 @@ Tuy nhiên, cú pháp trên chưa đủ để mô tả đầy đủ hai đầu m
 Theo code đã đối chiếu:
 
 - Vai được nhận diện: C, P, T, G.
-- Chưa có vai W trong parser Timeline.
+- Chưa có vai H cho Ground Trail trong parser Timeline. `H` của Flow là vai Hit, thuộc ngôn ngữ cấu hình khác.
 - `Dame` và `Effect` bị giới hạn tối đa tick 10.
 - Cửa sổ lớp phải có kết thúc lớn hơn bắt đầu và không vượt quá `TL_MAXTICK=30`.
 - Số lượt hiển thị đồng thời có giới hạn `TL_MAXPLAY=14`.
@@ -191,7 +191,7 @@ Mỗi Move được xử lý theo thứ tự:
 
 1. **Đọc dữ liệu:** lấy đúng dòng Move, MoveGuide và các trường liên quan.
 2. **Chọn ý đồ hình ảnh:** mô tả diễn biến từ lúc cast đến khi kết thúc.
-3. **Lập timeline:** xác định C/P/T/G và các mốc Dame/Effect; W chỉ dùng sau khi được triển khai.
+3. **Lập timeline:** xác định C/P/T/G và các mốc Dame/Effect; H chỉ dùng sau khi được triển khai.
 4. **Chốt cấu hình:** thống nhất `CastTime`, `VfxMode=tl`, `VfxTl` và các mã asset.
 5. **Chuẩn bị asset:** xác định frame, kích thước, hướng, màu, layer và thời lượng.
 6. **Cập nhật Sheet:** ghi cấu hình đã duyệt vào đúng Move.
@@ -209,7 +209,7 @@ Không cập nhật hàng loạt nhiều Move trước khi hoàn tất một Mov
 - [ ] Các lớp C/P/T/G có cửa sổ tick hợp lệ.
 - [ ] Mốc Dame/Effect đúng với thời điểm gameplay mong muốn.
 - [ ] Mã VFX và Asset ID tồn tại.
-- [ ] Không dùng W khi parser chưa hỗ trợ.
+- [ ] Không dùng H Ground Trail khi parser chưa hỗ trợ.
 - [ ] Đã kiểm tra trường hợp nhiều mục tiêu, miss và cast bị ngắt nếu có liên quan.
 - [ ] `MoTa` khớp với dữ liệu và hành vi thực tế.
 - [ ] Đã ghi trạng thái kiểm thử; không đánh dấu tested khi chưa chạy.
@@ -218,4 +218,39 @@ Không cập nhật hàng loạt nhiều Move trước khi hoàn tất một Mov
 
 | Phiên bản | Nội dung |
 |---|---|
-| 1.0 | Tạo đặc tả nền cho Timeline; tách rõ hiện trạng C/P/T/G và đề xuất W — Projectile Ground Trail. |
+| 1.0 | Tạo đặc tả nền cho Timeline; tách rõ hiện trạng C/P/T/G và đề xuất H — Projectile Ground Trail. |
+
+
+## 11. Ví dụ áp dụng — Wet Ball (MV037)
+
+**Dữ liệu gốc đọc từ Google Sheet `Minimon` → tab `Move`:**
+
+| Trường | Giá trị hiện tại |
+|---|---|
+| ID / Tên | `MV037` / `Wet Ball` |
+| Hệ / Power / Accuracy | Water / 60 / 90 |
+| Category / Range / Target | Physical / 10 / Single |
+| Cooldown / PP / Priority | 10 / 15 / 0 |
+| Effect | `spe-2%50` — giảm 2 bậc SPE với tỷ lệ 50% theo MoveGuide |
+| MoTa | `Bóng nước khổng lồ` |
+| VfxFlow hiện tại | `M=F108:1-6.7` |
+| VfxHit hiện tại | `F108:1-6.7` |
+| VfxMode / VfxTl | Đang trống |
+
+**Asset F108** trong tab `Asset`: 6 cột × 9 hàng, 54 frame, mỗi frame 128×128, 12 FPS. Mô tả các hàng: 1 Cast; 2 Projectile core; 3 Projectile trail; 4 Impact S; 5 Impact H; 6 Slash; 7 Punch; 8 Heal; 9 Drain.
+
+**Hướng hình ảnh đề xuất để làm mẫu:** bóng nước được tạo ở phía người tung, bay thành một quả cầu nước rõ hình, để lại vệt nước dọc đường bay, sau đó vỡ thành splash khi chạm mục tiêu. Vệt H Ground Trail là lớp mới cần triển khai parser; không được ghi vào Sheet ở trạng thái hiện tại.
+
+**Bản nháp Timeline để thảo luận (chưa ghi vào Sheet, chưa chạy được vì H Ground Trail chưa có trong parser):**
+
+```text
+C=F108:1-6.1(0-2);P=F108:1-6.2/r(2-8);H=F108:1-6.3(2-9);T=F108:1-6.5(8-10);Dame=(8);Effect=(8)
+```
+
+- C dùng hàng 1 — Cast.
+- P dùng hàng 2 — Projectile core.
+- H dự kiến dùng hàng 3 — Projectile trail, nhưng cần code xử lý như vệt nền nối caster–target và lưu lại sau projectile.
+- T dùng hàng 5 — Impact H.
+- Dame/Effect đang đặt cùng tick 8 như phương án nháp; cần xác nhận theo thời lượng cast thực tế và cảm giác đòn đánh.
+
+**Lưu ý:** Hàng 3 trong Asset F108 được mô tả là Projectile trail; mô tả này chưa chứng minh sprite có thể kéo giãn/ghép thành dải sàn. Cần xem trực tiếp asset trước khi chốt dùng cho H Ground Trail. Hàng 7 đang được cấu hình ở Flow/legacy hiện tại với ý nghĩa Punch, không nên tự động giữ lại khi chuyển Timeline.
