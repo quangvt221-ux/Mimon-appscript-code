@@ -430,3 +430,35 @@ Không tự giải quyết các điểm còn mở bằng cách thêm quy tắc n
 - Chưa tạo browser copy hoặc Vercel generated build.
 - Chưa chạy runtime test (theo phạm vi đã thống nhất).
 - Giai đoạn tiếp theo: Owner review contract; sau khi duyệt mới tạo Damage Core độc lập và unit-level checks cho các phép tính thuần, không chạy baseline runtime test.
+
+
+## 13. Owner-approved Defense rules — Shield và Reflect
+
+### 13.1 Shield — timed full block
+
+- Shield là trạng thái phòng thủ có thời hạn, không có Shield HP.
+- Ví dụ `Shield&5` có nghĩa Shield hoạt động trong 5 giây.
+- Khi Shield đang hoạt động, toàn bộ Damage Request bị chặn; không có Damage overflow sang Armor hoặc HP.
+- Shield áp dụng cho mọi Damage Source và cả sát thương tự gây lên bản thân: Move, Fixed, True, DoT, Weather, Reflect, Thorn, Recoil, Confusion và môi trường.
+- Shield không tiêu hao khi chặn một đòn và không bị phá bởi sát thương.
+- Khi Shield chặn Request: kết quả Damage là blocked/0 HP Lost; không chạy các bước Defense phía sau Shield và không kích hoạt hiệu ứng phụ yêu cầu Damage thực tế/HP Lost. Không phát sinh Reflect/Thorn từ Request bị chặn.
+- Shield hết thời hạn phát `SHIELD_EXPIRED`; kích hoạt phát `SHIELD_ACTIVATED`; lần chặn phát `SHIELD_BLOCKED_DAMAGE`. Không dùng `SHIELD_BROKEN` cho Shield hết hạn.
+
+### 13.2 Reflect — Fixed Damage, basis before Armor
+
+- Reflect tạo một Damage Request riêng với `mode = FIXED` và `source = REFLECT`; không phải `TRUE_ONLY`.
+- Reflect Basis được chụp sau bước Shield và trước bước Armor.
+- Nếu Shield đang hoạt động và chặn Request gốc, Reflect Basis = 0 và không tạo Reflect Request.
+- Nếu Shield không hoạt động, Reflect Basis là lượng Damage đầu vào Armor.
+- Reflect Damage = Reflect Basis × Reflect ratio đã resolve.
+- Reflect Request không gọi Base Damage Function.
+- Damage Request có Source = `REFLECT` không được kích hoạt Reflect tiếp; áp dụng recursion guard để ngăn chuỗi phản sát thương vô hạn.
+- Reflect Request vẫn phải đi qua Defense của mục tiêu nhận; Shield đang hoạt động ở mục tiêu nhận sẽ chặn Reflect Damage.
+
+### 13.3 Phân biệt Shield với Armor
+
+Shield là trạng thái chặn toàn phần theo thời gian; Armor là lớp phòng thủ riêng được xử lý sau Shield. Không mô hình hóa Shield như một pool HP hoặc một dạng Armor absorption.
+
+### 13.4 Event sequencing — chưa chốt toàn bộ
+
+Các Event trạng thái Shield ở mục 13.1 thay thế cách hiểu Shield Broken. Thứ tự dispatch chi tiết giữa Shield Blocked, Damage Received, HP Lost, KO/Faint, Reflect và các handler gameplay vẫn phải tuân theo quyết định ORD-01..ORD-07 được Owner duyệt; không suy ra event sequence mới chỉ từ contract này.
