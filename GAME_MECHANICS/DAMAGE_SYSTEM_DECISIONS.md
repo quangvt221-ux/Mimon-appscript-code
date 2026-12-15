@@ -99,3 +99,16 @@ Các quyết định trên không tự giải quyết:
 - Validation cho các stat khác ngoài mẫu số DEF/SDEF.
 - Giới hạn multiplier âm hoặc quá lớn.
 - Chi tiết state transition của từng Defense handler và event sequence theo ORD-01..ORD-07.
+
+
+## DMG-22 — Validation stat và multiplier
+
+**Trạng thái: APPROVED — 2026-12-15**
+
+1. **Stat âm:** Không chấp nhận stat đầu vào âm; Damage Core trả lỗi validation, không tự đổi thành 0 hoặc số dương.
+2. **Ngoại lệ DEF/SDEF:** Nếu DEF/SDEF được chọn làm mẫu số `D`, áp dụng quyết định DMG-21A trước: giá trị dùng trong phép tính có mức tối thiểu là 1. Không sửa stat gốc trong snapshot.
+3. **Multiplier âm:** Không chấp nhận; trả lỗi validation.
+4. **Multiplier lớn:** Không đặt hard cap chung trong Damage Core. Nếu một hiệu ứng cần giới hạn multiplier, giới hạn phải được khai báo trong cấu hình/validation riêng của hiệu ứng đó.
+5. Giá trị không hữu hạn (NaN/Infinity) vẫn không hợp lệ và phải bị từ chối.
+
+Quyết định này là quy tắc validation đầu vào; không thay đổi công thức Base Damage, Effect Order hoặc thứ tự xử lý Damage.
