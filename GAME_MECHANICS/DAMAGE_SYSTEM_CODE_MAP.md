@@ -222,3 +222,14 @@ Phạm vi rà soát: các luồng Shield/Reflect trong `js_status.html`, `js_bat
 2. Xác minh Shield timer, các nguồn Damage phụ và thứ tự Armor trong browser runtime.
 3. Bổ sung kiểm thử tình huống: Shield chặn đòn thường, Fixed, Confusion, Recoil, DoT, Weather, Clone explosion và Reflect; Reflect Basis trước Armor; Reflect bị Shield của người nhận chặn; không phản đệ quy.
 4. Đồng bộ các bản build/browser/Vercel liên quan sau khi Arena được nghiệm thu.
+
+
+## 13. Arena — hp-/hpo- direct HP effects
+
+Owner-confirmed semantics implemented in `minimongame/js_status.html` on this branch:
+- `hp-N`: subtract N% of MaxHP; lethal.
+- `hpo-N`: subtract N% of current HP; lethal. Legacy `hpoN` syntax remains accepted.
+- Both bypass Armor. When applied to the caster itself, they bypass that unit's Shield. When applied to any other unit (enemy or ally), active Shield blocks them.
+- These are direct HP effects, not ordinary Damage Requests; they do not pass through the Armor pipeline.
+
+Static source review only. Gameplay/browser test has not been run. RPG, TD, Dungeon and Vercel paths remain unaudited/unmodified for this rule.
