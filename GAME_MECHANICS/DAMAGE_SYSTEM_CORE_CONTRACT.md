@@ -1,0 +1,432 @@
+# DAMAGE SYSTEM — CORE CONTRACT
+
+Cập nhật: 2026-12-15  
+Branch: `migration/damage-system-core`  
+Trạng thái: **SPECIFICATION — chưa triển khai runtime**
+
+## 1. Mục tiêu và nguyên tắc
+
+Damage Core là lõi xử lý sát thương dùng chung. Các Mode (RPG, Tactical, TD, Arena, 1vs1, Dungeon) giao tiếp với Core thông qua Adapter, không gọi chéo công thức nội bộ của Mode khác.
+
+Core cần:
+- Nhận một Damage Request có cấu trúc rõ ràng.
+- Phân biệt Damage Type với Damage Source.
+- Tính Normal Damage, True Damage hoặc Fixed Damage theo nhánh tương ứng.
+- Áp dụng Effect Order và Defense Order đã được Owner duyệt.
+- Trả về kết quả tính toán, HP loss dự kiến và danh sách Damage Event.
+- Giữ attribution để xác định bên gây sát thương và bên chịu sát thương.
+
+Nguyên tắc triển khai:
+- Core không tự đọc dữ liệu Google Sheets, Apps Script, Vercel, DOM hoặc state riêng của Mode.
+- Core không tự sửa dữ liệu trận đấu. Adapter chịu trách nhiệm commit HP/state và phát event vào hệ thống Mode.
+- Không tự suy diễn một Damage Source là True Damage.
+- Không đồng nhất Fixed Damage với True Damage.
+- Mọi phép tính giữ số thập phân; chỉ làm tròn Damage cuối cùng ngay trước khi trừ HP.
+
+## 2. Các kiểu dữ liệu khái niệm
+
+### 2.1 DamageType
+
+| Giá trị | Ý nghĩa |
+|---|---|
+| `PHY` | Physical |
+| `SPE` | Special |
+| `TRUE` | True Damage |
+
+Damage Type mô tả cách sát thương tương tác với công thức và các Effect. Nó độc lập với Damage Source.
+
+### 2.2 DamageSource
+
+Các nguồn đã xác định trong thiết kế:
+- `MOVE`
+- `DOT`
+- `REFLECT`
+- `THORN`
+- `RECOIL`
+- `WEATHER`
+- `GAME_MECHANIC`
+- `MODE_RULE`
+- `ADDITIONAL_DAMAGE`
+
+Adapter có thể chuyển mã nguồn legacy sang các giá trị chuẩn này. Không tự thêm nguồn mới nếu chưa rà soát và cập nhật danh mục.
+
+### 2.3 DamageMode
+
+- `NORMAL`: sát thương thường, có thể được tách thành Normal/True component nếu có tỷ lệ True.
+- `FIXED`: Fixed Damage độc lập với Base Damage Function.
+- `TRUE_ONLY`: nguồn sát thương được xác định rõ là True Damage.
+
+Không được suy ra `FIXED` hoặc `TRUE_ONLY` chỉ từ DamageSource.
+
+## 3. Damage Request — đầu vào
+
+Contract logic (minh họa kiểu dữ liệu, chưa phải mã runtime bắt buộc):
+
+```ts
+type DamageRequest = {
+  requestId: string;
+  source: DamageSource;
+  mode: "NORMAL" | "FIXED" | "TRUE_ONLY";
+  damageType: "PHY" | "SPE" | "TRUE";
+
+  attacker: CombatantSnapshot;
+  target: CombatantSnapshot;
+
+  move?: MoveDamageContext;
+  base?: BaseDamageInput;
+  fixed?: FixedDamageInput;
+  trueRatio?: number;
+
+  modifiers?: ModifierContext;
+  defense?: DefenseSnapshot;
+  attribution: DamageAttribution;
+
+  context?: {
+    battleId?: string;
+    modeId?: string;
+    turn?: number;
+    hitIndex?: number;
+    targetIndex?: number;
+    tags?: string[];
+  };
+};
+```
+
+### CombatantSnapshot
+
+Snapshot chỉ chứa dữ liệu cần cho phép tính, không truyền nguyên object runtime của Mode:
+
+```ts
+type CombatantSnapshot = {
+  id: string;
+  level: number;
+  hp: number;
+  maxHp: number;
+
+  atk: number;
+  satk: number;
+  def: number;
+  sdef: number;
+
+  types?: string[];
+  stages?: Record<string, number>;
+  conditions?: string[];
+};
+```
+
+Adapter chỉ cung cấp các trường thực sự có trong Mode. Không giả định mọi Mode đều có cùng cấu trúc stat, type hoặc condition.
+
+### MoveDamageContext
+
+```ts
+type MoveDamageContext = {
+  moveId: string;
+  power: number;
+  category?: "PHY" | "SPE";
+  selectedAttackStat?: "ATK" | "SATK";
+  selectedDefenseStat?: "DEF" | "SDEF";
+  attackStatOwner?: "ATTACKER" | "TARGET";
+  defenseStatOwner?: "ATTACKER" | "TARGET";
+  targetCount?: number;
+  hitIndex?: number;
+};
+```
+
+- Physical mặc định chọn ATK/DEF.
+- Special mặc định chọn SATK/SDEF.
+- Move có thể override A và/hoặc D theo cấu hình đã duyệt.
+- Override chỉ số không tự đổi Damage Type.
+- Quy tắc cụ thể về nguồn stat (attacker/target) phải được Adapter giải quyết theo Move config và truyền snapshot/giá trị đã chọn vào Core.
+
+### BaseDamageInput
+
+```ts
+type BaseDamageInput = {
+  level: number;
+  power: number;
+  attack: number;
+  defense: number;
+};
+```
+
+Core dùng công thức Base Damage Pokémon Gen V đã được Owner phê duyệt:
+
+[
+BaseDamage =
+\left(
+\frac{(2L/5+2)\times Power\times A/D}{50}
+\right)+2
+]
+
+- `L`: Level của attacker.
+- `Power`: Power của Move.
+- `A`: chỉ số tấn công được chọn.
+- `D`: chỉ số phòng thủ được chọn.
+- Không nhân Power lần thứ hai trong Move Modifier.
+- Giữ số thập phân xuyên suốt; chỉ làm tròn Damage cuối cùng ngay trước khi trừ HP.
+
+**Chưa được tự quyết:** xử lý `D <= 0` chưa có quyết định thiết kế riêng. Trước khi viết runtime phải chốt guard cụ thể (ví dụ clamp tối thiểu) thay vì âm thầm tự đặt quy tắc.
+
+### FixedDamageInput
+
+```ts
+type FixedDamageInput = {
+  amount: number;
+  multiplier?: number; // mặc định 1
+};
+```
+
+Fixed Damage:
+- Không gọi Base Damage Function.
+- Không phải True Damage.
+- Mặc định multiplier bằng 1.
+- Áp dụng Effect 1–9 theo quyết định đã duyệt.
+- Các cú pháp Move như `fix[x]`, `hp`, `hpo` cần được parse/chuẩn hóa ở Move Effect layer; không tự gộp ý nghĩa của chúng vào Core contract này.
+
+### ModifierContext
+
+```ts
+type ModifierContext = {
+  typeEffectiveness?: number;
+  stab?: number;
+  criticalMultiplier?: number;
+  randomMultiplier?: number;
+  weatherMultiplier?: number;
+  abilityMultiplier?: number;
+  itemMultiplier?: number;
+  moveMultiplier?: number;
+  gameMechanicMultiplier?: number;
+  flags?: string[];
+};
+```
+
+Các multiplier vắng mặt mặc định bằng 1. Việc xác định multiplier nào được áp dụng, miễn trừ hoặc override thuộc các module Effect tương ứng. Contract không tự tính Ability/Item/Weather từ dữ liệu thô.
+
+### DamageAttribution
+
+```ts
+type DamageAttribution = {
+  originalAttackerId?: string;
+  damageOwnerId?: string;
+  reflectedDamageOwnerId?: string;
+  sharedFromIds?: string[];
+  environmentId?: string;
+  causeId?: string;
+};
+```
+
+Attribution phải được giữ qua các bước reflect, sharing và environmental damage. Không được mặc định người gây Damage ban đầu luôn là Damage Owner cuối cùng.
+
+## 4. Processing Pipeline
+
+Core xử lý theo pipeline chung, với nhánh theo Damage Mode/Source:
+
+1. Validate Request và chuẩn hóa input.
+2. Xác định nhánh Normal, True hoặc Fixed.
+3. Tính Base Damage nếu là Normal/True Move Attack; Fixed đi nhánh riêng.
+4. Áp dụng Effect 1–8 cho Normal Damage.
+5. Tính True component riêng; True Damage bỏ qua Effect 1–8.
+6. Cộng Normal và True component.
+7. Áp dụng Effect 9 lên tổng Normal + True.
+8. Áp dụng Defense Order.
+9. Xác định Damage sau phòng thủ, HP Lost và Overkill.
+10. Tạo Damage Events theo Event Order; Adapter commit HP/state rồi phát các event tương ứng.
+
+### 4.1 Effect Order
+
+| Thứ tự | Effect |
+|---:|---|
+| 1 | Type Effectiveness |
+| 2 | STAB |
+| 3 | Critical |
+| 4 | Random Factor |
+| 5 | Weather |
+| 6 | Ability Modifier |
+| 7 | Item Modifier |
+| 8 | Move Modifier |
+| 9 | Game Mechanic Effect |
+
+- Normal Damage áp dụng Effect 1–8.
+- True Damage bỏ qua Effect 1–8.
+- Cộng Normal và True component, sau đó áp dụng Effect 9 lên tổng.
+- Fixed Damage áp dụng Effect 1–9.
+- Modifier mặc định bằng 1 nếu không có tác động.
+- Không áp dụng Power hai lần nếu Power đã nằm trong Base Damage.
+
+### 4.2 Tách Normal/True component
+
+Khi Move/Ability đã cung cấp một `trueRatio` hợp lệ `x` (0–100):
+- Normal component: Base Damage thường nhân `(1 - x/100)`, sau đó đi qua Effect 1–8.
+- True component: tính theo nhánh True với `D = 1`, nhân `x/100`, bỏ qua Effect 1–8.
+- Cộng hai component rồi mới áp dụng Effect 9.
+
+Contract nhận `trueRatio` đã được resolve từ tầng Move/Ability. Quy tắc cộng dồn nhiều nguồn `true[x]` chưa được chốt trong tài liệu này; không tự chọn cách cộng hoặc override.
+
+## 5. Defense Order
+
+Thứ tự mặc định đã được Owner duyệt:
+
+1. Immunity / Negation
+2. Sharing
+3. Shield
+4. Armor
+5. Damage Reduction
+6. Damage Cap
+7. Endure / Survival
+8. Conversion
+9. Reflection
+
+Shield và Armor là hai cơ chế độc lập. Không đổi thứ tự mặc định hoặc gộp chúng thành một lớp.
+
+Adapter phải cung cấp Defense Snapshot và các handler phù hợp với Mode. Core cần trả lại kết quả từng bước để Adapter thực hiện state transition chính xác. Những khác biệt legacy giữa các Mode (đặc biệt Thorn/Reflect trước hay sau Armor) phải được thể hiện bằng Adapter/handler được Owner duyệt, không tự đồng nhất trong quá trình migration.
+
+## 6. Damage Result — đầu ra
+
+```ts
+type DamageResult = {
+  requestId: string;
+  status: "APPLIED" | "BLOCKED" | "NO_DAMAGE" | "INVALID";
+
+  baseDamage?: number;
+  normalDamage?: number;
+  trueDamage?: number;
+  fixedDamage?: number;
+  combinedDamage: number;
+
+  postDefenseDamage: number;
+  finalDamage: number;
+  hpBefore: number;
+  hpAfter: number;
+  hpLost: number;
+  overkill: number;
+
+  defenseResults: DefenseStepResult[];
+  attribution: DamageAttribution;
+  events: DamageEvent[];
+  errors?: DamageError[];
+};
+```
+
+Ý nghĩa:
+- `combinedDamage`: Damage sau Effect Order, trước Defense.
+- `postDefenseDamage`: lượng Damage còn lại sau các bước phòng thủ, trước HP subtraction.
+- `finalDamage`: lượng Damage đã làm tròn và dùng để trừ HP.
+- `hpLost`: HP thực tế bị mất.
+- `overkill`: phần Damage vượt quá HP hiện tại; không làm HP xuống dưới 0.
+- `BLOCKED`/ `NO_DAMAGE` vẫn có thể tạo event phù hợp nếu quy tắc event yêu cầu.
+
+Không được dùng một trường `damage` duy nhất để đại diện đồng thời cho Calculated Damage, Post-Defense Damage và HP Lost.
+
+## 7. DefenseStepResult
+
+```ts
+type DefenseStepResult = {
+  step:
+    | "IMMUNITY_NEGATION"
+    | "SHARING"
+    | "SHIELD"
+    | "ARMOR"
+    | "DAMAGE_REDUCTION"
+    | "DAMAGE_CAP"
+    | "ENDURE_SURVIVAL"
+    | "CONVERSION"
+    | "REFLECTION";
+  inputDamage: number;
+  outputDamage: number;
+  absorbedDamage?: number;
+  convertedDamage?: number;
+  blocked?: boolean;
+  metadata?: Record<string, unknown>;
+};
+```
+
+Mỗi step ghi nhận input/output và lượng hấp thụ/chuyển đổi nếu có. Metadata không được dùng để thay thế các trường kết quả chuẩn.
+
+## 8. Damage Events
+
+Các event type đã được xác định:
+- `DAMAGE_DEALT`
+- `DAMAGE_RECEIVED`
+- `HP_LOST`
+- `CRITICAL_HIT`
+- `SHIELD_BROKEN`
+- `ARMOR_BROKEN`
+- `FAINT`
+- `SURVIVE_LETHAL`
+- `DAMAGE_REFLECTED`
+
+Event payload tối thiểu:
+
+```ts
+type DamageEvent = {
+  eventId: string;
+  requestId: string;
+  type: string;
+  source: DamageSource;
+  damageType: DamageType;
+  attackerId?: string;
+  targetId: string;
+  amount?: number;
+  hpBefore?: number;
+  hpAfter?: number;
+  attribution: DamageAttribution;
+  sequence: number;
+  metadata?: Record<string, unknown>;
+};
+```
+
+Event Order, nested damage và recursion prevention phải tuân theo các quyết định ORD-01..ORD-07. Damage phát sinh từ Reflect/Thorn là request mới có Source tương ứng và attribution mới; không được gọi đệ quy vô hạn. Core/Adapter phải có cơ chế trace/guard để ngăn lặp.
+
+## 9. Phân chia trách nhiệm Core và Adapter
+
+### Damage Core chịu trách nhiệm
+- Validate cấu trúc request.
+- Tính Base Damage theo công thức đã duyệt.
+- Áp dụng các Effect đã được truyền/resolve.
+- Điều phối pipeline Normal/True/Fixed.
+- Tính Defense result theo contract handler.
+- Tính finalDamage, hpLost, overkill.
+- Tạo kết quả và event payload chuẩn.
+- Giữ requestId và attribution xuyên suốt.
+
+### Mode Adapter chịu trách nhiệm
+- Đọc dữ liệu actor/target từ engine của Mode.
+- Chuyển stat, Move, Ability, Item, Weather, Mode rule thành snapshot/context.
+- Chọn attacker/target stat theo Move config.
+- Cung cấp handler cho Shield, Armor và các defensive mechanic có state.
+- Commit HP/state sau khi nhận kết quả.
+- Phát event vào hệ thống Mode và gọi các handler gameplay.
+- Map Damage Source/legacy flags sang contract chuẩn.
+- Bảo toàn khác biệt gameplay hiện tại cho đến khi Owner duyệt thay đổi.
+
+## 10. Error và validation tối thiểu
+
+Core phải trả lỗi có cấu trúc, không để dữ liệu sai âm thầm tạo Damage:
+
+- Thiếu `requestId`, source, mode, target hoặc attribution cần thiết.
+- Giá trị không hữu hạn (NaN/Infinity) ở Power, stat, multiplier, fixed amount hoặc trueRatio.
+- Level/Power/stat không hợp lệ theo validation rule sẽ được chốt trước runtime.
+- `trueRatio` nằm ngoài 0–100.
+- Fixed Damage request thiếu amount.
+- Normal Move Attack thiếu BaseDamageInput.
+- Defense handler thiếu hoặc trả kết quả không hợp lệ.
+
+Quy tắc clamp cho stat bằng 0/âm, giới hạn multiplier, và chính sách xử lý request lỗi phải được chốt trước khi code hóa; contract không tự đặt các giá trị gameplay.
+
+## 11. Những điểm cần Owner quyết định trước runtime
+
+1. Guard chính thức khi `D <= 0` trong công thức Gen V.
+2. Quy tắc stacking khi Move và Ability cùng có `true[x]`.
+3. Validation/clamp cho stat âm, multiplier âm hoặc quá lớn.
+4. Có cho phép một request chứa nhiều target hay bắt buộc Adapter tạo một request riêng cho từng target. Thiết kế hiện tại nghiêng về một request cho một target để bảo đảm tính độc lập.
+5. Chi tiết state transition cho từng Defense handler và event sequence cụ thể theo ORD-01..ORD-07.
+
+Không tự giải quyết các điểm này bằng cách thêm quy tắc ngầm trong code.
+
+## 12. Trạng thái
+
+- Đây là contract thiết kế, chưa phải runtime implementation.
+- Chưa sửa các engine RPG, Tactical, TD, Arena, 1vs1 hoặc Dungeon.
+- Chưa tạo browser copy hoặc Vercel generated build.
+- Chưa chạy runtime test (theo phạm vi đã thống nhất).
+- Giai đoạn tiếp theo: Owner review contract; sau khi duyệt mới tạo Damage Core độc lập và unit-level checks cho các phép tính thuần, không chạy baseline runtime test.
