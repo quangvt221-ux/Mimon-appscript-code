@@ -1,0 +1,9 @@
+
+## Batch 1 (Pilot) — `MV037 — Wet Ball` (2026-12-15)
+- **Code:** Added Route Trail `R` support to `minimongame/js_timeline.html` (`tlParse` + `tlDraw`).
+- **Proposed Sheet Config:** `VfxMode = tl`, `CastTime = 1`, `VfxTl = C=F108:1-6.1(0-2.5);P=F108:1-6.2/r(2-7.5);R=F108:1-6.3/r(2.5-8);T=F108:1-6.5(7-10);Dame=(7);Effect=(7.5)`.
+- **Blocker:** Google Sheet write access is not available in this environment (read-only CSV).
+
+## Batch 2A — Water / Ice Moves Without VFX (2026-12-15)
+- **Scope:** 6 Moves (`MV132`, `MV133`, `MV168`, `SM010`, `SM009`, `MV179`).
+- **Status:** `DESIGNED` (ready to paste into Google Sheet `Move` tab).
