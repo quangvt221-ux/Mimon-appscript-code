@@ -7,3 +7,7 @@
 ## Batch 2A — Water / Ice Moves Without VFX (2026-12-15)
 - **Scope:** 6 Moves (`MV132`, `MV133`, `MV168`, `SM010`, `SM009`, `MV179`).
 - **Status:** `DESIGNED` (ready to paste into Google Sheet `Move` tab).
+
+## Batch 2B — Fire / Electric Moves Without VFX (2026-12-15)
+- **Scope:** 6 Moves (`MV136`, `MV175`, `MV180`, `MV167`, `MV174`, `MV178`).
+- **Status:** `IMPLEMENTED` (written directly to Google Sheet `Move` tab; pending Gameplay/Gallery test).
