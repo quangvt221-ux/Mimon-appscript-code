@@ -574,3 +574,12 @@ ORD-04 Event Order, ORD-05 Nested Damage, ORD-06 Recursion Prevention và ORD-07
 - Reflect/Thorn remain on the legacy Fixed Damage adapter pending Owner's DamageType mapping decision. Do not infer a Reflect DamageType or label Reflect as TRUE.
 - Burn/Blind/Poison DoT, Weather and Clone explosion remain on the legacy Fixed Damage adapter pending source/Type mapping and complete modifier mapping.
 - `hp-`/`hpo-` remain direct HP effects and do not become Damage Requests.
+
+
+## 13.14. Source-level validation results
+
+- `damageCoreSelfTest()`: canonical `DamageCore.js` 39/39 PASS; browser include `js_damagecore.html` 39/39 PASS.
+- Canonical JS and browser include match exactly after removing the wrapper script tags.
+- JavaScript syntax parse: `js_battle.html`, `js_status.html`, `js_core.html`, `js_damagecore.html` all PASS.
+- Parser checks: Move `true30`, bracket alias `true[30]?rain`, and Ability `true: +30` all parse to the expected 30% value; weather condition `rain` is retained.
+- These are source/unit/parser checks only. No browser gameplay or full Arena runtime test has been run.
