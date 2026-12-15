@@ -405,24 +405,26 @@ Core phải trả lỗi có cấu trúc, không để dữ liệu sai âm thầm
 
 - Thiếu `requestId`, source, mode, target hoặc attribution cần thiết.
 - Giá trị không hữu hạn (NaN/Infinity) ở Power, stat, multiplier, fixed amount hoặc trueRatio.
-- Level/Power/stat không hợp lệ theo validation rule sẽ được chốt trước runtime.
+- Level, Power, chỉ số tấn công được chọn và các stat đầu vào khác không được âm; nếu âm thì trả lỗi validation. Ngoại lệ: DEF/SDEF được chọn làm mẫu số D phải áp dụng quy tắc clamp tối thiểu 1 đã duyệt tại mục BaseDamageInput trước khi tính.
+- Multiplier âm không hợp lệ và phải trả lỗi validation.
+- Không đặt một hard cap chung cho multiplier trong Damage Core. Nếu một hiệu ứng cần giới hạn multiplier, giới hạn đó phải được khai báo trong cấu hình/validation riêng của hiệu ứng tương ứng.
+- Các giá trị multiplier không hữu hạn (NaN/Infinity) vẫn bị từ chối.
 - `trueRatio` nằm ngoài 0–100.
 - Fixed Damage request thiếu amount.
 - Normal Move Attack thiếu BaseDamageInput.
 - Defense handler thiếu hoặc trả kết quả không hợp lệ.
 
-Quy tắc xử lý mẫu số DEF/SDEF đã được chốt: giá trị dùng làm D tối thiểu là 1. Các quy tắc khác về stat âm, giới hạn multiplier và chính sách xử lý request lỗi phải được chốt trước khi code hóa; contract không tự đặt các giá trị gameplay.
+Quy tắc đã chốt: D tối thiểu là 1; các stat đầu vào âm (ngoại trừ DEF/SDEF được chuẩn hóa thành D = 1 theo quy tắc riêng) và multiplier âm bị từ chối; multiplier lớn không có hard cap chung, giới hạn riêng nếu cần do cấu hình hiệu ứng quy định.
 
 ## 11. Những điểm cần Owner quyết định trước runtime
 
-1. Validation/clamp cho các stat khác ngoài mẫu số DEF/SDEF, multiplier âm hoặc quá lớn.
-2. Chi tiết state transition cho từng Defense handler và event sequence cụ thể theo ORD-01..ORD-07.
+1. Chi tiết state transition cho từng Defense handler và event sequence cụ thể theo ORD-01..ORD-07.
 
 Không tự giải quyết các điểm còn mở bằng cách thêm quy tắc ngầm trong code.
 
 ## 12. Trạng thái
 
-- Owner đã chốt: D dùng trong công thức có giá trị tối thiểu 1; mỗi Damage Request chỉ có một target; tỷ lệ true[x] từ Move và Ability cộng trực tiếp, tổng tối đa 100%.
+- Owner đã chốt: D dùng trong công thức có giá trị tối thiểu 1; mỗi Damage Request chỉ có một target; tỷ lệ true[x] từ Move và Ability cộng trực tiếp, tổng tối đa 100%; stat âm (trừ DEF/SDEF được clamp làm D) và multiplier âm bị từ chối; multiplier lớn không có hard cap chung, giới hạn riêng thuộc cấu hình hiệu ứng.
 - Đây là contract thiết kế, chưa phải runtime implementation.
 - Chưa sửa các engine RPG, Tactical, TD, Arena, 1vs1 hoặc Dungeon.
 - Chưa tạo browser copy hoặc Vercel generated build.
