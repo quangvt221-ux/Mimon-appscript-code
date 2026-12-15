@@ -177,7 +177,9 @@ Phạm vi rà soát: các luồng Shield/Reflect trong `js_status.html`, `js_bat
 2. `damageCoreGetReflectBasis()` — lấy Reflect Basis sau Shield/trước Armor; Shield-blocked trả 0.
 3. `damageCoreCanReflect()` — không cho Fixed Damage, Reflect Request hoặc self-target request kích hoạt Reflect.
 4. `damageCoreBuildReflectIntent()` — tạo intent Fixed Damage riêng, không trừ HP trực tiếp; yêu cầu Adapter tiếp tục gửi qua Defense của target nhận.
-5. `damageCoreSelfTest()` — smoke checks cho helper; chỉ chạy khi gọi tường minh.
+5. `damageCoreCalculateBaseDamage()` — tính Base Damage Gen V, giữ số thập phân và chuẩn hóa DEF/SDEF làm mẫu số tối thiểu 1.
+6. `damageCoreBuildBaseComponents()` — tách Normal/True component; True component dùng D = 1.
+7. `damageCoreSelfTest()` — smoke checks cho helper; chỉ chạy khi gọi tường minh.
 
 ### Giới hạn hiện tại
 
