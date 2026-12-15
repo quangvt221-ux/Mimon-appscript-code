@@ -35,3 +35,7 @@
 ## Batch 4 — Status Moves & New Asset Flagging (2026-12-15)
 - **Implemented (20 Moves):** `MV148`, `MV156`, `SM008`, `MV183`, `MV155`, `MV176`, `MV157`, `MV154`, `MV159`, `MV161`, `MV170`, `MV191`, `MV192`, `MV149`, `MV120`, `MV158`, `MV193`, `MV194`, `MV195`, `MV199`.
 - **Flagged for New VFX Assets (7 Moves):** `MV189`, `MV190`, `MV196`, `MV197`, `MV198`, `MV201`, `MV202`.
+
+## Batch 5 — Clone & Summon Moves with `F109` (`vfxsm001`) (2026-12-15)
+- **Implemented (7 Moves):** `MV189`, `MV196`, `MV197`, `MV198`, `MV201` (`VfxCast=F109:1-5.1` Clone), `MV190`, `MV202` (`VfxCast=F109:1-5.2` Summon).
+- **Program Milestone:** All **210/210** Moves in `Move` sheet now have VFX configured!
