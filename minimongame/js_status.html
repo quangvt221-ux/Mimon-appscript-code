@@ -141,7 +141,7 @@ var ST_KEYS=Object.keys(FX_CFG.status);
 var FX_ALIAS={paralysis:'para',paralyze:'para',stun:'para',silence:'silent',dmg:'dame',damage:'dame',dam:'dame',taken:'hurt',dmgtaken:'hurt'};
 var FX_SCOPES={self:'self',target:'target',foe:'target',all:'all',ali:'ali',ally:'ali'};
 var FX_DEBUFF=['burn','poison','slow','para','freeze','sleep'];   /* chỉ 1 trạng thái bất lợi cùng lúc */
-var FX_DEFSCOPE={summon:'self',clone:'self',behind:'self',weather:'self',wxclear:'self',mpow:'self',msure:'self',mtype:'self',recharge:'self',flinch:'target',blind:'target',reflect:'self',armor:'self',fix:'target',move:'self',heal:'self',drain:'target',recoil:'self',hp:'target',push:'target',taunt:'self',thorn:'self',mirror:'self'};
+var FX_DEFSCOPE={summon:'self',clone:'self',behind:'self',weather:'self',wxclear:'self',mpow:'self',msure:'self',mtype:'self',recharge:'self',flinch:'target',blind:'target',reflect:'self',armor:'self',fix:'target',move:'self',heal:'self',drain:'target',recoil:'self',hp:'target',push:'target',taunt:'self',thorn:'self',mirror:'self',true:'self'};
 var FX_DEFN={heal:50,drain:50,recoil:25,movecrit:10,hp:10,ko:10,hpo:10,push:1,thorn:30,fix:10,reflect:10,armor:10};
 
 /* ---- Đọc cú pháp ---- */
@@ -156,7 +156,7 @@ function fxLegacy(t){
 function parseFx(str){
   var out=[];
   String(str||'').split(/[;,|]/).forEach(function(raw){
-    var tok=fxLegacy(raw.trim().toLowerCase().replace(/\s+/g,''));if(!tok)return;
+    var tok=fxLegacy(raw.trim().toLowerCase().replace(/\s+/g,''));if(!tok)return;var trm=tok.match(/^true\[(\d+(?:\.\d+)?)\]$/);if(trm)tok='true'+trm[1];
     /* stack[x]: cho phép cộng dồn hiệu ứng tối đa x lần (mặc định 5; armor: x = % máu tối đa giáp được cộng dồn tới, mặc định 50). Dùng cho hurt/dame, burn/poison, flinch, armor. Đặt ở đâu sau mã cũng được: hurt20stack3 · burn%80stack5 · armor20-5stack50 */
     var stk=null,sm=tok.match(/stack(\d*\.?\d*)/);if(sm){stk=sm[1]===''?-1:parseFloat(sm[1]);tok=tok.replace(sm[0],'')}
     /* dame[x]by[burn/poison/...]: tách danh sách trạng thái ra trước khi đọc cú pháp thường */
@@ -533,12 +533,13 @@ function reCount(fx){
 /* cs = mã lượt tung chiêu: các hiệu ứng @ali / @all chỉ áp 1 lần dù chiêu trúng nhiều mục tiêu */
 /* ---- Tăng/giảm sát thương (Dame/Hurt) ---- */
 function modOk(x,t,c){return (!x.cat||x.cat===c)&&(!x.types.length||x.types.indexOf(t)>=0)}
-function modMul(a,d,type,cat){
+function modMulParts(a,d,type,cat){
   var t=String(type||'').toLowerCase(),c=cat==='Special'?'Special':'Physical',m=1;
   (a.mods||[]).forEach(function(x){if(x.code==='dame'&&modOk(x,t,c))m*=Math.max(0,1+x.n/100)});
   (d.mods||[]).forEach(function(x){if(x.code==='hurt'&&modOk(x,t,c))m*=Math.max(0,1+x.n/100)});
-  return m*wxModMul(a,d,t,c);      /* + thời tiết */
+  return {move:m,weather:wxModMul(a,d,t,c)};
 }
+function modMul(a,d,type,cat){var p=modMulParts(a,d,type,cat);return p.move*p.weather;}
 function modLabel(x){return (x.code==='dame'?'DAME ':'HURT ')+(x.n>0?'+':'')+x.n+'%'+(x.c>1?' x'+x.c:'')+(x.cat==='Physical'?' ^P':x.cat==='Special'?' ^S':'')+(x.types.length?' ~'+x.types.join('~'):'')}
 function addMod(u,f){
   var sig=f.code+f.n+'|'+(f.cat||'')+'|'+f.types.join(','),time=f.time===0?FX_CFG.PERM:(f.time===null?FX_CFG.stageTime:f.time*(u.boss?FX_CFG.bossTimeMul:1));
@@ -700,7 +701,7 @@ function applyFx(a,d,fx,dmg,mv,cs){
   var snap=null;
   for(var q=0;q<fx.length;q++){if(!fx[q].cnd)continue;snap=snap||{};var okl=[];fx[q].scopes.forEach(function(sc){fxRecipients(a,d,sc,mv,fx[q]).forEach(function(t){if(okl.indexOf(t)<0&&fxCondOk(fx[q].cnd,t))okl.push(t)})});snap[q]=okl}
   for(var i=0;i<fx.length;i++){
-    var f=fx[i];if(f.k==='movecrit'||f.k==='re'||f.k==='dby'||f.k==='fix'||f.k==='mpow'||f.k==='msure'||f.k==='mtype')continue;
+    var f=fx[i];if(f.k==='movecrit'||f.k==='re'||f.k==='dby'||f.k==='fix'||f.k==='true'||f.k==='mpow'||f.k==='msure'||f.k==='mtype')continue;
     if(f.wxc&&!wxCondOk(f.wxc))continue;
     if(f.k==='weather'){weatherStart(a,f);continue}      /* thời tiết: toàn trận, không theo người nhận */
     if(f.k==='wxclear'){weatherEnd(a,true);continue}
