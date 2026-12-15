@@ -306,11 +306,7 @@ function cloneBoom(d,src){
   ring(d.x,d.y,'#ffb36b',w>0?w:d.r+30,.45);floater(d.x,d.y-d.r-26,'BOOM','#ffb36b',16);
   tg.forEach(function(t){
     if(!alive(t)||t.hiddenT>0)return;
-    if(t.shieldT>0){floater(t.x,t.y-t.r-6,'SHIELD','#bfe6ff',15);return}
-    var v=armorTake(t,dmg);t.hp-=v;t.hurtT=.25;
-    if(d.side==='p'){d.dmg=(d.dmg||0)+v}if(t.side==='p')t.taken=(t.taken||0)+v;
-    floater(t.x+rnd(-10,10),t.y-t.r-8,String(v),'#ffb36b',18);
-    if(t.hp<=0)killUnit(t,d);
+    var v=arenaApplyFixedDamage(d,t,dmg,'CLONE',{track:true});
   });
 }
 /* ---- Summon (Đấu trường / 1vs1 / Global Champion): Minimon theo ID ở cấp thấp hơn người tung, đơn vị thật dùng chung hạ tầng Clone (u.clone + u.summoned) ----
@@ -497,7 +493,7 @@ function applyOne(a,t,f,dmg){
   else if(f.k==='dmod')addMod(t,f);
   else if(f.k==='heal')healUnit(t,t.maxhp*f.n/100);
   else if(f.k==='drain'){if(dmg>0)healUnit(a,dmg*f.n/100)}
-  else if(f.k==='recoil'){if(dmg>0){var rc=Math.round(dmg*f.n/100);if(rc>0&&a.hp>1){a.hp=Math.max(1,a.hp-rc);floater(a.x,a.y-a.r-10,'-'+rc,'#ff8e8e',15)}}}
+  else if(f.k==='recoil'){if(dmg>0){var rc=Math.round(dmg*f.n/100);if(rc>0)arenaApplyFixedDamage(a,a,rc,'RECOIL',{track:false,preventLethal:true})}}
   else if(f.k==='hp'){
     var ch=Math.round(t.hp*f.n/100);
     if(ch>0)healUnit(t,ch);else if(ch<0){var loss=Math.min(-ch,t.hp-1);if(loss>0){t.hp-=loss;t.hurtT=.2;floater(t.x,t.y-t.r-10,'-'+loss,'#ff8e8e',15)}}
@@ -689,7 +685,7 @@ function wxUnitTick(u,dt){
   u.wxAcc=(u.wxAcc||0)+u.maxhp*p/100*dt;
   if(u.wxAcc>0&&u.hp>=u.maxhp){u.wxAcc=0;return}
   if(u.wxAcc>=1-1e-9){var n=Math.floor(u.wxAcc+1e-9);u.wxAcc-=n;healUnit(u,n)}
-  else if(u.wxAcc<=-1+1e-9){var l=Math.floor(-u.wxAcc+1e-9);u.wxAcc+=l;u.hp-=l;u.hurtT=.2;floater(u.x,u.y-u.r-10,'-'+l,'#ff8e8e',15);if(u.hp<=0)killUnit(u,null)}
+  else if(u.wxAcc<=-1+1e-9){var l=Math.floor(-u.wxAcc+1e-9);u.wxAcc+=l;arenaApplyFixedDamage(null,u,l,'WEATHER',{track:false})}
 }
 function applyFx(a,d,fx,dmg,mv,cs){
   B._fxTarget=d;
@@ -714,9 +710,9 @@ function statusTick(u,dt){
   if(u.szT>0&&u.szT<1e8){u.szT-=dt;if(u.szT<=0)szClear(u)}      /* Size Shift hết hạn: về 1,0x (&0 = PERM không đếm) */
   if(u.mods&&u.mods.length){u.mods.forEach(function(x){if(x.t<1e8)x.t-=dt});u.mods=u.mods.filter(function(x){return x.t>0})}
   for(i=0;i<STG_KEYS.length;i++){k=STG_KEYS[i];g=u.stg[k];if(g.t>0&&g.t<1e8){g.t-=dt;if(g.t<=0){g.n=0;g.p=0;g.t=0}}}
-  if(u.burnT>0){u.burnAcc=(u.burnAcc||0)+u.maxhp*FX_CFG.burnDot*(u.burnStk||1)*dt;if(u.burnAcc>=1){var n=Math.floor(u.burnAcc);u.burnAcc-=n;u.hp-=n;if(u.hp<=0){killUnit(u,u.burnSrc);return}}}
-  if(u.blindT>0){u.rootAcc=(u.rootAcc||0)+u.maxhp*.05*dt;if(u.rootAcc>=1){var rn=Math.floor(u.rootAcc);u.rootAcc-=rn;u.hp-=rn;if(u.hp<=0){killUnit(u,u.blindSrc);return}}}
-  if(u.poisonT>0){u.poisonAcc=(u.poisonAcc||0)+u.maxhp*FX_CFG.poisonDot*(u.poisonStk||1)*dt;if(u.poisonAcc>=1){var n2=Math.floor(u.poisonAcc);u.poisonAcc-=n2;u.hp-=n2;if(u.hp<=0){killUnit(u,u.poisonSrc);return}}}
+  if(u.burnT>0){u.burnAcc=(u.burnAcc||0)+u.maxhp*FX_CFG.burnDot*(u.burnStk||1)*dt;if(u.burnAcc>=1){var n=Math.floor(u.burnAcc);u.burnAcc-=n;arenaApplyFixedDamage(u.burnSrc,u,n,'BURN',{track:false});if(u.hp<=0)return}}
+  if(u.blindT>0){u.rootAcc=(u.rootAcc||0)+u.maxhp*.05*dt;if(u.rootAcc>=1){var rn=Math.floor(u.rootAcc);u.rootAcc-=rn;arenaApplyFixedDamage(u.blindSrc,u,rn,'BLIND',{track:false});if(u.hp<=0)return}}
+  if(u.poisonT>0){u.poisonAcc=(u.poisonAcc||0)+u.maxhp*FX_CFG.poisonDot*(u.poisonStk||1)*dt;if(u.poisonAcc>=1){var n2=Math.floor(u.poisonAcc);u.poisonAcc-=n2;arenaApplyFixedDamage(u.poisonSrc,u,n2,'POISON',{track:false});if(u.hp<=0)return}}
   if(u.sleepT>0){
     u.sleepAcc=(u.sleepAcc||0)+dt;
     if(u.sleepAcc>=1){u.sleepAcc-=1;var p=FX_CFG.sleepWake0+FX_CFG.sleepWakeStep*(u.sleepRolls||0);u.sleepRolls=(u.sleepRolls||0)+1;if(Math.random()<p){u.sleepT=0;floater(u.x,u.y-u.r-14,'WAKE','#ffffff',14)}}
