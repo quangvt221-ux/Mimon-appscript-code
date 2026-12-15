@@ -184,5 +184,6 @@ Phạm vi rà soát: các luồng Shield/Reflect trong `js_status.html`, `js_bat
 - Chưa nối foundation vào RPG/Tactical/TD/Arena/1vs1/Dungeon.
 - Chưa sửa Move Effect parser hoặc các luồng HP loss legacy.
 - Reflect intent chưa tự hoàn thiện DamageType; mapping cần được chốt/đưa vào Adapter, đặc biệt khi đòn gốc có DamageType TRUE. Không gán Reflect thành True Damage.
+- Đã chạy `damageCoreSelfTest()` trên source `DamageCore.js`: **9/9 helper checks PASS**. Đây chỉ là unit-level smoke check cho helper thuần, không phải baseline runtime/gameplay test.
 - Chưa chạy baseline runtime tests; chưa tuyên bố gameplay đã hoạt động theo contract mới.
 - Chưa merge vào `main`, chưa deploy.
