@@ -552,3 +552,16 @@ ORD-04 Event Order, ORD-05 Nested Damage, ORD-06 Recursion Prevention và ORD-07
 - damageCoreCalculateRequest() kiểm tra structural request trước, sau đó xử lý Immunity/Negation nếu Adapter truyền immunityActive=true; nếu bị chặn thì trả BLOCKED/blockedBy=IMMUNITY_NEGATION và không chạy Shield/Effect Order.
 - Nếu không bị Immunity/Negation chặn, Core mới chạy Shield preflight. Shield block trả blockedBy=SHIELD.
 - Type Effectiveness vẫn là Effect 1: True component bỏ qua Type Effectiveness theo Effect Order. Ability Absorb là Defense Immunity/Negation riêng, do Adapter xác định và truyền vào preflight; không đồng nhất hai trường hợp.
+
+
+## 13.12. Arena calculation adapter — initial integration
+
+- `js_battle.html` now routes Arena normal Move hits and Move `fix[x]` through `damageCoreProcessRequest()`.
+- Arena maps Type Effectiveness, STAB, Critical, Random, Weather, Ability, Item, Move Modifier and Game Mechanic modifiers to Effect 1–9.
+- `wxMoveFx.pow` is mapped into the Weather multiplier (Effect 5), while Action/AoE/Double multipliers are mapped into Game Mechanic Effect 9; they are no longer multiplied into Move Power before Base Damage.
+- `dbyPct` and Dame/Hurt status multipliers map to Move Modifier Effect 8.
+- Arena Armor for these main Move requests is handled through a pure Damage Core handler; HP and Armor state are committed by the Arena adapter after the pure result.
+- Move `true30` / `true[30]` and Ability `true: +30` add together, cap at 100%, and are passed as trueRatio.
+- Ability Absorb is supplied as Immunity/Negation preflight before Shield. Type Effectiveness remains Effect 1 and is bypassed by the True component as specified.
+- Arena secondary Fixed Damage paths (Reflect/Thorn/Recoil/DoT/Weather/Confusion/Clone) are still on the legacy adapter and require further migration/classification. HP direct effects `hp-`/`hpo-` remain separate by design.
+- Source changes are not gameplay-tested. Do not mark Arena complete until browser tests cover Normal, True split, Fixed Move, Armor, Shield, Ability Absorb, Critical, Weather, Item, Move modifiers, AoE/Double and HP/KO accounting.
