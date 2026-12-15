@@ -201,6 +201,7 @@ function parseFx(str){
       else f.order=(mm[2]==='after')?'after':(mm[2]==='pre'||mm[2]==='first')?'pre':'before';      /* #after: sát thương chờ hiệu ứng hết · #pre: hiệu ứng áp TRƯỚC khi tính sát thương (vd def-3 rồi mới đánh) */
     }
     if(code==='fix'){f.k='fix';f.n=Math.max(1,Math.round(f.n===null?FX_DEFN.fix:Math.abs(f.n)))}
+    else if(code==='true'){if(f.n===null||!isFinite(f.n)||f.n<0)return;f.k='true';f.n=clamp(f.n,0,100);f.order='before';f.time=null;f.scope='self';f.scopes=['self']}
     else if(FX_CFG.status[code]){f.k='status';
       if(code==='thorn')f.tc=tcat;
       else if(code==='reflect'){var rx=px||{};f.n=clamp(rx.b===null||rx.b===undefined?FX_DEFN.reflect:rx.b,0,1000);if(f.time===null)f.time=rx.a===null||rx.a===undefined?FX_CFG.status.reflect.t:Math.max(0,rx.a);f.rc=rx.c==='p'?'Physical':rx.c==='s'?'Special':null}
