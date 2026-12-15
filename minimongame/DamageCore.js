@@ -538,12 +538,12 @@ function damageCoreCalculateRequest(request, defense) {
  * blocked, nextState, metadata hoặc nestedRequests. Không dispatch event/commit HP.
  */
 function damageCoreApplyDefenseOrder(calculation, handlers, initialState) {
+  if (calculation && calculation.status === 'NO_DAMAGE' && calculation.preflightStatus === 'PASS') {
+    return { status: 'NO_DAMAGE', requestId: calculation.requestId, damageBeforeArmor: 0, postDefenseDamage: 0, defenseResults: [], nestedRequests: [], state: initialState };
+  }
   if (!calculation || calculation.preflightStatus !== 'PASS' ||
       typeof calculation.damageBeforeArmor !== 'number' ||
       !isFinite(calculation.damageBeforeArmor) || calculation.damageBeforeArmor < 0) {
-    if (calculation && calculation.status === 'NO_DAMAGE' && calculation.preflightStatus === 'PASS') {
-      return { status: 'NO_DAMAGE', damageBeforeArmor: 0, postDefenseDamage: 0, defenseResults: [], nestedRequests: [], state: initialState };
-    }
     return { status: 'INVALID', errors: [{ code: 'INVALID_DEFENSE_INPUT', message: 'Cần calculation đã qua Shield preflight PASS.' }] };
   }
 
@@ -582,7 +582,7 @@ function damageCoreApplyDefenseOrder(calculation, handlers, initialState) {
     }
 
     var blocked = response.blocked === true;
-    var after = response.outputDamage == null ? (blocked ? 0 : before) : response.outputDamage;
+    var after = blocked ? 0 : (response.outputDamage == null ? before : response.outputDamage);
     if (typeof after !== 'number' || !isFinite(after) || after < 0) {
       return { status: 'INVALID', errors: [{ code: 'INVALID_DEFENSE_OUTPUT', step: step, message: 'outputDamage phải là số hữu hạn không âm.' }], defenseResults: results };
     }
