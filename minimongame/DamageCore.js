@@ -326,7 +326,7 @@ function damageCoreApplyEffectOrder(input) {
   if (mode === 'NORMAL') {
     order8.forEach(function (key) { normalAfterEffects *= values[key]; });
   } else if (mode === 'FIXED') {
-    keys.forEach(function (key) { fixedAfterEffects *= values[key]; });
+    order8.forEach(function (key) { fixedAfterEffects *= values[key]; });
   }
 
   var beforeEffect9 = mode === 'FIXED'
