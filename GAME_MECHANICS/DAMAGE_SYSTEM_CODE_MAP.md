@@ -269,3 +269,15 @@ Source: `minimongame/DamageCore.js`.
 - Added `include('js_damagecore')` to `minimongame/Index.html` before `js_status.html` and `js_battle.html` so functions are available to the browser runtime.
 - Added `tests/DamageCore.selftest.cjs` to compare the browser include against the canonical source and run the 38-check suite against both copies.
 - The test harness has not been executed in this environment. No Mode Adapter calls Damage Core yet; no gameplay/runtime test, generated Vercel build, merge or deployment.
+
+
+## 17. Arena Damage Core — initial Move-hit integration (2026-12-16)
+
+- `js_battle.html` `calcDamage()` now builds a one-target Damage Request and calls `damageCoreProcessRequest()` for normal Move damage and Move `fix[x]` Fixed Damage.
+- Arena's Armor handler is pure; the adapter commits returned Armor state and HP After.
+- Shield preflight uses `damageCoreShieldGate()`; Ability Absorb is passed as Immunity/Negation before Shield.
+- Effect mapping: type effectiveness→1, STAB→2, Critical→3, Random→4, Weather (including weather power modifier)→5, Ability→6, Item→7, Dame/Hurt + dby→8, Action/AoE/Double→9.
+- Move `true30`/`true[30]` parser and Ability `true: +30` parser are wired; combined ratio capped at 100%.
+- `DamageCore.js` is available through `js_damagecore.html` in browser source. This is source integration only; no browser/gameplay runtime test.
+- Arena secondary Fixed Damage adapter still uses legacy `arenaApplyFixedDamage()`; Reflect/Thorn/Recoil/DoT/Weather/Confusion/Clone are not yet routed through DamageCore.
+- No merge to main, no generated Vercel build, no deployment.
