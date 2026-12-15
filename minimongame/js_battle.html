@@ -521,7 +521,7 @@ function hit(a,d,power,type,fx,isTackle,acc,mv,fl){
   if(!fl.noAcc&&!wxSure&&!(B.sim&&SIM.always)&&!rollAcc(a,acc,d)){playSfx('miss');a.miss=(a.miss||0)+1;floater(d.x,d.y-d.r-6,'MISS','#9aa5b8',16);if(FLW)flowMiss(mv,fl.cs,d);return}
   if(!fl.noConf&&a.confuseT>0&&Math.random()<FX_CFG.confuseSelf){
     var cr=calcDamage(a,a,Math.max(power,tkl().power),type,isTackle,0),cd=Math.max(1,Math.round((cr.rawDmg||0)*FX_CFG.confuseDmg));
-    arenaApplyFixedDamage(null,a,cd,'CONFUSED',{track:false});
+    arenaApplyFixedDamage(null,a,cd,'CONFUSED',{track:false,damageType:(mv?mv.cat==='Special':(isTackle&&tkl().cat==='Special'))?'SPE':'PHY'});
     if(FLW)flowMiss(mv,fl.cs,d);return;
   }
   /* move#after: di chuyển trước (hiệu ứng move chỉ áp 1 lần), sát thương đến sau khi di chuyển xong */
@@ -574,7 +574,7 @@ function hit(a,d,power,type,fx,isTackle,acc,mv,fl){
   if(rawDmg>0&&!fixF&&alive(a)&&a!==d){      // Fixed Damage không kích hoạt Thorn/Reflect; thorn / reflect: phản % sát thương nhận vào (thật, không qua chỉ số) cho kẻ đánh; thornP/thornS và reflect P/S chỉ phản đúng loại
     [['THORN',d.thornT>0&&d.thornN>0&&(!d.thornCat||d.thornCat===dcat)?d.thornN:0,'#b6ff7a'],['REFLECT',d.reflectT>0&&d.reflN>0&&(!d.reflCat||d.reflCat===dcat)?d.reflN:0,'#d2a8ff']].forEach(function(q){
       if(!q[1]||!alive(a))return;
-      var rf=arenaApplyFixedDamage(d,a,Math.max(1,Math.round(rawDmg*q[1]/100)),q[0],{track:true});
+      var rf=arenaApplyFixedDamage(d,a,Math.max(1,Math.round(rawDmg*q[1]/100)),q[0],{track:true,damageType:r.damageType!=='TRUE'?r.damageType:undefined,elementType:q[0]==='REFLECT'?type:null});
     });
   }
   abHit_(a,d,r,mv,isTackle);      // Ability: trigger
