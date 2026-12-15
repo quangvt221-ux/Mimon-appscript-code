@@ -494,7 +494,7 @@ function applyOne(a,t,f,dmg){
   else if(f.k==='dmod')addMod(t,f);
   else if(f.k==='heal')healUnit(t,t.maxhp*f.n/100);
   else if(f.k==='drain'){if(dmg>0)healUnit(a,dmg*f.n/100)}
-  else if(f.k==='recoil'){if(dmg>0){var rc=Math.round(dmg*f.n/100);if(rc>0)arenaApplyFixedDamage(a,a,rc,'RECOIL',{track:false,preventLethal:true})}}
+  else if(f.k==='recoil'){if(dmg>0){var rc=Math.round(dmg*f.n/100);if(rc>0)arenaApplyFixedDamage(a,a,rc,'RECOIL',{track:false,preventLethal:true,damageType:mv&&mv.cat==='Special'?'SPE':'PHY'})}}
   else if(f.k==='hp'){
     if(f.n>0)healUnit(t,Math.round(t.hp*f.n/100));
     else if(f.n<0){
