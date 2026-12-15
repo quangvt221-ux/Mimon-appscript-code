@@ -566,3 +566,19 @@ Mục này không bổ sung cú pháp mới; nó quy định cách các Effect c
 13. Browser source đã nạp Damage Core; chỉ ghi nhận một Mode là IMPLEMENTED khi Adapter Mode đó thực sự gọi Core và các bài test gameplay tương ứng đã đạt.
 
 **Trạng thái:** Quy tắc thiết kế CONFIRMED theo Damage System contract. Helper Base Damage, Effect Order và finalization đã có trong DamageCore.js 0.3.0; chưa nối vào Mode runtime, chưa có gameplay test.
+
+
+---
+
+## 15. True Damage ratio — `true[x]`
+
+| Layer | Syntax | Meaning |
+|---|---|---|
+| Move Effect | `true30` or `true[30]` | Convert 30 percentage points of this hit into the True component. |
+| Ability Effect | `true: +30` | Add 30 percentage points to outgoing hit's True ratio. |
+
+- The Move and Ability values add; cap the combined ratio at 100%.
+- This token is calculation metadata for the current hit. It is not applied as a status and has no duration/target scope.
+- The True component uses D = 1, bypasses Effect 1–8, and still receives Effect 9. The Normal component follows the normal Effect Order.
+- Fixed Damage does not split into Normal/True components; it remains Damage Mode FIXED and applies Effect 1–9.
+- **Implementation status:** parser and Arena calculation adapter are wired on `migration/damage-system-core`; runtime validation is pending. Other Modes are not wired yet.
