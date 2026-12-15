@@ -441,7 +441,12 @@ function applyFxT(fl,a,d,fx,dmg,mv){
 /* Arena Damage Adapter: mọi sát thương Fixed phụ (Confusion, Reflect/Thorn, Recoil, DoT/Weather)
    phải qua Shield trước Armor. Không dùng cho HP cost/heal. */
 function arenaShieldGate(target){
-  if(!target||!(target.shieldT>0))return false;
+  if(!target)return false;
+  var gate=damageCoreShieldGate({
+    requestId:'shield-'+String(uidOf(target))+'-'+String(B&&B.t||0),
+    target:{id:String(uidOf(target))}
+  },{shieldActive:!!(target.shieldT>0)});
+  if(gate.status!=='BLOCKED')return false;
   floater(target.x,target.y-target.r-6,'SHIELD','#bfe6ff',15);
   ring(target.x,target.y,'#8fd0ff',target.r+18,.3);
   playSfx('miss');
