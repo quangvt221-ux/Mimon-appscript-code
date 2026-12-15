@@ -1,6 +1,6 @@
 /**
  * MINIMON BATTLE — Damage Core (foundation)
- * Version: 0.5.0
+ * Version: 0.6.0
  *
  * Phạm vi slice đầu tiên:
  * - Shield gate: chặn toàn bộ Damage Request trước mọi bước tính/defense.
@@ -10,6 +10,7 @@
  * - Effect Order 1–9 cho Normal/True/Fixed và final HP/overkill calculation.
  * - Validated Damage Request entrypoint with Shield preflight.
  * - Ordered post-Shield Defense handler runner (Armor through Reflection).
+ * - Damage Event payload builder; sequence remains Adapter/ORD-04-owned.
  *
  * Chưa nối vào các Mode Adapter. Không được gọi trực tiếp để thay thế các
  * luồng HP loss legacy cho đến khi Adapter của từng Mode được chuyển đổi.
@@ -240,6 +241,10 @@ function damageCoreSelfTest() {
   check('Invalid negative defense output is rejected', damageCoreApplyDefenseOrder(reqResult, {
     ARMOR: function () { return { outputDamage: -1 }; }
   }).status === 'INVALID');
+  var event = damageCoreBuildEvent(req, 'DAMAGE_DEALT', 1, { amount: 12, hpBefore: 100, hpAfter: 88 });
+  check('Event builder preserves request attribution and sequence', event.status === 'OK' && event.event.eventId === 'math-1:1' && event.event.targetId === 'B' && event.event.amount === 12);
+  check('Event builder rejects unknown event type', damageCoreBuildEvent(req, 'UNKNOWN_EVENT', 2, {}).status === 'INVALID');
+  check('Event builder rejects invalid sequence', damageCoreBuildEvent(req, 'HP_LOST', -1, {}).status === 'INVALID');
   var fail = checks.filter(function (x) { return !x.passed; });
   return { total: checks.length, passed: checks.length - fail.length, failed: fail.length, checks: checks };
 }
@@ -619,4 +624,48 @@ function damageCoreApplyDefenseOrder(calculation, handlers, initialState) {
     nestedRequests: nestedRequests,
     state: state
   };
+}
+
+
+/**
+ * Tạo một Damage Event theo payload contract.
+ * sequence do Adapter cung cấp theo ORD-04; helper không tự quyết định Event Order.
+ */
+function damageCoreBuildEvent(request, type, sequence, details) {
+  var valid = damageCoreValidateRequest(request);
+  if (valid.status !== 'VALID') return { status: 'INVALID', errors: valid.errors };
+  var types = ['DAMAGE_DEALT', 'DAMAGE_RECEIVED', 'HP_LOST', 'CRITICAL_HIT',
+    'SHIELD_ACTIVATED', 'SHIELD_BLOCKED_DAMAGE', 'SHIELD_EXPIRED', 'ARMOR_BROKEN',
+    'FAINT', 'SURVIVE_LETHAL', 'DAMAGE_REFLECTED'];
+  if (types.indexOf(type) < 0) return { status: 'INVALID', errors: [{ code: 'INVALID_EVENT_TYPE', message: 'Damage Event type không hợp lệ.' }] };
+  if (typeof sequence !== 'number' || !isFinite(sequence) || sequence < 0 || Math.floor(sequence) !== sequence) {
+    return { status: 'INVALID', errors: [{ code: 'INVALID_EVENT_SEQUENCE', message: 'sequence phải là số nguyên không âm do Adapter cấp.' }] };
+  }
+  details = details || {};
+  var optional = ['amount', 'hpBefore', 'hpAfter'];
+  var errors = [];
+  optional.forEach(function (key) {
+    if (details[key] != null && (typeof details[key] !== 'number' || !isFinite(details[key]) || details[key] < 0)) {
+      errors.push({ code: 'INVALID_EVENT_' + key.toUpperCase(), message: key + ' phải là số hữu hạn không âm.' });
+    }
+  });
+  if (details.metadata != null && (typeof details.metadata !== 'object' || Array.isArray(details.metadata))) {
+    errors.push({ code: 'INVALID_EVENT_METADATA', message: 'metadata phải là object.' });
+  }
+  if (errors.length) return { status: 'INVALID', errors: errors };
+
+  var event = {
+    eventId: request.requestId + ':' + sequence,
+    requestId: request.requestId,
+    type: type,
+    source: request.source,
+    damageType: request.damageType,
+    attackerId: request.attacker.id,
+    targetId: request.target.id,
+    attribution: request.attribution,
+    sequence: sequence
+  };
+  optional.forEach(function (key) { if (details[key] != null) event[key] = details[key]; });
+  if (details.metadata != null) event.metadata = details.metadata;
+  return { status: 'OK', event: event };
 }
