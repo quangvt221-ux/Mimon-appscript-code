@@ -565,3 +565,12 @@ ORD-04 Event Order, ORD-05 Nested Damage, ORD-06 Recursion Prevention và ORD-07
 - Ability Absorb is supplied as Immunity/Negation preflight before Shield. Type Effectiveness remains Effect 1 and is bypassed by the True component as specified.
 - Arena secondary Fixed Damage paths (Reflect/Thorn/Recoil/DoT/Weather/Confusion/Clone) are still on the legacy adapter and require further migration/classification. HP direct effects `hp-`/`hpo-` remain separate by design.
 - Source changes are not gameplay-tested. Do not mark Arena complete until browser tests cover Normal, True split, Fixed Move, Armor, Shield, Ability Absorb, Critical, Weather, Item, Move modifiers, AoE/Double and HP/KO accounting.
+
+
+### 13.13. Arena secondary Fixed Damage integration status
+
+- `arenaApplyFixedDamage()` now routes typed Fixed Damage through Damage Core when the Adapter supplies a valid DamageType.
+- Arena Confusion self-hit and Recoil supply the original Move category (PHY/SPE), use FIXED mode, run Shield/Armor, and finalize once after Defense. Recoil's `preventLethal` uses the Endure/Survival handler after Armor.
+- Reflect/Thorn remain on the legacy Fixed Damage adapter pending Owner's DamageType mapping decision. Do not infer a Reflect DamageType or label Reflect as TRUE.
+- Burn/Blind/Poison DoT, Weather and Clone explosion remain on the legacy Fixed Damage adapter pending source/Type mapping and complete modifier mapping.
+- `hp-`/`hpo-` remain direct HP effects and do not become Damage Requests.
