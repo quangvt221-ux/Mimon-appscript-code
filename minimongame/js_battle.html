@@ -286,7 +286,7 @@ function abCond_(u, c, ctx) {
   return false;
 }
 function abMods_(a, d, ctx) {
-  var o = { mul: 1, critAdd: 0, stabAdd: 0, critBlock: false };
+  var o = { mul: 1, critAdd: 0, stabAdd: 0, trueAdd: 0, critBlock: false };
   if (a === d) return o;
   var t = String(ctx.type || '').toLowerCase();
   [[a, 'dmgout'], [d, 'dmgin']].forEach(function (q) {
@@ -300,6 +300,7 @@ function abMods_(a, d, ctx) {
       if (m.k === 'dmgout' || m.k === 'dmgin') o.mul *= Math.max(0, 1 + m.v / 100);
       else if (m.k === 'critdmg') o.critAdd += m.v;
       else if (m.k === 'stab') o.stabAdd += m.v;
+      else if (m.k === 'true' && q[1] === 'dmgout') o.trueAdd += m.v;
     });
   });
   return o;
@@ -342,18 +343,69 @@ function abHit_(a,d,r,mv,isTackle){
 }
 /* Ability absorb:hệ+N của người nhận: % hồi máu (0 nếu không khớp hệ chiêu) */
 function abAbsorb_(d,type){var l=d&&d.ab&&d.ab.absorb;if(!l||!l.length||!type)return 0;var t=String(type).toLowerCase(),p=0;l.forEach(function(x){if(x.ty.indexOf(t)>=0)p+=x.pct});return p}
-function calcDamage(a,d,power,type,isTackle,critB,cat,tags){
-  var spc=cat==='Special';
+function arenaDamageId(){B.damageSeq=(B.damageSeq||0)+1;return 'arena-'+B.damageSeq}
+function arenaArmorState(u){return {armorHp:Math.max(0,Number(u&&u.armorHp)||0),armorT:Math.max(0,Number(u&&u.armorT)||0)}}
+function arenaArmorHandler(){
+  return function(ctx){
+    var st=ctx.state||{armorHp:0,armorT:0},hp=Math.max(0,Number(st.armorHp)||0),tm=Math.max(0,Number(st.armorT)||0);
+    if(tm<=0||hp<=0||ctx.damage<=0)return {outputDamage:ctx.damage,nextState:{armorHp:hp,armorT:tm}};
+    var absorbed=Math.min(hp,ctx.damage),left=Math.max(0,hp-absorbed);
+    return {outputDamage:Math.max(0,ctx.damage-absorbed),absorbedDamage:absorbed,nextState:{armorHp:left,armorT:left<=0?0:tm,armorBroken:left<=0}};
+  };
+}
+function arenaCommitArmorState(u,state){
+  if(!state)return 0;
+  var before=Math.max(0,Number(u.armorHp)||0),after=Math.max(0,Number(state.armorHp)||0),absorbed=Math.max(0,before-after);
+  u.armorHp=after;u.armorT=Math.max(0,Number(state.armorT)||0);
+  if(absorbed>0)floater(u.x,u.y-u.r-24,'🛡 -'+Math.round(absorbed),'#9ed7ff',12);
+  if(before>0&&after<=0)floater(u.x,u.y-u.r-40,'ARMOR BREAK','#ffcf70',12);
+  return absorbed;
+}
+function calcDamage(a,d,power,type,isTackle,critB,cat,tags,fx,weatherPowPct,actionMul,targetMul,dbyPct,fixedAmount){
+  var spc=cat==='Special',damageType=spc?'SPE':'PHY';
   var mult=typeMult(type,d.type,d.type2);
-  var absP=(a!==d)?abAbsorb_(d,type):0;if(absP>0)mult=0;      // Ability hấp thụ hệ: không nhận sát thương
+  var absP=(a!==d)?abAbsorb_(d,type):0;if(absP>0)mult=0;
   var crit=Math.random()*100<critChance(a,critB);
-  var base=(statEff(a,spc?'satk':'atk')*power/Math.max(statEff(d,spc?'sdef':'def'),1))*(.8+a.lv*.05);
-  var mm=modMul(a,d,type,cat);if(mm===0)mult=0;
-  var ab=abMods_(a,d,{type:type,power:power,mult:mult,cat:cat,tags:tags});   // TASK Ability: không thực thi critBlock/critdmg cũ trong luồng Crit mới
-  var hd=(a.hd&&a.hd.type===type)?1+a.hd.pct/100:1;      // vật phẩm cầm: +% sát thương chiêu cùng hệ
-  var sp0=S.rpgCfg&&S.rpgCfg.stab!=null?S.rpgCfg.stab:20,stab=(type&&(a.type===type||a.type2===type))?1+(sp0+ab.stabAdd)/100:1;   // STAB: chiêu cùng hệ với Minimon (Config StabPct, mặc định +20%)
-  var dmg=base*mult*(crit?calcCritDmgMult():1)*rnd(.85,1)*mm*hd*stab*ab.mul;
-  return {dmg:Math.max(mult===0?0:1,Math.round(dmg)),mult:mult,crit:crit,ab:absP};
+  var ab=abMods_(a,d,{type:type,power:power,mult:mult,cat:cat,tags:tags});
+  var hd=(a.hd&&a.hd.type===type)?1+a.hd.pct/100:1;
+  var sp0=S.rpgCfg&&S.rpgCfg.stab!=null?S.rpgCfg.stab:20;
+  var stab=(type&&(a.type===type||a.type2===type))?1+(sp0+ab.stabAdd)/100:1;
+  var parts=modMulParts(a,d,type,cat),moveTrue=0;
+  (fx||[]).forEach(function(f){
+    if(f.k!=='true')return;
+    if(f.wxc&&!wxCondOk(f.wxc))return;
+    if(f.cnd&&!fxCondOk(f.cnd,d))return;
+    if(f.rate<100&&Math.random()*100>=f.rate)return;
+    moveTrue+=f.n;
+  });
+  var trueRatio=clamp(moveTrue+(ab.trueAdd||0),0,100);
+  var modifiers={
+    typeEffectiveness:mult,
+    stab:stab,
+    criticalMultiplier:crit?calcCritDmgMult({moveBonus:ab.critAdd}):1,
+    randomMultiplier:rnd(.85,1),
+    weatherMultiplier:parts.weather*Math.max(0,1+(Number(weatherPowPct)||0)/100),
+    abilityMultiplier:ab.mul,
+    itemMultiplier:hd,
+    moveMultiplier:parts.move*(1+(Number(dbyPct)||0)/100),
+    gameMechanicMultiplier:(actionMul==null?1:actionMul)*(targetMul==null?1:targetMul)
+  };
+  var req={
+    requestId:arenaDamageId(),source:'MOVE',mode:fixedAmount==null?'NORMAL':'FIXED',damageType:damageType,
+    attacker:{id:String(uidOf(a))},target:{id:String(uidOf(d)),hp:d.hp},
+    attribution:{originalAttackerId:String(uidOf(a)),damageOwnerId:String(uidOf(a))},
+    modifiers:modifiers
+  };
+  if(fixedAmount==null){
+    req.base={level:a.lv,power:power,attack:statEff(a,spc?'satk':'atk'),defense:statEff(d,spc?'sdef':'def')};
+    req.trueRatio=trueRatio;
+  }else req.fixed={amount:fixedAmount};
+  var core=damageCoreProcessRequest(req,{shieldActive:!!(d.shieldT>0)},{ARMOR:arenaArmorHandler(d)},arenaArmorState(d));
+  if(!core||core.status==='INVALID')return {invalid:true,dmg:0,rawDmg:0,mult:mult,crit:crit,ab:absP,trueRatio:trueRatio,core:core};
+  return {
+    dmg:core.finalDamage||0,rawDmg:core.damageBeforeArmor||0,hpLost:core.hpLost||0,hpAfter:core.hpAfter,
+    nextState:core.nextState,mult:mult,crit:crit,ab:absP,trueRatio:trueRatio,core:core
+  };
 }
 function floater(x,y,text,color,size,opt){B.fl.push({x:x,y:y,text:text,color:color,size:size||16,t:0,o:opt||null})}
 function ring(x,y,color,r1,dur){B.fx.push({x:x,y:y,color:color,r0:6,r1:r1||40,t:0,dur:dur||.3})}
