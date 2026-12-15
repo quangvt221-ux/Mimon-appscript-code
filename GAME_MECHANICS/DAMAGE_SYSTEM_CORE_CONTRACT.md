@@ -70,7 +70,7 @@ type DamageRequest = {
   damageType: "PHY" | "SPE" | "TRUE";
 
   attacker: CombatantSnapshot;
-  target: CombatantSnapshot;
+  target: CombatantSnapshot; // đúng một mục tiêu cho mỗi request
 
   move?: MoveDamageContext;
   base?: BaseDamageInput;
@@ -127,7 +127,7 @@ type MoveDamageContext = {
   selectedDefenseStat?: "DEF" | "SDEF";
   attackStatOwner?: "ATTACKER" | "TARGET";
   defenseStatOwner?: "ATTACKER" | "TARGET";
-  targetCount?: number;
+  // Một Damage Request chỉ có một target; đánh nhiều mục tiêu tạo nhiều request riêng.
   hitIndex?: number;
 };
 ```
@@ -165,7 +165,7 @@ BaseDamage =
 - Không nhân Power lần thứ hai trong Move Modifier.
 - Giữ số thập phân xuyên suốt; chỉ làm tròn Damage cuối cùng ngay trước khi trừ HP.
 
-**Chưa được tự quyết:** xử lý `D <= 0` chưa có quyết định thiết kế riêng. Trước khi viết runtime phải chốt guard cụ thể (ví dụ clamp tối thiểu) thay vì âm thầm tự đặt quy tắc.
+**Quy tắc đã được Owner duyệt:** `D` có giá trị tối thiểu là `1`. Nếu DEF/SDEF được chọn nhỏ hơn `1` (bao gồm 0 hoặc số âm), Core sử dụng `D = 1` trong phép tính Base Damage. Không thay đổi stat gốc trong snapshot; chỉ chuẩn hóa giá trị dùng làm mẫu số.
 
 ### FixedDamageInput
 
@@ -260,7 +260,7 @@ Khi Move/Ability đã cung cấp một `trueRatio` hợp lệ `x` (0–100):
 - True component: tính theo nhánh True với `D = 1`, nhân `x/100`, bỏ qua Effect 1–8.
 - Cộng hai component rồi mới áp dụng Effect 9.
 
-Contract nhận `trueRatio` đã được resolve từ tầng Move/Ability. Quy tắc cộng dồn nhiều nguồn `true[x]` chưa được chốt trong tài liệu này; không tự chọn cách cộng hoặc override.
+Quy tắc stacking đã được Owner duyệt: tỷ lệ `true[x]` từ Move và Ability được cộng trực tiếp. Ví dụ Move `true[30]` + Ability `true[20]` cho `trueRatio = 50`. Tổng tỷ lệ sau khi cộng bị giới hạn tối đa 100%; phần còn lại là Normal Damage. Tầng Move/Ability phải resolve và truyền `trueRatio` cuối cùng trong khoảng 0–100 cho Core.
 
 ## 5. Defense Order
 
@@ -411,20 +411,18 @@ Core phải trả lỗi có cấu trúc, không để dữ liệu sai âm thầm
 - Normal Move Attack thiếu BaseDamageInput.
 - Defense handler thiếu hoặc trả kết quả không hợp lệ.
 
-Quy tắc clamp cho stat bằng 0/âm, giới hạn multiplier, và chính sách xử lý request lỗi phải được chốt trước khi code hóa; contract không tự đặt các giá trị gameplay.
+Quy tắc xử lý mẫu số DEF/SDEF đã được chốt: giá trị dùng làm D tối thiểu là 1. Các quy tắc khác về stat âm, giới hạn multiplier và chính sách xử lý request lỗi phải được chốt trước khi code hóa; contract không tự đặt các giá trị gameplay.
 
 ## 11. Những điểm cần Owner quyết định trước runtime
 
-1. Guard chính thức khi `D <= 0` trong công thức Gen V.
-2. Quy tắc stacking khi Move và Ability cùng có `true[x]`.
-3. Validation/clamp cho stat âm, multiplier âm hoặc quá lớn.
-4. Có cho phép một request chứa nhiều target hay bắt buộc Adapter tạo một request riêng cho từng target. Thiết kế hiện tại nghiêng về một request cho một target để bảo đảm tính độc lập.
-5. Chi tiết state transition cho từng Defense handler và event sequence cụ thể theo ORD-01..ORD-07.
+1. Validation/clamp cho các stat khác ngoài mẫu số DEF/SDEF, multiplier âm hoặc quá lớn.
+2. Chi tiết state transition cho từng Defense handler và event sequence cụ thể theo ORD-01..ORD-07.
 
-Không tự giải quyết các điểm này bằng cách thêm quy tắc ngầm trong code.
+Không tự giải quyết các điểm còn mở bằng cách thêm quy tắc ngầm trong code.
 
 ## 12. Trạng thái
 
+- Owner đã chốt: D dùng trong công thức có giá trị tối thiểu 1; mỗi Damage Request chỉ có một target; tỷ lệ true[x] từ Move và Ability cộng trực tiếp, tổng tối đa 100%.
 - Đây là contract thiết kế, chưa phải runtime implementation.
 - Chưa sửa các engine RPG, Tactical, TD, Arena, 1vs1 hoặc Dungeon.
 - Chưa tạo browser copy hoặc Vercel generated build.
