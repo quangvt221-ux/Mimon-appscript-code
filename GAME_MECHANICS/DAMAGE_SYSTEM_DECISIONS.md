@@ -161,7 +161,9 @@ Quyết định này là quy tắc validation đầu vào; không thay đổi c�
 **Implementation gate:** Damage Core chỉ tạo event payload và trả nestedRequests cho Adapter; chưa tự dispatch event, chạy queue, áp recursion-depth policy hoặc quyết định simultaneous-hit order cho đến khi Owner chốt chi tiết ORD-04..ORD-07.
 
 
-## DMG-24 — True Damage ratio syntax and stacking
+## DMG-24 — Implementation convention for True Damage ratio syntax
+
+**Status:** Ratio addition and 100% cap implement the previously approved rule. The literal token forms below are the current branch implementation convention, not a separate Owner-confirmed syntax decision; they can be revised if another notation was intended.
 
 - Move Effect: `true30` or `true[30]` adds 30 percentage points to the current hit's True ratio.
 - Ability Effect: `true: +30` adds 30 percentage points to outgoing hit's True ratio.
