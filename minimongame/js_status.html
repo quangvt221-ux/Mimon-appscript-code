@@ -486,7 +486,7 @@ function applyOne(a,t,f,dmg){
   var rate=f.rate,hostile=t.side!==a.side;
   if(t.boss&&(f.k==='status'||f.k==='stat'))rate*=FX_CFG.bossRateMul;
   if(rate<100&&Math.random()*100>=rate)return;
-  if(hostile&&((t.hiddenT>0&&!f.pierce)||(t.shieldT>0&&f.k!=='drain'&&f.k!=='recoil')))return;
+  if((hostile&&((t.hiddenT>0&&!f.pierce)||(t.shieldT>0&&f.k!=='drain'&&f.k!=='recoil')))||((f.k==='hp'||f.k==='hpo')&&t!==a&&t.shieldT>0))return;
   if(hostile&&t.mirrorT>0&&(f.k==='ko'||f.k==='hpo'||(f.k==='hp'&&f.n<0))){floater(t.x,t.y-t.r-14,'MIRROR','#d6f0ff',14);return}
   if(f.k==='status'){setStatus(t,f.code,fxTime(t,f),a,f.n,f);if(f.code==='flinch'&&t!==a)t.castTok=0}      /* flinch lên kẻ khác: hủy chiêu đang niệm */
   else if(f.k==='stat'){if(t!==a&&f.n<0&&(abImm(t,'stat-')||abImm(t,f.code+'-'))){floater(t.x,t.y-t.r-14,'MIỄN NHIỄM','#ffffff',14,{bc:'#4a5568'});return}applyStat(t,f.code,f.n,f.pts,f.time===0?FX_CFG.PERM:(f.time===null?FX_CFG.stageTime:f.time*(t.boss?FX_CFG.bossTimeMul:1)));if(t!==a&&f.n<0&&alive(t))abTrig_('statdrop',t,a,{mult:1,power:0})}
@@ -495,8 +495,15 @@ function applyOne(a,t,f,dmg){
   else if(f.k==='drain'){if(dmg>0)healUnit(a,dmg*f.n/100)}
   else if(f.k==='recoil'){if(dmg>0){var rc=Math.round(dmg*f.n/100);if(rc>0)arenaApplyFixedDamage(a,a,rc,'RECOIL',{track:false,preventLethal:true})}}
   else if(f.k==='hp'){
-    var ch=Math.round(t.hp*f.n/100);
-    if(ch>0)healUnit(t,ch);else if(ch<0){var loss=Math.min(-ch,t.hp-1);if(loss>0){t.hp-=loss;t.hurtT=.2;floater(t.x,t.y-t.r-10,'-'+loss,'#ff8e8e',15)}}
+    if(f.n>0)healUnit(t,Math.round(t.hp*f.n/100));
+    else if(f.n<0){
+      var loss=Math.min(t.hp,Math.round(t.maxhp*Math.abs(f.n)/100));
+      if(loss>0){t.hp-=loss;t.hurtT=.2;
+        if(a.side==='p'){a.dmg=(a.dmg||0)+loss;dmgBy(a,DMG_OTHER,loss)}if(t.side==='p')t.taken=(t.taken||0)+loss;
+        floater(t.x,t.y-t.r-10,'-'+loss+' ('+Math.abs(f.n)+'% HP tối đa)','#ff8e8e',15);
+        if(t.hp<=0)killUnit(t,a);
+      }
+    }
   }
   else if(f.k==='push')pushUnit(a,t,f.n);
   else if(f.k==='size')sizeShift(a,t,f);
@@ -506,9 +513,9 @@ function applyOne(a,t,f,dmg){
   else if(f.k==='behind')behindUnit(a,t);
   else if(f.k==='ko'){if(Math.random()*100<f.n*(t.boss?FX_CFG.bossRateMul:1)){floater(t.x,t.y-t.r-14,'K.O.!','#ff4d4d',20,{bc:'#7a1010'});killUnit(t,a)}}
   else if(f.k==='hpo'){
-    var lo=Math.min(t.hp,Math.max(1,Math.round(t.hp*f.n/100)));t.hp-=lo;t.hurtT=.2;
+    var lo=Math.min(t.hp,Math.max(1,Math.round(t.hp*Math.abs(f.n)/100)));t.hp-=lo;t.hurtT=.2;
     if(a.side==='p'){a.dmg=(a.dmg||0)+lo;dmgBy(a,DMG_OTHER,lo)}if(t.side==='p')t.taken=(t.taken||0)+lo;
-    floater(t.x,t.y-t.r-10,'-'+lo+' ('+f.n+'% HP hiện tại)','#ff9ac8',16);if(t.hp<=0)killUnit(t,a);
+    floater(t.x,t.y-t.r-10,'-'+lo+' ('+Math.abs(f.n)+'% HP hiện tại)','#ff9ac8',16);if(t.hp<=0)killUnit(t,a);
   }
   else if(f.k==='clear'||f.k==='clean')clearUnit(t,f.k==='clean');
 }
