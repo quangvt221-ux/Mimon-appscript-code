@@ -39,3 +39,7 @@
 ## Batch 5 — Clone & Summon Moves with `F109` (`vfxsm001`) (2026-12-15)
 - **Implemented (7 Moves):** `MV189`, `MV196`, `MV197`, `MV198`, `MV201` (`VfxCast=F109:1-5.1` Clone), `MV190`, `MV202` (`VfxCast=F109:1-5.2` Summon).
 - **Program Milestone:** All **210/210** Moves in `Move` sheet now have VFX configured!
+
+## Batch 6A — Timeline Migration (10 Bug Moves) (2026-12-15)
+- **Converted to `VfxMode=tl` + `VfxTl`:** `MV018`, `MV026`, `MV076`, `MV085`, `MV086`, `MV087`, `MV088`, `MV102`, `MV118`, `MV146` (existing Legacy columns preserved for RPG fallback).
+- **Timeline Coverage:** `50 / 210` Moves.
