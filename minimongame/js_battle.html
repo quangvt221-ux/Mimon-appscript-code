@@ -471,7 +471,7 @@ function arenaApplyFixedDamage(owner,target,amount,source,opts){
 function hit(a,d,power,type,fx,isTackle,acc,mv,fl){
   fx=fx||[];fl=fl||{};if(acc===undefined||acc===null)acc=100;
   if(fl.re&&fl.tl)tlRe(mv,a,d);      /* Timeline: mỗi lần Re phát lại lớp T tại mục tiêu */
-  var wxm=wxMoveFx(fx),wxSure=wxm.sure;fx=wxm.fx;if(wxm.pow)power=Math.max(0,power*(1+wxm.pow/100));if(wxm.mt)type=wxm.mt;      /* ?điều kiện thời tiết: lọc hiệu ứng, pow / sure / mtype */
+  var wxm=wxMoveFx(fx),wxSure=wxm.sure;fx=wxm.fx;if(wxm.mt)type=wxm.mt;      /* ?điều kiện thời tiết: lọc hiệu ứng, pow / sure / mtype */
   var FLW=mv&&mv.vfxFlow&&B.fok&&fl.cs!=null&&!tlMode(mv);      /* VFX Flow: chỉ báo sự kiện cho lớp trình bày, không đổi logic */
   if(FLW)flowHitSeen(mv,fl.cs,d);
   if(B.act&&AC.blocked(a,d,mv,fl)){if(FLW)flowMiss(mv,fl.cs,d);return}      /* Đấu trực tiếp (js_action): né / ra khỏi tầm */
@@ -479,7 +479,7 @@ function hit(a,d,power,type,fx,isTackle,acc,mv,fl){
   if(arenaShieldGate(d)){if(FLW)flowMiss(mv,fl.cs,d);return}
   if(!fl.noAcc&&!wxSure&&!(B.sim&&SIM.always)&&!rollAcc(a,acc,d)){playSfx('miss');a.miss=(a.miss||0)+1;floater(d.x,d.y-d.r-6,'MISS','#9aa5b8',16);if(FLW)flowMiss(mv,fl.cs,d);return}
   if(!fl.noConf&&a.confuseT>0&&Math.random()<FX_CFG.confuseSelf){
-    var cr=calcDamage(a,a,Math.max(power,tkl().power),type,isTackle,0),cd=Math.max(1,Math.round(cr.dmg*FX_CFG.confuseDmg));
+    var cr=calcDamage(a,a,Math.max(power,tkl().power),type,isTackle,0),cd=Math.max(1,Math.round((cr.rawDmg||0)*FX_CFG.confuseDmg));
     arenaApplyFixedDamage(null,a,cd,'CONFUSED',{track:false});
     if(FLW)flowMiss(mv,fl.cs,d);return;
   }
@@ -509,17 +509,18 @@ function hit(a,d,power,type,fx,isTackle,acc,mv,fl){
   var fixF=fx.filter(function(f){return f.k==='fix'})[0];
   if(power<=0&&!fixF){playSfx('status');applyFxT(fl,a,d,fx,0,mv);statusFx(d,type,mv,false,fl.cs);return}
   var cb=0,pow0=power,actionMul=B.act&&typeof AC!=='undefined'&&AC.damageMultiplier?AC.damageMultiplier():1;fx.forEach(function(f){if(f.k==='movecrit')cb+=f.n});
-  power*=actionMul;
-  if(mv){if(mv.target==='aoe')power*=COMBAT.aoeMult;else if(mv.target==='double')power*=COMBAT.doubleMult}
+  var targetMul=mv?(mv.target==='aoe'?COMBAT.aoeMult:mv.target==='double'?COMBAT.doubleMult:1):1;
   if(d.mirrorT>0&&!isTackle&&a!==d){floater(d.x,d.y-d.r-8,'MIRROR','#d6f0ff',15);ring(d.x,d.y,'#bfe6ff',d.r+16,.3);playSfx('miss');if(FLW)flowMiss(mv,fl.cs,d);applyFxT(fl,a,d,fx,0,mv);return}      // mirror: miễn nhiễm sát thương chiêu (trừ Tackle), hiệu ứng khác vẫn áp
   var dcat=(mv?mv.cat==='Special':(isTackle&&tkl().cat==='Special'))?'Special':'Physical';
   var preF=fx.filter(function(f){return f.order==='pre'});      /* #pre: áp hiệu ứng trước khi tính sát thương (đòn chỉ đến khi đã trúng) */
   if(preF.length){applyFx(a,d,preF,0,mv,fl.cs);fx=fx.filter(function(f){return f.order!=='pre'})}
-  var r=fixF?{dmg:Math.round(fixF.n*actionMul),crit:false,mult:1}:calcDamage(a,d,power,type,isTackle,cb,mv?mv.cat:(isTackle?tkl().cat:undefined),mv&&mv.tags),dby=fixF?{pct:0,names:[]}:dbyPct(a,d,fx);      // fix[x]: sát thương cố định tuyệt đối
-  if(dby.pct>0&&r.dmg>0){r.dmg=Math.max(1,Math.round(r.dmg*(1+dby.pct/100)));floater(d.x,d.y-d.r-32,'+'+dby.pct+'% '+dby.names.join('/').toUpperCase(),'#ff9ac8',12)}
-  var rawDmg=r.dmg;      // sát thương trước khi giáp hấp thụ: thorn / reflect tính theo đây
-  r.dmg=armorTake(d,r.dmg);
-  d.hp-=r.dmg;d.hurtT=.25;playSfx(r.crit?'crit':r.mult>1?'superhit':'hit');
+  var dby=dbyPct(a,d,fx);
+  var r=calcDamage(a,d,power,type,isTackle,cb,mv?mv.cat:(isTackle?tkl().cat:undefined),mv&&mv.tags,fx,wxm.pow,actionMul,targetMul,dby.pct,fixF?fixF.n:null);
+  if(r.invalid||r.core&&r.core.status==='BLOCKED'){if(r.core&&r.core.status==='BLOCKED')arenaShieldGate(d);if(FLW)flowMiss(mv,fl.cs,d);return}
+  if(dby.pct>0&&r.dmg>0)floater(d.x,d.y-d.r-32,'+'+dby.pct+'% '+dby.names.join('/').toUpperCase(),'#ff9ac8',12);
+  var rawDmg=r.rawDmg;      // Damage Core trả Reflect Basis trước Armor, sau Effect Order
+  arenaCommitArmorState(d,r.nextState);
+  d.hp=r.hpAfter;d.hurtT=.25;playSfx(r.crit?'crit':r.mult>1?'superhit':'hit');
   if(JUICE.on&&!isTackle){var big=r.dmg>=d.maxhp*.25;if(r.crit||r.mult>1||big){B.hitstop=big&&r.crit?.1:.06;B.shake=Math.min(1,(B.shake||0)+(r.crit?.6:.35))}}
   if(a&&a.side==='p'){a.dmg+=r.dmg;dmgBy(a,isTackle?'Đòn thường':((mv&&mv.name)||'Đòn thường'),r.dmg)}
   if(d.side==='p')d.taken=(d.taken||0)+r.dmg;
