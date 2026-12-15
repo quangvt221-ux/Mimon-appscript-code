@@ -166,7 +166,7 @@ Phạm vi rà soát: các luồng Shield/Reflect trong `js_status.html`, `js_bat
 - Chưa merge vào `main` và chưa deploy.
 
 
-## 11. Bắt đầu triển khai Damage Core — Foundation 0.6.0
+## 11. Bắt đầu triển khai Damage Core — Foundation 0.7.0
 
 **Branch:** `migration/damage-system-core`  
 **Source mới:** `minimongame/DamageCore.js`
@@ -183,7 +183,8 @@ Phạm vi rà soát: các luồng Shield/Reflect trong `js_status.html`, `js_bat
 8. `damageCoreCalculateRequest()` — validate → Shield preflight → Base/Fixed calculation → Effect Order; trả intermediate result trước Defense/HP commit.
 9. `damageCoreApplyDefenseOrder()` — chạy handler sau Shield theo Armor → Reduction → Cap → Endure → Conversion → Reflection; không commit HP hoặc dispatch nested request.
 10. `damageCoreBuildEvent()` — tạo một event payload; sequence do Adapter cung cấp, không tự quyết định Event Order.
-11. `damageCoreSelfTest()` — smoke checks cho helper; chỉ chạy khi gọi tường minh.
+11. `damageCoreProcessRequest()` — điều phối toàn bộ tính toán, Defense handlers và HP accounting; không commit HP/event.
+12. `damageCoreSelfTest()` — smoke checks cho helper; chỉ chạy khi gọi tường minh.
 
 ### Giới hạn hiện tại
 
@@ -241,7 +242,7 @@ Owner-confirmed semantics implemented in `minimongame/js_status.html` on this br
 Static source review only. Gameplay/browser test has not been run. RPG, TD, Dungeon and Vercel paths remain unaudited/unmodified for this rule.
 
 
-## 14. Damage Core 0.6.0 — Validated request, Defense pipeline and Event payload (2026-12-16)
+## 14. Damage Core 0.7.0 — End-to-end pure Damage Request pipeline (2026-12-16)
 
 Source: `minimongame/DamageCore.js`.
 
