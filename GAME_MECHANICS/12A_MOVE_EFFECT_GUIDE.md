@@ -179,3 +179,13 @@ Phạm vi triển khai hiện tại: Arena/1vs1/Champion qua `js_status.html`. C
 - Damage Core có thể trả kết quả thuần đến bước HP accounting; Adapter mới là nơi commit HP, dispatch events và thực thi nested requests.
 - Damage Core đã được nạp vào browser source qua `js_damagecore.html`; việc nạp source không đồng nghĩa Mode đã gọi pipeline mới.
 - Đây là quy tắc phối hợp giữa Move Effect layer và Damage Core, không tạo cú pháp Move Effect mới. Runtime từng Mode chỉ được đánh dấu IMPLEMENTED sau khi Adapter thực sự nối pipeline.
+
+
+## 13. True Damage ratio — Move/Ability
+
+- Move syntax: `true30` or `true[30]` adds 30 percentage points to the True Damage ratio of that hit. The bracket form is an alias; existing Move Effect suffix conditions/chance may follow it.
+- Ability syntax: `true: +30` adds 30 percentage points to the owner's outgoing hit ratio. Ability `true` is an outgoing modifier, not an incoming `dmgin` modifier.
+- Move and Ability ratios add together; the final ratio is capped at 100%.
+- This is per-hit damage metadata, not a persistent status, HP change, or timed effect. It does not apply through `applyFx` as a target status.
+- Normal component uses selected DEF/SDEF and Effect 1–8. True component is calculated separately with D = 1, skips Effect 1–8, and still receives Effect 9.
+- Arena source adapter now reads Move/Ability true ratio and passes it to Damage Core. Other Modes are not yet wired.
