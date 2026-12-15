@@ -181,8 +181,8 @@ function damageCoreSelfTest() {
   check('Reflect intent requires target-side defenses', intent.requiresTargetDefense === true);
   var base = damageCoreCalculateBaseDamage({ level: 50, power: 80, attack: 100, defense: 100 });
   check('Gen V Base Damage formula', base.status === 'OK' && Math.abs(base.baseDamage - 37.2) < 1e-10);
-  var lowDef = damageCoreCalculateBaseDamage({ level: 50, power: 80, attack: 100, defense: 0 });
-  check('DEF/SDEF denominator is floored at 1 without mutating input', lowDef.status === 'OK' && lowDef.normalizedDefense === 1);
+  var lowDef = damageCoreCalculateBaseDamage({ level: 50, power: 80, attack: 100, defense: -5 });
+  check('Negative DEF/SDEF denominator is floored at 1 without mutating input', lowDef.status === 'OK' && lowDef.normalizedDefense === 1);
   check('Negative attack stat is rejected', damageCoreCalculateBaseDamage({ level: 50, power: 80, attack: -1, defense: 100 }).status === 'INVALID');
   check('Negative Power is rejected by base calculator', damageCoreCalculateBaseDamage({ level: 50, power: -1, attack: 100, defense: 100 }).status === 'INVALID');
   var split = damageCoreBuildBaseComponents({ level: 50, power: 80, attack: 100, defense: 100 }, 50);
@@ -210,7 +210,7 @@ function damageCoreCalculateBaseDamage(input) {
   fields.forEach(function (key) {
     if (typeof input[key] !== 'number' || !isFinite(input[key])) {
       errors.push({ code: 'INVALID_' + key.toUpperCase(), message: key + ' phải là số hữu hạn.' });
-    } else if (input[key] < 0) {
+    } else if (key !== 'defense' && input[key] < 0) {
       errors.push({ code: 'NEGATIVE_' + key.toUpperCase(), message: key + ' không được âm.' });
     }
   });
