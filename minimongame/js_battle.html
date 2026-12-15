@@ -400,11 +400,11 @@ function calcDamage(a,d,power,type,isTackle,critB,cat,tags,fx,weatherPowPct,acti
     req.base={level:a.lv,power:power,attack:statEff(a,spc?'satk':'atk'),defense:statEff(d,spc?'sdef':'def')};
     req.trueRatio=trueRatio;
   }else req.fixed={amount:fixedAmount};
-  var core=damageCoreProcessRequest(req,{shieldActive:!!(d.shieldT>0)},{ARMOR:arenaArmorHandler(d)},arenaArmorState(d));
+  var core=damageCoreProcessRequest(req,{immunityActive:absP>0,shieldActive:!!(d.shieldT>0)},{ARMOR:arenaArmorHandler(d)},arenaArmorState(d));
   if(!core||core.status==='INVALID')return {invalid:true,dmg:0,rawDmg:0,mult:mult,crit:crit,ab:absP,trueRatio:trueRatio,core:core};
   return {
     dmg:core.finalDamage||0,rawDmg:core.damageBeforeArmor||0,hpLost:core.hpLost||0,hpAfter:core.hpAfter,
-    nextState:core.nextState,mult:mult,crit:crit,ab:absP,trueRatio:trueRatio,core:core
+    nextState:core.nextState||arenaArmorState(d),mult:mult,crit:crit,ab:absP,trueRatio:trueRatio,core:core
   };
 }
 function floater(x,y,text,color,size,opt){B.fl.push({x:x,y:y,text:text,color:color,size:size||16,t:0,o:opt||null})}
@@ -476,7 +476,8 @@ function hit(a,d,power,type,fx,isTackle,acc,mv,fl){
   if(FLW)flowHitSeen(mv,fl.cs,d);
   if(B.act&&AC.blocked(a,d,mv,fl)){if(FLW)flowMiss(mv,fl.cs,d);return}      /* Đấu trực tiếp (js_action): né / ra khỏi tầm */
   if(!alive(d)||(d.hiddenT>0&&!fx.some(function(f){return f.pierce}))){if(FLW)flowMiss(mv,fl.cs,d);return}
-  if(arenaShieldGate(d)){if(FLW)flowMiss(mv,fl.cs,d);return}
+  var absorbPre=(a!==d)?abAbsorb_(d,type):0;
+  if(!absorbPre&&arenaShieldGate(d)){if(FLW)flowMiss(mv,fl.cs,d);return}
   if(!fl.noAcc&&!wxSure&&!(B.sim&&SIM.always)&&!rollAcc(a,acc,d)){playSfx('miss');a.miss=(a.miss||0)+1;floater(d.x,d.y-d.r-6,'MISS','#9aa5b8',16);if(FLW)flowMiss(mv,fl.cs,d);return}
   if(!fl.noConf&&a.confuseT>0&&Math.random()<FX_CFG.confuseSelf){
     var cr=calcDamage(a,a,Math.max(power,tkl().power),type,isTackle,0),cd=Math.max(1,Math.round((cr.rawDmg||0)*FX_CFG.confuseDmg));
@@ -516,7 +517,7 @@ function hit(a,d,power,type,fx,isTackle,acc,mv,fl){
   if(preF.length){applyFx(a,d,preF,0,mv,fl.cs);fx=fx.filter(function(f){return f.order!=='pre'})}
   var dby=dbyPct(a,d,fx);
   var r=calcDamage(a,d,power,type,isTackle,cb,mv?mv.cat:(isTackle?tkl().cat:undefined),mv&&mv.tags,fx,wxm.pow,actionMul,targetMul,dby.pct,fixF?fixF.n:null);
-  if(r.invalid||r.core&&r.core.status==='BLOCKED'){if(r.core&&r.core.status==='BLOCKED')arenaShieldGate(d);if(FLW)flowMiss(mv,fl.cs,d);return}
+  if(r.invalid||r.core&&r.core.status==='BLOCKED'&&r.core.blockedBy==='SHIELD'){if(r.core&&r.core.blockedBy==='SHIELD')arenaShieldGate(d);if(FLW)flowMiss(mv,fl.cs,d);return}
   if(dby.pct>0&&r.dmg>0)floater(d.x,d.y-d.r-32,'+'+dby.pct+'% '+dby.names.join('/').toUpperCase(),'#ff9ac8',12);
   var rawDmg=r.rawDmg;      // Damage Core trả Reflect Basis trước Armor, sau Effect Order
   arenaCommitArmorState(d,r.nextState);
@@ -525,7 +526,7 @@ function hit(a,d,power,type,fx,isTackle,acc,mv,fl){
   if(a&&a.side==='p'){a.dmg+=r.dmg;dmgBy(a,isTackle?'Đòn thường':((mv&&mv.name)||'Đòn thường'),r.dmg)}
   if(d.side==='p')d.taken=(d.taken||0)+r.dmg;
   floater(d.x+rnd(-10,10),d.y-d.r-8,String(r.dmg),'#ffffff',18,{kind:d.side==='p'?'taken':'dealt',crit:r.crit,mult:r.mult,bc:tcol(type)});
-  if(r.mult===0)floater(d.x,d.y-d.r-30,'MIỄN NHIỄM','#cfd8ea',12);
+  if(r.mult===0&&r.dmg===0)floater(d.x,d.y-d.r-30,'MIỄN NHIỄM','#cfd8ea',12);
   if(r.ab>0&&alive(d)){floater(d.x,d.y-d.r-44,'✦ '+((d.ab&&d.ab.ten)||'Ability'),'#ffd86b',12);healUnit(d,d.maxhp*r.ab/100)}      // Ability hấp thụ hệ: hồi máu
   if(FLW)flowLand(a,d,mv,fl.cs,{crit:r.crit,mult:r.mult,dmg:r.dmg,big:r.dmg>=d.maxhp*.25});
   impactFx(a,d,type,mv,isTackle||(mv&&mv.range<PROJ_R));
