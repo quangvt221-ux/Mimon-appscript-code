@@ -583,3 +583,13 @@ ORD-04 Event Order, ORD-05 Nested Damage, ORD-06 Recursion Prevention và ORD-07
 - JavaScript syntax parse: `js_battle.html`, `js_status.html`, `js_core.html`, `js_damagecore.html` all PASS.
 - Parser checks: Move `true30`, bracket alias `true[30]?rain`, and Ability `true: +30` all parse to the expected 30% value; weather condition `rain` is retained.
 - These are source/unit/parser checks only. No browser gameplay or full Arena runtime test has been run.
+
+
+### 13.15. Arena secondary Fixed Damage — updated after Owner approval
+
+- Approved classification: Burn/Blind/Poison DoT, Weather Damage and Clone Explosion use `mode = FIXED`, `damageType = TRUE`. This does not mean `TRUE_ONLY` and does not create a Base Damage split; the fixed amount remains the calculation input.
+- The above sources are now passed to `damageCoreProcessRequest()`, then Arena commits Armor/HP state from the returned result.
+- Reflect/Thorn inherit the original request's DamageType when it is PHY or SPE and are routed through Damage Core as FIXED. Fixed requests cannot Reflect again.
+- If the original hit's DamageType is TRUE, Reflect/Thorn deliberately stay on legacy fallback pending a separate mapping rule. This is not a statement that Reflect itself is TRUE.
+- Confusion and Recoil continue to inherit the originating Move category PHY/SPE.
+- `hp-`/`hpo-` remain direct HP effects, not Damage Requests.
