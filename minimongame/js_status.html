@@ -26,7 +26,7 @@
               Burn giảm 50% ATK (chỉ đòn Physical) trong lúc bỏng; hết Burn / clean / clear thì ATK về bình thường.
               Có chữ p ở cuối (atk+10p) = cộng/trừ thẳng theo điểm chỉ số thay vì theo bậc.
    Tức thời : heal[x] (mặc định self)  drain[x] (target)  recoil[x] (người tung chịu)  movecrit[x] (+x% chí mạng riêng cho chiêu)
-              hp+x / hp-x (x% máu hiện tại, mặc định target)  push[x] (đẩy lùi x * PushMul * độ rộng Minimon, mặc định x=1; Config PushMul, mặc định 2)
+              hp+x (hồi theo % HP hiện tại) · hp-x (trừ theo % HP tối đa, có thể kết liễu) · hpo-x (trừ theo % HP hiện tại, có thể kết liễu)  push[x] (đẩy lùi x * PushMul * độ rộng Minimon, mặc định x=1; Config PushMul, mặc định 2)
    Khác    : re[x] clear clean ko[x] hpo[x]
    Clone (đơn vị thật; Đấu trường/Arena/Champion/1vs1; RPG/TD/Dungeon dùng mô hình lớp giáp + bonus damage theo đặc tả; Static/TS chờ xác minh kiến trúc): clone[X]-[Y]-[Z]-[W]-[A|B|C|D][@self][%tỉ_lệ][&giây]   (mặc định X50 Y50 Z0 W0 A, &giây mặc định = cloneTime, &0 = đến hết trận; chỉ dùng @self)
               X = % chỉ số (atk def satk sdef spe) của người tạo lúc sinh · Y = % HP hiện tại của người tạo (HP ban đầu bất biến) · Z = % HP ban đầu gây nổ khi BỊ HẠ (0 = không nổ) · W = bán kính nổ (0 = chỉ kẻ trực tiếp hạ Clone)
@@ -513,9 +513,9 @@ function applyOne(a,t,f,dmg){
   else if(f.k==='behind')behindUnit(a,t);
   else if(f.k==='ko'){if(Math.random()*100<f.n*(t.boss?FX_CFG.bossRateMul:1)){floater(t.x,t.y-t.r-14,'K.O.!','#ff4d4d',20,{bc:'#7a1010'});killUnit(t,a)}}
   else if(f.k==='hpo'){
-    var lo=Math.min(t.hp,Math.max(1,Math.round(t.hp*Math.abs(f.n)/100)));t.hp-=lo;t.hurtT=.2;
+    var lo=Math.min(t.hp,Math.max(0,Math.round(t.hp*Math.abs(f.n)/100)));if(lo>0){t.hp-=lo;t.hurtT=.2;
     if(a.side==='p'){a.dmg=(a.dmg||0)+lo;dmgBy(a,DMG_OTHER,lo)}if(t.side==='p')t.taken=(t.taken||0)+lo;
-    floater(t.x,t.y-t.r-10,'-'+lo+' ('+Math.abs(f.n)+'% HP hiện tại)','#ff9ac8',16);if(t.hp<=0)killUnit(t,a);
+    floater(t.x,t.y-t.r-10,'-'+lo+' ('+Math.abs(f.n)+'% HP hiện tại)','#ff9ac8',16);if(t.hp<=0)killUnit(t,a);}
   }
   else if(f.k==='clear'||f.k==='clean')clearUnit(t,f.k==='clean');
 }
