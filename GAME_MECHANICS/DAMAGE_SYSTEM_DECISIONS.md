@@ -170,3 +170,10 @@ Quyết định này là quy tắc validation đầu vào; không thay đổi c�
 - Move and Ability values add, with combined ratio capped at 100%.
 - The True component uses D = 1, skips Effect 1–8, and still receives Effect 9. The ratio is per-hit metadata, not a persistent status.
 - Arena parser/adapter source is wired; gameplay validation is pending.
+
+
+## DMG-25 — Arena Fixed Damage source classification
+
+- Burn, Blind, Poison DoT, Weather Damage and Clone Explosion: `Damage Mode = FIXED`, `DamageType = TRUE`.
+- This is Fixed Damage with a TRUE classification, not `TRUE_ONLY`, not Base Damage, and not a Normal/True split. It still applies Fixed Damage Effect Order 1–9 and Defense Order.
+- Reflect/Thorn: separate Fixed Damage Request inheriting PHY/SPE from the original hit. If the original hit is TRUE, keep the legacy adapter pending a separately approved mapping; do not infer a TRUE Reflect.
