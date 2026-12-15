@@ -252,3 +252,12 @@ Source: `minimongame/DamageCore.js`.
 - These helpers do not yet apply Effect Order 1–9, Defense Order, HP subtraction, or Mode-specific state transitions.
 - Self-test source expanded from 9 to 26 checks; the expanded suite has not yet been executed. No gameplay/runtime test.
 - DamageCore remains unconnected to Arena/RPG/Tactical/TD/Dungeon runtime. No merge/deploy.
+
+
+## 15. ORD-04..ORD-07 — chưa đủ đặc tả để hoàn thiện runtime
+
+- Event payload builder đã có; event order/sequence/dispatch chưa triển khai vì ORD-04 chưa có chi tiết được Owner chốt.
+- Nested request được trả về từ Defense handler; chưa queue/execute vì ORD-05 chưa có chi tiết được Owner chốt.
+- Recursion guard hiện áp dụng quy tắc đã chốt Fixed Damage không Reflect; chưa có chain/depth/visited policy tổng quát theo ORD-06.
+- Simultaneous Damage chưa triển khai theo ORD-07 vì chưa có quy tắc snapshot/resolve/commit.
+- Không tự suy diễn các chi tiết này từ đề xuất cũ của Assistant.
