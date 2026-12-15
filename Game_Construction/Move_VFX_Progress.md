@@ -23,3 +23,7 @@
 ## Batch 2C-3 — Physical Moves Without VFX (2026-12-15)
 - **Scope:** 13 Moves (`MV128`, `MV129`, `MV141`, `SM005`, `MV110`, `MV165`, `MV172`, `MV122`, `MV130`, `MV131`, `MV121`, `MV200`, `MV203`).
 - **Status:** `IMPLEMENTED` (written directly to Google Sheet `Move` tab; pending Gameplay/Gallery test).
+
+## Batch 3A — Special Moves Without VFX (2026-12-15)
+- **Scope:** 12 Moves (`MV153`, `MV186`, `MV151`, `MV152`, `MV181`, `MV134`, `MV135`, `SM006`, `MV185`, `MV162`, `SM007`, `MV107`).
+- **Status:** `IMPLEMENTED` (written directly to Google Sheet `Move` tab; pending Gameplay/Gallery test).
