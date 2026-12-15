@@ -291,3 +291,11 @@ Source: `minimongame/DamageCore.js`.
 - Reflect/Thorn call sites intentionally remain legacy; DamageType mapping is not finalized. Reflect amount remains pre-Armor basis and the legacy helper still checks target Shield/Armor.
 - Burn/Blind/Poison DoT, Weather and Clone explosion remain legacy Fixed Damage paths. No claim of full Arena secondary-source migration.
 - HP direct `hp-`/`hpo-` rules remain separate.
+
+
+## 19. Source-level verification (2026-12-16)
+
+- Damage Core self-test: canonical source 39/39 PASS; browser include 39/39 PASS; copies match exactly.
+- Syntax parse PASS for `js_battle.html`, `js_status.html`, `js_core.html`, `js_damagecore.html`.
+- Parser spot checks PASS: `true30`, `true[30]?rain`, Ability `true: +30`.
+- No browser gameplay/runtime test. The Arena integration remains source-level only.
