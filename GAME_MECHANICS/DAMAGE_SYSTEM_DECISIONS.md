@@ -6,7 +6,7 @@ Trạng thái: Tài liệu quyết định thiết kế; chưa phải xác nhậ
 
 ## DMG-02 — Base Damage: không có hệ số Level trực tiếp
 
-<badge>APPROVED</badge>
+**Trạng thái: APPROVED**
 
 Owner đã quyết định **bỏ tác động Level trực tiếp khỏi Damage Formula**.
 
