@@ -558,7 +558,7 @@ Mục này không bổ sung cú pháp mới; nó quy định cách các Effect c
 5. Fixed Damage (`fix[x]`) không gọi Base Damage Function nhưng áp dụng Effect 1–9. Không đồng nhất Fixed Damage với True Damage.
 6. `hp-N` và `hpo-N` tiếp tục là HP trực tiếp theo mục 13; không chuyển chúng thành Base Damage, Fixed Damage hoặc True Damage.
 7. Chỉ làm tròn Damage cuối cùng một lần ngay trước HP subtraction; giữ số thập phân ở Base Damage và các component.
-8. Mỗi Damage Request chỉ có một target. Adapter resolve Immunity/Sharing trước; Damage Core chạy Shield preflight rồi mới tính Damage. Shield chặn thì không chạy Effect Order hoặc Armor.
+8. Mỗi Damage Request chỉ có một target. Adapter resolve Immunity/Negation và Sharing trước; Damage Core xử lý Immunity/Negation preflight rồi mới chạy Shield. Shield chặn thì không chạy Effect Order hoặc Armor.
 9. Kết quả `CALCULATED` từ Damage Core là kết quả trung gian trước Armor/Defense; không được coi là HP Lost hoặc damage cuối cùng.
 10. Sau Shield, Adapter cung cấp handler cho Armor → Damage Reduction → Damage Cap → Endure/Survival → Conversion → Reflection. Core chỉ điều phối thứ tự và kiểm tra output; không tự suy ra state transition riêng của từng Mode.
 11. Event payload có thể được tạo bằng Damage Core, nhưng Adapter phải cấp sequence và dispatch theo ORD-04 đã được Owner chốt; không tự đặt thứ tự event.
