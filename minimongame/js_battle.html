@@ -574,7 +574,7 @@ function hit(a,d,power,type,fx,isTackle,acc,mv,fl){
   if(rawDmg>0&&!fixF&&alive(a)&&a!==d){      // Fixed Damage không kích hoạt Thorn/Reflect; thorn / reflect: phản % sát thương nhận vào (thật, không qua chỉ số) cho kẻ đánh; thornP/thornS và reflect P/S chỉ phản đúng loại
     [['THORN',d.thornT>0&&d.thornN>0&&(!d.thornCat||d.thornCat===dcat)?d.thornN:0,'#b6ff7a'],['REFLECT',d.reflectT>0&&d.reflN>0&&(!d.reflCat||d.reflCat===dcat)?d.reflN:0,'#d2a8ff']].forEach(function(q){
       if(!q[1]||!alive(a))return;
-      var rf=arenaApplyFixedDamage(d,a,Math.max(0,rawDmg*q[1]/100),q[0],{track:true});
+      var reflectType=(r.damageType==='PHY'||r.damageType==='SPE')?r.damageType:null;var rf=arenaApplyFixedDamage(d,a,Math.max(0,rawDmg*q[1]/100),q[0],{track:true,damageType:reflectType});
     });
   }
   abHit_(a,d,r,mv,isTackle);      // Ability: trigger
