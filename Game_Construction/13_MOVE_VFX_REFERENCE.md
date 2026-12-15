@@ -82,7 +82,7 @@ Các vai đã có trong parser Flow:
 
 Flow là lớp trình bày, không tự gây sát thương hoặc tự áp dụng trạng thái. Nó dựa trên đồng hồ trận `B.t` và các sự kiện lifecycle của engine. Phạm vi hỗ trợ theo từng mode cần được kiểm tra theo đường khởi tạo trận; không suy rộng chỉ từ parser.
 
-Lưu ý: vai `W` trong Flow hiện có nghĩa là **thời tiết**, không phải lớp sàn/đường lưu lại của projectile được đề xuất cho Timeline.
+Lưu ý: `W` trong Flow hiện có nghĩa là **thời tiết**. Lớp `H` — Projectile Ground Trail được đề xuất cho Timeline sẽ khác `H` — Hit của Flow; hai vai cùng chữ nhưng thuộc hai ngôn ngữ cấu hình độc lập.
 
 ## 5. VFX Timeline
 
@@ -97,7 +97,7 @@ Lưu ý: vai `W` trong Flow hiện có nghĩa là **thời tiết**, không ph�
 
 Timeline bố trí các lớp hình theo tick của thời gian cast. Timeline dùng `B.t`, không dùng `setTimeout`. Thời gian cast lấy từ `CastTime`; khi bật Timeline mà không có `CastTime`, code đặt mặc định 1 giây. Thời gian được chia thành 10 tick.
 
-Timeline là lớp trình bày, nhưng có các mốc `Dame` và `Effect` để đồng bộ thời điểm engine gây sát thương và áp dụng hiệu ứng. Chi tiết cú pháp, lớp C/P/T/G, giới hạn parser và đề xuất lớp W mới nằm trong `Move_VFX_Timeline.md`.
+Timeline là lớp trình bày, nhưng có các mốc `Dame` và `Effect` để đồng bộ thời điểm engine gây sát thương và áp dụng hiệu ứng. Chi tiết cú pháp, lớp C/P/T/G, giới hạn parser và đề xuất lớp H — Projectile Ground Trail nằm trong `Move_VFX_Timeline.md`.
 
 ### 5.3. Thứ tự ưu tiên với Flow
 
