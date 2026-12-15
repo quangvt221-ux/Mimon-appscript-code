@@ -189,3 +189,4 @@ Phạm vi triển khai hiện tại: Arena/1vs1/Champion qua `js_status.html`. C
 - This is per-hit damage metadata, not a persistent status, HP change, or timed effect. It does not apply through `applyFx` as a target status.
 - Normal component uses selected DEF/SDEF and Effect 1–8. True component is calculated separately with D = 1, skips Effect 1–8, and still receives Effect 9.
 - Arena source adapter now reads Move/Ability true ratio and passes it to Damage Core. Other Modes are not yet wired.
+- Arena `CONFUSED` and `RECOIL` Fixed Damage requests now use Damage Core when the originating Move category supplies PHY/SPE. Reflect/Thorn and environmental DoT/Weather/Clone remain pending mapping/integration.
