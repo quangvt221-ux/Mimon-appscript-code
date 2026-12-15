@@ -582,3 +582,17 @@ Mục này không bổ sung cú pháp mới; nó quy định cách các Effect c
 - The True component uses D = 1, bypasses Effect 1–8, and still receives Effect 9. The Normal component follows the normal Effect Order.
 - Fixed Damage does not split into Normal/True components; it remains Damage Mode FIXED and applies Effect 1–9.
 - **Implementation status:** parser and Arena calculation adapter are wired on `migration/damage-system-core`; runtime validation is pending. Arena Confusion/Recoil typed Fixed Damage are also routed through Core. Reflect/Thorn and environmental DoT/Weather/Clone remain legacy pending mapping. Other Modes are not wired yet.
+
+
+---
+
+## 16. Arena Fixed Damage source mapping
+
+| Source | Damage Mode | DamageType | Notes |
+|---|---|---|---|
+| Burn / Blind / Poison DoT | FIXED | TRUE | Fixed amount; not TRUE_ONLY and not Base Damage. |
+| Weather Damage | FIXED | TRUE | Fixed amount; uses Effect 1–9 and Defense. |
+| Clone Explosion | FIXED | TRUE | Fixed amount; uses Effect 1–9 and Defense. |
+| Reflect / Thorn | FIXED | Inherit PHY/SPE from original hit | If original hit is TRUE, remains legacy pending a separate mapping rule. |
+
+All listed typed Fixed Damage requests pass through Arena Shield and Armor via Damage Core. Fixed Damage does not recursively trigger Reflect/Thorn. This is the approved implementation convention; runtime validation is pending.
