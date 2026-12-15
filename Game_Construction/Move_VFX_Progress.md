@@ -51,3 +51,7 @@
 ## Batch 6C — Timeline Migration (15 Dragon, Electric & Fairy Moves) (2026-12-15)
 - **Converted to `VfxMode=tl` + `VfxTl`:** `MV134`, `MV007`, `MV008`, `MV043`, `MV044`, `MV083`, `MV113`, `MV136`, `MV039`, `MV040`, `MV041`, `MV081`, `MV082`, `MV090`, `MV096`.
 - **Timeline Coverage:** `80 / 210` Moves.
+
+## Batch 6D — Complete Timeline Migration (130 Remaining Moves) (2026-12-15)
+- **Converted to `VfxMode=tl` + `VfxTl`:** All remaining 130 Moves (preserving Legacy columns for RPG fallback).
+- **Verified Coverage:** **210 / 210 Moves** (`100%` Timeline coverage on `Move` sheet).
