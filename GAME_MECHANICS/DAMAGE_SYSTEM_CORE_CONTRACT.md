@@ -480,6 +480,6 @@ Source: `minimongame/DamageCore.js`.
 - `damageCoreGetReflectBasis(result)`: lấy `damageBeforeArmor`; Shield-blocked result trả 0.
 - `damageCoreCanReflect(request)`: chặn Reflect với mọi Fixed Damage, Source REFLECT và self-target request.
 - `damageCoreBuildReflectIntent(request, result, ratio)`: tạo intent riêng mode FIXED/source REFLECT; không trừ HP trực tiếp. Adapter phải hoàn thiện DamageType mapping và gửi intent qua Defense của mục tiêu nhận.
-- `damageCoreSelfTest()`: bộ smoke checks gọi tường minh, không tự chạy khi load project.
+- `damageCoreSelfTest()`: bộ smoke checks gọi tường minh, không tự chạy khi load project. Đã chạy trực tiếp trên source commit hiện tại: **9/9 checks PASS** (unit-level helper checks; không phải gameplay/runtime test).
 
 Đây là foundation độc lập, chưa phải tích hợp gameplay. Không đánh dấu Mode nào là IMPLEMENTED theo contract mới cho đến khi Adapter gọi các helper này và hoàn tất các đường Damage tương ứng.
