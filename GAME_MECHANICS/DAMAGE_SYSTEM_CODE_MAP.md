@@ -281,3 +281,13 @@ Source: `minimongame/DamageCore.js`.
 - `DamageCore.js` is available through `js_damagecore.html` in browser source. This is source integration only; no browser/gameplay runtime test.
 - Arena secondary Fixed Damage adapter still uses legacy `arenaApplyFixedDamage()`; Reflect/Thorn/Recoil/DoT/Weather/Confusion/Clone are not yet routed through DamageCore.
 - No merge to main, no generated Vercel build, no deployment.
+
+
+## 18. Arena typed secondary Fixed Damage (2026-12-16)
+
+- `arenaApplyFixedDamage()` uses Damage Core for requests that include `opts.damageType`; fixed amount remains decimal until Core finalization.
+- Confusion self-hit supplies PHY/SPE from the Move/Tackle category and uses source GAME_MECHANIC.
+- Recoil supplies PHY/SPE from the originating Move and uses source RECOIL. Non-lethal recoil is clamped by the ENDURE_SURVIVAL handler after Armor.
+- Reflect/Thorn call sites intentionally remain legacy; DamageType mapping is not finalized. Reflect amount remains pre-Armor basis and the legacy helper still checks target Shield/Armor.
+- Burn/Blind/Poison DoT, Weather and Clone explosion remain legacy Fixed Damage paths. No claim of full Arena secondary-source migration.
+- HP direct `hp-`/`hpo-` rules remain separate.
