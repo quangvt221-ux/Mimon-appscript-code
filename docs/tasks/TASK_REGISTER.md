@@ -1,0 +1,61 @@
+# MINIMON BATTLE — TASK REGISTER
+
+> **Một công việc độc lập = một mã TASK.** Các bước khảo sát, triển khai theo mode, kiểm thử và sửa lỗi con được ghi trong mục tiêu của task, không tạo mã task riêng.
+>
+> Snapshot: tổng hợp lại từ Work Register v2.0 (13/12/2026), handoff và nội dung GitHub Issue đã kiểm tra ngày 14/12/2026. Branch tài liệu đang chờ review; chưa merge vào `main`.
+
+## Quy ước trạng thái
+
+| Trạng thái | Ý nghĩa |
+|---|---|
+| **Chưa bắt đầu** | Chưa có báo cáo thực hiện. |
+| **Đang làm** | Có hoạt động/triển khai nhưng chưa nghiệm thu. |
+| **Đã code – chưa kiểm thử** | Có thay đổi source nhưng thiếu kiểm thử cần thiết. |
+| **Chưa kiểm thử** | Chưa có bằng chứng test phù hợp; có thể đã có unit/harness ở lớp khác. |
+| **Chờ khảo sát/duyệt** | Chưa đủ kiến trúc hoặc quyết định để triển khai. |
+| **Bị chặn** | Thiếu dữ liệu, quyền, môi trường hoặc phụ thuộc. |
+| **Hoàn thành** | Đạt tiêu chí nghiệm thu và có bằng chứng đúng mode/runtime, được chủ dự án chấp nhận. |
+
+**Không đánh đồng:** unit test ≠ gameplay; Gallery ≠ gameplay acceptance; build READY ≠ Production đã cập nhật; GitHub commit ≠ GAS deployment.
+
+## Danh sách task chính thức
+
+| Mã | Tên tóm tắt | Trạng thái hiện tại | AI giao lần cuối | Issue |
+|---|---|---|---|---|
+| [TASK-0001](TASK-0001.md) | Size Shift | Chưa kiểm thử gameplay | Chưa xác minh | #2 |
+| [TASK-0002](TASK-0002.md) | Clone | Chưa kiểm thử gameplay/regression đa mode | Chưa xác minh | #3; #16–#20 nhập vào |
+| [TASK-0003](TASK-0003.md) | Summon | Đang làm; chưa nghiệm thu toàn hệ thống | Claude1 (báo cáo trước đây; lần giao mới nhất chưa xác minh) | #7; #8–#15 nhập vào |
+| [TASK-0004](TASK-0004.md) | Thử chuyển getSpriteMeta sang Vercel | Chưa có báo cáo | Chưa xác minh | #4 |
+| [TASK-0005](TASK-0005.md) | Vercel MVP – Dungeon và môi trường Preview | Hoàn thành Preview read-only; gameplay write chưa kiểm thử/bị chặn | Chưa xác minh | #21; #32 ghi lịch sử promote |
+| [TASK-0006](TASK-0006.md) | Chuyển Reward Hub sang Vercel | Đã merge; chưa deploy Production | Chưa xác minh | #22; PR #23 |
+| [TASK-0007](TASK-0007.md) | QA-FIX – Sửa lỗi UI và gameplay theo nhóm | Đang làm; chưa nghiệm thu tổng | Chưa xác minh | #24; #25–#31 nhập vào |
+| [TASK-0008](TASK-0008.md) | UI-01 – Trạng thái khả dụng Minimon và giao diện hành động | Đã code một phần; chưa kiểm thử browser/gameplay đầy đủ | Chưa xác minh | #33; #34–#39 nhập vào |
+| [TASK-0009](TASK-0009.md) | Kiến trúc nền tảng GAS/Vercel/Sheets | Chưa bắt đầu | Chưa giao | Backlog Work Register A |
+| [TASK-0010](TASK-0010.md) | Core gameplay và ma trận hỗ trợ các mode | Chưa bắt đầu | Chưa giao | Work Register B–C |
+| [TASK-0011](TASK-0011.md) | Dữ liệu Minimon và Content | Chưa bắt đầu | Chưa giao | Work Register D |
+| [TASK-0012](TASK-0012.md) | Economy và Progression | Chưa bắt đầu | Chưa giao | Work Register E |
+| [TASK-0013](TASK-0013.md) | MoveEffect framework và tương tác combat | Chưa bắt đầu ngoài các hiệu ứng đang xử lý | Chưa giao | Work Register F; liên kết #2/#3/#7 |
+| [TASK-0014](TASK-0014.md) | UI, trải nghiệm và hiệu năng | Chưa bắt đầu | Chưa giao | Work Register G |
+| [TASK-0015](TASK-0015.md) | Art, Animation, VFX và Audio | Chưa bắt đầu | Chưa giao | Work Register H |
+| [TASK-0016](TASK-0016.md) | QA, Regression và Release Operations | Chưa bắt đầu | Chưa giao | Work Register I |
+
+## Quy tắc AI được giao lần cuối
+
+- Ghi AI được giao gần nhất có bằng chứng trong lịch sử giao việc.
+- Người đăng comment hoặc người tạo Issue không mặc nhiên là AI thực hiện.
+- Nếu Issue không có assignee và không có báo cáo giao việc rõ ràng: ghi **Chưa xác minh**.
+- Mỗi lần giao mới phải cập nhật tên AI, ngày giao, người giao, phạm vi và link bằng chứng trong file task.
+
+## Quy tắc cập nhật kết quả
+
+1. Mỗi task chỉ có một file hồ sơ.
+2. Chia nhỏ thành các phần việc/checklist trong mục tiêu; không tạo TASK con cho từng mode hoặc từng bước.
+3. Nếu thực sự phát sinh một mục tiêu độc lập, tạo TASK mới và ghi quan hệ phụ thuộc.
+4. Cập nhật commit SHA, PR, branch, files changed, test, môi trường và bằng chứng.
+5. Tách riêng static/code review, unit, integration, Gallery, gameplay đúng mode, cross-mode regression, build, deployment verification và post-deploy smoke.
+6. Không merge/deploy nếu chưa có phê duyệt rõ ràng của chủ dự án.
+7. Issue cũ được giữ làm lịch sử tham chiếu; các Issue con đã nhập vào task cha sẽ được đóng với lý do duplicate/absorbed và trỏ về mã task chính.
+
+## Mẫu task
+
+Dùng [TASK_TEMPLATE.md](TASK_TEMPLATE.md). Không tạo mã mới cho cùng một mục tiêu đã có.
