@@ -31,3 +31,7 @@
 ## Batch 3B — Special Moves Without VFX (2026-12-15)
 - **Scope:** 12 Moves (`MV169`, `MV187`, `MV184`, `MV139`, `MV140`, `MV188`, `MV142`, `MV147`, `MV150`, `MV173`, `MV171`, `MV182`).
 - **Status:** `IMPLEMENTED` (written directly to Google Sheet `Move` tab; pending Gameplay/Gallery test).
+
+## Batch 4 — Status Moves & New Asset Flagging (2026-12-15)
+- **Implemented (20 Moves):** `MV148`, `MV156`, `SM008`, `MV183`, `MV155`, `MV176`, `MV157`, `MV154`, `MV159`, `MV161`, `MV170`, `MV191`, `MV192`, `MV149`, `MV120`, `MV158`, `MV193`, `MV194`, `MV195`, `MV199`.
+- **Flagged for New VFX Assets (7 Moves):** `MV189`, `MV190`, `MV196`, `MV197`, `MV198`, `MV201`, `MV202`.
