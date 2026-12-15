@@ -527,3 +527,12 @@ Source: `minimongame/DamageCore.js`.
 - Khi Defense handler chặn, trả BLOCKED kèm blockedAt; HP Lost = 0.
 - Khi được áp dụng, trả đầy đủ combinedDamage, damageBeforeArmor, postDefenseDamage, finalDamage, hpBefore/hpAfter, hpLost, overkill và defenseResults.
 - Không ghi HP vào actor runtime, không dispatch Damage Events, không thực thi nestedRequests. Adapter vẫn chịu trách nhiệm commit và event order.
+
+
+### 11.1. ORD-04..ORD-07 — implementation gate
+
+ORD-04 Event Order, ORD-05 Nested Damage, ORD-06 Recursion Prevention và ORD-07 Simultaneous Damage đã được xác nhận là các chủ đề trong Processing Pipeline thống nhất, nhưng chi tiết thực thi chưa được Owner chốt. Vì vậy:
+- Event builder chỉ tạo payload khi Adapter cấp sequence; không tự dispatch hoặc gán sequence.
+- Defense runner chỉ trả nestedRequests; không tự thực thi hoặc xếp hàng request con.
+- Chỉ áp dụng recursion rule đã được chốt riêng: Fixed Damage không được Reflect tiếp. Không tự đặt depth limit/visited policy tổng quát.
+- Không tự đặt thứ tự hoặc atomicity cho simultaneous Damage Requests.
