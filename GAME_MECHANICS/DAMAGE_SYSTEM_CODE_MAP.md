@@ -200,7 +200,7 @@ Phạm vi rà soát: các luồng Shield/Reflect trong `js_status.html`, `js_bat
   - Thêm `arenaApplyFixedDamage(owner, target, amount, source, opts)`: áp Shield trước Armor, sau đó mới trừ HP; hỗ trợ attribution cơ bản và tùy chọn không gây chết cho Recoil.
   - Đường `hit()` dùng Shield gate chung cho cả self-target request.
   - Confusion self-hit chuyển qua Fixed Damage helper.
-  - Thorn/Reflect chuyển sang một lần áp Fixed Damage riêng; Reflect Basis vẫn là `rawDmg` trước Armor. Fixed Damage không gọi lại handler Reflect nên không tạo vòng phản đệ quy; Shield của người nhận Reflect được kiểm tra.
+  - Thorn/Reflect chuyển sang một lần áp Fixed Damage riêng; Reflect Basis vẫn là `rawDmg` trước Armor. Fixed Damage không kích hoạt Thorn/Reflect; Reflect được áp như Fixed Damage riêng, không gọi lại handler phản sát thương nên không tạo vòng đệ quy; Shield của người nhận Reflect được kiểm tra.
 
 - `minimongame/js_status.html`
   - Recoil chuyển qua Fixed Damage helper; Shield có thể chặn sát thương tự gây.
@@ -212,7 +212,7 @@ Phạm vi rà soát: các luồng Shield/Reflect trong `js_status.html`, `js_bat
 - Static source checks: **10/10 PASS** cho sự hiện diện của các điểm nối đã nêu.
 - Không chạy browser/gameplay runtime test; không chạy baseline runtime test.
 - Chưa xác minh bằng trận Arena thực tế các tương tác về hiệu ứng, attribution, UI combat log hoặc VFX.
-- Chưa chứng minh mọi đường HP loss trong Arena đã được chuyển. Các hiệu ứng HP trực tiếp như `hp-` / `hpo` chưa được thay đổi vì cần phân định rõ Damage Request với HP cost theo contract.
+- Chưa chứng minh mọi đường HP loss trong Arena đã được chuyển. Các hiệu ứng HP trực tiếp như `hp-` / `hpo` chưa được thay đổi vì cần phân định rõ Damage Request với HP cost theo contract. Audit tĩnh sau thay đổi vẫn thấy các phép trừ HP này trong `js_status.html`.
 - Đây chưa phải việc nối toàn bộ `DamageCore.js` foundation vào Arena; helper Arena hiện là adapter chuyển tiếp cục bộ.
 - Chưa merge vào `main`; chưa deploy.
 
