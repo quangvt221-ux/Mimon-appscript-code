@@ -249,7 +249,7 @@ function tdKillTd_(c, u, S) {
 function tdSimNew(D, run, pool, ps, wave) {
   var c = D.td, S = run.S, path = S.path;
   var st = { dm: c.dmgMul > 0 ? c.dmgMul : 1, hm: D.cfg.healMul > 0 ? D.cfg.healMul : 1, rng: (run.seed ^ Math.imul(wave, 2654435761)) | 0, turn: 1, wave: wave, phase: 'p', over: false, result: '',
-    n: 0, terrain: '', starts: [], zone: [], units: [], queue: [], kills: [], tot: 0, nid: 1, cp: [], ch: 0 };
+    noSize: 1, n: 0, terrain: '', starts: [], zone: [], units: [], queue: [], kills: [], tot: 0, nid: 1, cp: [], ch: 0 };      // noSize: Size Shift không chạy ở TD
   var terr = [], i; for (i = 0; i < TS_N * TS_N; i++) terr.push('M'); path.forEach(function (k) { terr[k] = '.'; }); st.terrain = terr.join('');
   var sim = { D: D, c: c, S: S, st: st, path: path, L: path.length - 1, wave: wave, n: 0, td: run.td, td0: run.td, lives: run.lives, lives0: run.lives, done: false, over: false,
     pm: {}, order: [], queue: tdWaveSpec(D, S, wave, st), nid: 0, creeps: [], live: [], kills: 0, killsN: 0, bossK: 0, leaked: 0, tdGain: 0, xp: 0, dd: {}, nCreeps: 0, boss: false, keep: 1 - c.bossCut,

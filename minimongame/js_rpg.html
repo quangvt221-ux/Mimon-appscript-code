@@ -464,7 +464,9 @@ function rgVfx(side,kind,id){
 }
 /* ẩn / hiện Minimon khi dùng chiêu ẩn thân (hidden) */
 function rgVanish(side,on){var e=rgEl('rg-'+side+'s');if(e)e.classList.toggle('vanish',!!on)}
-function rgVanishSync(){['me','foe'].forEach(function(sd){var u=RPG.st&&RPG.st[sd];rgVanish(sd,!!(u&&((u.s&&u.s.hidden>0)||u.charge))&&!(sd==='foe'&&(RPG.st.phase==='cont'||RPG.st.phase==='door')))})}
+function rgSize(side,sc){var e=rgEl('rg-'+side+'s');if(e){e.style.transformOrigin='50% 100%';e.style.scale=sc===1?'':String(sc)}}      /* Size Shift: chỉ phóng/thu hình vẽ quanh chân (thuộc tính scale, không đụng transform/animation) */
+function rgSizeSync(){['me','foe'].forEach(function(sd){var u=RPG.st&&RPG.st[sd];rgSize(sd,rpgSzScale(u))})}
+function rgVanishSync(){rgSizeSync();['me','foe'].forEach(function(sd){var u=RPG.st&&RPG.st[sd];rgVanish(sd,!!(u&&((u.s&&u.s.hidden>0)||u.charge))&&!(sd==='foe'&&(RPG.st.phase==='cont'||RPG.st.phase==='door')))})}
 function rgBg(){
   var f=rgEl('rg-field'),st=RPG.st,raw=String((S.rpgCfg||{}).bgId||'');if(!f||!st||!raw)return;
   var ids=raw.split(/[,;\s]+/).filter(Boolean);if(!ids.length)return;
@@ -523,7 +525,8 @@ function rgEv(e){
     case 'dmod':{var gd=(e.code==='dame')===(e.n>0),lb=(e.code==='dame'?'DAME ':'HURT ')+(e.n>0?'+':'')+e.n+'%'+(e.cat==='Physical'?' ^P':e.cat==='Special'?' ^S':'')+(e.types&&e.types.length?' ~'+e.types.join('~'):'');rgFloat(w,lb,gd?'heal sm':'bad sm');rgLog('→ '+N()+': '+lb+(e.turns>=999?' (cả lượt chơi).':e.turns>=500?' (hết trận).':' ('+e.turns+' lượt).'),gd?'gd':'bd');playSfx(gd?'buff':'debuff');return rgW(420)}
     case 'skip':rgLog('✖ '+N()+' '+(RG_WHY[e.why]||'không hành động được')+', mất lượt!','bd');return rgW(480);
     case 'wake':rgLog('✔ '+N()+' đã tỉnh!','gd');return rgW(300);
-    case 'cure':if(e.code==='hidden')rgVanish(w,false);if(e.code!=='hidden')rgLog('✔ '+N()+' hết '+rgSt(e.code)+'.','gd');return e.code==='hidden'?0:rgW(220);
+    case 'size':rgSize(w,e.scale);rgFloat(w,e.scale>1?'SIZE ▲':e.scale<1?'SIZE ▼':'SIZE','sm');rgLog('→ '+N()+(e.scale===1?' trở về kích thước gốc.':' đổi kích thước ×'+e.scale.toFixed(2)+' ('+(e.turns>=500?'hết trận':e.turns+' lượt')+').'),'stt');return rgW(320);
+    case 'cure':if(e.code==='size')rgSize(w,1);if(e.code==='hidden')rgVanish(w,false);if(e.code!=='hidden')rgLog('✔ '+N()+' hết '+rgSt(e.code)+'.','gd');return e.code==='hidden'?0:rgW(220);
     case 'faint':rgState(w,'die');rgLog('☠ '+N()+' đã gục!','bd');playSfx(w==='me'?'ko':'kill');return rgW(900);
     case 'flee':rgBar('me',e.hp,RPG.st.me.maxhp);if(e.loss>0){rgAnim('me','hurt',320);rgState('me','hurt',420);rgFloat('me','-'+e.loss,'bad');rgLog('Bạn bỏ chạy và bị đánh lén sau lưng, mất '+e.loss+' HP!');playSfx('hit')}else rgLog('Bạn bỏ chạy thành công, không bị đánh lén.');return rgW(700);
     case 'doors':{var fi1=rgEl('rg-foei');if(fi1)fi1.style.visibility='hidden'}rgLog('Tầng '+e.floor+': hai cánh cửa hiện ra (đối thủ Lv'+e.lv+').','rd');return rgW(200);

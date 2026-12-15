@@ -436,7 +436,12 @@ function tsBadges(u) {
   if (it.length <= 3) return it.join('');
   return it.map(function (h, n) { return n < 3 ? h : h.replace(/^<span( class="([^"]*)")?/, function (m, a, c) { return '<span class="' + (c ? c + ' ' : '') + 'x"'; }); }).join('') + '<span class="mo">+' + (it.length - 3) + '</span>';
 }
+function tsSize(uid) {      // Size Shift: chỉ phóng/thu hình vẽ quanh chân (thuộc tính scale); lấy từ trạng thái đơn vị
+  var u = TS.g && tsUnit(TS.g.st, uid), t = u && tsTok(uid); if (!t) return;
+  var sc = rpgSzScale(u); t.style.transformOrigin = '50% 100%'; t.style.scale = sc === 1 ? '' : String(sc);
+}
 function tsOv(uid) {
+  tsSize(uid);
   var g = TS.g, u = tsUnit(g.st, uid), v = g.v[uid], e = tsOvEl(uid); if (!u || !v || !e) return;
   var pct = Math.max(0, Math.min(100, v.hp / v.max * 100));
   e.innerHTML = '<div class="bd">' + tsBadges(u) + '</div><div class="hb"><i class="' + (pct < 30 ? 'lo' : '') + '" style="width:' + pct + '%"></i><b>' + Math.max(0, Math.round(v.hp)) + '</b></div>';
@@ -775,6 +780,7 @@ function tsEv(e) {
     case 'abil': { var _a = abGet(e.id); tsFloat(tsPosOf(e.who), '✦ ' + (_a ? _a.ten : 'Ability'), '#ffd86b'); tsLog('✦ Ability ' + esc(_a ? _a.ten : '') + ' của ' + tsNm(e.who) + ' kích hoạt', 'sub'); return 300; }
     case 'immune': tsFloat(tsPosOf(e.who), e.busy ? 'ĐANG DÍNH ' + String(e.busy).toUpperCase() : 'MIỄN NHIỄM', '#9fd2ff'); tsLog('→ ' + tsNm(e.who) + ' miễn nhiễm' + (e.code ? ' ' + esc(e.code) : ''), 'sub'); return 320;
     case 'stat': tsFloat(tsPosOf(e.who), (TS_STATN[e.stat] || e.stat) + (e.n > 0 ? ' ▲' : ' ▼'), e.n > 0 ? '#7dffa0' : '#ff8a8a'); tsOv(e.who); playSfx('buff'); tsLog('→ ' + tsNm(e.who) + ' ' + (TS_STATN[e.stat] || e.stat) + (e.n > 0 ? ' <span class="hl2">▲' : ' <span class="dm">▼') + Math.abs(e.n) + '</span>', 'sub'); return 320;
+    case 'size': tsSize(e.who); tsFloat(tsPosOf(e.who), e.scale > 1 ? 'SIZE ▲' : (e.scale < 1 ? 'SIZE ▼' : 'SIZE'), '#ffd9a0'); tsOv(e.who); tsLog('→ ' + tsNm(e.who) + (e.scale === 1 ? ' trở về kích thước gốc' : ' đổi kích thước ×' + e.scale.toFixed(2)), 'sub'); return 300;
     case 'cure': case 'wake': tsFloat(tsPosOf(e.who), 'Hết ' + (e.code || 'ngủ'), '#9fe3ff'); tsOv(e.who); return 260;
     case 'skip': tsFloat(tsPosOf(e.who), 'Không cử động', '#cfd6e6'); tsLog(tsNm(e.who) + ' không cử động được' + ({ sleep: ' (ngủ)', freeze: ' (đóng băng)', para: ' (tê liệt)', flinch: ' (flinch)', recharge: ' (nạp lại)' }[e.why] || ''), 'sub'); return 300;
     case 'silenced': tsFloat(tsPosOf(e.who), 'Bị câm', '#cfd6e6'); return 200;
