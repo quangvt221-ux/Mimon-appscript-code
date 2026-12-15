@@ -190,3 +190,12 @@ Phạm vi triển khai hiện tại: Arena/1vs1/Champion qua `js_status.html`. C
 - Normal component uses selected DEF/SDEF and Effect 1–8. True component is calculated separately with D = 1, skips Effect 1–8, and still receives Effect 9.
 - Arena source adapter now reads Move/Ability true ratio and passes it to Damage Core. Other Modes are not yet wired.
 - Arena `CONFUSED` and `RECOIL` Fixed Damage requests now use Damage Core when the originating Move category supplies PHY/SPE. Reflect/Thorn and environmental DoT/Weather/Clone remain pending mapping/integration.
+
+
+## 14. Arena Fixed Damage source mapping — approved convention
+
+- Arena DoT (Burn, Blind, Poison), Weather Damage and Clone Explosion use `Damage Mode = FIXED` with `DamageType = TRUE`. The fixed amount is not converted into a Base Damage or split into Normal/True components; TRUE is the source's DamageType classification only.
+- These requests still use Fixed Damage Effect Order 1–9, then Defense Order (including Shield and Armor).
+- Reflect/Thorn are separate Fixed Damage Requests and inherit the original hit's DamageType when it is PHY or SPE.
+- If the original hit's DamageType is TRUE, Reflect/Thorn remain on the legacy adapter for now. Do not infer a new DamageType or relabel Reflect/Thorn as TRUE.
+- This convention is implemented in Arena source on `migration/damage-system-core`; browser gameplay validation remains pending.
