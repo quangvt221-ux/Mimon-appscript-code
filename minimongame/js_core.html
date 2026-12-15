@@ -154,7 +154,7 @@ function abParse(effect,ov){
     else if(kind==='wxmaster'){var wm=parseFloat(body);if(wm>1)o.wxMaster=wm}      /* nhân luật của thời tiết mình gọi ra */
     else if(kind==='wx'){m=/^([\w\/*]+)\s*=\s*(.+)$/.exec(body);if(m)o.wx.push({w:m[1].toLowerCase().split('/').filter(Boolean),fx:m[2]})}      /* wx:rain=spe+2 */
     else if(kind==='wxhp'){body.split(',').forEach(function(p){var q=/^\s*([\w\/*]+)\s*=\s*([+-]?[\d.]+)\s*$/.exec(p);if(q)o.wxhp.push({w:q[1].toLowerCase().split('/').filter(Boolean),pct:parseFloat(q[2])})})}      /* wxhp:rain=1,sun=-1 (% máu tối đa / giây) */
-    else if(['dmgout','dmgin','critdmg','stab','critblock'].indexOf(kind)>=0){var md=abMod(kind,body);if(md)o.mods.push(md)}
+    else if(['dmgout','dmgin','critdmg','stab','critblock','true'].indexOf(kind)>=0){var md=abMod(kind,body);if(md&&(kind!=='true'||md.v>=0))o.mods.push(md)}
   });
   return abApplyOvr(o,ov);
 }
