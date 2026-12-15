@@ -6,6 +6,7 @@
    Cú pháp VfxTl (các lớp ngăn bằng ";"):
      Vai=MãHiệuỨng(bắt đầu-kết thúc)    Dame=(tick)    Effect=(tick)
      C = tại người tung (bám theo)       P = đường bay từ người tung tới TỪNG mục tiêu (đi hết quãng trong cửa sổ, xa thì bay nhanh)
+     R = vệt đường bay (Route Trail) dọc đường từ người tung tới TỪNG mục tiêu
      T = tại TỪNG mục tiêu               G = nền mặt đất phủ cả vòng tầm đánh (tâm = người tung)
      Dame(s)  = tick engine gây sát thương;  Effect(s) = tick engine áp hiệu ứng (sleep, para...). Ngắt (flinch/chết) phải xảy ra TRƯỚC mốc đầu tiên.
      Không có Dame/Effect: engine tung ở cuối chiêu (tick 10) như cũ.
@@ -27,7 +28,7 @@ function tlParse(str){
       if(m)out[rl==='DAME'?'dame':'effect']=Math.min(10,+m[1]);else out.bad.push(p);
       return;
     }
-    if(rl.length!==1||'CPTG'.indexOf(rl)<0){out.bad.push(p);return}
+    if(rl.length!==1||'CPTGR'.indexOf(rl)<0){out.bad.push(p);return}
     m=body.match(/^(.*?)\((\d+(?:\.\d+)?)-(\d+(?:\.\d+)?)\)$/);
     if(!m){out.bad.push(p);return}
     var s=+m[2],e=+m[3];
@@ -129,7 +130,14 @@ function tlDraw(pass){
           for(var j=0;j<P.pos.length;j++){
             var u=P.pos[j];
             if(L.role==='T'){tlDrawV(v,prog,t,u.x,u.y-tlLift(u),Math.max(90,u.r*3),al,0)}
-            else{      /* P: bay từ người tung tới mục tiêu trong đúng cửa sổ (xa thì nhanh) */
+            else if(L.role==='R'){      /* R: vệt đường bay (Route Trail) dọc đường từ người tung tới mục tiêu */
+              if(P.tg[j]===P.a)continue;
+              var x0=c.x,y0=c.y-tlLift(c),x1=u.x,y1=u.y-tlLift(u),ag=Math.atan2(y1-y0,x1-x0),tk,tp;
+              for(tk=0;tk<4;tk++){
+                tp=prog-tk*.08;if(tp<=0||tp>1)continue;
+                tlDrawV(v,tp,t,x0+(x1-x0)*tp,y0+(y1-y0)*tp,56*(1-tk*.12),al*(1-tk*.22),v.rot?ag:0);
+              }
+            }else{      /* P: bay từ người tung tới mục tiêu trong đúng cửa sổ (xa thì nhanh) */
               if(P.tg[j]===P.a)continue;
               var x0=c.x,y0=c.y-tlLift(c),x1=u.x,y1=u.y-tlLift(u),ag=Math.atan2(y1-y0,x1-x0);
               tlDrawV(v,prog,t,x0+(x1-x0)*prog,y0+(y1-y0)*prog,72,al,v.rot?ag:0);
