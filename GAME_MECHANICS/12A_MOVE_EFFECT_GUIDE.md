@@ -164,3 +164,11 @@ Quy tắc đã được Owner xác nhận:
 - Không được đánh đồng hai mã với `fix`, True Damage hoặc sát thương Base Damage.
 
 Phạm vi triển khai hiện tại: Arena/1vs1/Champion qua `js_status.html`. Các engine RPG, TD, Dungeon và Vercel cần được rà soát/cập nhật riêng; không suy rộng trạng thái triển khai.
+
+
+## 12. Quan hệ giữa Move Effect và Base Damage
+
+- Với Move gây sát thương theo nhánh Normal/True, `Power` là đầu vào của Base Damage theo công thức Damage Core; không nhân Power lần thứ hai trong Move Modifier.
+- Các hiệu ứng tăng/giảm sát thương thuộc Move Modifier phải được resolve riêng và truyền đúng tầng Effect Order; không tự thay thế hoặc tính lại Base Damage.
+- True Damage ratio từ Move và Ability được cộng theo quyết định Damage System; tổng tối đa 100%. True component được tính riêng với D = 1 và bỏ qua Effect 1–8.
+- Đây là quy tắc phối hợp giữa Move Effect layer và Damage Core, không tạo cú pháp Move Effect mới. Runtime từng Mode chỉ được đánh dấu IMPLEMENTED sau khi Adapter thực sự nối pipeline.
