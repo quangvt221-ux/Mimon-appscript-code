@@ -43,3 +43,7 @@
 ## Batch 6A — Timeline Migration (10 Bug Moves) (2026-12-15)
 - **Converted to `VfxMode=tl` + `VfxTl`:** `MV018`, `MV026`, `MV076`, `MV085`, `MV086`, `MV087`, `MV088`, `MV102`, `MV118`, `MV146` (existing Legacy columns preserved for RPG fallback).
 - **Timeline Coverage:** `50 / 210` Moves.
+
+## Batch 6B — Timeline Migration (15 Dark & Dragon Moves) (2026-12-15)
+- **Converted to `VfxMode=tl` + `VfxTl`:** `MV049`, `MV052`, `MV055`, `MV058`, `MV097`, `MV119`, `MV148`, `MV156`, `SM008`, `MV183`, `MV024`, `MV025`, `MV072`, `MV073`, `MV074` (existing Legacy columns preserved for RPG fallback).
+- **Timeline Coverage:** `65 / 210` Moves.
