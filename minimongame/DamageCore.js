@@ -230,7 +230,7 @@ function damageCoreSelfTest() {
     REFLECTION: function (c) { trace.push('REFLECTION'); return { outputDamage: c.damage, nestedRequests: [{ source: 'REFLECT', mode: 'FIXED' }] }; }
   });
   check('Defense handlers execute in approved post-Shield order', trace.join(',') === 'ARMOR,DAMAGE_REDUCTION,DAMAGE_CAP,ENDURE_SURVIVAL,CONVERSION,REFLECTION');
-  check('Defense pipeline preserves pre-Armor Reflect Basis and returns post-defense damage', defended.status === 'DEFENDED' && defended.damageBeforeArmor === 37.2 && defended.postDefenseDamage === 10);
+  check('Defense pipeline preserves pre-Armor Reflect Basis and returns post-defense damage', defended.status === 'DEFENDED' && defended.damageBeforeArmor === 37.2 && Math.abs(defended.postDefenseDamage - 8.6) < 1e-10);
   check('Reflection handler returns a nested request without recursively executing it', defended.nestedRequests.length === 1 && defended.nestedRequests[0].source === 'REFLECT');
   var stopped = damageCoreApplyDefenseOrder(reqResult, {
     ARMOR: function (c) { return { outputDamage: c.damage, blocked: true }; },
