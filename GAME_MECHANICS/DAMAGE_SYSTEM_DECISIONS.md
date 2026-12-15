@@ -159,3 +159,12 @@ Quyết định này là quy tắc validation đầu vào; không thay đổi c�
 | ORD-07 | Simultaneous Damage | Cách xử lý nhiều Damage Request cùng thời điểm; thứ tự resolve, snapshot HP, mutual KO và commit. |
 
 **Implementation gate:** Damage Core chỉ tạo event payload và trả nestedRequests cho Adapter; chưa tự dispatch event, chạy queue, áp recursion-depth policy hoặc quyết định simultaneous-hit order cho đến khi Owner chốt chi tiết ORD-04..ORD-07.
+
+
+## DMG-24 — True Damage ratio syntax and stacking
+
+- Move Effect: `true30` or `true[30]` adds 30 percentage points to the current hit's True ratio.
+- Ability Effect: `true: +30` adds 30 percentage points to outgoing hit's True ratio.
+- Move and Ability values add, with combined ratio capped at 100%.
+- The True component uses D = 1, skips Effect 1–8, and still receives Effect 9. The ratio is per-hit metadata, not a persistent status.
+- Arena parser/adapter source is wired; gameplay validation is pending.
