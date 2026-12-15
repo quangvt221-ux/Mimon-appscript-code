@@ -68,7 +68,7 @@ Do đó không được thay đồng loạt hàm cũ hoặc coi việc đổi `r
 ### Phase A — Tạo Damage Core độc lập (chưa nối vào trận)
 - Định nghĩa contract cho Damage Type, Damage Source, request/result/event.
 - Tạo pipeline với các hook tách biệt: Base Calculation, Effect 1–8, cộng Normal/True, Effect 9, Defense Order, HP Loss, Events/Attribution.
-- Không đưa công thức Base Damage chưa được Owner chốt vào Core.
+- Sử dụng công thức Base Damage Pokémon Gen V đã được Owner chốt; giữ số thập phân xuyên suốt và chỉ làm tròn Damage cuối cùng trước khi trừ HP.
 - Chưa thay thế các hàm cũ; chưa bật cho Mode nào.
 
 ### Phase B — Adapter đầu tiên: RPG
@@ -94,30 +94,34 @@ Do đó không được thay đồng loạt hàm cũ hoặc coi việc đổi `r
 - Chỉ bật Feature Flag theo từng Mode sau khi Owner nghiệm thu.
 
 
-## 8. Quyết định đã được Owner chốt — Level không tác động trực tiếp vào Damage
+## 8. Quyết định đã được Owner chốt — Base Damage theo Pokémon Gen V
 
 **Trạng thái: APPROVED — 2026-12-15**
 
-- Loại bỏ hoàn toàn hệ số Level trực tiếp khỏi Base Damage.
-- Không sử dụng thành phần `(2L/5 + 2)` hoặc bất kỳ hệ số Level tương đương nào trong Damage Formula.
-- Level chỉ ảnh hưởng gián tiếp thông qua các chỉ số ATK, SATK, DEF, SDEF đã được xác định theo Level.
-- Không nhân thêm hệ số Level lần thứ hai trong quá trình tính Damage.
-- Quyết định này áp dụng chung cho Damage Core và mọi Mode Adapter; không tự tạo ngoại lệ riêng cho RPG, Tactical, TD, Arena, 1vs1 hoặc Dungeon.
-- Đây là quyết định về công thức Damage mới; chưa phải chỉ thị thay đổi ngay công thức legacy trong các Mode. Việc chuyển đổi thực hiện theo từng Phase/Adapter đã nêu ở trên.
+Owner đã chốt sử dụng công thức Base Damage theo Pokémon Generation V:
 
-Công thức khung sau khi loại bỏ Level:
+`BaseDamage = (((2L/5 + 2) × Power × A/D) / 50) + 2`
 
-- Physical: `BaseDamage = F(A, D)`, mặc định `A = ATK`, `D = DEF`.
-- Special: `BaseDamage = F(A, D)`, mặc định `A = SATK`, `D = SDEF`.
-- Move có thể override A và/hoặc D theo quy tắc DMG-02 đã duyệt; override chỉ số không tự đổi Damage Type.
-- Công thức cụ thể của `F(A,D)` vẫn phải theo quyết định Base Damage riêng; không tự đưa công thức Pokémon Gen V+ vào triển khai.
+Trong đó:
+- `L`: Level của bên tấn công.
+- `Power`: Power của Move.
+- `A`: chỉ số tấn công được chọn; mặc định Physical dùng ATK, Special dùng SATK.
+- `D`: chỉ số phòng thủ được chọn; mặc định Physical dùng DEF, Special dùng SDEF.
 
-Tham chiếu quyết định chi tiết: `GAME_MECHANICS/DAMAGE_SYSTEM_DECISIONS.md`.
+Quy tắc áp dụng:
+- Level tham gia trực tiếp thông qua thành phần `(2L/5 + 2)`, đúng theo công thức Pokémon Gen V.
+- Physical mặc định dùng cặp ATK/DEF; Special mặc định dùng SATK/SDEF.
+- Move có thể override A và/hoặc D theo quy tắc DMG-02; override chỉ số không tự đổi Damage Type.
+- Giữ số thập phân trong toàn bộ quá trình tính toán; chỉ làm tròn Damage cuối cùng ngay trước khi trừ HP.
+- Power đã được tính trong Base Damage; không nhân Power lần thứ hai ở Move Modifier.
+- Không thay công thức bằng `Power × A/D` và không tự ý bỏ thành phần Level hoặc hằng số `+2`.
+- True Damage tiếp tục đi theo nhánh tính riêng đã được Owner duyệt; không tự động áp dụng toàn bộ công thức Normal Damage cho nhánh True.
+
+Quyết định này thay thế hoàn toàn quyết định trước đó về việc loại bỏ Level khỏi Base Damage.
 
 ## 9. Phạm vi chưa kết luận
 
 - Chưa rà hết mọi đường HP loss từ tất cả Move Effect, DoT, Weather, hazard, mode rule và các hiệu ứng phụ.
 - Chưa xác nhận chính xác hành vi runtime giữa Apps Script, browser và Vercel.
-- Công thức Base Damage mới theo DMG-02 vẫn là nội dung cần Owner chốt trước khi triển khai vào Core.
+- Công thức Base Damage Pokémon Gen V đã được Owner phê duyệt về mặt thiết kế; chưa triển khai vào Damage Core hoặc các Mode Adapter.
 - Các khác biệt về thứ tự Damage trước/sau Armor trong Thorn/Reflect cần được xử lý theo quyết định đã duyệt, không tự suy diễn.
-
