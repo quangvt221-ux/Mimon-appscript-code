@@ -145,3 +145,17 @@ Quyết định này là quy tắc validation đầu vào; không thay đổi c�
 
 - Event sequence chi tiết và thứ tự dispatch các phản ứng gameplay theo ORD-01..ORD-07 vẫn cần được Owner duyệt riêng.
 - Cách biểu diễn/đếm thời gian Shield trong từng Mode (giây thực, tick hoặc clock của Mode) cần được Adapter quy đổi đúng với thời hạn tính bằng giây; không được tự đổi `&5` thành 5 lượt.
+
+
+## ORD-04 đến ORD-07 — Chi tiết còn chờ Owner chốt
+
+**Trạng thái:** Owner đã xác nhận bốn chủ đề này thuộc Processing Pipeline thống nhất, có nhánh theo từng Damage Source; tuy nhiên chi tiết thực thi chưa được chốt. Không tự dùng đề xuất của Assistant làm quyết định.
+
+| Mã | Chủ đề đã xác nhận | Chi tiết chưa được chốt |
+|---|---|---|
+| ORD-04 | Damage Event Order | Thứ tự event cụ thể; HP commit trước/sau event; thời điểm phát DAMAGE_DEALT, DAMAGE_RECEIVED, HP_LOST, FAINT và phản ứng gameplay. |
+| ORD-05 | Nested Damage | Request con chạy ngay hay xếp hàng; thời điểm xử lý Reflect/Thorn/Recoil so với request gốc; thứ tự xử lý nhiều request con. |
+| ORD-06 | Recursion Prevention | Quy tắc chain/depth/visited guard tổng quát. Quy tắc đã chốt riêng: Fixed Damage không được Reflect tiếp. |
+| ORD-07 | Simultaneous Damage | Cách xử lý nhiều Damage Request cùng thời điểm; thứ tự resolve, snapshot HP, mutual KO và commit. |
+
+**Implementation gate:** Damage Core chỉ tạo event payload và trả nestedRequests cho Adapter; chưa tự dispatch event, chạy queue, áp recursion-depth policy hoặc quyết định simultaneous-hit order cho đến khi Owner chốt chi tiết ORD-04..ORD-07.
