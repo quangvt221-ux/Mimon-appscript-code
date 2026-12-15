@@ -182,9 +182,9 @@ Phạm vi rà soát: các luồng Shield/Reflect trong `js_status.html`, `js_bat
 ### Giới hạn hiện tại
 
 - Chưa nối foundation vào RPG/Tactical/TD/Arena/1vs1/Dungeon.
-- Chưa sửa Move Effect parser hoặc các luồng HP loss legacy.
+- Chưa sửa Move Effect parser. Arena đã có các thay đổi riêng cho `hp-`/`hpo-`; các đường HP loss khác vẫn cần được phân loại theo contract.
 - Reflect intent chưa tự hoàn thiện DamageType; mapping cần được chốt/đưa vào Adapter, đặc biệt khi đòn gốc có DamageType TRUE. Không gán Reflect thành True Damage.
-- Đã chạy `damageCoreSelfTest()` trên source `DamageCore.js`: **9/9 helper checks PASS**. Đây chỉ là unit-level smoke check cho helper thuần, không phải baseline runtime/gameplay test.
+- Trước khi bổ sung Base Damage, bản foundation 0.1.0 đã có 9/9 helper checks PASS. Phiên bản hiện tại mở rộng bộ test trong source lên 15 checks; chưa chạy lại sau thay đổi. Không coi đây là gameplay/runtime test.
 - Chưa chạy baseline runtime tests; chưa tuyên bố gameplay đã hoạt động theo contract mới.
 - Chưa merge vào `main`, chưa deploy.
 
@@ -212,7 +212,7 @@ Phạm vi rà soát: các luồng Shield/Reflect trong `js_status.html`, `js_bat
 - Static source checks: **10/10 PASS** cho sự hiện diện của các điểm nối đã nêu.
 - Không chạy browser/gameplay runtime test; không chạy baseline runtime test.
 - Chưa xác minh bằng trận Arena thực tế các tương tác về hiệu ứng, attribution, UI combat log hoặc VFX.
-- Chưa chứng minh mọi đường HP loss trong Arena đã được chuyển. Các hiệu ứng HP trực tiếp như `hp-` / `hpo` chưa được thay đổi vì cần phân định rõ Damage Request với HP cost theo contract. Audit tĩnh sau thay đổi vẫn thấy các phép trừ HP này trong `js_status.html`.
+- Không coi mọi phép ghi HP là Damage Request: `hp-`/`hpo-` đã được triển khai như HP trực tiếp theo quyết định Owner; heal, HP cost và các nhánh KO cũng có phép ghi HP riêng. Cần tiếp tục phân loại và rà soát từng đường.
 - Đây chưa phải việc nối toàn bộ `DamageCore.js` foundation vào Arena; helper Arena hiện là adapter chuyển tiếp cục bộ.
 - Chưa merge vào `main`; chưa deploy.
 
@@ -233,3 +233,15 @@ Owner-confirmed semantics implemented in `minimongame/js_status.html` on this br
 - These are direct HP effects, not ordinary Damage Requests; they do not pass through the Armor pipeline.
 
 Static source review only. Gameplay/browser test has not been run. RPG, TD, Dungeon and Vercel paths remain unaudited/unmodified for this rule.
+
+
+## 14. Damage Core 0.2.0 — Base Damage calculation helpers (2026-12-16)
+
+Source: `minimongame/DamageCore.js`.
+
+- Added `damageCoreCalculateBaseDamage(input)` using the approved Pokémon Gen V formula: `(((2L/5+2) × Power × A/D) / 50) + 2`.
+- Rejects non-finite values and negative Level/Power/Attack. DEF/SDEF is the explicit exception: values below 1, including negative values, are normalized to D = 1 for calculation only; the input snapshot is not mutated.
+- Added `damageCoreBuildBaseComponents(input, trueRatio)`: Normal component uses selected D; True component is calculated separately with D = 1; both retain decimals.
+- These helpers do not yet apply Effect Order 1–9, Defense Order, HP subtraction, or Mode-specific state transitions.
+- Self-test source expanded from 9 to 15 checks; the expanded suite has not yet been executed. No gameplay/runtime test.
+- DamageCore remains unconnected to Arena/RPG/Tactical/TD/Dungeon runtime. No merge/deploy.
