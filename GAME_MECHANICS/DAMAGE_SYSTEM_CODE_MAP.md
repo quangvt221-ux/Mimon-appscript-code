@@ -166,7 +166,7 @@ Phạm vi rà soát: các luồng Shield/Reflect trong `js_status.html`, `js_bat
 - Chưa merge vào `main` và chưa deploy.
 
 
-## 11. Bắt đầu triển khai Damage Core — Foundation 0.1.0
+## 11. Bắt đầu triển khai Damage Core — Foundation 0.2.0
 
 **Branch:** `migration/damage-system-core`  
 **Source mới:** `minimongame/DamageCore.js`
