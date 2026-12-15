@@ -268,7 +268,7 @@ Source: `minimongame/DamageCore.js`.
 - Added `minimongame/js_damagecore.html`, a script-wrapped copy of canonical `minimongame/DamageCore.js`.
 - Added `include('js_damagecore')` to `minimongame/Index.html` before `js_status.html` and `js_battle.html` so functions are available to the browser runtime.
 - Added `tests/DamageCore.selftest.cjs` to compare the browser include against the canonical source and run the 38-check suite against both copies.
-- The test harness has not been executed in this environment. No Mode Adapter calls Damage Core yet; no gameplay/runtime test, generated Vercel build, merge or deployment.
+- The Node harness has not been invoked as a Node process; however, the embedded `damageCoreSelfTest()` was directly executed against both copies and passed 39/39. No Mode Adapter calls Damage Core yet; no gameplay/runtime test, generated Vercel build, merge or deployment.
 
 
 ## 17. Arena Damage Core — initial Move-hit integration (2026-12-16)
