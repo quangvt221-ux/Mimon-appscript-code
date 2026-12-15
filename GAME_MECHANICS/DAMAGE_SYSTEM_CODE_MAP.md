@@ -166,7 +166,7 @@ Phạm vi rà soát: các luồng Shield/Reflect trong `js_status.html`, `js_bat
 - Chưa merge vào `main` và chưa deploy.
 
 
-## 11. Bắt đầu triển khai Damage Core — Foundation 0.2.0
+## 11. Bắt đầu triển khai Damage Core — Foundation 0.3.0
 
 **Branch:** `migration/damage-system-core`  
 **Source mới:** `minimongame/DamageCore.js`
@@ -237,7 +237,7 @@ Owner-confirmed semantics implemented in `minimongame/js_status.html` on this br
 Static source review only. Gameplay/browser test has not been run. RPG, TD, Dungeon and Vercel paths remain unaudited/unmodified for this rule.
 
 
-## 14. Damage Core 0.2.0 — Base Damage calculation helpers (2026-12-16)
+## 14. Damage Core 0.3.0 — Base Damage, Effect Order and finalization helpers (2026-12-16)
 
 Source: `minimongame/DamageCore.js`.
 
