@@ -563,5 +563,6 @@ Mục này không bổ sung cú pháp mới; nó quy định cách các Effect c
 10. Sau Shield, Adapter cung cấp handler cho Armor → Damage Reduction → Damage Cap → Endure/Survival → Conversion → Reflection. Core chỉ điều phối thứ tự và kiểm tra output; không tự suy ra state transition riêng của từng Mode.
 11. Event payload có thể được tạo bằng Damage Core, nhưng Adapter phải cấp sequence và dispatch theo ORD-04 đã được Owner chốt; không tự đặt thứ tự event.
 12. Kết quả end-to-end từ Damage Core là kết quả tính toán thuần. Adapter phải commit HP, xử lý KO, dispatch events và xử lý nested requests theo các quy tắc ORD đã được Owner chốt.
+13. Browser source đã nạp Damage Core; chỉ ghi nhận một Mode là IMPLEMENTED khi Adapter Mode đó thực sự gọi Core và các bài test gameplay tương ứng đã đạt.
 
 **Trạng thái:** Quy tắc thiết kế CONFIRMED theo Damage System contract. Helper Base Damage, Effect Order và finalization đã có trong DamageCore.js 0.3.0; chưa nối vào Mode runtime, chưa có gameplay test.
