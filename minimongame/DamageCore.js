@@ -1,11 +1,13 @@
 /**
  * MINIMON BATTLE — Damage Core (foundation)
- * Version: 0.1.0
+ * Version: 0.3.0
  *
  * Phạm vi slice đầu tiên:
  * - Shield gate: chặn toàn bộ Damage Request trước mọi bước tính/defense.
  * - Reflect basis: chụp damage sau Shield, trước Armor.
  * - Recursion guard: Fixed Damage không được kích hoạt Reflect.
+ * - Gen V Base Damage và Normal/True component split.
+ * - Effect Order 1–9 cho Normal/True/Fixed và final HP/overkill calculation.
  *
  * Chưa nối vào các Mode Adapter. Không được gọi trực tiếp để thay thế các
  * luồng HP loss legacy cho đến khi Adapter của từng Mode được chuyển đổi.
