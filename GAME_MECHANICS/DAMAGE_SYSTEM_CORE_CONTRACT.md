@@ -536,3 +536,12 @@ ORD-04 Event Order, ORD-05 Nested Damage, ORD-06 Recursion Prevention và ORD-07
 - Defense runner chỉ trả nestedRequests; không tự thực thi hoặc xếp hàng request con.
 - Chỉ áp dụng recursion rule đã được chốt riêng: Fixed Damage không được Reflect tiếp. Không tự đặt depth limit/visited policy tổng quát.
 - Không tự đặt thứ tự hoặc atomicity cho simultaneous Damage Requests.
+
+
+## 13.10. Browser source availability
+
+- Canonical pure source: `minimongame/DamageCore.js`.
+- Browser/Apps Script include: `minimongame/js_damagecore.html`, embedded from the canonical source.
+- `minimongame/Index.html` loads `js_damagecore` before `js_status` and `js_battle`.
+- This makes the helper functions available in the browser page; no Mode Adapter calls them yet. Availability is not gameplay integration.
+- Node self-test harness checks that the browser include matches the canonical source and executes the self-test against both copies. The harness has been added but not run in this environment.
