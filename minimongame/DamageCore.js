@@ -1,6 +1,6 @@
 /**
  * MINIMON BATTLE — Damage Core (foundation)
- * Version: 0.6.0
+ * Version: 0.7.0
  *
  * Phạm vi slice đầu tiên:
  * - Shield gate: chặn toàn bộ Damage Request trước mọi bước tính/defense.
@@ -11,6 +11,7 @@
  * - Validated Damage Request entrypoint with Shield preflight.
  * - Ordered post-Shield Defense handler runner (Armor through Reflection).
  * - Damage Event payload builder; sequence remains Adapter/ORD-04-owned.
+ * - Pure end-to-end Damage Request orchestrator through HP accounting.
  *
  * Chưa nối vào các Mode Adapter. Không được gọi trực tiếp để thay thế các
  * luồng HP loss legacy cho đến khi Adapter của từng Mode được chuyển đổi.
@@ -562,7 +563,7 @@ function damageCoreApplyDefenseOrder(calculation, handlers, initialState) {
     blocked: false,
     metadata: { preflight: 'PASS' }
   }];
-  var nestedRequests = [];
+  var nestedRequests = [], blockedAt = null;
   var steps = ['ARMOR', 'DAMAGE_REDUCTION', 'DAMAGE_CAP', 'ENDURE_SURVIVAL', 'CONVERSION', 'REFLECTION'];
 
   for (var i = 0; i < steps.length; i++) {
@@ -612,11 +613,13 @@ function damageCoreApplyDefenseOrder(calculation, handlers, initialState) {
     damage = after;
     if (response.nextState !== undefined) state = response.nextState;
     if (Array.isArray(response.nestedRequests)) nestedRequests = nestedRequests.concat(response.nestedRequests);
+    if (blocked) blockedAt = step;
     if (blocked || damage <= 0) break;
   }
 
   return {
-    status: damage > 0 ? 'DEFENDED' : 'NO_DAMAGE',
+    status: blockedAt ? 'BLOCKED' : (damage > 0 ? 'DEFENDED' : 'NO_DAMAGE'),
+    blockedAt: blockedAt,
     requestId: calculation.requestId,
     damageBeforeArmor: calculation.damageBeforeArmor,
     postDefenseDamage: damage,
@@ -668,4 +671,51 @@ function damageCoreBuildEvent(request, type, sequence, details) {
   optional.forEach(function (key) { if (details[key] != null) event[key] = details[key]; });
   if (details.metadata != null) event.metadata = details.metadata;
   return { status: 'OK', event: event };
+}
+
+
+/**
+ * Orchestrator thuần cho một Damage Request: validate/preflight/calculate,
+ * post-Shield Defense, rồi final rounding + HP accounting.
+ * Không mutate combatant runtime, không dispatch event, không commit HP.
+ */
+function damageCoreProcessRequest(request, defense, handlers, initialState) {
+  var calculation = damageCoreCalculateRequest(request, defense);
+  if (calculation.status === 'INVALID') return calculation;
+  if (calculation.status === 'BLOCKED') return calculation;
+
+  var defenseResult = damageCoreApplyDefenseOrder(calculation, handlers, initialState);
+  if (defenseResult.status === 'INVALID') {
+    return { requestId: request.requestId, status: 'INVALID', errors: defenseResult.errors || [], defenseResults: defenseResult.defenseResults || [] };
+  }
+
+  var finalized = damageCoreFinalizeDamage(defenseResult.postDefenseDamage, request.target.hp);
+  if (finalized.status === 'INVALID') return { requestId: request.requestId, status: 'INVALID', errors: finalized.errors || [] };
+
+  return {
+    requestId: request.requestId,
+    status: defenseResult.status === 'BLOCKED' ? 'BLOCKED' : finalized.status,
+    source: request.source,
+    damageType: request.damageType,
+    mode: request.mode,
+    baseDamage: calculation.baseDamage,
+    normalDamage: calculation.normalDamage,
+    trueDamage: calculation.trueDamage,
+    fixedDamage: calculation.fixedDamage,
+    combinedDamage: calculation.combinedDamage,
+    damageBeforeArmor: calculation.damageBeforeArmor,
+    postDefenseDamage: defenseResult.postDefenseDamage,
+    finalDamage: finalized.finalDamage,
+    hpBefore: finalized.hpBefore,
+    hpAfter: finalized.hpAfter,
+    hpLost: finalized.hpLost,
+    overkill: finalized.overkill,
+    shieldBlocked: calculation.shieldBlocked === true,
+    blockedAt: defenseResult.blockedAt || null,
+    defenseResults: defenseResult.defenseResults || [],
+    nestedRequests: defenseResult.nestedRequests || [],
+    attribution: request.attribution,
+    events: [],
+    nextState: defenseResult.state
+  };
 }
