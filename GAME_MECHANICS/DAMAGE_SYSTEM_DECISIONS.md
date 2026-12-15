@@ -67,3 +67,35 @@ Các quy tắc trên tiếp tục có hiệu lực như đã được Owner duy�
 - Không sửa trực tiếp các công thức legacy ở RPG, Tactical, TD, Arena, 1vs1 hoặc Dungeon chỉ vì quyết định này.
 - Khi triển khai Damage Core/Adapter, phải sử dụng công thức Pokémon Gen V đã chốt và bảo toàn quy tắc làm tròn.
 - Chuyển đổi runtime tiếp tục theo từng Phase và có thể giữ Legacy path để rollback.
+
+
+## DMG-21 — Quy tắc đầu vào và True Damage stacking
+
+**Trạng thái: APPROVED — 2026-12-15**
+
+### DMG-21A — DEF/SDEF tối thiểu bằng 1
+
+- Giá trị DEF/SDEF được chọn làm mẫu số `D` trong công thức Base Damage có giá trị tối thiểu là `1`.
+- Nếu giá trị được chọn nhỏ hơn `1`, bao gồm 0 hoặc số âm, Core sử dụng `D = 1` khi tính toán.
+- Chỉ chuẩn hóa giá trị dùng trong phép tính; không tự sửa stat gốc của actor/target trong snapshot.
+
+### DMG-21B — Một Damage Request cho một mục tiêu
+
+- Mỗi Damage Request chỉ chứa đúng một target.
+- Khi một đòn đánh tác động nhiều mục tiêu, Adapter tạo một request riêng cho từng mục tiêu.
+- Mỗi mục tiêu được tính độc lập theo stat, hiệu quả hệ, Ability, phòng thủ và trạng thái riêng.
+
+### DMG-21C — Cộng tỷ lệ True Damage từ Move và Ability
+
+- Tỷ lệ `true[x]` từ Move và Ability được cộng trực tiếp.
+- Ví dụ: Move `true[30]` và Ability `true[20]` tạo tổng `trueRatio = 50%`.
+- Tổng tỷ lệ sau khi cộng được giới hạn tối đa 100%.
+- Phần trăm còn lại là Normal Damage.
+- Adapter/tầng Move-Ability phải resolve tỷ lệ cuối cùng và truyền vào Damage Core trong khoảng 0–100.
+
+### Phạm vi chưa được quyết định
+
+Các quyết định trên không tự giải quyết:
+- Validation cho các stat khác ngoài mẫu số DEF/SDEF.
+- Giới hạn multiplier âm hoặc quá lớn.
+- Chi tiết state transition của từng Defense handler và event sequence theo ORD-01..ORD-07.
