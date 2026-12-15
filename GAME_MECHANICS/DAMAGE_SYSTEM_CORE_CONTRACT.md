@@ -486,7 +486,7 @@ Source: `minimongame/DamageCore.js`.
 - `damageCoreFinalizeDamage(amount, hpBefore)`: làm tròn đúng một lần trước HP subtraction và trả finalDamage/HP Lost/HP After/Overkill; không mutate runtime.
 - `damageCoreValidateRequest(request)`: kiểm tra cấu trúc, source/mode/type, actor/target, attribution và đầu vào Normal/Fixed trước khi xử lý.
 - `damageCoreCalculateRequest(request, defense)`: entrypoint tính Damage Request; Adapter phải resolve Immunity/Sharing và đúng một target trước khi gọi. Core validate request, chạy Shield preflight, sau đó tính Base/Fixed và Effect Order. Kết quả PASS có status trung gian `CALCULATED`; chưa áp Defense sau Shield hoặc commit HP.
-- `damageCoreSelfTest()`: bộ smoke checks gọi tường minh, không tự chạy khi load project. Bộ test trong source hiện có **25 checks**; chưa chạy lại sau các lần mở rộng gần nhất. Đây là unit-level test, không phải gameplay/runtime test.
+- `damageCoreSelfTest()`: bộ smoke checks gọi tường minh, không tự chạy khi load project. Bộ test trong source hiện có **26 checks**; chưa chạy lại sau các lần mở rộng gần nhất. Đây là unit-level test, không phải gameplay/runtime test.
 
 Đây là foundation độc lập phiên bản 0.3.0, đã có helper tính toán Base Damage, Effect Order và final damage nhưng chưa phải tích hợp gameplay. Không đánh dấu Mode nào là IMPLEMENTED theo contract mới cho đến khi Adapter gọi các helper này và hoàn tất các đường Damage tương ứng.
 
