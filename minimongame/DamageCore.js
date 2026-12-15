@@ -150,7 +150,7 @@ function damageCoreBuildReflectIntent(request, damageResult, reflectRatio) {
 function damageCoreSelfTest() {
   var checks = [];
   function check(name, ok) { checks.push({ name: name, passed: !!ok }); }
-  var base = {
+  var request = {
     requestId: 'test-1',
     source: 'MOVE',
     mode: 'NORMAL',
@@ -160,7 +160,7 @@ function damageCoreSelfTest() {
     attribution: {}
   };
 
-  var blocked = damageCoreShieldGate(base, { shieldActive: true });
+  var blocked = damageCoreShieldGate(request, { shieldActive: true });
   check('Shield blocks a normal incoming request', blocked.status === 'BLOCKED' && blocked.hpLost === 0 && blocked.skipArmor);
   var self = {
     requestId: 'test-self',
@@ -171,16 +171,16 @@ function damageCoreSelfTest() {
   };
   var selfBlocked = damageCoreShieldGate(self, { shieldActive: true });
   check('Shield gate also blocks self-inflicted damage', selfBlocked.status === 'BLOCKED' && selfBlocked.hpLost === 0);
-  check('Inactive Shield lets request continue', damageCoreShieldGate(base, { shieldActive: false }).continueProcessing === true);
+  check('Inactive Shield lets request continue', damageCoreShieldGate(request, { shieldActive: false }).continueProcessing === true);
   check('Shielded hit has zero Reflect Basis', damageCoreGetReflectBasis({ status: 'BLOCKED', damageBeforeArmor: 120 }) === 0);
   check('Reflect Basis is before Armor', damageCoreGetReflectBasis({ status: 'APPLIED', damageBeforeArmor: 120, postArmorDamage: 70 }) === 120);
   check('Fixed Damage cannot Reflect', damageCoreCanReflect({ mode: 'FIXED', source: 'MOVE', attacker: { id: 'A' }, target: { id: 'B' } }) === false);
   check('Reflect Damage cannot Reflect again', damageCoreCanReflect({ mode: 'FIXED', source: 'REFLECT', attacker: { id: 'B' }, target: { id: 'A' } }) === false);
-  var intent = damageCoreBuildReflectIntent(base, { status: 'APPLIED', damageBeforeArmor: 100 }, 30);
+  var intent = damageCoreBuildReflectIntent(request, { status: 'APPLIED', damageBeforeArmor: 100 }, 30);
   check('Reflect creates separate Fixed Damage intent', intent.status === 'READY' && intent.mode === 'FIXED' && intent.source === 'REFLECT' && intent.amount === 30);
   check('Reflect intent requires target-side defenses', intent.requiresTargetDefense === true);
-  var base = damageCoreCalculateBaseDamage({ level: 50, power: 80, attack: 100, defense: 100 });
-  check('Gen V Base Damage formula', base.status === 'OK' && Math.abs(base.baseDamage - 37.2) < 1e-10);
+  var baseResult = damageCoreCalculateBaseDamage({ level: 50, power: 80, attack: 100, defense: 100 });
+  check('Gen V Base Damage formula', baseResult.status === 'OK' && Math.abs(baseResult.baseDamage - 37.2) < 1e-10);
   var lowDef = damageCoreCalculateBaseDamage({ level: 50, power: 80, attack: 100, defense: -5 });
   check('Negative DEF/SDEF denominator is floored at 1 without mutating input', lowDef.status === 'OK' && lowDef.normalizedDefense === 1);
   check('Negative attack stat is rejected', damageCoreCalculateBaseDamage({ level: 50, power: 80, attack: -1, defense: 100 }).status === 'INVALID');
@@ -188,6 +188,18 @@ function damageCoreSelfTest() {
   var split = damageCoreBuildBaseComponents({ level: 50, power: 80, attack: 100, defense: 100 }, 50);
   check('True ratio splits Normal and True components with D=1', split.status === 'OK' && split.trueRatio === 50 && split.trueDamage > split.normalDamage);
   check('True ratio above 100 is rejected', damageCoreBuildBaseComponents({ level: 50, power: 80, attack: 100, defense: 100 }, 101).status === 'INVALID');
+  var ordered = damageCoreApplyEffectOrder({
+    mode: 'NORMAL', normalDamage: 100, trueDamage: 50,
+    modifiers: { typeEffectiveness: 2, stab: 1.5, criticalMultiplier: 2, gameMechanicMultiplier: 1.2 }
+  });
+  check('Normal applies Effect 1–8 before adding True and Effect 9', ordered.status === 'OK' && Math.abs(ordered.combinedDamage - 780) < 1e-10);
+  var trueOnly = damageCoreApplyEffectOrder({ mode: 'TRUE_ONLY', trueDamage: 50, modifiers: { typeEffectiveness: 3, gameMechanicMultiplier: 1.2 } });
+  check('True-only skips Effect 1–8 and applies Effect 9', trueOnly.status === 'OK' && Math.abs(trueOnly.combinedDamage - 60) < 1e-10);
+  var fixed = damageCoreApplyEffectOrder({ mode: 'FIXED', fixedDamage: 10, modifiers: { typeEffectiveness: 2, stab: 1.5, criticalMultiplier: 2, gameMechanicMultiplier: 1.2 } });
+  check('Fixed Damage applies Effect 1–9', fixed.status === 'OK' && Math.abs(fixed.combinedDamage - 72) < 1e-10);
+  check('Negative multiplier is rejected', damageCoreApplyEffectOrder({ mode: 'FIXED', fixedDamage: 10, modifiers: { stab: -1 } }).status === 'INVALID');
+  var final = damageCoreFinalizeDamage(17.6, 12);
+  check('Final rounding and HP/overkill accounting', final.status === 'OK' && final.finalDamage === 18 && final.hpLost === 12 && final.hpAfter === 0 && final.overkill === 6);
   var fail = checks.filter(function (x) { return !x.passed; });
   return { total: checks.length, passed: checks.length - fail.length, failed: fail.length, checks: checks };
 }
@@ -262,5 +274,99 @@ function damageCoreBuildBaseComponents(input, trueRatio) {
     normalDamage: normal.baseDamage * (1 - ratio),
     trueDamage: trueBase.baseDamage * ratio,
     trueRatio: trueRatio
+  };
+}
+
+
+/**
+ * Áp dụng Effect Order cho Normal/True/Fixed Damage đã được tính/resolve.
+ * Modifiers phải là multiplier đã resolve ở Mode/Effect layer; mặc định = 1.
+ * Không đọc Ability, Item, Weather hoặc Move trực tiếp từ runtime.
+ */
+function damageCoreApplyEffectOrder(input) {
+  if (!input || typeof input !== 'object') {
+    return { status: 'INVALID', errors: [{ code: 'INVALID_EFFECT_INPUT', message: 'Thiếu Effect input.' }] };
+  }
+  var mode = input.mode;
+  if (['NORMAL', 'TRUE_ONLY', 'FIXED'].indexOf(mode) < 0) {
+    return { status: 'INVALID', errors: [{ code: 'INVALID_DAMAGE_MODE', message: 'Damage mode không hợp lệ.' }] };
+  }
+
+  var mods = input.modifiers || {};
+  var keys = ['typeEffectiveness', 'stab', 'criticalMultiplier', 'randomMultiplier', 'weatherMultiplier', 'abilityMultiplier', 'itemMultiplier', 'moveMultiplier', 'gameMechanicMultiplier'];
+  var values = {};
+  var errors = [];
+  keys.forEach(function (key) {
+    var value = mods[key] == null ? 1 : mods[key];
+    if (typeof value !== 'number' || !isFinite(value) || value < 0) {
+      errors.push({ code: 'INVALID_' + key.toUpperCase(), message: key + ' phải là multiplier hữu hạn không âm.' });
+    } else {
+      values[key] = value;
+    }
+  });
+
+  function validDamage(key, required) {
+    var value = input[key];
+    if (value == null && !required) return 0;
+    if (typeof value !== 'number' || !isFinite(value) || value < 0) {
+      errors.push({ code: 'INVALID_' + key.toUpperCase(), message: key + ' phải là số hữu hạn không âm.' });
+      return 0;
+    }
+    return value;
+  }
+
+  var normal = mode === 'NORMAL' ? validDamage('normalDamage', true) : 0;
+  var truth = mode !== 'FIXED' ? validDamage('trueDamage', mode === 'TRUE_ONLY') : 0;
+  var fixed = mode === 'FIXED' ? validDamage('fixedDamage', true) : 0;
+  if (errors.length) return { status: 'INVALID', errors: errors };
+
+  var order8 = keys.slice(0, 8);
+  var normalAfterEffects = normal;
+  var fixedAfterEffects = fixed;
+  if (mode === 'NORMAL') {
+    order8.forEach(function (key) { normalAfterEffects *= values[key]; });
+  } else if (mode === 'FIXED') {
+    keys.forEach(function (key) { fixedAfterEffects *= values[key]; });
+  }
+
+  var beforeEffect9 = mode === 'FIXED'
+    ? fixedAfterEffects
+    : normalAfterEffects + truth;
+  var combinedDamage = beforeEffect9 * values.gameMechanicMultiplier;
+  if (!isFinite(combinedDamage)) {
+    return { status: 'INVALID', errors: [{ code: 'INVALID_COMBINED_DAMAGE', message: 'Combined Damage không hữu hạn.' }] };
+  }
+
+  return {
+    status: combinedDamage > 0 ? 'OK' : 'NO_DAMAGE',
+    mode: mode,
+    normalAfterEffects: normalAfterEffects,
+    trueDamage: truth,
+    fixedAfterEffects: fixedAfterEffects,
+    beforeEffect9: beforeEffect9,
+    combinedDamage: combinedDamage,
+    effect9Multiplier: values.gameMechanicMultiplier
+  };
+}
+
+/**
+ * Làm tròn Damage đúng một lần trước HP subtraction và tính HP Lost/Overkill.
+ * Hàm thuần; không mutate HP runtime.
+ */
+function damageCoreFinalizeDamage(combinedDamage, hpBefore) {
+  if (typeof combinedDamage !== 'number' || !isFinite(combinedDamage) || combinedDamage < 0 ||
+      typeof hpBefore !== 'number' || !isFinite(hpBefore) || hpBefore < 0) {
+    return { status: 'INVALID', errors: [{ code: 'INVALID_FINALIZE_INPUT', message: 'Damage và HP phải là số hữu hạn không âm.' }] };
+  }
+  var finalDamage = Math.round(combinedDamage);
+  var hpLost = Math.min(finalDamage, hpBefore);
+  var hpAfter = Math.max(0, hpBefore - hpLost);
+  return {
+    status: finalDamage > 0 ? 'APPLIED' : 'NO_DAMAGE',
+    finalDamage: finalDamage,
+    hpBefore: hpBefore,
+    hpAfter: hpAfter,
+    hpLost: hpLost,
+    overkill: Math.max(0, finalDamage - hpBefore)
   };
 }
