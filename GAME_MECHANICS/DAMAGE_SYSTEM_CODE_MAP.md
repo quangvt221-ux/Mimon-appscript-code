@@ -93,7 +93,28 @@ Do đó không được thay đồng loạt hàm cũ hoặc coi việc đổi `r
 - Kiểm tra các entry points trong `game-modes.ts` và backend API.
 - Chỉ bật Feature Flag theo từng Mode sau khi Owner nghiệm thu.
 
-## 7. Phạm vi chưa kết luận
+
+## 8. Quyết định đã được Owner chốt — Level không tác động trực tiếp vào Damage
+
+**Trạng thái: APPROVED — 2026-12-15**
+
+- Loại bỏ hoàn toàn hệ số Level trực tiếp khỏi Base Damage.
+- Không sử dụng thành phần `(2L/5 + 2)` hoặc bất kỳ hệ số Level tương đương nào trong Damage Formula.
+- Level chỉ ảnh hưởng gián tiếp thông qua các chỉ số ATK, SATK, DEF, SDEF đã được xác định theo Level.
+- Không nhân thêm hệ số Level lần thứ hai trong quá trình tính Damage.
+- Quyết định này áp dụng chung cho Damage Core và mọi Mode Adapter; không tự tạo ngoại lệ riêng cho RPG, Tactical, TD, Arena, 1vs1 hoặc Dungeon.
+- Đây là quyết định về công thức Damage mới; chưa phải chỉ thị thay đổi ngay công thức legacy trong các Mode. Việc chuyển đổi thực hiện theo từng Phase/Adapter đã nêu ở trên.
+
+Công thức khung sau khi loại bỏ Level:
+
+- Physical: `BaseDamage = F(A, D)`, mặc định `A = ATK`, `D = DEF`.
+- Special: `BaseDamage = F(A, D)`, mặc định `A = SATK`, `D = SDEF`.
+- Move có thể override A và/hoặc D theo quy tắc DMG-02 đã duyệt; override chỉ số không tự đổi Damage Type.
+- Công thức cụ thể của `F(A,D)` vẫn phải theo quyết định Base Damage riêng; không tự đưa công thức Pokémon Gen V+ vào triển khai.
+
+Tham chiếu quyết định chi tiết: `GAME_MECHANICS/DAMAGE_SYSTEM_DECISIONS.md`.
+
+## 9. Phạm vi chưa kết luận
 
 - Chưa rà hết mọi đường HP loss từ tất cả Move Effect, DoT, Weather, hazard, mode rule và các hiệu ứng phụ.
 - Chưa xác nhận chính xác hành vi runtime giữa Apps Script, browser và Vercel.
