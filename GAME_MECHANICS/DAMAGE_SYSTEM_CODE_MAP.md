@@ -1,6 +1,6 @@
 # DAMAGE SYSTEM — CODE MAP & MIGRATION PLAN
 
-Cập nhật: 2026-12-15  
+Cập nhật: 2026-12-16  
 Phạm vi khảo sát: branch `main` tại commit `4a3c6306ae629d32ea669423d76c636a3e99d870`. Branch phát triển: `migration/damage-system-core`.
 
 ## 1. Kết luận kiến trúc
@@ -187,3 +187,38 @@ Phạm vi rà soát: các luồng Shield/Reflect trong `js_status.html`, `js_bat
 - Đã chạy `damageCoreSelfTest()` trên source `DamageCore.js`: **9/9 helper checks PASS**. Đây chỉ là unit-level smoke check cho helper thuần, không phải baseline runtime/gameplay test.
 - Chưa chạy baseline runtime tests; chưa tuyên bố gameplay đã hoạt động theo contract mới.
 - Chưa merge vào `main`, chưa deploy.
+
+
+## 12. Arena / 1vs1 — Runtime slice Shield & Reflect (2026-12-16)
+
+**Trạng thái:** Đã sửa source trên branch `migration/damage-system-core`; đây là migration từng phần, chưa phải toàn bộ Damage Core Adapter.
+
+### Source đã thay đổi
+
+- `minimongame/js_battle.html`
+  - Thêm `arenaShieldGate(target)` làm gate Shield cho Damage application.
+  - Thêm `arenaApplyFixedDamage(owner, target, amount, source, opts)`: áp Shield trước Armor, sau đó mới trừ HP; hỗ trợ attribution cơ bản và tùy chọn không gây chết cho Recoil.
+  - Đường `hit()` dùng Shield gate chung cho cả self-target request.
+  - Confusion self-hit chuyển qua Fixed Damage helper.
+  - Thorn/Reflect chuyển sang một lần áp Fixed Damage riêng; Reflect Basis vẫn là `rawDmg` trước Armor. Fixed Damage không gọi lại handler Reflect nên không tạo vòng phản đệ quy; Shield của người nhận Reflect được kiểm tra.
+
+- `minimongame/js_status.html`
+  - Recoil chuyển qua Fixed Damage helper; Shield có thể chặn sát thương tự gây.
+  - Burn, Poison, Blind/Root DoT và Weather damage chuyển qua helper, do đó đi qua Shield trước Armor.
+  - Clone explosion chuyển qua helper để Shield của mục tiêu chặn được sát thương nổ.
+
+### Kiểm tra đã thực hiện
+
+- Static source checks: **10/10 PASS** cho sự hiện diện của các điểm nối đã nêu.
+- Không chạy browser/gameplay runtime test; không chạy baseline runtime test.
+- Chưa xác minh bằng trận Arena thực tế các tương tác về hiệu ứng, attribution, UI combat log hoặc VFX.
+- Chưa chứng minh mọi đường HP loss trong Arena đã được chuyển. Các hiệu ứng HP trực tiếp như `hp-` / `hpo` chưa được thay đổi vì cần phân định rõ Damage Request với HP cost theo contract.
+- Đây chưa phải việc nối toàn bộ `DamageCore.js` foundation vào Arena; helper Arena hiện là adapter chuyển tiếp cục bộ.
+- Chưa merge vào `main`; chưa deploy.
+
+### Việc còn lại trước khi nghiệm thu Arena
+
+1. Rà soát mọi phép ghi `hp` còn lại trong Arena/status code và phân loại Damage Request hay HP cost.
+2. Xác minh Shield timer, các nguồn Damage phụ và thứ tự Armor trong browser runtime.
+3. Bổ sung kiểm thử tình huống: Shield chặn đòn thường, Fixed, Confusion, Recoil, DoT, Weather, Clone explosion và Reflect; Reflect Basis trước Armor; Reflect bị Shield của người nhận chặn; không phản đệ quy.
+4. Đồng bộ các bản build/browser/Vercel liên quan sau khi Arena được nghiệm thu.
