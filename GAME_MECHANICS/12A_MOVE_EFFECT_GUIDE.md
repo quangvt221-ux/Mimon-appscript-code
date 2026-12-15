@@ -173,4 +173,5 @@ Phạm vi triển khai hiện tại: Arena/1vs1/Champion qua `js_status.html`. C
 - True Damage ratio từ Move và Ability được cộng theo quyết định Damage System; tổng tối đa 100%. True component được tính riêng với D = 1 và bỏ qua Effect 1–8.
 - Normal áp dụng Effect 1–8; sau đó cộng True component và áp dụng Effect 9. Fixed Damage áp dụng Effect 1–9; không gọi Base Damage Function.
 - Chỉ làm tròn Damage cuối cùng một lần ngay trước HP subtraction; không làm tròn riêng Base Damage hoặc các component giữa pipeline.
+- Damage Request phải có đúng một target. Adapter resolve Immunity/Sharing trước, sau đó Core chạy Shield preflight trước khi tính Damage; Shield chặn thì dừng ngay.
 - Đây là quy tắc phối hợp giữa Move Effect layer và Damage Core, không tạo cú pháp Move Effect mới. Runtime từng Mode chỉ được đánh dấu IMPLEMENTED sau khi Adapter thực sự nối pipeline.
