@@ -164,3 +164,25 @@ Phạm vi rà soát: các luồng Shield/Reflect trong `js_status.html`, `js_bat
 - Chưa sửa Runtime Code, Move Effect parser hoặc bất kỳ engine nào.
 - Chưa chạy baseline runtime tests.
 - Chưa merge vào `main` và chưa deploy.
+
+
+## 11. Bắt đầu triển khai Damage Core — Foundation 0.1.0
+
+**Branch:** `migration/damage-system-core`  
+**Source mới:** `minimongame/DamageCore.js`
+
+Đã tạo các helper thuần, chưa gắn vào engine Mode:
+
+1. `damageCoreShieldGate()` — kiểm tra Shield cho mọi Damage Request; Shield active trả BLOCKED, HP Lost = 0, bỏ qua Armor và trigger sát thương.
+2. `damageCoreGetReflectBasis()` — lấy Reflect Basis sau Shield/trước Armor; Shield-blocked trả 0.
+3. `damageCoreCanReflect()` — không cho Fixed Damage, Reflect Request hoặc self-target request kích hoạt Reflect.
+4. `damageCoreBuildReflectIntent()` — tạo intent Fixed Damage riêng, không trừ HP trực tiếp; yêu cầu Adapter tiếp tục gửi qua Defense của target nhận.
+5. `damageCoreSelfTest()` — smoke checks cho helper; chỉ chạy khi gọi tường minh.
+
+### Giới hạn hiện tại
+
+- Chưa nối foundation vào RPG/Tactical/TD/Arena/1vs1/Dungeon.
+- Chưa sửa Move Effect parser hoặc các luồng HP loss legacy.
+- Reflect intent chưa tự hoàn thiện DamageType; mapping cần được chốt/đưa vào Adapter, đặc biệt khi đòn gốc có DamageType TRUE. Không gán Reflect thành True Damage.
+- Chưa chạy baseline runtime tests; chưa tuyên bố gameplay đã hoạt động theo contract mới.
+- Chưa merge vào `main`, chưa deploy.
