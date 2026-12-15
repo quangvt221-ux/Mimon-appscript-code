@@ -26,6 +26,7 @@ var RPG_FX = {
   sleepWake0: 0.3, sleepWakeStep: 0.1, confuseSelf: 0.5, confuseDmg: 0.1,
   PERM: 999,      // &0: giữ đến hết lượt phiêu lưu
   FIGHT: 500,     // mặc định: giữ đến hết trận với Minimon đó (sang tầng sau thì xóa)
+  sizeMin: 0.5, sizeMax: 2, sizeTurns: 2, sizeHitPer: 20, sizeHitMax: 20,      // Size Shift: scale kẹp 0,5x..2,0x; mặc định 2 lượt; &giây đổi ra lượt như các hiệu ứng khác (ceil(giây / secPerTurn)); SizeHitBonus = clamp((Scale-1) x sizeHitPer, -sizeHitMax, +sizeHitMax) điểm %
   freezeThaw0: 0.25, confuseRecover0: 0.3, recoverStep: 0.1,   // đóng băng/choáng: mỗi lần tới lượt tung xác suất hết (tăng dần), ngủ dùng sleepWake0/Step
   turns: { burn: 3, poison: 4, slow: 3, para: 3, freeze: 2, hidden: 1, shield: 1, sleep: 3, confuse: 3, silent: 3, taunt: 5, fear: 1, thorn: 4, mirror: 2, recharge: 1, flinch: 1, blind: 1, reflect: 2, armor: 2 }
 };
@@ -271,6 +272,7 @@ function rpgParseFx(str) {
     else if (code === 'sure' || code === 'nomiss') f.k = 'msure';      // sure?rain: không bao giờ trượt
     else if (code === 'mtype') { var mt0 = String(f.types[0] || ''); if (!mt0) return; f.mt = mt0.charAt(0).toUpperCase() + mt0.slice(1); f.types = []; f.k = 'mtype'; }      // mtype~fire?sun: đổi hệ chiêu
     else if (code === 'move') { f.k = 'move'; f.n = rpgClamp(f.n === null ? 1 : f.n, -10, 10); if (!f.n) return; }       // move[x]: tiến x ô về phía mục tiêu (x<0 lùi); chỉ Đấu trường và Chiến thuật có vị trí, Phiêu lưu bỏ qua
+    else if (code === 'size') { if (f.n === null || !isFinite(f.n)) return; f.k = 'size'; }      // size+50 · size-30 · size0 (reset); thiếu số = bỏ qua. Không chạy ở TD (st.noSize)
     else if (code === 'dame' && by) { f.k = 'dby'; f.by = by; f.n = f.n === null ? 10 : Math.abs(f.n); if (!f.n) return; }
     else if (code === 'dame' || code === 'hurt') { if (f.n === null || f.n === 0) return; f.k = 'dmod'; }
     else return;
@@ -302,7 +304,18 @@ function rpgStgMult(u, k) { var n = rpgStgN(u, k); return n >= 0 ? (2 + n) / 2 :
 /* Độ trúng: bậc hiệu dụng s = bậc acc người đánh - bậc eva mục tiêu (kẹp +-6); s >= 0: (3+s)/3 ; s < 0: 3/(3+|s|) */
 function rpgAccMul(a, d) { var s = rpgClamp(rpgStgN(a, 'acc') - rpgStgN(d, 'eva'), -RPG_FX.stageMax, RPG_FX.stageMax); return s >= 0 ? (3 + s) / 3 : 3 / (3 + Math.abs(s)); }
 /* % trúng = (Accuracy chiêu + điểm p acc người đánh - điểm p eva mục tiêu + accOut/accIn ability) x hệ số bậc x hệ số tê liệt, kẹp 0..100 */
-function rpgHitPct(a, d, acc) { return d.s.fear > 0 ? 100 : rpgClamp((acc + a.stg.acc.p - d.stg.eva.p + rpgAbAcc(a, d)) * rpgAccMul(a, d) * (a.s.para > 0 ? RPG_FX.paraAccMul : 1), 0, 100); }
+function rpgHitPct(a, d, acc) {
+  if (d.s.fear > 0) return 100;
+  var abM = (1 + ((a.ab && a.ab.accOut) || 0) / 100) * (1 + ((d.ab && d.ab.accIn) || 0) / 100);
+  var stM = 1;
+  if (d.s.slow > 0) stM *= 1.1;
+  if (d.s.para > 0) stM *= 1.3;
+  if (d.s.blind > 0) stM *= 1.3;
+  if (d.s.sleep > 0) stM *= 1.5;
+  if (d.s.freeze > 0) stM *= 1.5;
+  var base = acc + a.stg.acc.p - d.stg.eva.p;
+  return rpgClamp(base * rpgAccMul(a, d) * abM * (a.s.para > 0 ? RPG_FX.paraAccMul : 1) * stM + rpgSzHitBonus(d), 0, 100);
+}
 /* % chí mạng: bảng theo bậc crit (bậc âm = 0, mỗi bậc +10%, tối đa +6 = 60%) + điểm p + (chỉ số crit Minimon - critRef) + movecrit (critB), kẹp 0..100 */
 function rpgCritPct(a, critB) { var n = rpgClamp(rpgStgN(a, 'crit'), 0, 6); return rpgClamp(RPG_FX.critTab[n] + a.stg.crit.p + ((a.crit || 0) - RPG_FX.critRef) + (critB || 0), 0, 100); }
 function rpgLocked_(d) { return d.s.para > 0 || d.s.freeze > 0 || d.s.sleep > 0; }     // tê liệt / đóng băng / ngủ: luôn bị đánh trúng
@@ -569,6 +582,16 @@ function rpgSummonBonus_(st, a, d, D) {
   });
   return best > 0 ? Math.max(1, Math.round(best * sm.R)) : 0;
 }
+/* ---- Size Shift: chỉ đổi kích thước VẼ + % bị đánh trúng (SizeHitBonus, cộng sau Acc/Eva vào rpgHitPct). Không đổi chỉ số, tầm, vị trí, sát thương. Boss miễn nhiễm; TD không dùng (st.noSize). Hết hạn/clear/clean/KO: u.s.size bị xóa nên scale về 1. ---- */
+function rpgSzScale(u) { return (u && !u.boss && u.s && u.s.size > 0 && u.szS > 0) ? u.szS : 1; }
+function rpgSzHitBonus(u) { var s = rpgSzScale(u); return s === 1 ? 0 : rpgClamp((s - 1) * RPG_FX.sizeHitPer, -RPG_FX.sizeHitMax, RPG_FX.sizeHitMax); }
+function rpgSizeShift_(st, t, tside, f, ev) {
+  if (st.noSize || t.boss) return;
+  if (f.n === 0) { delete t.s.size; t.szS = 1; ev.push({ t: 'size', who: tside, scale: 1, turns: 0 }); return; }
+  var sc = rpgClamp(1 + f.n / 100, RPG_FX.sizeMin, RPG_FX.sizeMax), tn = f.time === 0 ? (st.units ? RPG_FX.PERM : RPG_FX.FIGHT) : (f.time === null ? RPG_FX.sizeTurns : Math.max(1, Math.ceil(f.time / RPG_FX.secPerTurn)));
+  t.szS = sc; t.s.size = tn;      // thay thế hiệu ứng cũ, tính lại thời hạn (&0 = hết trận: FIGHT ở Phiêu lưu; trên lưới Static là PERM = hết wave vì tsNorm_ đổi FIGHT thành số lượt; không đếm ngược)
+  ev.push({ t: 'size', who: tside, scale: sc, turns: tn });
+}
 function rpgApplyOne(st, a, aside, t, tside, f, dmg, ev) {
   if (t.hp <= 0) return;
   if (f.k === 'summon') { var sk = st.n + ':' + f.sid + ':' + f.sn; if (t.smTry === sk) return; t.smTry = sk; }      // một lần tung Summon = một lần thử (kể cả khi chiêu đánh nhiều mục tiêu / re[x] gọi hiệu ứng nhiều lần): không áp lại, không rút thêm RNG
@@ -619,7 +642,8 @@ function rpgApplyOne(st, a, aside, t, tside, f, dmg, ev) {
     if (rpgRand(st) * 100 < f.n) { var lost = Math.round(t.hp); t.hp = 0; ev.push({ t: 'dmg', who: tside, n: lost, crit: false, mult: 1, hp: 0, ko: true }); }
   } else if (f.k === 'hpo') {
     var ls = Math.min(t.hp, Math.max(1, Math.round(t.hp * f.n / 100))); t.hp -= ls; ev.push({ t: 'dmg', who: tside, n: Math.round(ls), crit: false, mult: 1, hp: t.hp, extra: true });
-  } else if (f.k === 'clear' || f.k === 'clean') rpgClearFx_(t, tside, f.k === 'clean', ev);
+  } else if (f.k === 'size') rpgSizeShift_(st, t, tside, f, ev);
+  else if (f.k === 'clear' || f.k === 'clean') rpgClearFx_(t, tside, f.k === 'clean', ev);
   else if (f.k === 'hp') {
     var ch = Math.round(t.hp * f.n / 100);
     if (ch > 0) rpgHeal(t, tside, ch * (st.hm || 1), ev);
@@ -634,7 +658,7 @@ function rpgReCount(st, fx) {
 }
 function rpgClearFx_(u, side, onlyStatus, ev) {
   Object.keys(u.s).forEach(function (c) { if (u.s[c] > 0) ev.push({ t: 'cure', who: side, code: c }); });
-  u.s = {}; u.armorHp = 0; delete u.sm; u.sleepRolls = 0; u.rolls = {}; u.charge = null; u.late = {};
+  u.s = {}; u.szS = 1; u.armorHp = 0; delete u.sm; u.sleepRolls = 0; u.rolls = {}; u.charge = null; u.late = {};
   if (!onlyStatus) {
     RPG_STG.forEach(function (k) { var g = u.stg[k]; g.n = 0; g.p = 0; g.t = 0; });
     u.mods = []; u.protN = 0;
@@ -712,7 +736,7 @@ function rpgAct_(st, D, side, mi, ev) {
     if (d.s.hidden > 0 && !fx.some(function (f) { return f.pierce; })) { ev.push({ t: 'miss', who: side, why: 'hidden' }); return; }
     if (d.s.shield > 0) { ev.push({ t: 'shield', who: oside }); return; }
     var acc = (mv.accuracy === undefined || mv.accuracy === null) ? 100 : mv.accuracy;
-    var pr = (rpgLocked_(d) || wm.sure) ? 1 : rpgHitPct(a, d, acc) / 100;
+    var pr = wm.sure ? 1 : rpgHitPct(a, d, acc) / 100;
     if (!(rpgRand(st) < pr)) { ev.push({ t: 'miss', who: side, why: 'miss' }); return; }
   }
   var dmg = 0, extra = 0, mirrored = !selfMv && mi !== 0 && d.s.mirror > 0 && (mv.power > 0 || !!fixF);
@@ -1206,11 +1230,11 @@ function tsForecast(st, D, a, d, mi) {
   var info = tsMoveInfo(st, D, a, mi), mv = info.mv;
   var fixF = info.fx.filter(function (f) { return f.k === 'fix'; })[0];
   if (info.self || !(mv.power > 0 || fixF)) return { dmg: 0, lo: 0, hi: 0, mult: 1, hit: 100, crit: 0, status: true };
-  if (fixF) { var hitF = rpgLocked_(d) ? 100 : rpgHitPct(a, d, mv.accuracy == null ? 100 : mv.accuracy); return { dmg: fixF.n, lo: fixF.n, hi: fixF.n, mult: 1, hit: Math.round(hitF), crit: 0, status: false }; }      // fix[x]: sát thương cố định
+  if (fixF) { var hitF = rpgHitPct(a, d, mv.accuracy == null ? 100 : mv.accuracy); return { dmg: fixF.n, lo: fixF.n, hi: fixF.n, mult: 1, hit: Math.round(hitF), crit: 0, status: false }; }      // fix[x]: sát thương cố định
   var sp_ = mv.category === 'Special', mult = rpgTypeMult(D.chart, mv.he, d.type, d.type2);
   var base = (rpgEff(a, sp_ ? 'satk' : 'atk') * mv.power / Math.max(rpgEff(d, sp_ ? 'sdef' : 'def'), 1)) * (0.8 + a.lv * 0.05);
   var mm = rpgModMul(a, d, mv.he, mv.category), k = base * mult * st.dm * mm;
-  var acc = (mv.accuracy == null ? 100 : mv.accuracy), hit = rpgLocked_(d) ? 100 : rpgHitPct(a, d, acc);
+  var acc = (mv.accuracy == null ? 100 : mv.accuracy), hit = rpgHitPct(a, d, acc);
   var lo = mult === 0 ? 0 : Math.max(1, Math.round(k * 0.85)), hi = mult === 0 ? 0 : Math.max(1, Math.round(k));
   var cr = rpgCritPct(a, 0);
   return { dmg: Math.round((lo + hi) / 2), lo: lo, hi: hi, mult: mult, hit: Math.round(hit), crit: Math.round(cr), status: false };
@@ -1428,7 +1452,7 @@ function tsAttack_(st, D, a, mi, d, ev) {
     tsNorm_(a); return;
   }
   var acc = (mv.accuracy === undefined || mv.accuracy === null) ? 100 : mv.accuracy;
-  function accPr_(x) { return rpgLocked_(x) ? 1 : rpgHitPct(a, x, acc) / 100; }
+  function accPr_(x) { return rpgHitPct(a, x, acc) / 100; }
   var victims = [d], vfx = {};
   if (info.aoe) {
     /* AoE: đánh MỌI đơn vị nằm trong tầm (hình dạng srange tính từ ô người tung, boss 2x2 tính theo mọi ô); mỗi mục tiêu tung xúc xắc trúng riêng, đánh lần lượt từ gần tới xa. Mặc định chỉ phe địch (@ali = đồng đội, @target + @ali = cả hai). */
@@ -1916,7 +1940,7 @@ function tsEndPlayer_(st, D, ev) {
  *  bằng cùng mã này (file js_tdengine.html là bản sao của file này) rồi tự tính thưởng, nên kết quả luôn do máy chủ quyết định.
  * ===================================================================== */
 
-var TD_ENG = 2;
+var TD_ENG = 3;
 var TD_DT = 0.25;          // 1 bước mô phỏng = 0,25 giây
 var TD_PRIO = ['first', 'last', 'strong', 'weak'];
 
@@ -2154,7 +2178,7 @@ function tdKillTd_(c, u, S) {
 function tdSimNew(D, run, pool, ps, wave) {
   var c = D.td, S = run.S, path = S.path;
   var st = { dm: c.dmgMul > 0 ? c.dmgMul : 1, hm: D.cfg.healMul > 0 ? D.cfg.healMul : 1, rng: (run.seed ^ Math.imul(wave, 2654435761)) | 0, turn: 1, wave: wave, phase: 'p', over: false, result: '',
-    n: 0, terrain: '', starts: [], zone: [], units: [], queue: [], kills: [], tot: 0, nid: 1, cp: [], ch: 0 };
+    noSize: 1, n: 0, terrain: '', starts: [], zone: [], units: [], queue: [], kills: [], tot: 0, nid: 1, cp: [], ch: 0 };      // noSize: Size Shift không chạy ở TD
   var terr = [], i; for (i = 0; i < TS_N * TS_N; i++) terr.push('M'); path.forEach(function (k) { terr[k] = '.'; }); st.terrain = terr.join('');
   var sim = { D: D, c: c, S: S, st: st, path: path, L: path.length - 1, wave: wave, n: 0, td: run.td, td0: run.td, lives: run.lives, lives0: run.lives, done: false, over: false,
     pm: {}, order: [], queue: tdWaveSpec(D, S, wave, st), nid: 0, creeps: [], live: [], kills: 0, killsN: 0, bossK: 0, leaked: 0, tdGain: 0, xp: 0, dd: {}, nCreeps: 0, boss: false, keep: 1 - c.bossCut,

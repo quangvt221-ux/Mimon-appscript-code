@@ -339,9 +339,18 @@ function summonSpawn(a,f){
 function critChance(u,critB){var n=clamp(stgN(u,'crit'),0,6);return clamp(FX_CFG.critTab[n]+u.stg.crit.p+((u.crit||0)-FX_CFG.critRef)+(critB||0),0,100)}
 function effSpe(u){return statEff(u,'spe')}
 function rollAcc(a,acc,d){
-  if(d&&(d.paraT>0||d.freezeT>0||d.sleepT>0||d.fearT>0))return true;      /* mục tiêu tê liệt / ngủ / đóng băng: luôn bị đánh trúng */
-  var ap=((a.ab&&a.ab.accOut)||0)+((d&&d.ab&&d.ab.accIn)||0);
-  var p=clamp((acc+a.stg.acc.p-(d?d.stg.eva.p:0)+ap)*accMul(a,d)*(a.paraT>0?FX_CFG.paraAccMul:1)+szHitBonus(d),0,100)/100;   /* kẹp tối đa 100%; szHitBonus: Size Shift của MỤC TIÊU (điểm %), cộng sau Acc/Eva, 0 khi không có */
+  if(d&&d.fearT>0)return true;
+  var abM=(1+((a.ab&&a.ab.accOut)||0)/100)*(1+((d&&d.ab&&d.ab.accIn)||0)/100);
+  var stM=1;
+  if(d){
+    if(d.slowT>0)stM*=1.1;
+    if(d.paraT>0)stM*=1.3;
+    if(d.blindT>0)stM*=1.3;
+    if(d.sleepT>0)stM*=1.5;
+    if(d.freezeT>0)stM*=1.5;
+  }
+  var base=acc+a.stg.acc.p-(d?d.stg.eva.p:0);
+  var p=clamp(base*accMul(a,d)*abM*(a.paraT>0?FX_CFG.paraAccMul:1)*stM+szHitBonus(d),0,100)/100;   /* kẹp tối đa 100%; szHitBonus: Size Shift của MỤC TIÊU (điểm %), cộng sau Special Status, 0 khi không có */
   return Math.random()<p;
 }
 function applyStat(u,stat,n,pts,time,quiet){

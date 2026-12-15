@@ -298,7 +298,18 @@ function rpgStgMult(u, k) { var n = rpgStgN(u, k); return n >= 0 ? (2 + n) / 2 :
 /* Độ trúng: bậc hiệu dụng s = bậc acc người đánh - bậc eva mục tiêu (kẹp +-6); s >= 0: (3+s)/3 ; s < 0: 3/(3+|s|) */
 function rpgAccMul(a, d) { var s = rpgClamp(rpgStgN(a, 'acc') - rpgStgN(d, 'eva'), -RPG_FX.stageMax, RPG_FX.stageMax); return s >= 0 ? (3 + s) / 3 : 3 / (3 + Math.abs(s)); }
 /* % trúng = (Accuracy chiêu + điểm p acc người đánh - điểm p eva mục tiêu + accOut/accIn ability) x hệ số bậc x hệ số tê liệt, kẹp 0..100 */
-function rpgHitPct(a, d, acc) { return d.s.fear > 0 ? 100 : rpgClamp((acc + a.stg.acc.p - d.stg.eva.p + rpgAbAcc(a, d)) * rpgAccMul(a, d) * (a.s.para > 0 ? RPG_FX.paraAccMul : 1) + rpgSzHitBonus(d), 0, 100); }
+function rpgHitPct(a, d, acc) {
+  if (d.s.fear > 0) return 100;
+  var abM = (1 + ((a.ab && a.ab.accOut) || 0) / 100) * (1 + ((d.ab && d.ab.accIn) || 0) / 100);
+  var stM = 1;
+  if (d.s.slow > 0) stM *= 1.1;
+  if (d.s.para > 0) stM *= 1.3;
+  if (d.s.blind > 0) stM *= 1.3;
+  if (d.s.sleep > 0) stM *= 1.5;
+  if (d.s.freeze > 0) stM *= 1.5;
+  var base = acc + a.stg.acc.p - d.stg.eva.p;
+  return rpgClamp(base * rpgAccMul(a, d) * abM * (a.s.para > 0 ? RPG_FX.paraAccMul : 1) * stM + rpgSzHitBonus(d), 0, 100);
+}
 /* % chí mạng: bảng theo bậc crit (bậc âm = 0, mỗi bậc +10%, tối đa +6 = 60%) + điểm p + (chỉ số crit Minimon - critRef) + movecrit (critB), kẹp 0..100 */
 function rpgCritPct(a, critB) { var n = rpgClamp(rpgStgN(a, 'crit'), 0, 6); return rpgClamp(RPG_FX.critTab[n] + a.stg.crit.p + ((a.crit || 0) - RPG_FX.critRef) + (critB || 0), 0, 100); }
 function rpgLocked_(d) { return d.s.para > 0 || d.s.freeze > 0 || d.s.sleep > 0; }     // tê liệt / đóng băng / ngủ: luôn bị đánh trúng
@@ -719,7 +730,7 @@ function rpgAct_(st, D, side, mi, ev) {
     if (d.s.hidden > 0 && !fx.some(function (f) { return f.pierce; })) { ev.push({ t: 'miss', who: side, why: 'hidden' }); return; }
     if (d.s.shield > 0) { ev.push({ t: 'shield', who: oside }); return; }
     var acc = (mv.accuracy === undefined || mv.accuracy === null) ? 100 : mv.accuracy;
-    var pr = (rpgLocked_(d) || wm.sure) ? 1 : rpgHitPct(a, d, acc) / 100;
+    var pr = wm.sure ? 1 : rpgHitPct(a, d, acc) / 100;
     if (!(rpgRand(st) < pr)) { ev.push({ t: 'miss', who: side, why: 'miss' }); return; }
   }
   var dmg = 0, extra = 0, mirrored = !selfMv && mi !== 0 && d.s.mirror > 0 && (mv.power > 0 || !!fixF);
