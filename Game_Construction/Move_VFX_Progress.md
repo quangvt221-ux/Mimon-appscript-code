@@ -47,3 +47,7 @@
 ## Batch 6B — Timeline Migration (15 Dark & Dragon Moves) (2026-12-15)
 - **Converted to `VfxMode=tl` + `VfxTl`:** `MV049`, `MV052`, `MV055`, `MV058`, `MV097`, `MV119`, `MV148`, `MV156`, `SM008`, `MV183`, `MV024`, `MV025`, `MV072`, `MV073`, `MV074` (existing Legacy columns preserved for RPG fallback).
 - **Timeline Coverage:** `65 / 210` Moves.
+
+## Batch 6C — Timeline Migration (15 Dragon, Electric & Fairy Moves) (2026-12-15)
+- **Converted to `VfxMode=tl` + `VfxTl`:** `MV134`, `MV007`, `MV008`, `MV043`, `MV044`, `MV083`, `MV113`, `MV136`, `MV039`, `MV040`, `MV041`, `MV081`, `MV082`, `MV090`, `MV096`.
+- **Timeline Coverage:** `80 / 210` Moves.
