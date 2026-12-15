@@ -2,7 +2,7 @@
 
 Cập nhật: 2026-12-16  
 Branch: `migration/damage-system-core`  
-Trạng thái: **SPECIFICATION + FOUNDATION 0.3.0 — chưa nối vào Mode runtime**
+Trạng thái: **SPECIFICATION + FOUNDATION 0.4.0 — chưa nối vào Mode runtime**
 
 ## 1. Mục tiêu và nguyên tắc
 
@@ -472,7 +472,7 @@ Shield là trạng thái chặn toàn phần theo thời gian; Armor là lớp p
 Các Event trạng thái Shield ở mục 13.1 thay thế cách hiểu Shield Broken. Thứ tự dispatch chi tiết giữa Shield Blocked, Damage Received, HP Lost, KO/Faint, Reflect và các handler gameplay vẫn phải tuân theo quyết định ORD-01..ORD-07 được Owner duyệt; không suy ra event sequence mới chỉ từ contract này.
 
 
-## 13.5. Foundation implementation 0.3.0
+## 13.5. Foundation implementation 0.4.0
 
 Source: `minimongame/DamageCore.js`.
 
@@ -484,6 +484,17 @@ Source: `minimongame/DamageCore.js`.
 - `damageCoreBuildBaseComponents(input, trueRatio)`: tách Normal/True component; True component tính riêng với D = 1.
 - `damageCoreApplyEffectOrder(input)`: áp Effect 1–8 cho Normal; True component bỏ qua 1–8; cộng hai phần rồi áp Effect 9; Fixed áp dụng đủ 1–9.
 - `damageCoreFinalizeDamage(amount, hpBefore)`: làm tròn đúng một lần trước HP subtraction và trả finalDamage/HP Lost/HP After/Overkill; không mutate runtime.
-- `damageCoreSelfTest()`: bộ smoke checks gọi tường minh, không tự chạy khi load project. Bộ test trong source hiện có **20 checks**; chưa chạy lại sau các lần mở rộng gần nhất. Đây là unit-level test, không phải gameplay/runtime test.
+- `damageCoreValidateRequest(request)`: kiểm tra cấu trúc, source/mode/type, actor/target, attribution và đầu vào Normal/Fixed trước khi xử lý.
+- `damageCoreCalculateRequest(request, defense)`: entrypoint tính Damage Request; Adapter phải resolve Immunity/Sharing và đúng một target trước khi gọi. Core validate request, chạy Shield preflight, sau đó tính Base/Fixed và Effect Order. Kết quả PASS có status trung gian `CALCULATED`; chưa áp Defense sau Shield hoặc commit HP.
+- `damageCoreSelfTest()`: bộ smoke checks gọi tường minh, không tự chạy khi load project. Bộ test trong source hiện có **25 checks**; chưa chạy lại sau các lần mở rộng gần nhất. Đây là unit-level test, không phải gameplay/runtime test.
 
 Đây là foundation độc lập phiên bản 0.3.0, đã có helper tính toán Base Damage, Effect Order và final damage nhưng chưa phải tích hợp gameplay. Không đánh dấu Mode nào là IMPLEMENTED theo contract mới cho đến khi Adapter gọi các helper này và hoàn tất các đường Damage tương ứng.
+
+
+## 13.6. Damage Request calculation entrypoint 0.4.0
+
+- Adapter phải resolve Immunity/Negation và Sharing trước, chọn đúng một target, tạo snapshot có target.hp hợp lệ rồi gọi damageCoreCalculateRequest().
+- Core kiểm tra cấu trúc Damage Request trước; sau đó Shield preflight. Nếu Shield chặn, trả BLOCKED, Damage/HP Lost = 0 và không chạy Base Damage/Effect Order.
+- Nếu Shield cho qua, Core tính Normal/True/Fixed và áp Effect Order. Kết quả trung gian có status CALCULATED hoặc NO_DAMAGE, kèm damageBeforeArmor; chưa có postDefenseDamage/finalDamage/HP Lost.
+- Adapter/Defense pipeline tiếp theo phải chạy Armor, Damage Reduction, Cap, Endure/Survival, Conversion, Reflection theo thứ tự đã duyệt; sau đó mới gọi finalization và commit HP/events.
+- Entry point chưa được gọi bởi bất kỳ Mode runtime nào. Không đánh dấu Arena hoặc Mode khác đã tích hợp.
