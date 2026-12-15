@@ -1,7 +1,7 @@
 <script>
 /**
  * MINIMON BATTLE — Damage Core (foundation)
- * Version: 0.7.0
+ * Version: 0.8.0
  *
  * Phạm vi slice đầu tiên:
  * - Shield gate: chặn toàn bộ Damage Request trước mọi bước tính/defense.
@@ -13,6 +13,7 @@
  * - Ordered post-Shield Defense handler runner (Armor through Reflection).
  * - Damage Event payload builder; sequence remains Adapter/ORD-04-owned.
  * - Pure end-to-end Damage Request orchestrator through HP accounting.
+ * - Immunity/Negation preflight before Shield.
  *
  * Chưa nối vào các Mode Adapter. Không được gọi trực tiếp để thay thế các
  * luồng HP loss legacy cho đến khi Adapter của từng Mode được chuyển đổi.
@@ -252,7 +253,9 @@ function damageCoreSelfTest() {
   });
   check('End-to-end Damage Request reaches final HP accounting', full.status === 'APPLIED' && full.damageBeforeArmor === 37.2 && Math.abs(full.postDefenseDamage - 27.2) < 1e-10 && full.finalDamage === 27 && full.hpLost === 27 && full.hpAfter === 73);
   var fullBlocked = damageCoreProcessRequest(req, { shieldActive: true }, {});
-  check('End-to-end request returns blocked Shield result without HP loss', fullBlocked.status === 'BLOCKED' && fullBlocked.hpLost === 0 && fullBlocked.hpAfter === 100);
+  check('End-to-end request returns blocked Shield result without HP loss', fullBlocked.status === 'BLOCKED' && fullBlocked.blockedBy === 'SHIELD' && fullBlocked.hpLost === 0 && fullBlocked.hpAfter === 100);
+  var immuneBlocked = damageCoreProcessRequest(req, { immunityActive: true, shieldActive: true }, {});
+  check('Immunity/Negation preflight takes precedence over Shield', immuneBlocked.status === 'BLOCKED' && immuneBlocked.blockedBy === 'IMMUNITY_NEGATION' && immuneBlocked.shieldBlocked === false && immuneBlocked.hpLost === 0);
   var defenseBlocked = damageCoreProcessRequest(req, { shieldActive: false }, {
     ARMOR: function () { return { blocked: true }; }
   });
@@ -486,11 +489,33 @@ function damageCoreCalculateRequest(request, defense) {
   var validation = damageCoreValidateRequest(request);
   if (validation.status !== 'VALID') return { status: 'INVALID', errors: validation.errors };
 
-  var gate = damageCoreShieldGate(request, defense || {});
+  defense = defense || {};
+  if (defense.immunityActive === true) {
+    return {
+      requestId: request.requestId,
+      status: 'BLOCKED',
+      blockedBy: 'IMMUNITY_NEGATION',
+      preflightStatus: 'BLOCKED',
+      shieldBlocked: false,
+      combinedDamage: 0,
+      damageBeforeArmor: 0,
+      postDefenseDamage: 0,
+      finalDamage: 0,
+      hpBefore: request.target.hp,
+      hpAfter: request.target.hp,
+      hpLost: 0,
+      overkill: 0,
+      attribution: request.attribution,
+      events: []
+    };
+  }
+
+  var gate = damageCoreShieldGate(request, defense);
   if (gate.status === 'BLOCKED') {
     return {
       requestId: request.requestId,
       status: 'BLOCKED',
+      blockedBy: 'SHIELD',
       preflightStatus: 'BLOCKED',
       shieldBlocked: true,
       combinedDamage: 0,
