@@ -261,3 +261,11 @@ Source: `minimongame/DamageCore.js`.
 - Recursion guard hiện áp dụng quy tắc đã chốt Fixed Damage không Reflect; chưa có chain/depth/visited policy tổng quát theo ORD-06.
 - Simultaneous Damage chưa triển khai theo ORD-07 vì chưa có quy tắc snapshot/resolve/commit.
 - Không tự suy diễn các chi tiết này từ đề xuất cũ của Assistant.
+
+
+## 16. Damage Core browser include (2026-12-16)
+
+- Added `minimongame/js_damagecore.html`, a script-wrapped copy of canonical `minimongame/DamageCore.js`.
+- Added `include('js_damagecore')` to `minimongame/Index.html` before `js_status.html` and `js_battle.html` so functions are available to the browser runtime.
+- Added `tests/DamageCore.selftest.cjs` to compare the browser include against the canonical source and run the 38-check suite against both copies.
+- The test harness has not been executed in this environment. No Mode Adapter calls Damage Core yet; no gameplay/runtime test, generated Vercel build, merge or deployment.
