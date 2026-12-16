@@ -1195,6 +1195,31 @@ function damageCoreProcessBatch(requests, snapshotsById, defensesByRequestId, ar
 
   var armorByRequest = Object.create(null);
   armorBatch.results.forEach(function (entry) { armorByRequest[entry.requestId] = entry; });
+
+  // ORD-07A: round the aggregate post-Armor total once, then allocate integer
+  // per-hit Damage with the largest-remainder method so displayed/stat Damage
+  // cannot exceed or fall short of the shared post-Armor total due to per-hit rounding.
+  var roundedDamageByRequest = Object.create(null);
+  Object.keys(armorBatch.targets).forEach(function (targetId) {
+    var targetArmor = armorBatch.targets[targetId];
+    var totalPostArmor = targetArmor.totalDamageAfterArmor;
+    var roundedTotal = Math.round(totalPostArmor);
+    var allocations = [], allocated = 0;
+    targetArmor.results.forEach(function (entry, index) {
+      var exact = totalPostArmor > 0 ? roundedTotal * entry.postArmorDamage / totalPostArmor : 0;
+      var amount = Math.floor(exact);
+      allocations.push({ requestId: entry.requestId, amount: amount, remainder: exact - amount, index: index });
+      allocated += amount;
+    });
+    allocations.sort(function (a, b) {
+      var delta = b.remainder - a.remainder;
+      return Math.abs(delta) > 1e-12 ? delta : a.index - b.index;
+    });
+    var remaining = roundedTotal - allocated;
+    for (var ri = 0; ri < remaining && allocations.length; ri++) allocations[ri % allocations.length].amount++;
+    allocations.forEach(function (entry) { roundedDamageByRequest[entry.requestId] = entry.amount; });
+  });
+
   var provisional = Object.create(null);
   normalizedRequests.forEach(function (request) {
     var item = prepared[request.requestId], calculation = item.calculation;
@@ -1204,7 +1229,7 @@ function damageCoreProcessBatch(requests, snapshotsById, defensesByRequestId, ar
     }
     var armorResult = armorByRequest[request.requestId];
     var postArmorDamage = armorResult ? armorResult.postArmorDamage : 0;
-    var finalized = damageCoreFinalizeDamage(postArmorDamage, item.hpSnapshot.hp);
+    var finalized = damageCoreFinalizeDamage(roundedDamageByRequest[request.requestId] || 0, item.hpSnapshot.hp);
     if (finalized.status === 'INVALID') {
       provisional[request.requestId] = finalized;
       return;
