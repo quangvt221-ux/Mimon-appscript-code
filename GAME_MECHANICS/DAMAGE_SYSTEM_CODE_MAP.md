@@ -401,3 +401,24 @@ Source inspected on `migration/damage-system-core`:
 - This creates the request-preparation seam needed for a later Arena batch adapter. It does **not** enable batching; current hits still resolve Armor and HP independently.
 - Current function locations in `minimongame/js_battle.html`: `function calcDamageRequest(a,d,power,type,isTackle,critB,cat,tags,fx,weatherPowPct,actionMul,targetMul,dbyPct,fixedAmount){` line 364, `function calcDamage(a,d,power,type,isTackle,critB,cat,tags,fx,weatherPowPct,actionMul,targetMul,dbyPct,fixedAmount){` line 407, `function hit(a,d,power,type,fx,isTackle,acc,mv,fl){` line 517, `function hitPrepare(a,d,power,type,fx,isTackle,acc,mv,fl){` line 524, `function hitApplyOutcome(ctx){` line 577, `function hitResolveDamage(ctx){` line 583, `function hitCommitOutcome(ctx,r){` line 591.
 - Validation: Damage Core self-test executed directly in the V8 tool runtime: **53/53 PASS**. Extracted `calcDamageRequest()`/`calcDamage()` functions passed syntax and a mocked adapter check confirming request shape and legacy result mapping. Full Arena/browser gameplay and Node harness remain **NOT RUN**.
+
+
+## 24. Prepared Hit Request seam and tick-order constraints (2026-12-16)
+
+**Branch:** `migration/damage-system-core`  
+**Commit:** `22f9188c8df742b34e31ef85d7ca3815de906ff1`
+
+- `hitApplyOutcome(ctx, resolvedResult)` can now receive an externally resolved result; when omitted, it preserves the immediate legacy path by calling `hitResolveDamage(ctx)`.
+- `hitBuildDamageRequest(ctx)` converts the prepared hit context into the canonical MOVE request and returns its Defense/Armor snapshots and metadata without resolving or committing Damage.
+- `hitResolveDamage(ctx)` uses `hitBuildDamageRequest()` plus `calcDamagePreparedRequest()`; this keeps the immediate path and creates the same prepared-request path for a future batch adapter.
+- `calcDamagePreparedRequest()` is the compatibility resolver for one prepared request. `calcDamage()` continues to expose the old call signature and result shape.
+- Validation after this step: full `js_battle.html` JavaScript syntax **PASS**; canonical Damage Core **53/53 PASS**; browser include synchronized and **53/53 PASS**; mocked prepared-hit request and immediate result mapping **PASS**. Browser gameplay and the Node test harness remain **NOT RUN**.
+
+### Tick-order constraint discovered
+
+- Arena `update(dt)` runs `playerAI()`, then `creepAI()`, then projectile impacts, then due `B.later` callbacks.
+- Both `playerAI()` and `creepAI()` call `tick()` before their action. `tick()` calls `statusTick()`, which can apply Burn/Blind/Poison Fixed Damage immediately and can stop later status processing when HP reaches zero.
+- Therefore, simply deferring every `hit()` commit until the end of `update(dt)` would let later units' status ticks observe stale HP and could change which DOTs/actions execute. This must be resolved in the Arena batch boundary design; do not enable queueing until this ordering is explicitly handled.
+- `js_action.html` has a separate action-mode update loop but shares `hit()`. Keep that runtime on the immediate compatibility path unless its own batch behavior is separately approved and tested.
+
+Current source locations: `function calcDamageRequest(a,d,power,type,isTackle,critB,cat,tags,fx,weatherPowPct,actionMul,targetMul,dbyPct,fixedAmount){` line 364, `function calcDamage(a,d,power,type,isTackle,critB,cat,tags,fx,weatherPowPct,actionMul,targetMul,dbyPct,fixedAmount){` line 407, `function calcDamagePreparedRequest(prepared,d){` line 412, `function hit(a,d,power,type,fx,isTackle,acc,mv,fl){` line 521, `function hitPrepare(a,d,power,type,fx,isTackle,acc,mv,fl){` line 528, `function hitApplyOutcome(ctx,resolvedResult){` line 581, `function hitBuildDamageRequest(ctx){` line 587, `function hitResolveDamage(ctx){` line 594, `function hitCommitOutcome(ctx,r){` line 598, `function tick(u,dt){` line 700, `function update(dt){` line 888.
