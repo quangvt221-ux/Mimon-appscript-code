@@ -454,3 +454,17 @@ Current source locations: `function calcDamageRequest(a,d,power,type,isTackle,cr
 - This helper is not yet called by `update(dt)` and does not dispatch outcomes or nested requests. Runtime batching remains **NOT IMPLEMENTED**.
 
 Current source locations: `function hitApplyOutcome(ctx,resolvedResult,options){` line 581, `function arenaCommitPreparedHitBatchState(batch,unitsById){` line 662, `function hitCommitOutcome(ctx,r,options){` line 686.
+
+
+## 27. Arena batch KO attribution (2026-12-16)
+
+**Branch:** `migration/damage-system-core`  
+**Commit:** `863a5bcaceb7efbe773b5011d2390b8ab28248e6`  
+**Contract update:** `6e572e783e4f1e53fe2994dd8d3e1e9010d61f14`
+
+- `arenaResolvePreparedHitBatch()` now exposes `batchFainted` on each mapped per-hit result, sourced from the Core's per-request batch attribution.
+- `abHit_()` now uses `r.batchFainted` when supplied. Only the request that actually crosses aggregate HP to zero triggers Arena ON_KO; a non-crossing hit no longer triggers ON_KO merely because the target's final batch HP is zero. The legacy immediate path (no `batchFainted` field) retains its previous `d.hp<=0` behavior.
+- Isolated test: batchFainted=false → 0 ON_KO; batchFainted=true → 1 ON_KO; legacy result without batchFainted still triggers ON_KO under the old HP condition.
+- This is attribution plumbing only; the batch adapter is still not connected to the live update loop.
+
+Current source locations: `function abHit_(a,d,r,mv,isTackle){` line 336, `function arenaResolvePreparedHitBatch(preparedHits,snapshotsById){` line 599, `function arenaCommitPreparedHitBatchState(batch,unitsById){` line 663, `function hitCommitOutcome(ctx,r,options){` line 687.
