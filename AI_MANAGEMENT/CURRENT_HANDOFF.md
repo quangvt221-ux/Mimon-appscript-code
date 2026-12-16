@@ -31,8 +31,13 @@ Start each mode with source/lifecycle discovery and feature matrix. Owner approv
 ## Arena — approved design baseline (16 December 2026)
 - Owner approved ARENA-D01–ARENA-D05: keep Stage + Endless; no Stage tickets; keep Minimon rest (1h ×0.5 / KO 2h ×0.25); keep 20% max-HP + cooldown reset between waves; keep current rewards.
 - Endless cooldown remains independent from Stage tickets; Minimon rest applies to both branches.
-- Read GAME_MECHANICS/ARENA_GAMEPLAY_SPEC.md. Source audit was performed on GAS main; no gameplay code changed.
-- TASK-0017 remains in discovery/implementation QA: source/data parity, full mechanics matrix and actual Arena gameplay tests remain open.
+- Owner additionally approved weighted Type Pool and fixed Stage wave composition, recorded as ARENA-D06–ARENA-D13.
+- Read `GAME_MECHANICS/ARENA_GAMEPLAY_SPEC.md` and `GAME_MECHANICS/ARENA_TYPE_POOL_SPEC.md`.
+- Type Pool decisions: Stage-specific weighted canonical Types; weighted Type then rarity-eligible Minimon; no repeated Minimon ID within a wave; Ultra Boss only from Ultra Boss-eligible candidates in the Stage Type Pool.
+- Wave 1: 3 Common. Wave 2: 3 Common + 1 Rare. Wave 3: 1 Ultra Boss + 1 Rare + 2 Common.
+- Creep gains +1 level per wave from existing Stage base. Boss level floor = highest selected team Minimon level -2, while retaining existing Boss base formula.
+- The exact EnemyPool serialization, live Type keys/weights, Boss eligibility field and multi-Type data model still require source/data audit. The specification does not invent these values.
+- No gameplay code changed, no merge/deploy authorized. TASK-0017 implementation and actual Arena gameplay QA remain open.
 
 ## Branch cleanup
 - Merge-history cleanup candidates: `migration/damage-system-core` (#45), `docs/task-registry-unification` (#40), `migration/vercel-rpg-ts-td` (#32).
