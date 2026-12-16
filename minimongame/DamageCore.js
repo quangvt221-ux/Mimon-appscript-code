@@ -1249,6 +1249,7 @@ function damageCoreProcessBatch(requests, snapshotsById, defensesByRequestId, ar
   if (resolved.status !== 'OK') return resolved;
   resolved.results.forEach(function (entry) {
     var calculation = prepared[entry.requestId].calculation;
+    entry.request = prepared[entry.requestId].request;
     if (calculation.status === 'BLOCKED') {
       entry.result = calculation;
       entry.result.hpLost = 0;
