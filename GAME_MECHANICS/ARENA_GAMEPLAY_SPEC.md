@@ -369,3 +369,21 @@ The following are not Owner decisions and must not be guessed:
 ---
 **Owner-approved decisions:** ARENA-D01 through ARENA-D05.  
 **Current status:** Design baseline approved; implementation audit and gameplay QA remain open.
+
+
+## 14. Owner-approved Type Pool and wave composition
+
+The detailed design is maintained in `GAME_MECHANICS/ARENA_TYPE_POOL_SPEC.md`. That document is the authoritative specification for Stage enemy selection and supersedes the older limited EnemyPool interpretation once implementation is completed.
+
+Owner-approved rules:
+- Stage `EnemyPool` is a weighted Type Pool, using canonical Type keys and Stage-specific positive weights.
+- Weighted selection is performed by Type first, then by eligible Minimon of the required rarity within that Type. Weights are renormalized over Types that have eligible candidates for the current slot.
+- Wave 1: 3 Common.
+- Wave 2: 3 Common + 1 Rare.
+- Wave 3: 1 Ultra Boss + 1 Rare + 2 Common.
+- Ultra Boss must be Boss-eligible, Ultra rarity and belong to the Stage Type Pool.
+- A Minimon ID may appear only once within a wave; reuse in another wave is allowed.
+- Creep level increases by exactly +1 per wave from the existing Stage base creep level. Do not also apply the old `ArenaLvRamp` wave scaling on top.
+- Boss level is at least `highest selected team Minimon level - 2`, while retaining the existing Boss base formula as the other input.
+
+Implementation status: approved design only. Stage EnemyPool serialization, Minimon Type/rarity/Boss metadata, candidate validation, server authority and GAS/Vercel parity require source audit before implementation. This section does not authorize code changes, merge or deployment.
