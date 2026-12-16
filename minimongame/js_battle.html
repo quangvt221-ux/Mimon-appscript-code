@@ -640,6 +640,23 @@ function arenaDamageBatchBegin(){
   return {status:'OK'};
 }
 
+/** Runs one isolated synchronous Damage phase and guarantees its batch is flushed. */
+function arenaRunDamagePhase(run){
+  if(typeof run!=='function')return {status:'INVALID',errors:[{code:'INVALID_DAMAGE_PHASE_CALLBACK'}]};
+  if(B&&B._damageBatchActive)throw new Error('Arena Damage phase lồng nhau hoặc batch cũ chưa được đóng.');
+  var opened=arenaDamageBatchBegin();
+  if(!opened||opened.status!=='OK'){
+    run();
+    return opened||{status:'INVALID',errors:[{code:'ARENA_DAMAGE_PHASE_BEGIN_FAILED'}]};
+  }
+  var thrown=null,result=null;
+  try{run()}catch(error){thrown=error}
+  try{if(B&&B._damageBatchActive)result=arenaDamageBatchFlush()}
+  catch(flushError){if(!thrown)thrown=flushError}
+  if(thrown)throw thrown;
+  return result;
+}
+
 /** Resolves and applies the currently open Arena damage phase synchronously. */
 function arenaDamageBatchFlush(){
   if(!B||!B._damageBatchActive)return {status:'INVALID',errors:[{code:'NO_ARENA_DAMAGE_BATCH',message:'Không có Damage batch đang mở.'}]};
@@ -1109,35 +1126,35 @@ function update(dt){
     arenaPreTickUnits(dt);
     /* Pha 2: thu thập đòn của cả hai phe rồi resolve chung, cho phép mutual KO. */
     if(!B.over&&!B.act){
-      arenaDamageBatchBegin();
-      B.units.forEach(function(u){playerAI(u,dt)});
-      B.creeps.forEach(function(c){creepAI(c,dt)});
-      if(B._damageBatchActive)arenaDamageBatchFlush();
+      arenaRunDamagePhase(function(){
+        B.units.forEach(function(u){playerAI(u,dt)});
+        B.creeps.forEach(function(c){creepAI(c,dt)});
+      });
     }else{
       B.units.forEach(function(u){playerAI(u,dt)});
       B.creeps.forEach(function(c){creepAI(c,dt)});
     }
   }
   /* Pha 3: projectile impact batch riêng, sau batch hành động trực tiếp. */
-  if(!B.sim&&!B.over&&!B.act)arenaDamageBatchBegin();
-  B.proj=B.proj.filter(function(p){
+  if(!B.sim&&!B.over&&!B.act)arenaRunDamagePhase(function(){
+    B.proj=B.proj.filter(function(p){
     if(!alive(p.to)||(p.to.hiddenT>0&&!(p.mv.fx&&p.mv.fx.some(function(f){return f.pierce}))))return false;
     var dx=p.to.x-p.x,dy=p.to.y-p.y,d=Math.hypot(dx,dy),st=460*dt;
     if(d<=st+p.to.r*.6){hit(p.from,p.to,p.mv.power,p.mv.type,p.mv.fx,false,p.mv.acc,p.mv,{cs:p.cs});return false}
     p.trail.push({x:p.x,y:p.y});if(p.trail.length>9)p.trail.shift();
     var tc=TFX[p.mv.type];if(tc&&Math.random()<.5){if(tc[0]==='flame')pt(p.x,p.y,rnd(-10,10),-rnd(10,40),.4,'flame',tc[1],rnd(3,6));else if(tc[0]==='leaf')pt(p.x,p.y,rnd(-20,20),rnd(-20,20),.5,'leaf',tc[1],3,{w:5,rot:0});else if(tc[0]==='dot')pt(p.x,p.y,rnd(-15,15),rnd(-15,15),.4,'dot',tc[2],2.5)}
     p.x+=dx/d*st;p.y+=dy/d*st;return true;
+    });
   });
-  if(B._damageBatchActive)arenaDamageBatchFlush();
   /* Pha 4: Timeline / Flow / thời tiết / delayed callback được xử lý trong một batch riêng. */
-  if(!B.sim&&!B.over&&!B.act)arenaDamageBatchBegin();
+  if(!B.sim&&!B.over&&!B.act)arenaRunDamagePhase(function(){
   if(B.flows&&B.flows.length)flowUpdate(dt);
   if(B.tls&&B.tls.length)tlUpdate();
   if(B.weather)weatherTick(dt);
   if(B.stage&&B.stage.wx)stageWxTick(dt);
   if(B.wx&&B.wx.length)weatherUpdate(dt);
   if(B.later&&B.later.length){var lq=B.later;B.later=[];lq.forEach(function(q){if(B.t>=q.at)q.fn();else B.later.push(q)})}
-  if(B._damageBatchActive)arenaDamageBatchFlush();
+  });
   separate();
   B.dockSyncT=(B.dockSyncT||0)+dt;if(B.dockSyncT>=.1){B.dockSyncT=0;dockSkillSync()}
   B.creeps=B.creeps.filter(function(c){return alive(c)||c.stateT<1.2});
