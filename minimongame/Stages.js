@@ -44,6 +44,54 @@ function stageIndex_(stageId) {
   return 0;
 }
 
+/* Lập trước 3 Wave ở máy chủ. Boss lấy trong Type Pool như creep, nhưng chỉ nhận Ultra/Legend. */
+function stageTypeKeys_(m) {
+  return [String(m.he || '').trim(), String(m.he2 || '').trim()].filter(Boolean);
+}
+function stagePickSlot_(st, mons, rarityList, used, lv) {
+  var buckets = [], totalWeight = 0;
+  st.typePool.forEach(function (tp) {
+    var candidates = mons.filter(function (m) {
+      return rarityList.indexOf(String(m.doHiem || '').trim()) >= 0 &&
+        stageTypeKeys_(m).indexOf(tp.type) >= 0 && !used[m.id];
+    });
+    if (candidates.length) {
+      buckets.push({ type: tp.type, weight: Number(tp.weight), candidates: candidates });
+      totalWeight += Number(tp.weight);
+    }
+  });
+  if (!buckets.length || !(totalWeight > 0)) {
+    throw new Error('Stage ' + st.id + ': không có Minimon phù hợp Type Pool/Rarity cho slot ' + rarityList.join('/') + ' ở level ' + lv + '.');
+  }
+  var roll = Math.random() * totalWeight, chosen = buckets[buckets.length - 1];
+  for (var i = 0; i < buckets.length; i++) {
+    roll -= buckets[i].weight;
+    if (roll < 0) { chosen = buckets[i]; break; }
+  }
+  var mon = chosen.candidates[Math.floor(Math.random() * chosen.candidates.length)];
+  used[mon.id] = true;
+  return { id: mon.id, lv: lv, boss: rarityList.length > 1 };
+}
+function stageBuildWavePlan_(st, mons, arenaLv, teamLevels) {
+  var plan = [], highest = Math.max.apply(null, teamLevels || [1]);
+  var bossLv = Math.max(num_(arenaLv && arenaLv.boss, 1), highest - 2);
+  var commonLv = Math.max(1, num_(arenaLv && arenaLv.creep, 1));
+  for (var w = 0; w < 3; w++) {
+    var used = {}, slots = [];
+    var creepCount = w === 0 ? 3 : 3;
+    var rareCount = w === 1 ? 1 : (w === 2 ? 1 : 0);
+    for (var c = 0; c < creepCount; c++) {
+      slots.push(stagePickSlot_(st, mons, ['Common'], used, commonLv + w));
+    }
+    for (var r = 0; r < rareCount; r++) {
+      slots.push(stagePickSlot_(st, mons, ['Rare'], used, commonLv + w));
+    }
+    if (w === 2) slots.unshift(stagePickSlot_(st, mons, ['Ultra', 'Legend'], used, bossLv));
+    plan.push(slots);
+  }
+  return plan;
+}
+
 function startStage(token, stageId, buffs) {
   return run_(function () {
     var pid = auth_(token), st = findStage_(stageId);
@@ -83,8 +131,9 @@ function startStage(token, stageId, buffs) {
         sh.getRange(row, 20, 1, 2).setValues([[cand, 1]]);
       });
       var lvs = team.map(function (id) { return byId[id].level; }), lvAdd = lvAddOf_(lvs), arenaLv = arenaLvOf_(lvs, stageIndex_(st.id));
-      CacheService.getScriptCache().put('run_' + pid, JSON.stringify({ stage: st.id, t: now, team: team, prev: prev, lvAdd: lvAdd, arenaLv: arenaLv }), CFG.SESSION_TTL);
-      return { success: true, serverNow: now, team: team, mods: mods, myItems: myItems_(pid), lvAdd: lvAdd, arenaLv: arenaLv };
+      var wavePlan = stageBuildWavePlan_(st, mons, arenaLv, lvs);
+      CacheService.getScriptCache().put('run_' + pid, JSON.stringify({ stage: st.id, t: now, team: team, prev: prev, lvAdd: lvAdd, arenaLv: arenaLv, wavePlan: wavePlan }), CFG.SESSION_TTL);
+      return { success: true, serverNow: now, team: team, mods: mods, myItems: myItems_(pid), lvAdd: lvAdd, arenaLv: arenaLv, wavePlan: wavePlan };
     });
   });
 }
@@ -109,9 +158,9 @@ function finishStage(token, stageId, report) {
       if (result === 'win' && (now - run.t) / 1000 < CFG.MIN_STAGE_SECONDS) throw new Error('Kết quả không hợp lệ (hoàn thành quá nhanh).');
       cache.remove('run_' + pid);
 
-      var maxKills = st.w1_count + st.w2_count + st.w3_count + 1;
-      var al = run.arenaLv, rampTop = al ? Math.max(0, Math.max(st.w1_lv, st.w2_lv, st.w3_lv) - st.w1_lv) * num_(al.ramp, 0) : 0;
-      var maxLv = al ? Math.max(num_(al.creep, 1) + Math.ceil(rampTop), num_(al.boss, 1)) + 3 : Math.max(st.w1_lv, st.w2_lv, st.w3_lv) + 3 + num_(run.lvAdd, 0);
+      var maxKills = (run.wavePlan || []).reduce(function (n, wave) { return n + wave.length; }, 0);
+      var al = run.arenaLv;
+      var maxLv = al ? Math.max(num_(al.creep, 1) + 2, num_(al.boss, 1)) + 1 : Math.max(st.w1_lv, st.w2_lv, st.w3_lv) + 3 + num_(run.lvAdd, 0);
       var rep = {};
       (Array.isArray(report.units) ? report.units : []).forEach(function (u) {
         if (u && run.team.indexOf(String(u.iid)) >= 0) rep[String(u.iid)] = u;
