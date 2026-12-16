@@ -1,7 +1,7 @@
 # DAMAGE SYSTEM — CODE MAP & MIGRATION PLAN
 
 Cập nhật: 2026-12-16  
-Phạm vi khảo sát: branch `main` tại commit `4a3c6306ae629d32ea669423d76c636a3e99d870`. Branch phát triển: `migration/damage-system-core`.
+Phạm vi ban đầu: `main` tại commit `4a3c6306ae629d32ea669423d76c636a3e99d870`. Các thay đổi Damage Core đã được merge vào `main` qua PR #45 (merge commit `3cefd5078208d95264ed70885b7b6f4e14bb9fc8`) ngày 16/12/2026. Các mô tả legacy bên dưới cần được đọc cùng `DAMAGE_SYSTEM_COMPLETION.md` và MoveEffect catalog cập nhật 16/12.
 
 ## 1. Kết luận kiến trúc
 
