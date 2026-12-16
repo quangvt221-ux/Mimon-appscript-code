@@ -461,7 +461,7 @@ function arenaApplyFixedDamage(owner,target,amount,source,opts){
     var elementType=opts.elementType||null;
     var absorb=(elementType&&owner!==target)?abAbsorb_(target,elementType):0;
     if(!absorb&&arenaShieldGate(target))return 0;
-    var srcMap={CONFUSED:'GAME_MECHANIC',CLONE:'GAME_MECHANIC',BURN:'DOT',BLIND:'DOT',POISON:'DOT',REFLECT:'REFLECT',THORN:'THORN',RECOIL:'RECOIL',WEATHER:'WEATHER',ENVIRONMENT:'ENVIRONMENT'};
+    var srcMap={CONFUSED:'GAME_MECHANIC',CLONE:'GAME_MECHANIC',BURN:'DOT',BLIND:'DOT',POISON:'DOT',REFLECT:'REFLECT',THORN:'THORN',RECOIL:'RECOIL',WEATHER:'WEATHER'};
     var src=srcMap[source]||'ADDITIONAL_DAMAGE';
     var mods={typeEffectiveness:1,stab:1,criticalMultiplier:1,randomMultiplier:1,weatherMultiplier:1,abilityMultiplier:1,itemMultiplier:1,moveMultiplier:1,gameMechanicMultiplier:1};
     if(opts.modifiers)Object.keys(opts.modifiers).forEach(function(k){mods[k]=opts.modifiers[k]});
