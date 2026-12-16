@@ -342,6 +342,6 @@ Source: `minimongame/DamageCore.js`.
 
 ### Evidence
 
-- Damage Core self-test: **45/45 PASS** after the ORD helper additions.
+- Damage Core self-test: **46/46 PASS** after the ORD helper additions.
 - This is a source-level pure-helper test executed against the fetched branch source. It is not an Arena integration test, browser test, actual gameplay test, cross-mode regression, GAS build test, Vercel build test or deployment test.
 - Arena adapter has not yet been changed to use the new batch/event/queue orchestration. ORD-04..ORD-07 are implemented as Core primitives and documented contracts; runtime integration remains the next task.
