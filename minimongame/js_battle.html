@@ -604,10 +604,35 @@ function hitResolveDamage(ctx){
 }
 
 /** Resolves prepared Arena hits as one batch. Does not mutate units or dispatch effects. */
-function arenaResolvePreparedHitBatch(preparedHits,snapshotsById){
-  if(!Array.isArray(preparedHits)||!snapshotsById||typeof snapshotsById!=='object'){
-    return {status:'INVALID',errors:[{code:'INVALID_ARENA_HIT_BATCH_INPUT',message:'Cần preparedHits và tick-start snapshots.'}]};
+/** Captures one explicit HP/Armor snapshot set for an Arena resolution phase. */
+function arenaCaptureDamageSnapshots(units){
+  if(!Array.isArray(units))return {status:'INVALID',errors:[{code:'INVALID_ARENA_SNAPSHOT_UNITS',message:'Cần danh sách units.'}]};
+  var hpById={},armorById={},unitsById={};
+  for(var i=0;i<units.length;i++){
+    var unit=units[i];if(!unit)continue;
+    var id=String(uidOf(unit)),hp=Number(unit.hp);
+    if(!id||!isFinite(hp)||hp<0)return {status:'INVALID',errors:[{code:'INVALID_ARENA_UNIT_SNAPSHOT',index:i,message:'Unit thiếu ID hoặc HP hợp lệ.'}]};
+    if(unitsById[id]&&unitsById[id]!==unit)return {status:'INVALID',errors:[{code:'DUPLICATE_ARENA_UNIT_ID',targetId:id,message:'Hai unit có cùng ID.'}]};
+    unitsById[id]=unit;
+    hpById[id]={id:id,hp:hp};
+    armorById[id]=arenaArmorState(unit);
   }
+  return {status:'OK',hpById:hpById,armorById:armorById,unitsById:unitsById};
+}
+
+/** Convenience snapshot for the current Arena battle; caller chooses the phase boundary. */
+function arenaCaptureBattleDamageSnapshots(){
+  if(!B||B.act)return {status:'INVALID',errors:[{code:'ARENA_SNAPSHOT_MODE_UNSUPPORTED',message:'Snapshot helper chỉ dành cho Arena runtime, không dùng Action mode.'}]};
+  return arenaCaptureDamageSnapshots((B.units||[]).concat(B.creeps||[]));
+}
+
+/** Resolves prepared Arena hits against one explicit HP/Armor snapshot bundle. Does not mutate units. */
+function arenaResolvePreparedHitBatch(preparedHits,snapshotBundle){
+  if(!Array.isArray(preparedHits)||!snapshotBundle||snapshotBundle.status!=='OK'||
+     !snapshotBundle.hpById||!snapshotBundle.armorById){
+    return {status:'INVALID',errors:[{code:'INVALID_ARENA_HIT_BATCH_INPUT',message:'Cần preparedHits và snapshot bundle OK.'}]};
+  }
+  var snapshotsById=snapshotBundle.hpById,armorSnapshotsByTarget=snapshotBundle.armorById;
   var requests=[],defensesByRequestId={},armorStatesByTarget={},preparedById=Object.create(null);
   for(var i=0;i<preparedHits.length;i++){
     var ctx=preparedHits[i];
@@ -616,21 +641,18 @@ function arenaResolvePreparedHitBatch(preparedHits,snapshotsById){
     if(!request||!request.requestId||!request.target||!request.target.id){
       return {status:'INVALID',errors:[{code:'INVALID_PREPARED_DAMAGE_REQUEST',index:i,message:'Không tạo được Damage Request hợp lệ.'}]};
     }
-    var targetId=request.target.id,snapshot=snapshotsById[targetId];
+    var targetId=request.target.id,snapshot=snapshotsById[targetId],armorSnapshot=armorSnapshotsByTarget[targetId];
     if(!snapshot||typeof snapshot.hp!=='number'||!isFinite(snapshot.hp)||snapshot.hp<0){
-      return {status:'INVALID',errors:[{code:'MISSING_ARENA_TICK_SNAPSHOT',targetId:targetId,message:'Thiếu HP snapshot đầu tick cho target.'}]};
+      return {status:'INVALID',errors:[{code:'MISSING_ARENA_TICK_SNAPSHOT',targetId:targetId,message:'Thiếu HP snapshot đầu phase.'}]};
+    }
+    if(!armorSnapshot||typeof armorSnapshot.armorHp!=='number'||!isFinite(armorSnapshot.armorHp)||armorSnapshot.armorHp<0||
+       typeof armorSnapshot.armorT!=='number'||!isFinite(armorSnapshot.armorT)||armorSnapshot.armorT<0){
+      return {status:'INVALID',errors:[{code:'MISSING_ARENA_ARMOR_SNAPSHOT',targetId:targetId,message:'Thiếu Armor snapshot đầu phase.'}]};
     }
     if(preparedById[request.requestId]){
       return {status:'INVALID',errors:[{code:'DUPLICATE_ARENA_HIT_REQUEST',requestId:request.requestId,message:'Damage Request ID bị trùng.'}]};
     }
-    if(!Object.prototype.hasOwnProperty.call(armorStatesByTarget,targetId)){
-      armorStatesByTarget[targetId]=prepared.armorState;
-    }else{
-      var first=armorStatesByTarget[targetId],next=prepared.armorState;
-      if(!first||!next||first.armorHp!==next.armorHp||first.armorT!==next.armorT){
-        return {status:'INVALID',errors:[{code:'INCONSISTENT_ARENA_ARMOR_SNAPSHOT',targetId:targetId,message:'Các hit cùng target không dùng chung Armor snapshot.'}]};
-      }
-    }
+    armorStatesByTarget[targetId]=armorSnapshot;
     requests.push(request);
     defensesByRequestId[request.requestId]=prepared.defense;
     preparedById[request.requestId]={context:ctx,prepared:prepared};
@@ -652,7 +674,7 @@ function arenaResolvePreparedHitBatch(preparedHits,snapshotsById){
         rawDmg:result.damageBeforeArmor||0,
         hpLost:result.hpLost||0,
         hpAfter:result.hpAfter,
-        nextState:armorTarget?armorTarget.nextState:item.prepared.armorState,
+        nextState:armorTarget?armorTarget.nextState:armorSnapshotsByTarget[entry.targetId],
         mult:meta.mult,
         crit:meta.crit,
         ab:meta.ab,
@@ -664,7 +686,7 @@ function arenaResolvePreparedHitBatch(preparedHits,snapshotsById){
       batch:entry
     };
   });
-  return {status:'OK',results:results,commits:batch.commits,armorTargets:batch.armorTargets};
+  return {status:'OK',results:results,commits:batch.commits,armorTargets:batch.armorTargets,snapshotBundle:snapshotBundle};
 }
 
 /** Commits one aggregate HP/Armor state per target after a prepared-hit batch resolves. */
