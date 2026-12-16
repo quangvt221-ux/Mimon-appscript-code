@@ -21,7 +21,7 @@ function runSelfTest(label, code) {
   vm.runInContext(code, sandbox, { filename: label });
   const result = sandbox.damageCoreSelfTest();
   console.log(label + ': ' + JSON.stringify({ total: result.total, passed: result.passed, failed: result.failed }));
-  if (!result || result.failed !== 0 || result.total !== 50) process.exitCode = 1;
+  if (!result || result.failed !== 0 || result.total !== 52) process.exitCode = 1;
 }
 
 runSelfTest('DamageCore.js', source);
