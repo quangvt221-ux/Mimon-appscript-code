@@ -147,18 +147,49 @@ Quyết định này là quy tắc validation đầu vào; không thay đổi c�
 - Cách biểu diễn/đếm thời gian Shield trong từng Mode (giây thực, tick hoặc clock của Mode) cần được Adapter quy đổi đúng với thời hạn tính bằng giây; không được tự đổi `&5` thành 5 lượt.
 
 
-## ORD-04 đến ORD-07 — Chi tiết còn chờ Owner chốt
+## ORD-04 — Damage Event Order
 
-**Trạng thái:** Owner đã xác nhận bốn chủ đề này thuộc Processing Pipeline thống nhất, có nhánh theo từng Damage Source; tuy nhiên chi tiết thực thi chưa được chốt. Không tự dùng đề xuất của Assistant làm quyết định.
+**Trạng thái: APPROVED — 2026-12-16**
 
-| Mã | Chủ đề đã xác nhận | Chi tiết chưa được chốt |
-|---|---|---|
-| ORD-04 | Damage Event Order | Thứ tự event cụ thể; HP commit trước/sau event; thời điểm phát DAMAGE_DEALT, DAMAGE_RECEIVED, HP_LOST, FAINT và phản ứng gameplay. |
-| ORD-05 | Nested Damage | Request con chạy ngay hay xếp hàng; thời điểm xử lý Reflect/Thorn/Recoil so với request gốc; thứ tự xử lý nhiều request con. |
-| ORD-06 | Recursion Prevention | Quy tắc chain/depth/visited guard tổng quát. Quy tắc đã chốt riêng: Fixed Damage không được Reflect tiếp. |
-| ORD-07 | Simultaneous Damage | Cách xử lý nhiều Damage Request cùng thời điểm; thứ tự resolve, snapshot HP, mutual KO và commit. |
+1. Adapter hoàn tất xử lý Defense State và commit HP trước khi dispatch các Damage Event.
+2. Với Damage Request gây sát thương thông thường, thứ tự event:
+   `CRITICAL_HIT → DAMAGE_DEALT → DAMAGE_RECEIVED → HP_LOST → FAINT`.
+3. `CRITICAL_HIT` chỉ phát khi hit thực sự Critical.
+4. `DAMAGE_DEALT` và `DAMAGE_RECEIVED` mô tả Damage đã được áp dụng; `HP_LOST` chỉ phát khi HP thực tế giảm.
+5. `FAINT` phát sau commit khi HP chuyển từ lớn hơn 0 về 0.
+6. Nếu Shield chặn request, dùng nhánh riêng `SHIELD_BLOCKED_DAMAGE`; không phát các event Damage/HP Lost/FAINT cho hit bị chặn.
+7. Các event khác như `ARMOR_BROKEN` hoặc `SURVIVE_LETHAL` chỉ phát khi Adapter có kết quả tương ứng; không tự chèn vào chuỗi mặc định.
 
-**Implementation gate:** Damage Core chỉ tạo event payload và trả nestedRequests cho Adapter; chưa tự dispatch event, chạy queue, áp recursion-depth policy hoặc quyết định simultaneous-hit order cho đến khi Owner chốt chi tiết ORD-04..ORD-07.
+## ORD-05 — Nested Damage Queue
+
+**Trạng thái: APPROVED — 2026-12-16**
+
+- Hoàn tất request cha, commit trạng thái liên quan và dispatch event của request cha trước.
+- Nested Damage Request được đưa vào hàng đợi FIFO; không thực thi lồng trực tiếp trong call stack của request cha.
+- Mỗi request con phải có `requestId` riêng và giữ attribution/quan hệ cha-con.
+- Với các request cùng batch, hoàn tất commit batch và event của các request cha theo thứ tự batch trước khi xử lý queue request con.
+
+## ORD-06 — Recursion Prevention
+
+**Trạng thái: APPROVED — 2026-12-16**
+
+- Dùng queue, không dùng gọi hàm đệ quy để xử lý nested damage.
+- Fixed Damage không được kích hoạt Reflect hoặc Thorn; Fixed Damage từ Reflect/Thorn không tạo thêm chuỗi phản sát thương.
+- Không đặt giới hạn depth tùy ý trong Damage Core.
+- Mỗi loại nested source mới ngoài quy tắc Fixed Damage phải khai báo anti-loop rule riêng trước khi được đưa vào pipeline.
+- Damage Core/Adapter phải phát hiện request ID trùng trong cùng queue/batch để tránh enqueue lặp cùng một request.
+
+## ORD-07 — Simultaneous Damage
+
+**Trạng thái: APPROVED — 2026-12-16**
+
+- Các Damage Request được phát động trong cùng tick tạo thành một batch.
+- Tất cả request trong batch được tính từ snapshot đầu tick; không dùng HP đã bị giảm bởi request khác trong cùng batch.
+- Sau khi tính xong toàn bộ request, cộng HP loss theo từng target và commit HP một lần cho mỗi target; tổng HP loss không vượt quá HP snapshot.
+- Một attack đã được phát động trong batch vẫn được resolve dù attacker bị KO bởi request khác trong chính batch đó.
+- Mutual KO được phép.
+- Nested requests phát sinh trong batch được đưa vào FIFO queue sau khi batch cha đã commit và hoàn tất event theo ORD-04/ORD-05.
+
 
 
 ## DMG-24 — Implementation convention for True Damage ratio syntax
