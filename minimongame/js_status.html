@@ -488,7 +488,7 @@ function applyOne(a,t,f,dmg,mv){
   var rate=f.rate,hostile=t.side!==a.side;
   if(t.boss&&(f.k==='status'||f.k==='stat'))rate*=FX_CFG.bossRateMul;
   if(rate<100&&Math.random()*100>=rate)return;
-  if((hostile&&((t.hiddenT>0&&!f.pierce)||(t.shieldT>0&&f.k!=='drain'&&f.k!=='recoil')))||(((f.k==='hpo'||(f.k==='hp'&&f.n<0))&&t!==a)&&t.shieldT>0))return;
+  if((hostile&&((t.hiddenT>0&&!f.pierce)||(t.shieldT>0&&f.k!=='drain'&&f.k!=='recoil'&&!(f.k==='hp'&&f.n>0))))||(((f.k==='hpo'||(f.k==='hp'&&f.n<0))&&t!==a)&&t.shieldT>0))return;
   if(hostile&&t.mirrorT>0&&(f.k==='ko'||f.k==='hpo'||(f.k==='hp'&&f.n<0))){floater(t.x,t.y-t.r-14,'MIRROR','#d6f0ff',14);return}
   if(f.k==='status'){setStatus(t,f.code,fxTime(t,f),a,f.n,f);if(f.code==='flinch'&&t!==a)t.castTok=0}      /* flinch lên kẻ khác: hủy chiêu đang niệm */
   else if(f.k==='stat'){if(t!==a&&f.n<0&&(abImm(t,'stat-')||abImm(t,f.code+'-'))){floater(t.x,t.y-t.r-14,'MIỄN NHIỄM','#ffffff',14,{bc:'#4a5568'});return}applyStat(t,f.code,f.n,f.pts,f.time===0?FX_CFG.PERM:(f.time===null?FX_CFG.stageTime:f.time*(t.boss?FX_CFG.bossTimeMul:1)));if(t!==a&&f.n<0&&alive(t))abTrig_('statdrop',t,a,{mult:1,power:0})}
