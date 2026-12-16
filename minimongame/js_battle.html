@@ -479,7 +479,8 @@ function arenaApplyFixedDamage(owner,target,amount,source,opts){
   if(opts.damageType){
     var elementType=opts.elementType||null;
     var absorb=(elementType&&owner!==target)?abAbsorb_(target,elementType):0;
-    if(!absorb&&arenaShieldGate(target))return 0;
+    var preTickCapture=B&&B._preTickFixedCapture&&!opts.preventLethal&&['BURN','BLIND','POISON','WEATHER'].indexOf(source)>=0;
+    if(!absorb&&!preTickCapture&&arenaShieldGate(target))return 0;
     var srcMap={CONFUSED:'GAME_MECHANIC',CLONE:'GAME_MECHANIC',BURN:'DOT',BLIND:'DOT',POISON:'DOT',REFLECT:'REFLECT',THORN:'THORN',RECOIL:'RECOIL',WEATHER:'WEATHER'};
     var src=srcMap[source]||'ADDITIONAL_DAMAGE';
     var mods={typeEffectiveness:1,stab:1,criticalMultiplier:1,randomMultiplier:1,weatherMultiplier:1,abilityMultiplier:1,itemMultiplier:1,moveMultiplier:1,gameMechanicMultiplier:1};
@@ -490,6 +491,13 @@ function arenaApplyFixedDamage(owner,target,amount,source,opts){
       attacker:{id:attackerId},target:{id:String(uidOf(target)),hp:target.hp},
       attribution:{originalAttackerId:attackerId,damageOwnerId:attackerId,source:source||'DAMAGE'},
       fixed:{amount:raw},modifiers:mods};
+    if(preTickCapture){
+      var capture=B._preTickFixedCapture;
+      capture.requests.push(req);
+      capture.defensesByRequestId[req.requestId]={immunityActive:absorb>0,shieldActive:!!(target.shieldT>0)};
+      capture.meta[req.requestId]={owner:owner,target:target,amount:raw,source:source,opts:opts,absorb:absorb};
+      return 0;
+    }
     var handlers={ARMOR:arenaArmorHandler(target)};
     if(opts.preventLethal)handlers.ENDURE_SURVIVAL=function(ctx){return {outputDamage:Math.min(ctx.damage,Math.max(0,target.hp-1)),metadata:{preventLethal:true}}};
     var result=damageCoreProcessRequest(req,{immunityActive:absorb>0,shieldActive:!!(target.shieldT>0)},handlers,arenaArmorState(target));
@@ -628,6 +636,81 @@ function arenaCaptureDamageSnapshots(units){
 function arenaCaptureBattleDamageSnapshots(){
   if(!B||B.act)return {status:'INVALID',errors:[{code:'ARENA_SNAPSHOT_MODE_UNSUPPORTED',message:'Snapshot helper chỉ dành cho Arena runtime, không dùng Action mode.'}]};
   return arenaCaptureDamageSnapshots((B.units||[]).concat(B.creeps||[]));
+}
+
+/** Resolves typed Fixed Damage emitted by one unit's Status/DOT tick as a shared-Armor batch. */
+function arenaFlushPreTickFixedBatch(capture){
+  if(!capture||!capture.requests||!capture.requests.length)return {status:'OK',requests:0};
+  function fallback(reason){
+    var done=0,errors=[];
+    capture.requests.forEach(function(request){
+      var meta=capture.meta[request.requestId];
+      try{arenaApplyFixedDamage(meta.owner,meta.target,meta.amount,meta.source,meta.opts);done++}
+      catch(error){errors.push(String(error&&error.message||error))}
+    });
+    return {status:errors.length?'PARTIAL':'FALLBACK',requests:capture.requests.length,processed:done,reason:reason,errors:errors};
+  }
+  var snapshot=capture.snapshot;
+  if(!snapshot||snapshot.status!=='OK')return fallback('SNAPSHOT_INVALID');
+  var armorHandler=arenaArmorHandler();
+  var batch=damageCoreProcessBatch(capture.requests,snapshot.hpById,capture.defensesByRequestId,snapshot.armorById,function(targetId,damage,state){
+    return armorHandler({step:'ARMOR',damage:damage,state:state});
+  });
+  if(!batch||batch.status!=='OK')return fallback('CORE_RESOLVE_INVALID');
+  var targetIds=Object.keys(batch.commits||{}),plans=[];
+  for(var i=0;i<targetIds.length;i++){
+    var id=targetIds[i],unit=snapshot.unitsById[id],commit=batch.commits[id],armor=batch.armorTargets&&batch.armorTargets[id];
+    if(!unit||!commit||typeof commit.hpAfter!=='number'||!isFinite(commit.hpAfter)||commit.hpAfter<0||
+       (armor&&(!armor.nextState||typeof armor.nextState.armorHp!=='number'||!isFinite(armor.nextState.armorHp)||armor.nextState.armorHp<0))){
+      return fallback('COMMIT_PREFLIGHT_INVALID');
+    }
+    plans.push({unit:unit,commit:commit,armor:armor||null});
+  }
+  plans.forEach(function(plan){
+    if(plan.armor)arenaCommitArmorState(plan.unit,plan.armor.nextState);
+    plan.unit.hp=plan.commit.hpAfter;
+    if(plan.commit.hpLost>0)plan.unit.hurtT=.2;
+  });
+  var processed=0;
+  for(var j=0;j<batch.results.length;j++){
+    var entry=batch.results[j],meta=capture.meta[entry.requestId],result=entry.result,target=meta.target;
+    if(result.status==='BLOCKED'){
+      if(result.blockedBy==='SHIELD')arenaShieldGate(target);
+      else if(result.blockedBy==='IMMUNITY_NEGATION'&&meta.absorb>0&&alive(target))healUnit(target,Math.max(1,Math.round(target.maxhp*meta.absorb/100)),'ABSORB');
+      processed++;continue;
+    }
+    if(result.status==='INVALID')return fallback('REQUEST_RESULT_INVALID');
+    var dealt=result.finalDamage||0,lostHp=result.hpLost||0;
+    if(lostHp>0){
+      if(meta.opts.track!==false){
+        if(target.side==='p')target.taken=(target.taken||0)+dealt;
+        if(meta.owner&&meta.owner!==target&&meta.owner.side==='p'){meta.owner.dmg=(meta.owner.dmg||0)+dealt;dmgBy(meta.owner,DMG_OTHER,dealt)}
+      }
+      floater(target.x,target.y-target.r-10,(meta.source||'DAMAGE')+' -'+dealt,meta.source==='REFLECT'?'#d2a8ff':'#ffb36b',15);
+      if(entry.batchFainted)killUnit(target,meta.owner||null);
+    }
+    processed++;
+  }
+  return {status:'OK',requests:capture.requests.length,processed:processed,committed:batch.commits,armorTargets:batch.armorTargets};
+}
+
+/** Captures typed Fixed Damage emitted during one unit's Status/DOT work. */
+function arenaRunPreTickFixedDamage(u,dt){
+  var capture={requests:[],defensesByRequestId:{},meta:{},snapshot:null};
+  B._preTickFixedCapture=capture;
+  var thrown=null;
+  try{
+    statusTick(u,dt,function(){
+      capture.snapshot=arenaCaptureDamageSnapshots([u]);
+      if(capture.snapshot.status==='OK'){
+        var id=String(uidOf(u)),armor=capture.snapshot.armorById[id];
+        if(armor&&armor.armorT<=0)armor.armorHp=0;
+      }
+    });
+  }catch(error){thrown=error}
+  B._preTickFixedCapture=null;
+  if(capture.requests.length)arenaFlushPreTickFixedBatch(capture);
+  if(thrown)throw thrown;
 }
 
 /** Starts one synchronous, phase-scoped Arena Damage batch. */
@@ -932,7 +1015,8 @@ function tick(u,dt){
   if(u.passT>0)u.passT-=dt;
   if(u.hurtT>0)u.hurtT-=dt;if(u.lunge>0)u.lunge-=dt;
   if(u.boss&&u.skillCd>0)u.skillCd-=dt;
-  statusTick(u,dt);
+  if(B&&!B.act&&!B.sim)arenaRunPreTickFixedDamage(u,dt);
+  else statusTick(u,dt);
   abTickTrig_(u,dt);
 }
 /* Chế độ Auto: tự xếp hàng chiêu (ưu tiên sát thương × khắc hệ cao nhất) ngay khi chiêu hồi xong */
