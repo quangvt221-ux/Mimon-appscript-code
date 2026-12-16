@@ -177,24 +177,33 @@ The Stage table is read by stageRead_() in Code.js.
 
 **CONFIRMED IN SOURCE**
 
-Server function arenaLvOf_(levels, stageIndex) calculates:
-- Creep base level from average level of the selected team plus ArenaCreepOff (fallback -3), plus Stage progression offset.
-- Boss base level from the average of the highest ArenaBossTop team members (fallback 2) plus ArenaBossOff (fallback 0), plus Stage progression offset.
-- Stage progression offset is stageIndex × ArenaStageStep (fallback 1).
-- Minimum generated level is 1.
-- ArenaLvRamp (fallback 0) adjusts wave level ramp based on differences between configured W1/W2/W3 levels.
+Server function `arenaLvOf_(levels, stageIndex)` calculates the Arena base levels.
 
-Source formula:
+Let A be the average level of all selected Minimon, T the average level of the highest `ArenaBossTop` members, and i the Stage index starting at zero:
 
-    creepLv = max(1, round(avg(teamLevels) + ArenaCreepOff + stageIndex * ArenaStageStep))
-    bossLv  = max(1, round(avg(highest ArenaBossTop team levels) + ArenaBossOff + stageIndex * ArenaStageStep))
+    creepBaseLv = max(1, round(A + ArenaCreepOff + i * ArenaStageStep))
+    bossBaseLv  = max(1, round(T + ArenaBossOff + i * ArenaStageStep))
+    waveCreepLv = max(1, creepBaseLv + round(ArenaLvRamp * (waveDataLv - wave1DataLv)))
 
-The server also bounds accepted reported enemy levels during reward calculation. This validation is separate from client-side enemy generation.
+Default values:
+- `ArenaCreepOff=-3`
+- `ArenaBossTop=2`
+- `ArenaBossOff=0`
+- `ArenaStageStep=1`
+- `ArenaLvRamp=0`
+
+Important distinctions:
+- `StageLvBase` / `StageLvRate` and `lvAddOf_()` are separate shared scaling helpers; they are not the Arena creep-level formula.
+- With default `ArenaLvRamp=0`, W1/W2/W3 data-level differences do not change actual creep level. A positive ramp is required for those differences to affect level.
+- Boss level uses the top `ArenaBossTop` Minimon, not the average of the whole team.
+- Client preview and server start calculation use the same base formula.
+- Server reward validation separately applies an upper bound to reported kill levels. This is a validation ceiling, not the intended target level.
 
 **TO VERIFY**
-- Reconcile the exact client wave-level calculation with server validation for every Stage data row.
-- Audit whether map/image/weather references are consistently used by both desktop and mobile layouts.
+- Reconcile live Stage sheet values and client/server reported level ceilings for each Stage.
+- Audit whether map/image/weather references are consistently used by desktop and mobile layouts.
 - Confirm intended behavior for malformed or empty EnemyPool rows.
+- Test whether whole-team average creates an undesirable incentive to include low-level Minimon to lower creep levels.
 
 ## 7. Endless wave scaling
 
