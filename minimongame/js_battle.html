@@ -406,6 +406,10 @@ function calcDamageRequest(a,d,power,type,isTackle,critB,cat,tags,fx,weatherPowP
 
 function calcDamage(a,d,power,type,isTackle,critB,cat,tags,fx,weatherPowPct,actionMul,targetMul,dbyPct,fixedAmount){
   var prepared=calcDamageRequest(a,d,power,type,isTackle,critB,cat,tags,fx,weatherPowPct,actionMul,targetMul,dbyPct,fixedAmount);
+  return calcDamagePreparedRequest(prepared,d);
+}
+
+function calcDamagePreparedRequest(prepared,d){
   var meta=prepared.meta;
   var core=damageCoreProcessRequest(prepared.request,prepared.defense,{ARMOR:arenaArmorHandler(d)},prepared.armorState);
   if(!core||core.status==='INVALID')return {invalid:true,dmg:0,rawDmg:0,mult:meta.mult,crit:meta.crit,ab:meta.ab,trueRatio:meta.trueRatio,core:core};
@@ -574,20 +578,23 @@ function hitPrepare(a,d,power,type,fx,isTackle,acc,mv,fl){
 }
 
 /** Resolves and applies the hit immediately; later batch integration will replace this adapter. */
-function hitApplyOutcome(ctx){
-  var r=hitResolveDamage(ctx);
+function hitApplyOutcome(ctx,resolvedResult){
+  var r=resolvedResult||hitResolveDamage(ctx);
   hitCommitOutcome(ctx,r);
 }
 
-/** Calculates the current per-hit result. Batch integration will replace this call site. */
-function hitResolveDamage(ctx){
-  var a=ctx.a,d=ctx.d,power=ctx.power,type=ctx.type,fx=ctx.fx,isTackle=ctx.isTackle,mv=ctx.mv,fl=ctx.fl;
-  var FLW=ctx.FLW,wxm=ctx.wxm,fixF=ctx.fixF,cb=ctx.cb,pow0=ctx.pow0,actionMul=ctx.actionMul,targetMul=ctx.targetMul,dcat=ctx.dcat,dby=ctx.dby;
-  var r=calcDamage(a,d,power,type,isTackle,cb,mv?mv.cat:(isTackle?tkl().cat:undefined),mv&&mv.tags,fx,wxm.pow,actionMul,targetMul,dby.pct,fixF?fixF.n:null);
-  return r;
+/** Builds a MOVE request from the already-prepared hit context without resolving Defense/HP. */
+function hitBuildDamageRequest(ctx){
+  var a=ctx.a,d=ctx.d,power=ctx.power,type=ctx.type,isTackle=ctx.isTackle,mv=ctx.mv,fx=ctx.fx;
+  var wxm=ctx.wxm,fixF=ctx.fixF,cb=ctx.cb,actionMul=ctx.actionMul,targetMul=ctx.targetMul,dby=ctx.dby;
+  return calcDamageRequest(a,d,power,type,isTackle,cb,mv?mv.cat:(isTackle?tkl().cat:undefined),mv&&mv.tags,fx,wxm.pow,actionMul,targetMul,dby.pct,fixF?fixF.n:null);
 }
 
-/** Applies state commits and all existing post-damage effects for one resolved hit. */
+/** Immediate compatibility resolver. Batch adapter may instead process hitBuildDamageRequest() results together. */
+function hitResolveDamage(ctx){
+  return calcDamagePreparedRequest(hitBuildDamageRequest(ctx),ctx.d);
+}
+
 function hitCommitOutcome(ctx,r){
   var a=ctx.a,d=ctx.d,power=ctx.power,type=ctx.type,fx=ctx.fx,isTackle=ctx.isTackle,mv=ctx.mv,fl=ctx.fl;
   var FLW=ctx.FLW,wxm=ctx.wxm,fixF=ctx.fixF,cb=ctx.cb,pow0=ctx.pow0,actionMul=ctx.actionMul,targetMul=ctx.targetMul,dcat=ctx.dcat,dby=ctx.dby;
