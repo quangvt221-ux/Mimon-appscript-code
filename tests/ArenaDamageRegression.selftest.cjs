@@ -34,8 +34,8 @@ check('healUnit cannot revive a batch-KO unit',
   /function healUnit\(u,amt\)\{\s*if\(!u\|\|!alive\(u\)\)return;/.test(status));
 
 check('Shield blocks hp-/hpo- but does not block hp+ recovery',
-  /\(\(\(f\.k==='hpo'\|\|\(f\.k==='hp'&&f\.n<0\)\)&&t!==a\)&&t\.shieldT>0\)/.test(status) &&
-  !/\(\(f\.k==='hp'\|\|f\.k==='hpo'\)&&t!==a&&t\.shieldT>0\)/.test(status));
+  status.includes("(((f.k==='hpo'||(f.k==='hp'&&f.n<0))&&t!==a)&&t.shieldT>0)") &&
+  !status.includes("((f.k==='hp'||f.k==='hpo')&&t!==a&&t.shieldT>0)"));
 
 check('direct HP-effect KO reaches ON_KO Ability',
   /function abHit_\(a,d,r,mv,isTackle,effectFainted\)/.test(battle) &&
