@@ -22,7 +22,7 @@ No repeated Minimon ID is allowed within a Wave; repeats across Waves are allowe
 | S1 – Đồi cỏ non | Meadow / beginner area | Grass, Bug, Normal, Flying, Water |
 | S2 – Hẻm Đá | Rocky canyon | Rock, Ground, Steel, Fighting, Poison |
 | S3 – Thủy cung | Aquarium / water | Water, Ice, Electric, Flying, Psychic |
-| S4 – Nhà máy | Electric industrial plant | Electric, Steel, Fire, Poison, Ground |
+| S4 – Nhà máy | Electric industrial plant | Electric, Steel, Fire, Poison, Flying |
 | S5 – Bằng Sơn | Icy mountain | Ice, Water, Ground, Rock, Flying |
 | S6 – Hỏa diệm sơn | Volcanic mountain | Fire, Ground, Rock, Dragon, Poison |
 
