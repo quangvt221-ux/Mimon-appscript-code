@@ -45,13 +45,15 @@ var MODE_ARRIVAL={rpg:'Phiêu lưu',ts:'Chiến thuật',td:'Tháp thủ',dungeo
 function modeArrivalBegin(v){
   var old=document.getElementById('mode-arrival');if(old)old.remove();
   if(!MODE_ARRIVAL[v])return;
-  var o=document.createElement('div');o.id='mode-arrival';o.className='mode-arrival';o.dataset.mode=v;
+  var o=document.createElement('div');o.id='mode-arrival';o.className='mode-arrival';o.dataset.mode=v;o.dataset.started=String(Date.now());
   o.innerHTML='<div class="ma-scene"><div class="ma-title">🚗 Đang đến '+esc(MODE_ARRIVAL[v])+'</div><div class="ma-dest">'+(v==='rpg'?'⚔️':v==='ts'?'♟️':v==='td'?'🗼':v==='dungeon'?'🕳️':'🧭')+'</div><div class="ma-road"></div><div class="ma-car">🚙</div><div class="ma-dust">💨</div><div class="ma-caption">Đang chuẩn bị khu vực…</div></div>';
   document.body.appendChild(o);
 }
 function modeArrivalDone(v){
-  var o=document.getElementById('mode-arrival');if(!o|| (v&&o.dataset.mode!==v))return;
-  o.classList.add('leaving');setTimeout(function(){if(o.isConnected)o.remove()},360);
+  var o=document.getElementById('mode-arrival');if(!o|| (v&&o.dataset.mode!==v)||o.dataset.finishing==='1')return;
+  o.dataset.finishing='1';
+  var elapsed=Date.now()-(+o.dataset.started||Date.now()),wait=Math.max(0,2100-elapsed);
+  setTimeout(function(){if(!o.isConnected)return;o.classList.add('leaving');setTimeout(function(){if(o.isConnected)o.remove()},360)},wait);
 }
 function modeArrivalFail(v,msg){
   var o=document.getElementById('mode-arrival');if(!o|| (v&&o.dataset.mode!==v))return;
