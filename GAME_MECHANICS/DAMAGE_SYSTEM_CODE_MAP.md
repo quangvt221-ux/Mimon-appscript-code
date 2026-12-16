@@ -87,6 +87,8 @@ Do đó không được thay đồng loạt hàm cũ hoặc coi việc đổi `r
 - Giữ luật riêng của Dungeon nếu chưa được Owner duyệt chuyển đổi.
 - Không ép Dungeon dùng RPG formula.
 
+**Owner priority override (2026-12-16):** triển khai Arena trước theo chỉ đạo Owner; không bắt đầu RPG/Tactical/TD trước khi Arena đạt tiêu chí nghiệm thu.
+
 ### Phase E — Đồng bộ môi trường
 - Đồng bộ browser copies.
 - Chạy `node vercel-app/scripts/build-client.mjs` để sinh lại engine Vercel.
@@ -254,13 +256,9 @@ Source: `minimongame/DamageCore.js`.
 - DamageCore remains unconnected to Arena/RPG/Tactical/TD/Dungeon runtime. No merge/deploy.
 
 
-## 15. ORD-04..ORD-07 — chưa đủ đặc tả để hoàn thiện runtime
+## 15. ORD-04..ORD-07 — initial implementation gate (SUPERSEDED)
 
-- Event payload builder đã có; event order/sequence/dispatch chưa triển khai vì ORD-04 chưa có chi tiết được Owner chốt.
-- Nested request được trả về từ Defense handler; chưa queue/execute vì ORD-05 chưa có chi tiết được Owner chốt.
-- Recursion guard hiện áp dụng quy tắc đã chốt Fixed Damage không Reflect; chưa có chain/depth/visited policy tổng quát theo ORD-06.
-- Simultaneous Damage chưa triển khai theo ORD-07 vì chưa có quy tắc snapshot/resolve/commit.
-- Không tự suy diễn các chi tiết này từ đề xuất cũ của Assistant.
+Nội dung gate này phản ánh trạng thái trước khi Owner phê duyệt chi tiết ORD-04..ORD-07 ngày 2026-12-16. Được thay thế bởi helper implementation và evidence tại mục 17.
 
 
 ## 16. Damage Core browser include (2026-12-16)
@@ -320,7 +318,7 @@ Source: `minimongame/DamageCore.js`.
 - Arena direct HP-loss audit across `js_battle.html`, `js_status.html`, `js_action.html`, `js_core.html`, `js_movefx.html`, `js_fx.html`, `js_events.html`, `js_simfx.html`: remaining direct damage subtraction is the Owner-defined `hp-`/`hpo-` Move Effect behavior. Other HP assignments found are initialization, healing, state sync, or KO/commit handling.
 - The storm-ring environmental damage direct subtraction was migrated to `arenaApplyFixedDamage()`; no remaining direct storm-ring HP loss.
 
-## 13. ORD-04..ORD-07 — Processing helpers (2026-12-16)
+## 17. ORD-04..ORD-07 — Processing helpers (2026-12-16)
 
 **Branch:** `migration/damage-system-core`  
 **Damage Core:** `minimongame/DamageCore.js` v0.9.0  
