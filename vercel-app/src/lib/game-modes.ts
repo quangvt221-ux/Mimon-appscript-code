@@ -555,7 +555,7 @@ async function rpgAct(db: any, playerId: string, args: any[], catalog: any) {
     if (result?.error) { errorMessage = result.error; break; }
   }
   const changed = st.n !== nBefore, gain = st.gold - gold0, xpGain = num(st.xp) - xp0;
-  if (!changed) return { success: !errorMessage, message: errorMessage, sig: rpgSig(st), n: st.n, over: st.over, floor: st.floor, gold: st.gold, hp: st.me.hp, serverNow: Date.now() };
+  if (!changed) return { success: !errorMessage, message: errorMessage, state: st, sig: rpgSig(st), n: st.n, over: st.over, floor: st.floor, gold: st.gold, hp: st.me.hp, serverNow: Date.now() };
   const { data: monRow, error: monError } = await db.from('player_minimon').select('*')
     .eq('player_id', playerId).eq('instance_id', run.snapshot.iid).maybeSingle();
   if (monError || !monRow) throw new Error(monError?.message || 'Không tìm thấy Minimon trong kho.');
