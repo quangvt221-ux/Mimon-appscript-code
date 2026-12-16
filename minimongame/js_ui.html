@@ -71,7 +71,7 @@ function showView(v){
   if(v==='battle')renderBattle();if(v==='ts')renderTs();if(v==='td')renderTd();if(v==='gacha')renderGacha();if(v==='shop')renderShop();if(v==='shopi')renderShopI();if(v==='bag')renderBag();if(v==='rpg')renderRpg();if(v==='inv')renderInv();if(v==='team')renderTeamView();if(v==='hub')renderHub();if(v==='gc')renderGc();if(v==='raid')renderRaid();if(v==='dungeon')renderDungeon();if(v==='action')renderAction();if(v==='room')renderRoom();if(v==='gal')renderGallery();if(v==='manage')renderManage();
 }
 /* các hệ của quái trong màn: mỗi hệ chỉ hiện 1 lần */
-function stageTypes(st){var seen={},o=[];(st.pool||[]).forEach(function(p){var t=p.t;if(t&&!seen[t]){seen[t]=1;o.push(t)}});return o}
+function stageTypes(st){var seen={},o=[];if(st.typePool&&st.typePool.length)return st.typePool.map(function(p){return p.type});(st.pool||[]).forEach(function(p){var t=p.t;if(t&&!seen[t]){seen[t]=1;o.push(t)}});return o}
 function avatar(sp,cls){var c=tcol(sp.he),c2=sp.he2?tcol(sp.he2):'',img=null;cls=cls?' '+cls:'';
   var ar=sp.iconId?asResolve(sp.iconId):null;          /* Kho asset: IconId là mã gọi (F001:1-5.2 ...) */
   if(ar&&!ar.pending)return '<div class="avatar'+cls+(ar.anim?' asa':'')+'" data-sp="'+esc(sp.id)+'" data-img="1" data-asv="1" style="'+ar.vars+ar.css+'box-shadow:inset 0 0 0 2px '+c+(c2?',inset 0 0 0 4px '+c2:'')+'"></div>';
