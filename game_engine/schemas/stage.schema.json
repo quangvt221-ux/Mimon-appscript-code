@@ -1,0 +1,110 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Minimon Stage Data",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "dataVersion",
+    "stages"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "dataVersion": {
+      "type": "string"
+    },
+    "source": {
+      "type": "object"
+    },
+    "stages": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "difficulty",
+          "goldReward",
+          "waves",
+          "enemyPool",
+          "weather"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "difficulty": {
+            "type": "number"
+          },
+          "goldReward": {
+            "type": "number"
+          },
+          "waves": {
+            "type": "array",
+            "minItems": 3,
+            "maxItems": 3,
+            "items": {
+              "type": "object",
+              "required": [
+                "wave",
+                "enemyCount",
+                "level"
+              ],
+              "properties": {
+                "wave": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 3
+                },
+                "enemyCount": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "level": {
+                  "type": "number",
+                  "minimum": 1
+                }
+              }
+            }
+          },
+          "enemyPool": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "description": {
+            "type": "string"
+          },
+          "imageId": {
+            "type": "string"
+          },
+          "imageIdMobile": {
+            "type": "string"
+          },
+          "tsMap": {
+            "type": "string"
+          },
+          "tsSpeed": {
+            "type": "number"
+          },
+          "weather": {
+            "type": "string"
+          },
+          "weatherOn": {
+            "type": "number"
+          },
+          "weatherOff": {
+            "type": "number"
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}
