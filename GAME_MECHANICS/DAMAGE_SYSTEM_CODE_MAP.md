@@ -310,7 +310,7 @@ Source: `minimongame/DamageCore.js`.
 - All typed requests use Shield and Armor through Damage Core; fixed amount is not treated as Base Damage or TRUE_ONLY.
 - No browser gameplay/runtime test yet.
 
-- Arena shrinking-storm hazard in `js_action.html` no longer subtracts HP directly; it calls `arenaApplyFixedDamage()` as FIXED/TRUE with source ENVIRONMENT, so Shield and Armor are applied.
+- Arena shrinking-storm hazard in `js_action.html` no longer subtracts HP directly; it calls `arenaApplyFixedDamage()` as FIXED/TRUE with source MODE_RULE, so Shield and Armor are applied.
 
 
 ## 21. Arena adapter harness and direct HP-loss audit (2026-12-16)
