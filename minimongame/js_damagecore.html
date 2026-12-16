@@ -393,6 +393,17 @@ function damageCoreSelfTest() {
     integratedBatch.results[1].result.finalDamage === 20 &&
     Math.abs(integratedBatch.results[0].committedHpLost - 17.5) < 1e-9 &&
     Math.abs(integratedBatch.results[1].committedHpLost - 17.5) < 1e-9);
+  var integratedEvents1 = damageCoreBuildRequestEvents(
+    integratedBatch.results[0].request, integratedBatch.results[0].result, 0);
+  var integratedEvents2 = damageCoreBuildRequestEvents(
+    integratedBatch.results[1].request, integratedBatch.results[1].result, 10);
+  check('ORD-04 batch events use capped HP loss and assign FAINT only to the crossing hit',
+    integratedEvents1.status === 'OK' && integratedEvents2.status === 'OK' &&
+    integratedEvents1.events.filter(function (e) { return e.type === 'HP_LOST'; })[0].amount === 17.5 &&
+    integratedEvents1.events.every(function (e) { return e.type !== 'FAINT'; }) &&
+    integratedEvents2.events.some(function (e) { return e.type === 'FAINT'; }) &&
+    integratedBatch.results[1].result.hpBefore === 17.5 &&
+    integratedBatch.results[1].result.hpAfter === 0);
   var shieldBatchArmorCalls = 0;
   var shieldBatch = damageCoreProcessBatch([
     { requestId: 'shielded-batch', source: 'MODE_RULE', mode: 'FIXED', damageType: 'TRUE',
@@ -1239,12 +1250,18 @@ function damageCoreProcessBatch(requests, snapshotsById, defensesByRequestId, ar
   if (resolved.status !== 'OK') return resolved;
   resolved.results.forEach(function (entry) {
     var calculation = prepared[entry.requestId].calculation;
+    entry.request = prepared[entry.requestId].request;
     if (calculation.status === 'BLOCKED') {
       entry.result = calculation;
       entry.result.hpLost = 0;
       entry.result.finalDamage = 0;
       entry.result.hpBefore = prepared[entry.requestId].hpSnapshot.hp;
       entry.result.hpAfter = entry.result.hpBefore;
+    } else {
+      // Event adapters consume committed batch HP boundaries, not uncapped per-hit requests.
+      entry.result.hpLost = entry.committedHpLost;
+      entry.result.hpBefore = entry.batchHpBefore;
+      entry.result.hpAfter = entry.batchHpAfter;
     }
     entry.calculation = calculation;
     entry.armor = armorByRequest[entry.requestId] || null;
