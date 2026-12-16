@@ -289,14 +289,14 @@ function damageCoreSelfTest() {
   var queueRun = damageCoreRunQueue([{ requestId: 'parent', mode: 'NORMAL', source: 'MOVE' }], function (r) {
     queueTrace.push('process:' + r.requestId);
     return { status: 'APPLIED', nestedRequests: r.requestId === 'parent'
-      ? [{ requestId: 'child-1', mode: 'FIXED', source: 'REFLECT' }, { requestId: 'child-2', mode: 'FIXED', source: 'THORN' }]
+      ? [{ requestId: 'child-1', mode: 'FIXED', source: 'REFLECT', attribution: { originalAttackerId: 'A' } }, { requestId: 'child-2', mode: 'FIXED', source: 'THORN', attribution: { originalAttackerId: 'A' } }]
       : [] };
   }, function (r) { queueTrace.push('events:' + r.requestId); return []; });
   check('ORD-05 parent events complete before FIFO child requests',
     queueRun.status === 'OK' && queueTrace.join(',') ===
       'process:parent,events:parent,process:child-1,events:child-1,process:child-2,events:child-2');
   var fixedLoop = damageCoreRunQueue([{ requestId: 'fixed-parent', mode: 'FIXED', source: 'REFLECT' }], function () {
-    return { status: 'APPLIED', nestedRequests: [{ requestId: 'fixed-child', mode: 'FIXED', source: 'REFLECT' }] };
+    return { status: 'APPLIED', nestedRequests: [{ requestId: 'fixed-child', mode: 'FIXED', source: 'REFLECT', attribution: { originalAttackerId: 'A' } }] };
   });
   check('ORD-06 Fixed Damage cannot enqueue another Reflect/Thorn request',
     fixedLoop.status === 'INVALID' && fixedLoop.errors[0].code === 'FIXED_REACTION_FORBIDDEN');
@@ -931,6 +931,9 @@ function damageCoreRunQueue(initialRequests, processFn, eventFn) {
       var child = children[c];
       if (!child || typeof child.requestId !== 'string' || !child.requestId.trim()) {
         return { status: 'INVALID', errors: [{ code: 'MISSING_NESTED_REQUEST_ID', parentRequestId: request.requestId, message: 'Nested request cần requestId riêng.' }], processed: processed, events: events };
+      }
+      if (!child.attribution || typeof child.attribution !== 'object' || Array.isArray(child.attribution)) {
+        return { status: 'INVALID', errors: [{ code: 'MISSING_NESTED_ATTRIBUTION', parentRequestId: request.requestId, childRequestId: child.requestId, message: 'Nested request phải giữ attribution riêng.' }], processed: processed, events: events };
       }
       if (request.mode === 'FIXED' && (child.source === 'REFLECT' || child.source === 'THORN')) {
         return { status: 'INVALID', errors: [{ code: 'FIXED_REACTION_FORBIDDEN', parentRequestId: request.requestId, childRequestId: child.requestId, message: 'Fixed Damage không được tạo Reflect/Thorn tiếp.' }], processed: processed, events: events };
