@@ -385,12 +385,12 @@ function simBrain(u,dt,foes,mode){
 }
 function simAI(dt){
   if(SIM.auto){
-    B.units.forEach(function(u){if(u.clone)cloneAI(u,dt);else simBrain(u,dt,B.creeps,u.simKey==='a'?SIM.bm:SIM.ba)});
-    B.creeps.forEach(function(u){if(u.clone)cloneAI(u,dt);else simBrain(u,dt,B.units,SIM.be)});
+    B.units.forEach(function(u){if(u.clone){tick(u,dt);if(alive(u))cloneAI(u,dt)}else simBrain(u,dt,B.creeps,u.simKey==='a'?SIM.bm:SIM.ba)});
+    B.creeps.forEach(function(u){if(u.clone){tick(u,dt);if(alive(u))cloneAI(u,dt)}else simBrain(u,dt,B.units,SIM.be)});
     return;
   }
   B.units.concat(B.creeps).forEach(function(u){
-    if(u.clone){cloneAI(u,dt);return}
+    if(u.clone){tick(u,dt);if(alive(u))cloneAI(u,dt);return}
     tick(u,dt);if(u.lock>0)u.lock-=dt;else if(u.state==='attack')u.state='idle';
   });
 }
