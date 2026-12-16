@@ -672,26 +672,40 @@ function arenaFlushPreTickFixedBatch(capture){
     plan.unit.hp=plan.commit.hpAfter;
     if(plan.commit.hpLost>0)plan.unit.hurtT=.2;
   });
-  var processed=0;
-  for(var j=0;j<batch.results.length;j++){
-    var entry=batch.results[j],meta=capture.meta[entry.requestId],result=entry.result,target=meta.target;
-    if(result.status==='BLOCKED'){
-      if(result.blockedBy==='SHIELD')arenaShieldGate(target);
-      else if(result.blockedBy==='IMMUNITY_NEGATION'&&meta.absorb>0&&alive(target))healUnit(target,Math.max(1,Math.round(target.maxhp*meta.absorb/100)),'ABSORB');
-      processed++;continue;
-    }
-    var dealt=result.finalDamage||0,lostHp=result.hpLost||0;
-    if(lostHp>0){
-      if(meta.opts.track!==false){
-        if(target.side==='p')target.taken=(target.taken||0)+dealt;
-        if(meta.owner&&meta.owner!==target&&meta.owner.side==='p'){meta.owner.dmg=(meta.owner.dmg||0)+dealt;dmgBy(meta.owner,DMG_OTHER,dealt)}
+  if(B._damageBatchCaptureNested||(B._damageBatchNestedQueue&&B._damageBatchNestedQueue.length))return fallback('NESTED_QUEUE_BUSY');
+  var queue=B._damageBatchNestedQueue=[],processed=0,processedNested=0,errors=[];
+  B._damageBatchCaptureNested=true;
+  try{
+    for(var j=0;j<batch.results.length;j++){
+      var entry=batch.results[j],meta=capture.meta[entry.requestId],result=entry.result,target=meta.target;
+      if(result.status==='BLOCKED'){
+        if(result.blockedBy==='SHIELD')arenaShieldGate(target);
+        else if(result.blockedBy==='IMMUNITY_NEGATION'&&meta.absorb>0&&alive(target))healUnit(target,Math.max(1,Math.round(target.maxhp*meta.absorb/100)),'ABSORB');
+        processed++;continue;
       }
-      floater(target.x,target.y-target.r-10,(meta.source||'DAMAGE')+' -'+dealt,meta.source==='REFLECT'?'#d2a8ff':'#ffb36b',15);
-      if(entry.batchFainted)killUnit(target,meta.owner||null);
+      var dealt=result.finalDamage||0,lostHp=result.hpLost||0;
+      if(lostHp>0){
+        if(meta.opts.track!==false){
+          if(target.side==='p')target.taken=(target.taken||0)+dealt;
+          if(meta.owner&&meta.owner!==target&&meta.owner.side==='p'){meta.owner.dmg=(meta.owner.dmg||0)+dealt;dmgBy(meta.owner,DMG_OTHER,dealt)}
+        }
+        floater(target.x,target.y-target.r-10,(meta.source||'DAMAGE')+' -'+dealt,meta.source==='REFLECT'?'#d2a8ff':'#ffb36b',15);
+        if(entry.batchFainted)killUnit(target,meta.owner||null);
+      }
+      processed++;
     }
-    processed++;
+    for(var cursor=0;cursor<queue.length;cursor++){
+      var child=queue[cursor],dispatchOpts={};
+      Object.keys(child.opts||{}).forEach(function(key){dispatchOpts[key]=child.opts[key]});
+      dispatchOpts._damageBatchDispatch=true;
+      try{arenaApplyFixedDamage(child.owner,child.target,child.amount,child.source,dispatchOpts);processedNested++}
+      catch(error){errors.push(String(error&&error.message||error))}
+    }
+  }finally{
+    B._damageBatchCaptureNested=false;
+    B._damageBatchNestedQueue=[];
   }
-  return {status:'OK',requests:capture.requests.length,processed:processed,committed:batch.commits,armorTargets:batch.armorTargets};
+  return {status:errors.length?'PARTIAL':'OK',requests:capture.requests.length,processed:processed,processedNested:processedNested,queuedNested:queue.length,errors:errors,committed:batch.commits,armorTargets:batch.armorTargets};
 }
 
 /** Captures typed Fixed Damage emitted during one unit's Status/DOT work. */
