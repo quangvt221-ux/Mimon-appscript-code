@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "dataVersion": "1.0.0",
+  "dataVersion": "1.1.0",
   "source": {
     "spreadsheet": "Minimon",
     "sheet": "Stage",
@@ -25,7 +25,14 @@
       "WeatherOn",
       "WeatherOff"
     ],
-    "migration": "faithful snapshot; mapped to runtime stageRead_() field names"
+    "migration": "Stage snapshot retained; legacy Minimon-ID EnemyPool replaced by curated weighted canonical Type Pool."
+  },
+  "typePoolRules": {
+    "typeField": "canonical Minimon type key",
+    "weight": "positive relative selection weight",
+    "selection": "Filter each Type to eligible Minimon candidates, then renormalize weights over Types with candidates before selecting a Type and a Minimon.",
+    "duplicatePolicy": "No repeated Minimon ID within a Wave; repeats across Waves are allowed.",
+    "bossEligibility": "Boss slots require explicit Boss eligibility metadata; Ultra rarity alone does not imply Boss eligibility."
   },
   "stages": [
     {
@@ -50,15 +57,27 @@
           "level": 3
         }
       ],
-      "enemyPool": [
-        "M002",
-        "M003",
-        "M008",
-        "M016",
-        "M020",
-        "M021",
-        "M024",
-        "M025"
+      "typePool": [
+        {
+          "type": "Grass",
+          "weight": 1
+        },
+        {
+          "type": "Bug",
+          "weight": 1
+        },
+        {
+          "type": "Normal",
+          "weight": 1
+        },
+        {
+          "type": "Flying",
+          "weight": 1
+        },
+        {
+          "type": "Water",
+          "weight": 1
+        }
       ],
       "description": "Đồi cỏ cho người mới bắt đầu",
       "imageId": "1kmbd32rqra2WZ8UWRS3ImUJfzZfIJwF8",
@@ -91,17 +110,27 @@
           "level": 4
         }
       ],
-      "enemyPool": [
-        "M001",
-        "M005",
-        "M008",
-        "M009",
-        "M012",
-        "M023",
-        "M026",
-        "M027",
-        "M028",
-        "M032"
+      "typePool": [
+        {
+          "type": "Rock",
+          "weight": 1
+        },
+        {
+          "type": "Ground",
+          "weight": 1
+        },
+        {
+          "type": "Steel",
+          "weight": 1
+        },
+        {
+          "type": "Fighting",
+          "weight": 1
+        },
+        {
+          "type": "Poison",
+          "weight": 1
+        }
       ],
       "description": "Hẻm đá",
       "imageId": "1XND60GX6FdJD2OFImaGkZ93AWM5JaYyM",
@@ -134,14 +163,27 @@
           "level": 5
         }
       ],
-      "enemyPool": [
-        "M002",
-        "M003",
-        "M006",
-        "M016",
-        "M018",
-        "M020",
-        "M030"
+      "typePool": [
+        {
+          "type": "Water",
+          "weight": 1
+        },
+        {
+          "type": "Ice",
+          "weight": 1
+        },
+        {
+          "type": "Electric",
+          "weight": 1
+        },
+        {
+          "type": "Flying",
+          "weight": 1
+        },
+        {
+          "type": "Psychic",
+          "weight": 1
+        }
       ],
       "description": "Cung điện nước",
       "imageId": "11FF3Wp6qAPixjYvAwWIHVGvdd50dewUC",
@@ -174,16 +216,27 @@
           "level": 6
         }
       ],
-      "enemyPool": [
-        "M004",
-        "M005",
-        "M008",
-        "M011",
-        "M015",
-        "M012",
-        "M023",
-        "M027",
-        "M031"
+      "typePool": [
+        {
+          "type": "Electric",
+          "weight": 1
+        },
+        {
+          "type": "Steel",
+          "weight": 1
+        },
+        {
+          "type": "Fire",
+          "weight": 1
+        },
+        {
+          "type": "Poison",
+          "weight": 1
+        },
+        {
+          "type": "Ground",
+          "weight": 1
+        }
       ],
       "description": "Nhà máy điện",
       "imageId": "1suLF_yGe0-IfZx0_pFl0-s6IBeF4r3cA",
@@ -216,17 +269,27 @@
           "level": 7
         }
       ],
-      "enemyPool": [
-        "M001",
-        "M002",
-        "M006",
-        "M014",
-        "M012",
-        "M018",
-        "M019",
-        "M021",
-        "M028",
-        "M032"
+      "typePool": [
+        {
+          "type": "Ice",
+          "weight": 1
+        },
+        {
+          "type": "Water",
+          "weight": 1
+        },
+        {
+          "type": "Ground",
+          "weight": 1
+        },
+        {
+          "type": "Rock",
+          "weight": 1
+        },
+        {
+          "type": "Flying",
+          "weight": 1
+        }
       ],
       "description": "Núi Băng",
       "imageId": "1ZuFIG-DLBcSIte3kt0-utgjMm-Zrb0cv",
@@ -259,18 +322,27 @@
           "level": 8
         }
       ],
-      "enemyPool": [
-        "M001",
-        "M004",
-        "M005",
-        "M006",
-        "M015",
-        "M012",
-        "M013",
-        "M023",
-        "M028",
-        "M029",
-        "M032"
+      "typePool": [
+        {
+          "type": "Fire",
+          "weight": 1
+        },
+        {
+          "type": "Ground",
+          "weight": 1
+        },
+        {
+          "type": "Rock",
+          "weight": 1
+        },
+        {
+          "type": "Dragon",
+          "weight": 1
+        },
+        {
+          "type": "Poison",
+          "weight": 1
+        }
       ],
       "description": "Núi lửa nham thạch",
       "imageId": "1TxGZoyscRT2nl1uEgHzIz3kY2mGQGVMA",
