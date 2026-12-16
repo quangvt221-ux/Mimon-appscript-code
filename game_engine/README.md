@@ -10,7 +10,7 @@ This directory contains shared, relatively stable game configuration data.
 
 ## Data domains
 
-- `stage/`: Stage definitions, wave composition and associated Arena pools.
+- `stage/`: Stage definitions, wave configuration, and weighted Arena Type Pools.
 - `typechart/`: Type effectiveness chart and related type metadata.
 - `schemas/`: JSON Schemas and validation contracts for the data files.
 
@@ -22,9 +22,9 @@ This directory contains shared, relatively stable game configuration data.
 4. Keep runtime secrets and player-specific mutable state out of this directory.
 5. Changes are made through branches and reviewed before merging to `main`.
 6. Back up the approved GitHub version to Google Sheets after acceptance.
-7. Do not migrate a data domain until its current source, columns, defaults and consumers have been audited.
+7. Do not connect a data domain to runtime until its current consumers and adapter behavior have been audited.
 
 ## Migration status
 
-- Stage: planned; current source and schema must be audited before data is copied.
-- Type Chart: planned; current source and schema must be audited before data is copied.
+- Stage: snapshot migrated; weighted Type Pools designed by map theme in `stage/stages.json` v1.1.0. Runtime integration is pending.
+- Type Chart: snapshot migrated to `typechart/typechart.json` v1.0.0. Runtime integration is pending.
