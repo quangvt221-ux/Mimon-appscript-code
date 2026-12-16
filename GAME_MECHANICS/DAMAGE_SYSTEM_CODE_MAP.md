@@ -267,8 +267,8 @@ Source: `minimongame/DamageCore.js`.
 
 - Added `minimongame/js_damagecore.html`, a script-wrapped copy of canonical `minimongame/DamageCore.js`.
 - Added `include('js_damagecore')` to `minimongame/Index.html` before `js_status.html` and `js_battle.html` so functions are available to the browser runtime.
-- Added `tests/DamageCore.selftest.cjs` to compare the browser include against the canonical source and run the 38-check suite against both copies.
-- The Node harness has not been invoked as a Node process; however, the embedded `damageCoreSelfTest()` was directly executed against both copies and passed 40/40. No Mode Adapter calls Damage Core yet; no gameplay/runtime test, generated Vercel build, merge or deployment.
+- Added `tests/DamageCore.selftest.cjs` to compare the browser include against the canonical source and run the 40-check suite against both copies.
+- The Node harness has not been invoked as a Node process; however, the embedded `damageCoreSelfTest()` was directly executed against both copies and passed 40/40. Arena Adapter calls Damage Core for main Move hits and typed secondary Fixed Damage; no browser gameplay/runtime test, generated Vercel build, merge or deployment.
 
 
 ## 17. Arena Damage Core — initial Move-hit integration (2026-12-16)
@@ -288,14 +288,14 @@ Source: `minimongame/DamageCore.js`.
 - `arenaApplyFixedDamage()` uses Damage Core for requests that include `opts.damageType`; fixed amount remains decimal until Core finalization.
 - Confusion self-hit supplies PHY/SPE from the Move/Tackle category and uses source GAME_MECHANIC.
 - Recoil supplies PHY/SPE from the originating Move and uses source RECOIL. Non-lethal recoil is clamped by the ENDURE_SURVIVAL handler after Armor.
-- Reflect/Thorn call sites intentionally remain legacy; DamageType mapping is not finalized. Reflect amount remains pre-Armor basis and the legacy helper still checks target Shield/Armor.
-- Burn/Blind/Poison DoT, Weather and Clone explosion remain legacy Fixed Damage paths. No claim of full Arena secondary-source migration.
+- Reflect/Thorn use Damage Core when the original hit is PHY/SPE; if original hit is TRUE, they remain legacy pending a separate mapping rule. Reflect amount remains pre-Armor basis.
+- Burn/Blind/Poison DoT, Weather, Clone explosion and storm-ring Environment are typed Fixed Damage requests through Damage Core.
 - HP direct `hp-`/`hpo-` rules remain separate.
 
 
 ## 19. Source-level verification (2026-12-16)
 
-- Damage Core self-test: canonical source 39/39 PASS; browser include 39/39 PASS; copies match exactly.
+- Damage Core self-test: canonical source 40/40 PASS; browser include 40/40 PASS; copies match exactly.
 - Syntax parse PASS for `js_battle.html`, `js_status.html`, `js_core.html`, `js_damagecore.html`.
 - Parser spot checks PASS: `true30`, `true[30]?rain`, Ability `true: +30`.
 - No browser gameplay/runtime test. The Arena integration remains source-level only.
