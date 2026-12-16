@@ -537,7 +537,7 @@ function stageRead_() {
       id: String(s.id), ten: String(s.name || s.id), doKho: num_(s.difficulty, 1), vangThuong: num_(s.goldReward, 50),
       w1_count: 3, w1_lv: num_(s.waves[0].level, 1),
       w2_count: 4, w2_lv: num_(s.waves[1].level, 2),
-      w3_count: 4, w3_lv: num_(s.waves[2].level, 3),
+      w3_count: 3, w3_lv: num_(s.waves[2].level, 3),
       typePool: s.typePool.map(function (p) { return { type: p.type, weight: Number(p.weight) }; }),
       moTa: String(s.description || ''), imageId: safeDriveId_(s.imageId), imageIdMobile: safeDriveId_(s.imageIdMobile),
       tsMap: String(s.tsMap || ''), tsSpeed: num_(s.tsSpeed, 0), weather: String(s.weather || ''),
