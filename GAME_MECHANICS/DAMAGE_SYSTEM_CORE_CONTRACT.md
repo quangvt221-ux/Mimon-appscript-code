@@ -606,7 +606,8 @@ Nội dung gate cũ này được thay thế bởi quyết định đã duyệt 
 ### ORD-05/06 — Nested FIFO Queue và Recursion Prevention
 
 - Parent request phải hoàn tất resolve/commit và dispatch event trước khi child request bắt đầu.
-- Child requests được append theo thứ tự tạo vào FIFO queue; mỗi child có `requestId` riêng và `parentRequestId`.
+- Child requests được append theo thứ tự tạo vào FIFO queue; mỗi child có `requestId` riêng, `parentRequestId` và attribution object riêng/được kế thừa rõ ràng từ Adapter.
+- Queue từ chối child thiếu attribution hoặc trùng requestId.
 - Không dùng recursive call để chạy child request.
 - Fixed Damage không được tạo Reflect/Thorn tiếp. Không áp arbitrary depth cap; nested source mới phải khai báo anti-loop rule riêng.
 - Queue phát hiện requestId trùng; đây là guard chống enqueue trùng cùng request, không thay thế anti-loop policy của từng source.
@@ -616,6 +617,7 @@ Nội dung gate cũ này được thay thế bởi quyết định đã duyệt 
 - Các request được phát động trong cùng tick được resolve bằng snapshot đầu tick.
 - Mọi request trong batch đều được xử lý kể cả khi attacker bị KO trong batch đó.
 - Cộng HP loss theo target và commit HP một lần sau khi tất cả request trong batch đã resolve; tổng HP loss được cap ở HP snapshot.
+- `damageCoreResolveBatch()` hiện trả HP commit plan; không tự merge nhiều `nextState` Defense (ví dụ nhiều hit cùng làm giảm Armor). Adapter phải reconcile Defense State theo snapshot/handler semantics trước khi runtime integration được coi là hoàn tất.
 - Mutual KO được phép.
 - Sau batch commit, dispatch events theo request order; sau khi event của parent hoàn tất, nested requests được đưa vào FIFO queue.
 
