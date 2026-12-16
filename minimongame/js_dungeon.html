@@ -325,7 +325,7 @@ var DG=(function(){
   function startLoop(){stopLoop();raf=requestAnimationFrame(frame)}
 
   /* ---------- giao diện ---------- */
-  function loadInfo(){var my=sess;api('dungeonInfo',[S.token]).then(function(r){if(my!==sess)return;if(r&&r.success){info=r;if(ST==='menu')draw()}}).catch(function(){})}
+  function loadInfo(){var my=sess;api('dungeonInfo',[S.token]).then(function(r){if(my!==sess)return;if(r&&r.success){info=r;if(ST==='menu')draw();if(CUR==='dungeon')modeArrivalDone('dungeon')}else if(CUR==='dungeon')modeArrivalFail('dungeon',(r&&r.message)||'Không tải được Dungeon.')}).catch(function(){if(CUR==='dungeon')modeArrivalFail('dungeon','Mất kết nối khi tải Dungeon.')})}
   function mineList(){return(S.inv||[]).filter(function(i){return i.status==='Live'&&getSp(i.sid)}).slice().sort(function(a,b){return (b.level||1)-(a.level||1)})}
   var pickId=null,pickFilter={q:'',type:'',sort:'desc'};
   function unavailableReason(it,used){if(used.indexOf(it.iid)>=0)return'Đã đi Dungeon hôm nay';if(it.pending||it.busy)return'Đang xử lý';return minimonBusyReason(it.iid)||''}
