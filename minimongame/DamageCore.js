@@ -325,6 +325,26 @@ function damageCoreSelfTest() {
     sameTargetBatch.status === 'OK' && sameTargetBatch.commits.B.totalRequestedHpLoss === 14 &&
     sameTargetBatch.commits.B.hpLost === 10 && sameTargetBatch.commits.B.hpAfter === 0 &&
     sameTargetBatch.results[0].result.snapshotHp === 10 && sameTargetBatch.results[1].result.targetHp === 10);
+  check('ORD-07 proportionally attributes capped committed HP loss',
+    sameTargetBatch.status === 'OK' &&
+    sameTargetBatch.results[0].committedHpLost === 5 &&
+    sameTargetBatch.results[1].committedHpLost === 5 &&
+    sameTargetBatch.results[0].batchHpBefore === 10 &&
+    sameTargetBatch.results[0].batchHpAfter === 5 &&
+    sameTargetBatch.results[1].batchHpBefore === 5 &&
+    sameTargetBatch.results[1].batchHpAfter === 0 &&
+    sameTargetBatch.results[1].batchFainted === true);
+  var unequalBatch = damageCoreResolveBatch([
+    { requestId: 'unequal-1', target: { id: 'B', hp: 10 } },
+    { requestId: 'unequal-2', target: { id: 'B', hp: 10 } }
+  ], { B: { id: 'B', hp: 10 } }, function (r) {
+    return { status: 'APPLIED', hpLost: r.requestId === 'unequal-1' ? 3 : 9 };
+  });
+  check('ORD-07 proportional HP-loss allocation retains per-hit contribution',
+    unequalBatch.status === 'OK' &&
+    Math.abs(unequalBatch.results[0].committedHpLost - 2.5) < 1e-9 &&
+    Math.abs(unequalBatch.results[1].committedHpLost - 7.5) < 1e-9 &&
+    unequalBatch.commits.B.hpLost === 10);
 
 
   var armorBatchCalls = 0;
@@ -1119,6 +1139,26 @@ function damageCoreResolveBatch(requests, snapshotsById, processFn) {
       fainted: item.hpBefore > 0 && item.hpBefore - hpLost <= 0,
       requestIds: item.requestIds.slice()
     };
+
+    // ORD-07: preserve per-request attribution while capping aggregate HP loss.
+    // Allocation is proportional to each request's requested HP loss; the last
+    // request receives the floating-point remainder to keep the sum exact.
+    var remaining = hpLost, allocated = 0;
+    var targetResults = results.filter(function (entry) { return entry.targetId === targetId; });
+    targetResults.forEach(function (entry, index) {
+      var requested = entry.result.hpLost;
+      var actual = index === targetResults.length - 1
+        ? remaining
+        : (item.totalRequestedHpLoss > 0 ? hpLost * requested / item.totalRequestedHpLoss : 0);
+      actual = Math.max(0, Math.min(remaining, actual));
+      remaining -= actual;
+      var before = Math.max(0, item.hpBefore - allocated);
+      allocated += actual;
+      entry.committedHpLost = actual;
+      entry.batchHpBefore = before;
+      entry.batchHpAfter = Math.max(0, item.hpBefore - allocated);
+      entry.batchFainted = before > 0 && entry.batchHpAfter === 0 && actual > 0;
+    });
   });
   return { status: 'OK', results: results, commits: commits };
 }
