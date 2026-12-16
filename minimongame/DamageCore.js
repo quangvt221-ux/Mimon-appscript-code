@@ -217,6 +217,8 @@ function damageCoreSelfTest() {
   var fixedReq = { requestId: 'fixed-1', source: 'REFLECT', mode: 'FIXED', damageType: 'PHY',
     attacker: { id: 'B' }, target: { id: 'A', hp: 100 }, attribution: {}, fixed: { amount: 25 } };
   check('Reflect request is validated as Fixed Damage', damageCoreCalculateRequest(fixedReq, { shieldActive: false }).combinedDamage === 25);
+  var environmentReq = { requestId: 'environment-1', source: 'ENVIRONMENT', mode: 'FIXED', damageType: 'TRUE', attacker: { id: 'SYSTEM' }, target: { id: 'B', hp: 100 }, attribution: {}, fixed: { amount: 1 } };
+  check('Environment source is accepted for Fixed Damage', damageCoreCalculateRequest(environmentReq, { shieldActive: false }).combinedDamage === 1);
   var trueReq = { requestId: 'true-1', source: 'MOVE', mode: 'TRUE_ONLY', damageType: 'TRUE',
     attacker: { id: 'A' }, target: { id: 'B', hp: 100 }, attribution: {},
     base: { level: 50, power: 80, attack: 100, defense: 100 } };
