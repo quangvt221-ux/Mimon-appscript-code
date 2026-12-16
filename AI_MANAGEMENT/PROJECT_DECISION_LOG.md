@@ -22,3 +22,19 @@
 - **Required sequence:** source/lifecycle discovery → feature support matrix → owner-approved mechanics order → scoped implementation → mode gameplay QA → shared-system regression → Owner acceptance.
 - **Status:** APPROVED.
 - **Evidence:** GitHub Issues #46–#53; `docs/tasks/TASK-0017.md`–`TASK-0024.md`.
+
+
+## ARENA-D01–ARENA-D05 — Arena gameplay baseline
+- **Date:** 2026-12-16
+- **Domain:** Arena / Stage and Endless.
+- **Approved by:** Owner.
+- **Decisions:**
+  1. Keep Stage and Endless as separate branches within Arena.
+  2. Stage has no player ticket or attempt quota.
+  3. Keep Minimon rest: 1 hour at ×0.5 after ordinary participation; 2 hours at ×0.25 when KO. Rest remains a power penalty, not a hard lock.
+  4. Keep between-wave recovery: 20% maximum HP and cooldown reset.
+  5. Keep the existing reward system for both Stage and Endless.
+- **Separation:** Endless retains its own cooldown/run limiter; this is not a Stage ticket. Minimon rest is shared by both branches. 1vs1 ticket rules are unrelated.
+- **Specification:** GAME_MECHANICS/ARENA_GAMEPLAY_SPEC.md.
+- **Source audit:** minimongame/Stages.js, Endless.js, Players.js, Code.js, js_battle.html and Index.html on main.
+- **Status:** APPROVED DESIGN BASELINE. Implementation audit and gameplay QA remain open; this decision does not authorize gameplay code changes, merge or deployment.
