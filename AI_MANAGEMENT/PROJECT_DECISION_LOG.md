@@ -23,7 +23,6 @@
 - **Status:** APPROVED.
 - **Evidence:** GitHub Issues #46–#53; `docs/tasks/TASK-0017.md`–`TASK-0024.md`.
 
-
 ## ARENA-D01–ARENA-D05 — Arena gameplay baseline
 - **Date:** 2026-12-16
 - **Domain:** Arena / Stage and Endless.
@@ -38,3 +37,21 @@
 - **Specification:** GAME_MECHANICS/ARENA_GAMEPLAY_SPEC.md.
 - **Source audit:** minimongame/Stages.js, Endless.js, Players.js, Code.js, js_battle.html and Index.html on main.
 - **Status:** APPROVED DESIGN BASELINE. Implementation audit and gameplay QA remain open; this decision does not authorize gameplay code changes, merge or deployment.
+
+## ARENA-D06–ARENA-D13 — Weighted Type Pool and fixed wave composition
+- **Date:** 2026-12-16
+- **Domain:** Arena Stage enemy generation and level balance.
+- **Approved by:** Owner.
+- **Decisions:**
+  1. Stage `EnemyPool` is to represent a weighted Type Pool, using canonical Minimon Type keys and Stage-specific positive weights.
+  2. Selection is weighted by Type first, then by eligible Minimon within the selected Type and required rarity. Weights are renormalized over Types that have eligible candidates for the current slot.
+  3. Wave 1: Common ×3.
+  4. Wave 2: Common ×3 + Rare ×1.
+  5. Wave 3: Ultra Boss ×1 + Rare ×1 + Common ×2.
+  6. Ultra Boss must be Ultra, Boss-eligible and belong to the Stage Type Pool.
+  7. No duplicate Minimon ID within the same wave; reuse across different waves is allowed.
+  8. Creep level increases exactly +1 per wave from the existing Stage base creep level. The old `ArenaLvRamp` must not double-apply this progression.
+  9. Boss level floor is highest selected team Minimon level minus 2; retain the existing Boss base formula as the other input and use the higher result.
+- **Specification:** `GAME_MECHANICS/ARENA_TYPE_POOL_SPEC.md`; linked from `GAME_MECHANICS/ARENA_GAMEPLAY_SPEC.md`.
+- **Unresolved implementation details:** exact EnemyPool serialization, actual Type keys and weights per Stage, source fields for Boss eligibility, multi-Type representation and GAS/Vercel parity must be audited from live data/code before implementation.
+- **Status:** APPROVED DESIGN. Documentation only; no code change, merge or deployment authorized.
