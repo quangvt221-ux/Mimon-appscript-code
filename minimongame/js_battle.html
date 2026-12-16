@@ -657,6 +657,7 @@ function arenaFlushPreTickFixedBatch(capture){
     return armorHandler({step:'ARMOR',damage:damage,state:state});
   });
   if(!batch||batch.status!=='OK')return fallback('CORE_RESOLVE_INVALID');
+  if((batch.results||[]).some(function(entry){return !entry||!entry.result||entry.result.status==='INVALID'}))return fallback('REQUEST_RESULT_INVALID');
   var targetIds=Object.keys(batch.commits||{}),plans=[];
   for(var i=0;i<targetIds.length;i++){
     var id=targetIds[i],unit=snapshot.unitsById[id],commit=batch.commits[id],armor=batch.armorTargets&&batch.armorTargets[id];
@@ -679,7 +680,6 @@ function arenaFlushPreTickFixedBatch(capture){
       else if(result.blockedBy==='IMMUNITY_NEGATION'&&meta.absorb>0&&alive(target))healUnit(target,Math.max(1,Math.round(target.maxhp*meta.absorb/100)),'ABSORB');
       processed++;continue;
     }
-    if(result.status==='INVALID')return fallback('REQUEST_RESULT_INVALID');
     var dealt=result.finalDamage||0,lostHp=result.hpLost||0;
     if(lostHp>0){
       if(meta.opts.track!==false){
