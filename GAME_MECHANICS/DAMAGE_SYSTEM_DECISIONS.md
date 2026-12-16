@@ -229,3 +229,21 @@ Quyết định này là quy tắc validation đầu vào; không thay đổi c�
 - Batch resolution không được tạo một lượt render/refresh riêng cho từng request. Commit state theo target/batch, sau đó render một lần theo frame loop hiện có.
 - Không được trì hoãn hit để gom batch qua một khoảng chờ hiển thị. Batch boundary phải là tick/frame gameplay hiện hữu; nếu cần refactor tick phases, phải giữ cảm giác phản hồi tức thời.
 - Tiêu chí xác nhận cuối cùng: kiểm thử browser thực tế với nhiều đòn cùng tick, xác nhận HP/Armor và damage numbers xuất hiện ngay trong frame kế tiếp sau resolve, không có spinner/loading hoặc độ trễ do backend.
+
+
+## ORD-07B — Arena Runtime Damage Phase Boundaries
+
+**Trạng thái: APPROVED — 2026-12-16 (Owner đồng ý)**
+
+Owner approved the Arena update order:
+
+1. Pre-Tick all frame-start units (Player units, then Creeps): cooldowns/timers, Status/DOT/Weather unit tick and Ability Tick finish before AI starts.
+2. One AI Damage Batch: Player AI and Creep AI both run before the batch resolves; launched attacks can mutually KO.
+3. One Projectile Damage Batch after AI.
+4. One Delayed/Timeline Damage Batch after projectiles, covering Flow, Timeline, weather updates and due `B.later` callbacks.
+
+The simultaneous-batch contract is phase-scoped in Arena: requests within one phase share that phase's snapshot and Armor aggregation; different phases in the same `update(dt)` do not merge across flushes. This is an explicit Owner-approved runtime interpretation of ORD-07.
+
+Pre-Tick typed Fixed Damage from DOT/Weather remains synchronous and occurs before AI; it is not yet aggregated with MOVE requests. Action mode retains its own `tick()` path; Simulation mode is not connected to this coordinator.
+
+Evidence: `minimongame/js_battle.html` (`arenaPreTickUnits`, `arenaRunDamagePhase`, `update`); `minimongame/js_gc.html` (`gcFoeAI`). Source syntax, isolated phase order, phase exception flush and nested FIFO checks PASS. Browser gameplay/build/deploy NOT RUN.
