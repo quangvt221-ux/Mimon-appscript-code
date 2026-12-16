@@ -208,3 +208,23 @@ Quyết định này là quy tắc validation đầu vào; không thay đổi c�
 - Burn, Blind, Poison DoT, Weather Damage and Clone Explosion: `Damage Mode = FIXED`, `DamageType = TRUE`.
 - This is Fixed Damage with a TRUE classification, not `TRUE_ONLY`, not Base Damage, and not a Normal/True split. It still applies Fixed Damage Effect Order 1–9 and Defense Order.
 - Reflect/Thorn: separate Fixed Damage Request inheriting PHY/SPE from the original hit. If the original hit is TRUE, keep the legacy adapter pending a separately approved mapping; do not infer a TRUE Reflect.
+
+### ORD-07A — Armor trong Simultaneous Batch
+
+**Trạng thái: APPROVED — 2026-12-16 (Owner chọn phương án A)**
+
+- Với nhiều Damage Request cùng tick nhắm vào một target, cộng toàn bộ lượng Damage đầu vào Armor sau Shield và các modifier trước Armor.
+- Chạy Armor handler **một lần duy nhất cho mỗi target trong batch** trên tổng Damage đó.
+- Armor state chỉ commit một lần cho target sau khi batch resolve.
+- Lượng Damage còn lại sau Armor tiếp tục được phân bổ về các request gốc để giữ attribution, Damage Event và số sát thương hiển thị riêng từng hit.
+- Không được để mỗi request cùng đọc Armor snapshot đầu tick rồi cùng hấp thụ lặp lại một pool Armor.
+
+### PERF-01 — Combat Feedback Latency
+
+**Trạng thái: APPROVED REQUIREMENT — 2026-12-16**
+
+- Damage calculation, Defense resolution và HP/Armor commit phải chạy local, đồng bộ trong combat tick; không chờ network, GAS, Sheets, Vercel API hoặc tác vụ async.
+- Sau commit, UI feedback của hit (HP bar, Armor bar, damage number, hit reaction, KO) phải được đưa vào presentation queue ngay trong cùng frame/update cycle; animation có thể tiếp tục ở các frame sau nhưng không được trì hoãn kết quả gameplay.
+- Batch resolution không được tạo một lượt render/refresh riêng cho từng request. Commit state theo target/batch, sau đó render một lần theo frame loop hiện có.
+- Không được trì hoãn hit để gom batch qua một khoảng chờ hiển thị. Batch boundary phải là tick/frame gameplay hiện hữu; nếu cần refactor tick phases, phải giữ cảm giác phản hồi tức thời.
+- Tiêu chí xác nhận cuối cùng: kiểm thử browser thực tế với nhiều đòn cùng tick, xác nhận HP/Armor và damage numbers xuất hiện ngay trong frame kế tiếp sau resolve, không có spinner/loading hoặc độ trễ do backend.
