@@ -483,3 +483,18 @@ Current source locations: `function abHit_(a,d,r,mv,isTackle){` line 336, `funct
 - **Still pending:** generic Damage Event dispatch/consumer and the tick/status ordering decision documented in section 25. Do not connect this adapter to the live update loop yet.
 
 Current source locations: `function arenaApplyFixedDamage(owner,target,amount,source,opts){` line 465, `function arenaCommitPreparedHitBatchState(batch,unitsById){` line 671, `function arenaApplyPreparedHitBatch(batch,unitsById){` line 696, `function hitCommitOutcome(ctx,r,options){` line 739.
+
+
+## 29. Explicit phase snapshot bundle (2026-12-16)
+
+**Branch:** `migration/damage-system-core`  
+**Commit:** `12fb1e6a48624a3cfe267d13cd1049dce58b9fb8`
+
+- Added `arenaCaptureDamageSnapshots(units)` to capture HP, Armor, and unit lookup maps under one explicit phase boundary. Duplicate unit IDs and invalid HP are rejected before resolution.
+- Added `arenaCaptureBattleDamageSnapshots()` for the Arena runtime; it rejects Action mode and snapshots `B.units + B.creeps`.
+- `arenaResolvePreparedHitBatch()` now requires the explicit snapshot bundle and uses its HP and Armor values. It no longer silently substitutes Armor captured at individual hit-preparation time.
+- Isolated resolver test: snapshot captured target HP 100 / Armor 15; two prepared hits produced pre-Armor 40, shared post-Armor 25, per-hit final 13 + 12, HP commit plan 100 → 75, and exactly one Armor handler call. No unit mutation occurred during capture/resolve.
+- Full `js_battle.html` syntax **PASS**; Core and browser include remain synchronized.
+- The helper allows the caller to choose a phase boundary, but no live update-loop boundary has been selected or activated.
+
+Current source locations: `function arenaCaptureDamageSnapshots(units){` line 608, `function arenaCaptureBattleDamageSnapshots(){` line 624, `function arenaResolvePreparedHitBatch(preparedHits,snapshotBundle){` line 630.
