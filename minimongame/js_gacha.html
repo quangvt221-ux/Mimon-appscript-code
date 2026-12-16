@@ -3,7 +3,7 @@
  *  GACHA (tab "Gacha"): 1 vé = 1 lượt quay, không quay hàng loạt. Hoạt cảnh: viên nang rung -> nổ -> Minimon -> IV -> Ability.
  *  Server: gachaStatus(token), gachaRoll(token, reqId) trong Gacha.gs
  * ===================================================================== */
-var GC = { info: null, busy: false, showRates: false, hist: [] };
+var GC = { info: null, busy: false, hist: [] };
 (function () {
   var s = document.createElement('style');
   s.textContent =
@@ -12,17 +12,18 @@ var GC = { info: null, busy: false, showRates: false, hist: [] };
     '.gc-hero:before{content:"";position:absolute;inset:-40%;background:conic-gradient(from 0deg,transparent,#8a5cff22,transparent 30%,#3ad0ff22,transparent 60%,#ffd34e1c,transparent 85%);animation:gcSpin 14s linear infinite}' +
     '.gc-hero>*{position:relative}.gc-tk{display:inline-flex;align-items:center;gap:8px;background:#0008;border:1px solid #ffffff2a;border-radius:999px;padding:6px 14px;font-weight:700;margin-bottom:10px}.gc-tk b{color:var(--gold,#ffd34e);font-size:1.15em}' +
     '.gc-ball{width:128px;height:128px;margin:6px auto 12px;animation:gcFloat 3s ease-in-out infinite}' +
-    '.gcb{position:relative;width:100%;height:100%;border-radius:18%;background-color:transparent;background-position:center;background-repeat:no-repeat;background-size:contain;filter:drop-shadow(0 10px 18px #7b5cff66)}' +
+    '.gcb{position:relative;width:100%;height:100%;border-radius:18%;filter:drop-shadow(0 10px 18px #7b5cff66);animation:var(--asan,none) var(--asdur,1s) step-end infinite}' +
+    '.gc-asset-error{font-size:11px;font-weight:700;color:#ffb4b4;text-shadow:0 1px 4px #000;text-align:center;pointer-events:none}.gc-ball .gc-asset-error{position:absolute;left:-22px;right:-22px;bottom:-18px}' +
     '.gc-go{min-height:54px;padding:0 28px;font-size:18px;font-weight:800}.gc-hint{font-size:12px;opacity:.75;margin-top:8px}' +
-    '.gc-rates{border:1px solid var(--line,#ffffff22);border-radius:14px;overflow:hidden}.gc-rates .rw{display:flex;align-items:center;gap:8px;padding:6px 10px;border-top:1px solid #ffffff12;font-size:13px}.gc-rates .rw:first-child{border-top:0}.gc-rates .rw b{flex:1;min-width:0}.gc-rates .rw .p{font-variant-numeric:tabular-nums;color:var(--gold,#ffd34e);font-weight:700}.gc-rates .rw .w{opacity:.6;font-size:11px;min-width:48px;text-align:right}' +
+    '.gc-rate-panel{border:1px solid var(--line,#ffffff22);border-radius:15px;overflow:hidden;background:linear-gradient(145deg,#171b30,#101421)}.gc-rate-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:11px 13px;background:linear-gradient(90deg,#8a5cff22,#3ad0ff12);border-bottom:1px solid #ffffff16}.gc-rate-head h3{margin:0;font-size:14px;font-weight:900}.gc-rate-head span{font-size:10.5px;color:var(--mute,#aab3c5);text-align:right}.gc-rates{overflow:hidden}.gc-rates .rw{display:grid;grid-template-columns:36px minmax(0,1fr) auto;grid-template-rows:auto 7px;column-gap:9px;row-gap:5px;align-items:center;padding:8px 11px;border-top:1px solid #ffffff10;font-size:12.5px;animation:gcRateIn .38s ease both;animation-delay:calc(var(--i,0)*28ms)}.gc-rates .rw:first-child{border-top:0}.gc-rates .rw .avatar{grid-column:1;grid-row:1/3;width:36px!important;height:36px!important;flex:none}.gc-rates .rw .rname{grid-column:2;grid-row:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:800}.gc-rates .rw .p{grid-column:3;grid-row:1/3;min-width:68px;text-align:right;font-variant-numeric:tabular-nums;color:var(--gold,#ffd34e);font-weight:900;font-size:13px}.gc-rates .rw .rbar{grid-column:2;grid-row:2;height:7px;border-radius:99px;background:#ffffff12;overflow:hidden}.gc-rates .rw .rbar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#8a5cff,#3ad0ff,#ffd34e);box-shadow:0 0 9px #8a5cff55;transform-origin:left}.gc-rates .rw .gc-rate-placeholder{grid-column:1;grid-row:1/3;display:grid;place-items:center;width:36px;height:36px;border-radius:11px;background:#ffffff12;color:#c7b6ff;font-size:22px}.gc-rate-loading,.gc-rate-empty{padding:16px;text-align:center;font-size:12px;color:var(--mute,#aab3c5)}' +
     '.gc-hist{display:flex;gap:6px;flex-wrap:wrap}.gc-hist .h{display:flex;align-items:center;gap:6px;background:#ffffff10;border-radius:10px;padding:4px 8px;font-size:12px}' +
     /* overlay */
     '.gcov{position:fixed;inset:0;z-index:300;background:radial-gradient(circle at 50% 42%,#1b1840 0%,#07080f 75%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:16px;overflow:hidden;animation:gcIn .35s both}@keyframes gcIn{from{opacity:0}}' +
     '.gcov .rays{position:absolute;left:50%;top:42%;width:150vmax;height:150vmax;margin:-75vmax;background:repeating-conic-gradient(from 0deg,#ffffff00 0 8deg,var(--rc,#8a5cff33) 8deg 16deg);animation:gcSpin 20s linear infinite;opacity:0;transition:opacity .6s;-webkit-mask:radial-gradient(circle,#000 0,transparent 55%);mask:radial-gradient(circle,#000 0,transparent 55%)}.gcov.rev .rays{opacity:1}' +
     '.gcov>*{position:relative}.gcov .stage{position:relative;width:min(260px,64vw);height:min(260px,64vw);display:flex;align-items:center;justify-content:center}' +
-    '.gcov .gcb{width:64%;height:64%;animation:gcBallSpin 1s cubic-bezier(.45,.05,.55,.95) infinite}.gcov.pop .gcb{animation:gcPop .5s forwards}' +
+    '.gcov .gcb{width:64%;height:64%;animation:var(--asan,none) var(--asdur,1s) step-end infinite,gcBallSpin 1s cubic-bezier(.45,.05,.55,.95) infinite}.gcov.pop .gcb{animation:var(--asan,none) var(--asdur,1s) step-end infinite,gcPop .5s forwards}' +
     '@keyframes gcBallSpin{0%{transform:translateY(0) rotate(0)}25%{transform:translateY(-14px) rotate(120deg)}50%{transform:translateY(0) rotate(240deg) scale(1.04,.96)}75%{transform:translateY(-8px) rotate(330deg)}100%{transform:translateY(0) rotate(360deg)}}' +
-    '.gc-hero.busy .gc-ball,.gc-hero.seek .gc-ball{animation:none}.gc-hero.busy .gcb,.gc-hero.seek .gcb{animation:gcBallSpin .7s linear infinite}' +
+    '.gc-hero.busy .gc-ball,.gc-hero.seek .gc-ball{animation:none}.gc-hero.busy .gcb,.gc-hero.seek .gcb{animation:var(--asan,none) var(--asdur,1s) step-end infinite,gcBallSpin .7s linear infinite}' +
     '@keyframes gcShake{0%,100%{transform:rotate(0)}20%{transform:rotate(-14deg) translateX(-4px)}40%{transform:rotate(12deg) translateX(4px)}60%{transform:rotate(-9deg)}80%{transform:rotate(7deg)}}' +
     '@keyframes gcPop{0%{transform:scale(1)}40%{transform:scale(1.25) rotate(0)}100%{transform:scale(2.6);opacity:0}}' +
     '.gcov .flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:5}.gcov.pop .flash{animation:gcFlash .7s forwards}@keyframes gcFlash{0%{opacity:0}25%{opacity:.95}100%{opacity:0}}' +
@@ -35,28 +36,53 @@ var GC = { info: null, busy: false, showRates: false, hist: [] };
     '.gcov .acts{display:flex;gap:10px;opacity:0;pointer-events:none;transition:.4s;margin-top:6px}.gcov.fin .acts{opacity:1;pointer-events:auto}.gcov .tap{position:absolute;bottom:18px;left:0;right:0;text-align:center;font-size:12px;opacity:.55}' +
     '.gcov.t-rare{--rc:#c06bff88}.gcov.t-epic{--rc:#ffd34eaa}.gcov.t-leg{--rc:#ff7ad9aa}' +
     '.gcov .spk{position:absolute;width:8px;height:8px;border-radius:50%;background:var(--sc,#fff);box-shadow:0 0 8px var(--sc,#fff);left:50%;top:50%;animation:gcSpk 1.1s ease-out forwards}@keyframes gcSpk{to{transform:translate(var(--dx),var(--dy)) scale(.2);opacity:0}}' +
-    '@keyframes gcSpin{to{transform:rotate(360deg)}}@keyframes gcFloat{50%{transform:translateY(-8px)}}';
+    '@keyframes gcSpin{to{transform:rotate(360deg)}}@keyframes gcFloat{50%{transform:translateY(-8px)}}' +
+    '@keyframes gcEnter{from{opacity:0;transform:translateY(14px) scale(.985)}to{opacity:1;transform:none}}@keyframes gcRateIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}' +
+    '@media(max-width:420px){.gc-rates .rw{grid-template-columns:32px minmax(0,1fr) auto;column-gap:7px;padding:7px 8px}.gc-rates .rw .avatar,.gc-rates .rw .gc-rate-placeholder{width:32px!important;height:32px!important}.gc-rates .rw .p{min-width:60px;font-size:12px}.gc-rate-head{padding:10px}.gc-rate-head h3{font-size:13px}}' +
+    '@media(prefers-reduced-motion:reduce){.gc-wrap.gc-enter,.gc-hero:before,.gc-ball,.gc-hero.busy .gcb,.gc-hero.seek .gcb,.gcov,.gcov .rays,.gcov .gcb,.gcov.pop .gcb,.gcov .spk,.gcov .iv,.gc-rates .rw{animation:none!important;transition:none!important}}';
   document.head.appendChild(s);
 })();
 
 /* Độ hiếm hiển thị theo xác suất trúng của chính con đó */
 function gcTier(p) { return p < 0.02 ? { k: 'leg', n: '', c1: '#ff6ad5', cg: '#ff6ad588' } : (p < 0.06 ? { k: 'epic', n: '', c1: '#ffc233', cg: '#ffc23388' } : (p < 0.12 ? { k: 'rare', n: '', c1: '#a66bff', cg: '#a66bff88' } : { k: 'norm', n: '', c1: '#ff5c7a', cg: '#ff5c7a66' })); }
-function gcPct(p) { return (p * 100).toFixed(p < 0.01 ? 2 : 1) + '%'; }
+function gcPct(p) { var x = Math.max(0, Number(p) || 0) * 100; return x.toFixed(x < 0.01 ? 4 : (x < 1 ? 3 : 2)) + '%'; }
 function gcTickets() { var id = GC.info && GC.info.ticketId; return id ? (S.myItems[id] || 0) : 0; }
 function gcSetGachaAsset(root, attempt) {
   if (!root) return;
   var nodes = root.matches && root.matches('.gcb') ? [root] : Array.prototype.slice.call(root.querySelectorAll('.gcb'));
   if (!nodes.length) return;
   var a = typeof asResolve === 'function' ? asResolve('Gacha') : null;
-  if (a && !a.pending) { nodes.forEach(function (el) { el.style.cssText = a.css + a.vars + 'background-size:contain;background-position:center;background-repeat:no-repeat;background-color:transparent;border-radius:18%;filter:drop-shadow(0 10px 18px #7b5cff66);'; }); return; }
-  if (a && a.pending && (attempt || 0) < 30) setTimeout(function () { if (root.isConnected) gcSetGachaAsset(root, (attempt || 0) + 1); }, 120);
+  if (a && !a.pending && a.css) {
+    nodes.forEach(function (el) {
+      /* Giữ nguyên background-size/position/animation do Asset Resolver trả về. */
+      el.style.cssText = a.css + (a.vars || '');
+      var old = el.parentNode && el.parentNode.querySelector('.gc-asset-error');
+      if (old) old.remove();
+    });
+    return true;
+  }
+  if ((attempt || 0) < 50) {
+    setTimeout(function () { if (root.isConnected) gcSetGachaAsset(root, (attempt || 0) + 1); }, 120);
+    return false;
+  }
+  nodes.forEach(function (el) {
+    var host = el.parentNode;
+    if (host && !host.querySelector('.gc-asset-error')) {
+      var msg = document.createElement('div');
+      msg.className = 'gc-asset-error';
+      msg.textContent = 'Không tải được asset Gacha';
+      host.appendChild(msg);
+    }
+  });
+  return false;
 }
 
 function renderGacha() {
   var v = $('#v-gacha'); if (!v) return;
-  v.innerHTML = '<div class="panel gc-wrap"><h2>Gacha</h2><div class="gc-hero"><div class="gc-tk" id="gc-tk">🎫 Đang tìm vé…</div><div class="gc-ball"><div class="gcb"></div></div>' +
+  v.innerHTML = '<div class="panel gc-wrap gc-enter"><h2>Gacha</h2><div class="gc-hero"><div class="gc-tk" id="gc-tk">🎫 Đang tìm vé…</div><div class="gc-ball"><div class="gcb"></div></div>' +
     '<button class="btn pri gc-go" id="gc-go" disabled>Đang tìm vé…</button><div class="gc-hint">Mỗi lượt dùng 1 vé • Ra Minimon <b>Lv' + ((GC.info && GC.info.level) || 3) + '</b> kèm IV và Ability ngẫu nhiên • Vé rơi sau các trận đấu</div></div>' +
-    '<div id="gc-hist"></div><button class="btn" id="gc-rt">📊 Xem tỉ lệ quay</button><div id="gc-rates"></div></div>';
+    '<section class="gc-rate-panel" aria-label="Tỷ lệ Gacha"><div class="gc-rate-head"><h3>✨ Tỷ lệ nhận Minimon</h3><span id="gc-rate-summary">Đang tải dữ liệu xác suất…</span></div><div id="gc-rates" class="gc-rates" aria-live="polite"><div class="gc-rate-loading">Đang tải tỷ lệ…</div></div></section>' +
+    '<div id="gc-hist"></div></div>';
   gcSetGachaAsset(v);
   gcUpdate();
   if (!GC.info) { GC.fail = false; gcUpdate(); api('gachaStatus', [S.token]).then(function (r) { if (r && r.success) { GC.info = r; if (r.ticketId) S.myItems[r.ticketId] = r.tickets; if (CUR === 'gacha') renderGacha(); } else { GC.fail = true; gcUpdate(); toast((r && r.message) || 'Không tải được Gacha.'); } }).catch(function (e) { GC.fail = true; gcUpdate(); netErr(e); }); }
@@ -68,9 +94,25 @@ function gcUpdate() {
   var hr = document.querySelector('.gc-hero'); if (hr) { hr.classList.toggle('busy', !!GC.busy); hr.classList.toggle('seek', seek); }
   var g = $('#gc-go'); if (g) { var noTicket=!!GC.info&&gcTickets()<1,full=!!GC.info&&invCount()>=S.player.invCap; g.disabled = (!GC.info && !GC.fail) || GC.busy || (!!GC.info&&(noTicket||full)); g.title=full?'Kho Minimon đã đầy':(noTicket?'Đã hết vé Gacha':''); g.textContent = GC.fail ? '↻ Thử lại' : (!GC.info ? 'Đang tìm vé…' : (noTicket ? 'Hết vé' : (full?'Kho đầy':'🎫 Quay (1 vé)'))); }
   var h = $('#gc-hist'); if (h) h.innerHTML = GC.hist.length ? '<div class="gc-hist">' + GC.hist.slice(0, 8).map(function (x) { var sp = getSp(x.sid); return '<span class="h">' + (sp ? avatar(sp, '') : '') + '<span>' + esc(sp ? sp.ten : x.sid) + '</span></span>'; }).join('') + '</div>' : '';
-  var rt = $('#gc-rates'); if (rt) {
-    if (!GC.showRates || !GC.info) rt.innerHTML = '';
-    else rt.innerHTML = '<div class="gc-rates">' + GC.info.pool.slice().sort(function (a, b) { return b.p - a.p; }).map(function (o) { var sp = getSp(o.id); return '<div class="rw">' + (sp ? avatar(sp, '') : '') + '<b>' + esc(sp ? sp.ten : o.id) + '</b><span class="w">w ' + o.w + '</span><span class="p">' + gcPct(o.p) + '</span></div>'; }).join('') + '</div>';
+  var rt = $('#gc-rates'), rs = $('#gc-rate-summary');
+  if (rt) {
+    if (!GC.info) {
+      rt.innerHTML = '<div class="gc-rate-loading">Đang tải tỷ lệ…</div>';
+      if (rs) rs.textContent = 'Đang tải dữ liệu xác suất…';
+    } else {
+      var pool = Array.isArray(GC.info.pool) ? GC.info.pool.slice() : [];
+      var total = pool.reduce(function (sum, o) { return sum + (Number(o.p) || 0); }, 0);
+      if (rs) rs.textContent = pool.length + ' Minimon • Tổng ' + gcPct(total);
+      if (!pool.length) rt.innerHTML = '<div class="gc-rate-empty">Pool Gacha hiện chưa có Minimon.</div>';
+      else rt.innerHTML = pool.sort(function (a, b) { return (Number(b.p) || 0) - (Number(a.p) || 0); }).map(function (o, i) {
+        var sp = getSp(o.id), p = Math.max(0, Number(o.p) || 0), width = Math.max(0, Math.min(100, p * 100));
+        return '<div class="rw" style="--i:' + i + '">' +
+          (sp ? avatar(sp, '') : '<span class="gc-rate-placeholder">◈</span>') +
+          '<b class="rname">' + esc(sp ? sp.ten : o.id) + '</b>' +
+          '<span class="p">' + gcPct(p) + '</span>' +
+          '<span class="rbar" aria-hidden="true"><i style="width:' + width.toFixed(4) + '%"></i></span></div>';
+      }).join('');
+    }
   }
 }
 function gcSparks(host, col, n) {
@@ -118,9 +160,8 @@ function gcReveal(o, r) {
   });
 }
 document.addEventListener('click', function (e) {
-  var t = e.target.closest && e.target.closest('#gc-go,#gc-rt,#gc-again,#gc-ok,#gc-rel'); if (!t) return;
+  var t = e.target.closest && e.target.closest('#gc-go,#gc-again,#gc-ok,#gc-rel'); if (!t) return;
   if (t.id === 'gc-go') { if (GC.fail) { GC.fail = false; renderGacha(); } else gcRoll(); }
-  else if (t.id === 'gc-rt') { GC.showRates = !GC.showRates; gcUpdate(); }
   else if (t.id === 'gc-ok') { gcClose(); refreshCoins(); }
   else if (t.id === 'gc-rel') {
     if (!GC.last || t.disabled) return;
