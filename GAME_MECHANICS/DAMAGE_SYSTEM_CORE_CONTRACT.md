@@ -640,7 +640,8 @@ Các helper trên là pure orchestration primitives. `damageCoreProcessBatch()` 
 - Commit Armor state once per target after batch resolution.
 - The pure helper `damageCoreApplyBatchArmor(entries, armorStatesByTarget, armorFn)` implements this shared-pool calculation and returns one next Armor state per target.
 - `damageCoreProcessBatch(...)` now composes the approved same-tick calculation and commit plan: it uses tick-start HP snapshots, excludes Shield/Immunity-blocked requests from Armor aggregation, calls the shared Armor handler once per target, and returns capped HP commit plans plus per-hit proportional attribution.
-- To preserve individual hit attribution and damage-number feedback, post-Armor damage is apportioned proportionally to each request's pre-Armor damage. The total per-hit allocation equals the single shared Armor result; final Damage rounding and HP accounting happen afterward.
+- To preserve individual hit attribution and damage-number feedback, post-Armor damage is apportioned proportionally to each request's pre-Armor damage. The total fractional allocation equals the single shared Armor result.
+- In a batch, round the aggregate post-Armor total once, then allocate integer per-hit final Damage by the largest-remainder method. Ties use original request order. This guarantees that the sum of displayed/stat per-hit Damage equals the rounded shared post-Armor total; do not round each fractional hit independently.
 - The helper is a pure primitive. Arena runtime still needs to collect same-tick hits and use it before per-request final HP accounting.
 
 ### PERF-01 — Immediate Arena Feedback
