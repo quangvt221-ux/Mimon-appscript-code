@@ -602,3 +602,12 @@ Current source locations: `function arenaApplyFixedDamage(owner,target,amount,so
 - Shield gate for direct HP effects now blocks only negative `hp-` and `hpo-` on another unit. Positive `hp+` is recovery, not Damage, and is not blocked by Shield.
 
 **Validation:** Core self-test 54/54 PASS; canonical Core and browser include synchronized; full script syntax parse PASS for `js_status.html`, `js_battle.html`, `js_simfx.html`; isolated behavioral checks PASS for Recoil Special classification, dead-unit heal rejection, live-unit healing, and direct-effect ON_KO trigger. Static regression checks PASS for Simulation Projectile/Timeline, Simulation Clone tick, batch faint attribution, Shield/HP recovery and error reporting. Browser gameplay, cross-mode gameplay, GAS, Vercel build/deploy remain NOT RUN.
+
+
+## RPG / Chiến thuật / Tháp thủ – tích hợp Base Damage
+- RPG gọi `damageCoreCalculateBaseDamage()` qua `rpgBaseDamage_()`; browser engine đồng bộ với server engine.
+- Giữ các hệ số hiện hữu: Type effectiveness, Critical, random 0.85–1, RpgDmgMul, rpgModMul, Weather, held-item damage, STAB, dby và Ability modifiers.
+- Thay hệ số level cũ `0.8 + L × 0.05` bằng hai Config key `DamageFormulaDivisor` (mặc định 3) và `DamageLevelCoefficient` (mặc định 2).
+- Summon bonus dùng cùng Base Damage, vẫn giữ Type, STAB, RpgDmgMul và tỷ lệ Summon.
+- TS kế thừa hai key từ RPG; TD kế thừa config từ TS rồi giữ nguyên các key TD riêng. Hệ số không có dữ liệu riêng mặc định x1.
+- Fixed Damage / HP effects / DOT / Shield / Armor và tương tác riêng vẫn do engine hiện tại xử lý; chưa tuyên bố chuyển toàn bộ sang DamageCore pipeline.

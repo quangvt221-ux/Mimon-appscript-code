@@ -22,6 +22,7 @@ function rpgCfg_() {
   return { minHpPct: n('RpgMinHp', 30, 0), hpMin: n('RpgHpMin', 1, 0.01), ppMin: n('RpgPpMin', 15, 0.01),
     goldBase: n('RpgGoldBase', 10, 0), goldStep: n('RpgGoldStep', 4, 0), foeLvOffset: n('RpgFoeLvOffset', -2, -1000),
     fleeMax: n('RpgFleeMax', 20, 0), fleeSafe: n('RpgFleeSafe', 0, 0),
+    damageFormulaDivisor: n('DamageFormulaDivisor', 3, 0.000001), damageLevelCoefficient: n('DamageLevelCoefficient', 2, 0),
     stab: n('StabPct', 20, 0), summonStatRate: n('SummonStatRate', 0.5, 1e-9), dmgMul: n('RpgDmgMul', 2, 0.1), healMul: n('RpgHealMul', 2, 0.1),
     doorMons: Math.round(n('RpgDoorMons', 4, 1)), treasurePct: n('RpgTreasurePct', 15, 0), treasureGold: n('RpgTreasureGold', 3, 0), treasureXp: n('RpgTreasureXp', 20, 0),
     bgId: String(m.RpgBgId === undefined ? '' : m.RpgBgId).replace(/[^A-Za-z0-9_,;\s-]/g, '').trim(),
@@ -48,11 +49,11 @@ function rpgGrowCfg_() {
 /** Dữ liệu cho bộ máy (loài, chiêu, bảng hệ, cấu hình). Chia 3 khóa đệm (mỗi khóa < 100KB) sống 5 phút để mỗi lượt không phải đọc lại nhiều sheet. */
 function rpgData_() {
   var cache = CacheService.getScriptCache(), got = {};
-  try { got = (cache.getAll ? cache.getAll(['rpg_dm', 'rpg_dn', 'rpg_dc']) : {}) || {}; } catch (e) { got = {}; }
+  try { got = (cache.getAll ? cache.getAll(['rpg_dm_v2', 'rpg_dn_v2', 'rpg_dc_v2']) : {}) || {}; } catch (e) { got = {}; }
   try {
-    if (got.rpg_dm && got.rpg_dn && got.rpg_dc) {
-      var c1 = JSON.parse(got.rpg_dc), n1 = JSON.parse(got.rpg_dn);
-      return { moves: JSON.parse(got.rpg_dm), mons: n1.mons, ids: n1.ids, chart: c1.chart, cfg: c1.cfg, weather: c1.weather || [] };
+    if (got.rpg_dm_v2 && got.rpg_dn_v2 && got.rpg_dc_v2) {
+      var c1 = JSON.parse(got.rpg_dc_v2), n1 = JSON.parse(got.rpg_dn_v2);
+      return { moves: JSON.parse(got.rpg_dm_v2), mons: n1.mons, ids: n1.ids, chart: c1.chart, cfg: c1.cfg, weather: c1.weather || [] };
     }
   } catch (e) {}
   var moves = {}, mons = {}, ids = [];
@@ -66,9 +67,9 @@ function rpgData_() {
   });
   ids.sort();
   var c = rpgCfg_(), D = { moves: moves, mons: mons, ids: ids, chart: typeChart_(),
-    cfg: { goldBase: c.goldBase, goldStep: c.goldStep, foeLvOffset: c.foeLvOffset, kill: killCfgForEngine_(), minHpPct: c.minHpPct, fleeMax: c.fleeMax, fleeSafe: c.fleeSafe, doorMons: c.doorMons, treasurePct: c.treasurePct, treasureGold: c.treasureGold, treasureXp: c.treasureXp, dmgMul: c.dmgMul, healMul: c.healMul, summonStatRate: c.summonStatRate } };
+    cfg: { goldBase: c.goldBase, goldStep: c.goldStep, foeLvOffset: c.foeLvOffset, kill: killCfgForEngine_(), minHpPct: c.minHpPct, fleeMax: c.fleeMax, fleeSafe: c.fleeSafe, doorMons: c.doorMons, treasurePct: c.treasurePct, treasureGold: c.treasureGold, treasureXp: c.treasureXp, damageFormulaDivisor: c.damageFormulaDivisor, damageLevelCoefficient: c.damageLevelCoefficient, stab: c.stab, dmgMul: c.dmgMul, healMul: c.healMul, summonStatRate: c.summonStatRate } };
   try { D.weather = weatherList_(); } catch (e) { D.weather = []; }      // sheet Weather: luật thời tiết cho Phiêu lưu (thiếu thì engine dùng bảng mặc định)
-  try { cache.putAll({ rpg_dm: JSON.stringify(moves), rpg_dn: JSON.stringify({ mons: mons, ids: ids }), rpg_dc: JSON.stringify({ chart: D.chart, cfg: D.cfg, weather: D.weather }) }, 300); } catch (e) {}
+  try { cache.putAll({ rpg_dm_v2: JSON.stringify(moves), rpg_dn_v2: JSON.stringify({ mons: mons, ids: ids }), rpg_dc_v2: JSON.stringify({ chart: D.chart, cfg: D.cfg, weather: D.weather }) }, 300); } catch (e) {}
   return D;
 }
 
