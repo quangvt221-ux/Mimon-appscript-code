@@ -544,8 +544,8 @@ ORD-04 Event Order, ORD-05 Nested Damage, ORD-06 Recursion Prevention và ORD-07
 - Canonical pure source: `minimongame/DamageCore.js`.
 - Browser/Apps Script include: `minimongame/js_damagecore.html`, embedded from the canonical source.
 - `minimongame/Index.html` loads `js_damagecore` before `js_status` and `js_battle`.
-- This makes the helper functions available in the browser page; no Mode Adapter calls them yet. Availability is not gameplay integration.
-- Node self-test harness checks that the browser include matches the canonical source and executes the self-test against both copies. The harness has been added but not run in this environment.
+- The include makes Damage Core available to browser code. Arena `js_battle.html`, `js_status.html` and `js_action.html` now call it through the Arena Adapter; other Modes are not yet wired. Source integration is not browser gameplay validation.
+- Node self-test harness checks that the browser include matches the canonical source and executes the self-test against both copies. The embedded self-test has been executed directly against both copies; the Node harness itself has not been invoked as a Node process.
 
 
 ### 13.11. Immunity/Negation preflight before Shield
@@ -564,7 +564,7 @@ ORD-04 Event Order, ORD-05 Nested Damage, ORD-06 Recursion Prevention và ORD-07
 - Arena Armor for these main Move requests is handled through a pure Damage Core handler; HP and Armor state are committed by the Arena adapter after the pure result.
 - Move `true30` / `true[30]` and Ability `true: +30` add together, cap at 100%, and are passed as trueRatio.
 - Ability Absorb is supplied as Immunity/Negation preflight before Shield. Type Effectiveness remains Effect 1 and is bypassed by the True component as specified.
-- Arena secondary Fixed Damage paths (Reflect/Thorn/Recoil/DoT/Weather/Confusion/Clone) are still on the legacy adapter and require further migration/classification. HP direct effects `hp-`/`hpo-` remain separate by design.
+- Arena typed Fixed Damage sources (Confusion, Recoil, Reflect/Thorn for PHY/SPE, DoT, Weather, Clone Explosion and storm-ring Environment) now use the Damage Core adapter. Reflect/Thorn from an original TRUE hit remain legacy pending a separate DamageType decision. HP direct effects `hp-`/`hpo-` remain separate by design.
 - Source changes are not gameplay-tested. Do not mark Arena complete until browser tests cover Normal, True split, Fixed Move, Armor, Shield, Ability Absorb, Critical, Weather, Item, Move modifiers, AoE/Double and HP/KO accounting.
 
 
@@ -579,7 +579,7 @@ ORD-04 Event Order, ORD-05 Nested Damage, ORD-06 Recursion Prevention và ORD-07
 
 ## 13.14. Source-level validation results
 
-- `damageCoreSelfTest()`: canonical `DamageCore.js` 40/40 PASS; browser include `js_damagecore.html` 39/39 PASS.
+- `damageCoreSelfTest()`: canonical `DamageCore.js` 40/40 PASS; browser include `js_damagecore.html` 40/40 PASS.
 - Canonical JS and browser include match exactly after removing the wrapper script tags.
 - JavaScript syntax parse: `js_battle.html`, `js_status.html`, `js_core.html`, `js_damagecore.html` all PASS.
 - Parser checks: Move `true30`, bracket alias `true[30]?rain`, and Ability `true: +30` all parse to the expected 30% value; weather condition `rain` is retained.
