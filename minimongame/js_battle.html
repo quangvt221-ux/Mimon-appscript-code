@@ -333,13 +333,13 @@ function abTickTrig_(u,dt){
   if(u.abT>=2.5){u.abT-=2.5;abTrig_('turnend',u,foes(),ctx)}
 }
 /* a vừa gây dmg lên d: ON_HIT/ON_CONTACT của d, ON_DEAL/ON_KO của a. Tiếp xúc = Range <= 100 (hoặc đòn thường) */
-function abHit_(a,d,r,mv,isTackle){
-  if(a===d||!(r.dmg>0))return;
+function abHit_(a,d,r,mv,isTackle,effectFainted){
+  if(a===d||(!(r.dmg>0)&&!effectFainted&&r.batchFainted!==true))return;
   var ctx={mult:r.mult,power:mv?mv.power:0,tags:mv?mv.tags:null},contact=!!isTackle||!mv||mv.range==null||mv.range<=CONTACT_R;
   abTrig_('hit',d,a,ctx);
   if(contact)abTrig_('contact',d,a,ctx);
   abTrig_('deal',a,d,ctx);
-  if(r.batchFainted===true||(r.batchFainted==null&&d.hp<=0))abTrig_('ko',a,d,ctx);
+  if(r.batchFainted===true||effectFainted||(r.batchFainted==null&&d.hp<=0))abTrig_('ko',a,d,ctx);
 }
 /* Ability absorb:hệ+N của người nhận: % hồi máu (0 nếu không khớp hệ chiêu) */
 function abAbsorb_(d,type){var l=d&&d.ab&&d.ab.absorb;if(!l||!l.length||!type)return 0;var t=String(type).toLowerCase(),p=0;l.forEach(function(x){if(x.ty.indexOf(t)>=0)p+=x.pct});return p}
@@ -707,6 +707,7 @@ function arenaFlushPreTickFixedBatch(capture){
     B._damageBatchCaptureNested=false;
     B._damageBatchNestedQueue=[];
   }
+  if(errors.length&&typeof console!=='undefined'&&console.error)console.error('[Arena Pre-Tick Fixed Damage] outcome errors',errors);
   return {status:errors.length?'PARTIAL':'OK',requests:capture.requests.length,processed:processed,processedNested:processedNested,queuedNested:queue.length,errors:errors,committed:batch.commits,armorTargets:batch.armorTargets};
 }
 
@@ -773,13 +774,25 @@ function arenaDamageBatchFlush(){
     });
     return {status:errors.length?'PARTIAL':'FALLBACK',preparedHits:active.preparedHits.length,appliedParents:applied,processedNested:0,fallbackReason:reason,errors:errors};
   }
-  var snapshot=arenaCaptureBattleDamageSnapshots();
-  if(!snapshot||snapshot.status!=='OK')return fallback('SNAPSHOT_INVALID');
-  var resolved=arenaResolvePreparedHitBatch(active.preparedHits,snapshot);
-  if(!resolved||resolved.status!=='OK')return fallback('CORE_RESOLVE_INVALID');
+  var snapshot,resolved;
+  try{
+    snapshot=arenaCaptureBattleDamageSnapshots();
+    if(!snapshot||snapshot.status!=='OK')return fallback('SNAPSHOT_INVALID');
+    resolved=arenaResolvePreparedHitBatch(active.preparedHits,snapshot);
+    if(!resolved||resolved.status!=='OK')return fallback('CORE_RESOLVE_INVALID');
+  }catch(error){
+    return fallback('RESOLVE_EXCEPTION:'+String(error&&error.message||error));
+  }
   B._damageBatchActive=null;
-  var applied=arenaApplyPreparedHitBatch(resolved,snapshot.unitsById);
-  if(applied.status==='INVALID')return fallback('BATCH_COMMIT_INVALID');
+  var applied;
+  try{applied=arenaApplyPreparedHitBatch(resolved,snapshot.unitsById)}
+  catch(error){
+    /* Resolve was successful and commit may have started: never replay these requests through fallback. */
+    if(typeof console!=='undefined'&&console.error)console.error('[Arena Damage Batch] apply exception after resolve',error);
+    return {status:'PARTIAL',preparedHits:active.preparedHits.length,appliedParents:0,processedNested:0,errors:[{phase:'BATCH_APPLY',message:String(error&&error.message||error)}]};
+  }
+  if(applied.status==='INVALID')return {status:'INVALID',preparedHits:active.preparedHits.length,appliedParents:0,processedNested:0,errors:applied.errors||[]};
+  if(applied.errors&&applied.errors.length&&typeof console!=='undefined'&&console.error)console.error('[Arena Damage Batch] partial outcomes',applied.errors);
   return {status:applied.status,preparedHits:active.preparedHits.length,appliedParents:applied.appliedParents||0,processedNested:applied.processedNested||0,errors:applied.errors||[]};
 }
 
@@ -913,6 +926,7 @@ function arenaApplyPreparedHitBatch(batch,unitsById){
     B._damageBatchCaptureNested=false;
     B._damageBatchNestedQueue=[];
   }
+  if(errors.length&&typeof console!=='undefined'&&console.error)console.error('[Arena Damage Batch] outcome errors',errors);
   return {status:errors.length?'PARTIAL':'OK',appliedParents:applied,processedNested:processed,committed:stateCommit.committed,queuedNested:queue.length,errors:errors};
 }
 
@@ -936,19 +950,21 @@ function hitCommitOutcome(ctx,r,options){
   if(r.ab>0&&alive(d)){floater(d.x,d.y-d.r-44,'✦ '+((d.ab&&d.ab.ten)||'Ability'),'#ffd86b',12);healUnit(d,d.maxhp*r.ab/100)}      // Ability hấp thụ hệ: hồi máu
   if(FLW)flowLand(a,d,mv,fl.cs,{crit:r.crit,mult:r.mult,dmg:r.dmg,big:r.dmg>=d.maxhp*.25});
   impactFx(a,d,type,mv,isTackle||(mv&&mv.range<PROJ_R));
+  var hpBeforeEffects=d.hp;
   applyFxT(fl,a,d,fx,r.dmg,mv);
+  var effectFainted=hpBeforeEffects>0&&d.hp<=0;
   if(rawDmg>0&&!fixF&&alive(a)&&a!==d){      // Fixed Damage không kích hoạt Thorn/Reflect; thorn / reflect: phản % sát thương nhận vào (thật, không qua chỉ số) cho kẻ đánh; thornP/thornS và reflect P/S chỉ phản đúng loại
     [['THORN',d.thornT>0&&d.thornN>0&&(!d.thornCat||d.thornCat===dcat)?d.thornN:0,'#b6ff7a'],['REFLECT',d.reflectT>0&&d.reflN>0&&(!d.reflCat||d.reflCat===dcat)?d.reflN:0,'#d2a8ff']].forEach(function(q){
       if(!q[1]||!alive(a))return;
       var reflectType=(r.damageType==='PHY'||r.damageType==='SPE')?r.damageType:null;var rf=arenaApplyFixedDamage(d,a,Math.max(0,rawDmg*q[1]/100),q[0],{track:true,damageType:reflectType});
     });
   }
-  abHit_(a,d,r,mv,isTackle);      // Ability: trigger
+  abHit_(a,d,r,mv,isTackle,effectFainted);      // Ability: trigger, including direct hp-/hpo-/ko effect KO
   if(!fl.re&&d.hp>0&&a.hp>0){      // re[x]: các đòn thêm lần lượt sau 0.25s (đã trúng nên không tung lại chính xác)
     var rn=reCount(fx);
     for(var ri=1;ri<=rn;ri++)(function(k){(B.later=B.later||[]).push({at:B.t+.25*k,fn:function(){if(alive(a)&&alive(d))hit(a,d,pow0,type,fx.filter(function(f){return f.k!=='move'&&f.k!=='behind'}),isTackle,100,mv,{late:true,noAcc:true,noConf:true,cs:fl.cs,re:true,tl:fl.tl})}})})(ri);
   }
-  if(d.hp<=0)killUnit(d,a);else knock(a,d,r.dmg);
+  if(d.hp<=0){if(r.batchFainted!==false)killUnit(d,a)}else knock(a,d,r.dmg);
 }
 function tackle(a,d){
   a.cd=tackleSec(a)*cdScale(a);a.state='attack';a.lock=.28;a.lunge=.25;a.lx=d.x-a.x;a.ly=d.y-a.y;
@@ -1239,7 +1255,8 @@ function update(dt){
     }
   }
   /* Pha 3: projectile impact batch riêng, sau batch hành động trực tiếp. */
-  if(!B.sim&&!B.over&&!B.act)arenaRunDamagePhase(function(){
+  if(!B.over&&!B.act){
+    var runProjectilePhase=function(){
     B.proj=B.proj.filter(function(p){
     if(!alive(p.to)||(p.to.hiddenT>0&&!(p.mv.fx&&p.mv.fx.some(function(f){return f.pierce}))))return false;
     var dx=p.to.x-p.x,dy=p.to.y-p.y,d=Math.hypot(dx,dy),st=460*dt;
@@ -1248,16 +1265,21 @@ function update(dt){
     var tc=TFX[p.mv.type];if(tc&&Math.random()<.5){if(tc[0]==='flame')pt(p.x,p.y,rnd(-10,10),-rnd(10,40),.4,'flame',tc[1],rnd(3,6));else if(tc[0]==='leaf')pt(p.x,p.y,rnd(-20,20),rnd(-20,20),.5,'leaf',tc[1],3,{w:5,rot:0});else if(tc[0]==='dot')pt(p.x,p.y,rnd(-15,15),rnd(-15,15),.4,'dot',tc[2],2.5)}
     p.x+=dx/d*st;p.y+=dy/d*st;return true;
     });
-  });
+    };
+    if(B.sim)runProjectilePhase();else arenaRunDamagePhase(runProjectilePhase);
+  }
   /* Pha 4: Timeline / Flow / thời tiết / delayed callback được xử lý trong một batch riêng. */
-  if(!B.sim&&!B.over&&!B.act)arenaRunDamagePhase(function(){
+  if(!B.over&&!B.act){
+  var runDelayedPhase=function(){
   if(B.flows&&B.flows.length)flowUpdate(dt);
   if(B.tls&&B.tls.length)tlUpdate();
   if(B.weather)weatherTick(dt);
   if(B.stage&&B.stage.wx)stageWxTick(dt);
   if(B.wx&&B.wx.length)weatherUpdate(dt);
   if(B.later&&B.later.length){var lq=B.later;B.later=[];lq.forEach(function(q){if(B.t>=q.at)q.fn();else B.later.push(q)})}
-  });
+  };
+  if(B.sim)runDelayedPhase();else arenaRunDamagePhase(runDelayedPhase);
+  }
   separate();
   B.dockSyncT=(B.dockSyncT||0)+dt;if(B.dockSyncT>=.1){B.dockSyncT=0;dockSkillSync()}
   B.creeps=B.creeps.filter(function(c){return alive(c)||c.stateT<1.2});
