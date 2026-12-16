@@ -9,6 +9,7 @@ var GC = { info: null, busy: false, hist: [] };
   s.textContent =
     '.gc-wrap{max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:12px}' +
     '.gc-hero{position:relative;border-radius:20px;padding:22px 14px 18px;text-align:center;background:radial-gradient(120% 90% at 50% 0%,#3a2a6e 0%,#171a2e 60%,#0e1020 100%);border:1px solid #ffffff1f;overflow:hidden}' +
+    '.gc-wrap.gc-enter{animation:gcEnter .48s cubic-bezier(.2,.8,.2,1) both}' +
     '.gc-hero:before{content:"";position:absolute;inset:-40%;background:conic-gradient(from 0deg,transparent,#8a5cff22,transparent 30%,#3ad0ff22,transparent 60%,#ffd34e1c,transparent 85%);animation:gcSpin 14s linear infinite}' +
     '.gc-hero>*{position:relative}.gc-tk{display:inline-flex;align-items:center;gap:8px;background:#0008;border:1px solid #ffffff2a;border-radius:999px;padding:6px 14px;font-weight:700;margin-bottom:10px}.gc-tk b{color:var(--gold,#ffd34e);font-size:1.15em}' +
     '.gc-ball{width:128px;height:128px;margin:6px auto 12px;animation:gcFloat 3s ease-in-out infinite}' +
