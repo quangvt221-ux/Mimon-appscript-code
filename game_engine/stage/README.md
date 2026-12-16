@@ -4,7 +4,7 @@ Canonical file: `stages.json` (data version **1.1.2**).
 
 ## Stage Type Pool
 
-Each Stage has a curated pool of **4–5 canonical Minimon Types** selected to match the map theme. Every Type currently has `weight: 1`, so eligible Types have equal relative selection weight. Runtime selection must:
+Each Stage has a curated pool of **4–5 canonical Minimon Types** selected to match the map theme. Across all six Stages, **all 18 canonical Types must appear at least once**. Every Type currently has `weight: 1`, so eligible Types have equal relative selection weight. Runtime selection must:
 
 1. Filter each Type to Minimon candidates eligible for the current slot (rarity, level, Arena eligibility and Boss eligibility where relevant).
 2. Remove Minimon IDs already selected in the current Wave.
@@ -22,11 +22,11 @@ No repeated Minimon ID is allowed within a Wave; repeats across Waves are allowe
 | S1 – Đồi cỏ non | Meadow / beginner area | Grass, Bug, Normal, Fairy, Water |
 | S2 – Hẻm Đá | Rocky canyon | Rock, Ground, Steel, Fighting, Ghost |
 | S3 – Thủy cung | Aquarium / water | Water, Ice, Electric, Flying, Psychic |
-| S4 – Nhà máy | Electric industrial plant | Electric, Steel, Fire, Poison, Flying |
+| S4 – Nhà máy | Electric industrial plant | Electric, Steel, Fire, Dark, Flying |
 | S5 – Bằng Sơn | Icy mountain | Ice, Water, Ground, Rock, Flying |
 | S6 – Hỏa diệm sơn | Volcanic mountain | Fire, Ground, Rock, Dragon, Dark |
 
-Pools are thematic, not a hard counter roster. They deliberately mix Types with different defensive weaknesses so that one attacking Type cannot be super-effective against every Type in a Stage pool. This is a Type-level safeguard; dual-Type Minimon still require the normal Type Chart calculation.
+Pools are thematic, not a hard counter roster. The six pools collectively cover all 18 canonical Types. In each individual five-Type pool, no single attacking Type may have a multiplier of >=2 against more than 3 of its 5 listed single-Type members. This is a Type-level safeguard; dual-Type Minimon still require the normal Type Chart calculation.
 
 ## Global Type coverage
 
