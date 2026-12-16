@@ -589,7 +589,7 @@ function hitPrepare(a,d,power,type,fx,isTackle,acc,mv,fl){
   return {a:a,d:d,power:power,type:type,fx:fx,isTackle:isTackle,mv:mv,fl:fl,FLW:FLW,wxm:wxm,fixF:fixF,cb:cb,pow0:pow0,actionMul:actionMul,targetMul:targetMul,dcat:dcat,dby:dby};
 }
 
-/** Resolves and applies the hit immediately; later batch integration will replace this adapter. */
+/** Applies one prepared hit outcome; batch mode supplies a result after aggregate state commit. */
 function hitApplyOutcome(ctx,resolvedResult,options){
   var r=resolvedResult||hitResolveDamage(ctx);
   hitCommitOutcome(ctx,r,options);
@@ -630,7 +630,7 @@ function arenaCaptureBattleDamageSnapshots(){
   return arenaCaptureDamageSnapshots((B.units||[]).concat(B.creeps||[]));
 }
 
-/** Starts an explicit Arena damage phase. No update-loop phase is activated automatically yet. */
+/** Starts one synchronous, phase-scoped Arena Damage batch. */
 function arenaDamageBatchBegin(){
   if(!B||B.over||B.act||B.sim){
     return {status:'INVALID',errors:[{code:'ARENA_DAMAGE_BATCH_MODE_UNSUPPORTED',message:'Batch hiện chỉ dành cho Arena runtime thường, không dùng Action/Simulation.'}]};
@@ -657,7 +657,7 @@ function arenaRunDamagePhase(run){
   return result;
 }
 
-/** Resolves and applies the currently open Arena damage phase synchronously. */
+/** Resolves the current Arena phase; invalid preflight falls back to immediate per-hit outcomes. */
 function arenaDamageBatchFlush(){
   if(!B||!B._damageBatchActive)return {status:'INVALID',errors:[{code:'NO_ARENA_DAMAGE_BATCH',message:'Không có Damage batch đang mở.'}]};
   var active=B._damageBatchActive;
