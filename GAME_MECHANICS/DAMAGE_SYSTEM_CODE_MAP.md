@@ -362,3 +362,12 @@ Source inspected on `migration/damage-system-core`:
 4. Multiple same-tick hits can each return a `nextState` based on the same Defense snapshot. The Owner-approved rule defines HP aggregation, but a generic merge rule for simultaneous Defense State changes (for example multiple hits consuming the same Armor pool) is not yet specified. Do not silently invent one.
 
 **Status:** Core primitives and documentation are implemented; Arena runtime ORD integration is **NOT RUN / NOT IMPLEMENTED**. This is a discovery finding, not a gameplay test.
+
+## 19. ORD-07A / PERF-01 — shared Armor and immediate feedback
+
+- Owner selected option A: aggregate all same-tick pre-Armor damage by target and run Armor handler once per target.
+- Added `damageCoreApplyBatchArmor()` to `DamageCore.js`; it calculates shared Armor absorption and proportionally allocates post-Armor damage to individual requests so each hit retains its own attribution and damage-number value.
+- Added two self-tests: one Armor handler call per target; proportional allocation and conserved aggregate post-Armor damage.
+- Owner also requires immediate combat feedback. Runtime design: synchronous local calculation/commit in the current combat update; presentation events are queued immediately after commit; existing renderer draws once in its next frame. No backend round-trip and no artificial delay to collect a batch.
+- **Not yet integrated into Arena runtime.** `calcDamage()` currently applies Armor independently per hit and `hit()` commits immediately. A tick-phase refactor must collect launched hits before using the shared Armor helper.
+- Test evidence at this revision: Damage Core canonical/browser include target **48/48 PASS**; source-level helper test only, not browser timing/gameplay validation.
