@@ -578,9 +578,9 @@ function hitPrepare(a,d,power,type,fx,isTackle,acc,mv,fl){
 }
 
 /** Resolves and applies the hit immediately; later batch integration will replace this adapter. */
-function hitApplyOutcome(ctx,resolvedResult){
+function hitApplyOutcome(ctx,resolvedResult,options){
   var r=resolvedResult||hitResolveDamage(ctx);
-  hitCommitOutcome(ctx,r);
+  hitCommitOutcome(ctx,r,options);
 }
 
 /** Builds a MOVE request from the already-prepared hit context without resolving Defense/HP. */
@@ -658,14 +658,43 @@ function arenaResolvePreparedHitBatch(preparedHits,snapshotsById){
   return {status:'OK',results:results,commits:batch.commits,armorTargets:batch.armorTargets};
 }
 
-function hitCommitOutcome(ctx,r){
+/** Commits one aggregate HP/Armor state per target after a prepared-hit batch resolves. */
+function arenaCommitPreparedHitBatchState(batch,unitsById){
+  if(!batch||batch.status!=='OK'||!batch.commits||!unitsById||typeof unitsById!=='object'){
+    return {status:'INVALID',errors:[{code:'INVALID_ARENA_BATCH_COMMIT',message:'Cần batch OK và unitsById.'}]};
+  }
+  var targetIds=Object.keys(batch.commits),plans=[];
+  for(var i=0;i<targetIds.length;i++){
+    var targetId=targetIds[i],unit=unitsById[targetId],commit=batch.commits[targetId];
+    if(!unit||!commit||typeof commit.hpAfter!=='number'||!isFinite(commit.hpAfter)||commit.hpAfter<0){
+      return {status:'INVALID',errors:[{code:'MISSING_ARENA_BATCH_TARGET',targetId:targetId,message:'Thiếu unit hoặc HP commit hợp lệ.'}]};
+    }
+    var armor=batch.armorTargets&&batch.armorTargets[targetId];
+    if(armor&&(!armor.nextState||typeof armor.nextState.armorHp!=='number'||!isFinite(armor.nextState.armorHp)||armor.nextState.armorHp<0)){
+      return {status:'INVALID',errors:[{code:'INVALID_ARENA_BATCH_ARMOR_STATE',targetId:targetId,message:'Armor nextState không hợp lệ.'}]};
+    }
+    plans.push({targetId:targetId,unit:unit,commit:commit,armor:armor||null});
+  }
+  plans.forEach(function(plan){
+    if(plan.armor)arenaCommitArmorState(plan.unit,plan.armor.nextState);
+    plan.unit.hp=plan.commit.hpAfter;
+    plan.unit.hurtT=.25;
+  });
+  return {status:'OK',committed:plans.map(function(plan){return {targetId:plan.targetId,hpBefore:plan.commit.hpBefore,hpAfter:plan.commit.hpAfter,hpLost:plan.commit.hpLost,armor:plan.armor?plan.armor.nextState:null};})};
+}
+
+function hitCommitOutcome(ctx,r,options){
+  options=options||{};
   var a=ctx.a,d=ctx.d,power=ctx.power,type=ctx.type,fx=ctx.fx,isTackle=ctx.isTackle,mv=ctx.mv,fl=ctx.fl;
   var FLW=ctx.FLW,wxm=ctx.wxm,fixF=ctx.fixF,cb=ctx.cb,pow0=ctx.pow0,actionMul=ctx.actionMul,targetMul=ctx.targetMul,dcat=ctx.dcat,dby=ctx.dby;
   if(r.invalid||r.core&&r.core.status==='BLOCKED'&&r.core.blockedBy==='SHIELD'){if(r.core&&r.core.blockedBy==='SHIELD')arenaShieldGate(d);if(FLW)flowMiss(mv,fl.cs,d);return}
   if(dby.pct>0&&r.dmg>0)floater(d.x,d.y-d.r-32,'+'+dby.pct+'% '+dby.names.join('/').toUpperCase(),'#ff9ac8',12);
   var rawDmg=r.rawDmg;      // Damage Core trả Reflect Basis trước Armor, sau Effect Order
-  arenaCommitArmorState(d,r.nextState);
-  d.hp=r.hpAfter;d.hurtT=.25;playSfx(r.crit?'crit':r.mult>1?'superhit':'hit');
+  if(!options.skipStateCommit){
+    arenaCommitArmorState(d,r.nextState);
+    d.hp=r.hpAfter;
+  }
+  d.hurtT=.25;playSfx(r.crit?'crit':r.mult>1?'superhit':'hit');
   if(JUICE.on&&!isTackle){var big=r.dmg>=d.maxhp*.25;if(r.crit||r.mult>1||big){B.hitstop=big&&r.crit?.1:.06;B.shake=Math.min(1,(B.shake||0)+(r.crit?.6:.35))}}
   if(a&&a.side==='p'){a.dmg+=r.dmg;dmgBy(a,isTackle?'Đòn thường':((mv&&mv.name)||'Đòn thường'),r.dmg)}
   if(d.side==='p')d.taken=(d.taken||0)+r.dmg;
