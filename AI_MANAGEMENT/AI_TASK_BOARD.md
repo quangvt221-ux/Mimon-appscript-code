@@ -28,12 +28,24 @@ Cập nhật file này hoặc dùng GitHub Issues/Projects làm bảng chính th
 | UI-01E | Code | Shared UI / Other modes | Audit và sửa gap ở Raid, Arena/Endless, Gacha, Training, Evolution, GC, Bag, nguồn khóa Room/GC/Raid/Hub và backend parity | ChatGPT | `main` / `a2e32f9` | REVIEW — syntax 14/14 UI + 9/9 GAS; helper harness 8/8 mới nhất và 20/20 vòng trước; browser NOT RUN | Owner |
 | UI-01F | Code | Shared UI / Realtime Battle | Đồng bộ hiển thị cooldown, hàng đợi chiêu và disabled khi câm/gục | ChatGPT | `main` / `3a42c22`, `0591a25` | REVIEW — syntax PASS; UI harness 6/6 PASS; gameplay NOT RUN | Owner |
 | UI-01G | Code | GAS + Vercel | Browser QA riêng cho hai runtime, tooltip hover/touch và các điều kiện khả dụng chính | ChatGPT (hồ sơ/QA) | `main` / source `a2e32f9` | **BLOCKED — chờ đồng bộ runtime và nghiệm thu thủ công. Vercel Production mới nhất truy vấn được READY ở `2216e898`, chưa chứa source mới nhất; GAS chưa có bằng chứng publish. Browser QA NOT RUN.** | Owner |
+| TASK-0017 | Code | Arena / GAS + Vercel | Hoàn thiện Arena theo từng cơ chế; map engine/lifecycle, Damage/MoveEffect, AI, UI, QA | Chưa giao | `main` | READY — Issue #46 | Owner |
+| TASK-0018 | Code | 1vs1 / GAS + Vercel | Hoàn thiện 1vs1; xác minh shared Arena path và riêng biệt behavior | Chưa giao | `main` | READY — Issue #47 | Owner |
+| TASK-0019 | Code | Global Champion / GAS + Vercel | Hoàn thiện Champion pool, battle, reward, save và cơ chế | Chưa giao | `main` | READY — Issue #48 | Owner |
+| TASK-0020 | Code | RPG / GAS + Vercel | Hoàn thiện world, battle, progression, persistence, effects và UI | Chưa giao | `main` | READY — Issue #49 | Owner |
+| TASK-0021 | Code | Static / TS / GAS + Vercel | Xác minh kiến trúc trước; hoàn thiện cơ chế theo engine thực tế | Chưa giao | `main` | READY — Issue #50 | Owner |
+| TASK-0022 | Code | TD / GAS + Vercel | Hoàn thiện map/path/waves/towers/creeps/combat/rewards | Chưa giao | `main` | READY — Issue #51 | Owner |
+| TASK-0023 | Code | Dungeon / GAS + Vercel | Hoàn thiện room lifecycle, encounters, Boss, combat, rewards, persistence | Chưa giao | `main` | READY — Issue #52 | Owner |
+| TASK-0024 | Code | Raid / GAS + Vercel | Hoàn thiện Raid lifecycle, team/battle/reward/save and shared mechanics | Chưa giao | `main` | READY — Issue #53 | Owner |
 
 ## Hồ sơ chính thức UI-01
 
 - TASK-0008: `docs/tasks/TASK-0008.md` trên branch `docs/task-registry-unification`.
 - Source audit: `DOCUMENTATION/UI_AVAILABILITY_AUDIT.md`.
 - GitHub Issue tổng: #33.
+
+## Damage System closure
+
+Owner đã khép task Damage System tổng sau PR #45 merge vào `main`. Đây là đóng task nền tảng, không phải xác nhận gameplay PASS mọi mode. Xem `GAME_MECHANICS/DAMAGE_SYSTEM_COMPLETION.md` và MoveEffect catalog section 17.
 
 ## Quy tắc cập nhật
 
