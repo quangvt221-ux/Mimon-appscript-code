@@ -1,6 +1,6 @@
 /**
  * MINIMON BATTLE — Damage Core (foundation)
- * Version: 0.8.0
+ * Version: 0.9.0
  *
  * Phạm vi slice đầu tiên:
  * - Shield gate: chặn toàn bộ Damage Request trước mọi bước tính/defense.
@@ -12,6 +12,9 @@
  * - Ordered post-Shield Defense handler runner (Armor through Reflection).
  * - Damage Event payload builder; sequence remains Adapter/ORD-04-owned.
  * - Pure end-to-end Damage Request orchestrator through HP accounting.
+ * - ORD-04 ordered post-commit event payload builder.
+ * - ORD-05/06 FIFO nested-request queue with Fixed Damage reaction guard.
+ * - ORD-07 simultaneous batch resolver using tick-start snapshots.
  * - Immunity/Negation preflight before Shield.
  *
  * Chưa nối vào các Mode Adapter. Không được gọi trực tiếp để thay thế các
@@ -262,6 +265,55 @@ function damageCoreSelfTest() {
   });
   check('End-to-end request stops when a Defense handler blocks', defenseBlocked.status === 'BLOCKED' && defenseBlocked.blockedAt === 'ARMOR' && defenseBlocked.hpLost === 0);
   check('Finalization reports no damage when target HP is already zero', damageCoreFinalizeDamage(10, 0).status === 'NO_DAMAGE');
+
+  var eventRequest = {
+    requestId: 'ord-event-1', source: 'MOVE', mode: 'NORMAL', damageType: 'PHY',
+    attacker: { id: 'A' }, target: { id: 'B', hp: 100 }, attribution: {},
+    context: { critical: true }
+  };
+  var orderedEvents = damageCoreBuildRequestEvents(eventRequest, {
+    status: 'APPLIED', hpBefore: 100, hpAfter: 0, hpLost: 100, finalDamage: 120
+  }, 10);
+  check('ORD-04 events follow Critical → Dealt → Received → HP Lost → Faint',
+    orderedEvents.status === 'OK' &&
+    orderedEvents.events.map(function (e) { return e.type; }).join(',') ===
+      'CRITICAL_HIT,DAMAGE_DEALT,DAMAGE_RECEIVED,HP_LOST,FAINT');
+  var shieldEvents = damageCoreBuildRequestEvents(eventRequest, {
+    status: 'BLOCKED', blockedBy: 'SHIELD', shieldBlocked: true, hpBefore: 100, hpAfter: 100, hpLost: 0
+  }, 20);
+  check('ORD-04 Shield block emits a separate blocked-damage event',
+    shieldEvents.status === 'OK' && shieldEvents.events.length === 1 &&
+    shieldEvents.events[0].type === 'SHIELD_BLOCKED_DAMAGE');
+  var queueTrace = [];
+  var queueRun = damageCoreRunQueue([{ requestId: 'parent', mode: 'NORMAL', source: 'MOVE' }], function (r) {
+    queueTrace.push('process:' + r.requestId);
+    return { status: 'APPLIED', nestedRequests: r.requestId === 'parent'
+      ? [{ requestId: 'child-1', mode: 'FIXED', source: 'REFLECT' }, { requestId: 'child-2', mode: 'FIXED', source: 'THORN' }]
+      : [] };
+  }, function (r) { queueTrace.push('events:' + r.requestId); return []; });
+  check('ORD-05 parent events complete before FIFO child requests',
+    queueRun.status === 'OK' && queueTrace.join(',') ===
+      'process:parent,events:parent,process:child-1,events:child-1,process:child-2,events:child-2');
+  var fixedLoop = damageCoreRunQueue([{ requestId: 'fixed-parent', mode: 'FIXED', source: 'REFLECT' }], function () {
+    return { status: 'APPLIED', nestedRequests: [{ requestId: 'fixed-child', mode: 'FIXED', source: 'REFLECT' }] };
+  });
+  check('ORD-06 Fixed Damage cannot enqueue another Reflect/Thorn request',
+    fixedLoop.status === 'INVALID' && fixedLoop.errors[0].code === 'FIXED_REACTION_FORBIDDEN');
+  var tickSnapshots = {
+    A: { id: 'A', hp: 10, maxHp: 10 },
+    B: { id: 'B', hp: 10, maxHp: 10 }
+  };
+  var batch = damageCoreResolveBatch([
+    { requestId: 'A-hit-B', attacker: { id: 'A' }, target: { id: 'B', hp: 10 } },
+    { requestId: 'B-hit-A', attacker: { id: 'B' }, target: { id: 'A', hp: 10 } }
+  ], tickSnapshots, function (r) {
+    return { status: 'APPLIED', hpLost: 10, finalDamage: 10 };
+  });
+  check('ORD-07 simultaneous requests use tick-start snapshots and allow mutual KO',
+    batch.status === 'OK' && batch.results.length === 2 &&
+    batch.commits.A.hpAfter === 0 && batch.commits.B.hpAfter === 0 &&
+    batch.results[0].result.status === 'APPLIED' && batch.results[1].result.status === 'APPLIED');
+
   var fail = checks.filter(function (x) { return !x.passed; });
   return { total: checks.length, passed: checks.length - fail.length, failed: fail.length, checks: checks };
 }
@@ -756,4 +808,196 @@ function damageCoreProcessRequest(request, defense, handlers, initialState) {
     events: [],
     nextState: defenseResult.state
   };
+}
+
+
+/**
+ * ORD-04: Build event payloads only after Adapter has committed HP/defense state.
+ * Normal event order: CRITICAL_HIT (when applicable), DAMAGE_DEALT,
+ * DAMAGE_RECEIVED, HP_LOST, FAINT. Shield-blocked damage is a separate branch.
+ */
+function damageCoreBuildRequestEvents(request, result, sequenceStart) {
+  var valid = damageCoreValidateRequest(request);
+  if (valid.status !== 'VALID') return { status: 'INVALID', errors: valid.errors, events: [] };
+  if (!result || typeof result !== 'object') {
+    return { status: 'INVALID', errors: [{ code: 'INVALID_EVENT_RESULT', message: 'Thiếu Damage Result.' }], events: [] };
+  }
+  if (typeof sequenceStart !== 'number' || !isFinite(sequenceStart) ||
+      sequenceStart < 0 || Math.floor(sequenceStart) !== sequenceStart) {
+    return { status: 'INVALID', errors: [{ code: 'INVALID_EVENT_SEQUENCE', message: 'sequenceStart phải là số nguyên không âm.' }], events: [] };
+  }
+  var events = [], sequence = sequenceStart;
+  function add(type, details) {
+    var built = damageCoreBuildEvent(request, type, sequence, details || {});
+    if (built.status !== 'OK') return built;
+    events.push(built.event);
+    sequence++;
+    return { status: 'OK' };
+  }
+
+  if (result.status === 'BLOCKED' && (result.blockedBy === 'SHIELD' || result.shieldBlocked === true)) {
+    var blocked = add('SHIELD_BLOCKED_DAMAGE', {
+      amount: 0,
+      hpBefore: result.hpBefore == null ? request.target.hp : result.hpBefore,
+      hpAfter: result.hpAfter == null ? request.target.hp : result.hpAfter
+    });
+    return blocked.status === 'OK' ? { status: 'OK', events: events, nextSequence: sequence } : blocked;
+  }
+  if (result.status !== 'APPLIED' || !(result.finalDamage > 0)) {
+    return { status: 'OK', events: events, nextSequence: sequence };
+  }
+
+  if (result.criticalHit === true || (request.context && request.context.critical === true)) {
+    var critical = add('CRITICAL_HIT', { amount: result.finalDamage });
+    if (critical.status !== 'OK') return critical;
+  }
+  var dealt = add('DAMAGE_DEALT', { amount: result.finalDamage });
+  if (dealt.status !== 'OK') return dealt;
+  var received = add('DAMAGE_RECEIVED', { amount: result.finalDamage });
+  if (received.status !== 'OK') return received;
+  if (result.hpLost > 0) {
+    var lost = add('HP_LOST', {
+      amount: result.hpLost,
+      hpBefore: result.hpBefore,
+      hpAfter: result.hpAfter
+    });
+    if (lost.status !== 'OK') return lost;
+  }
+  if (result.hpBefore > 0 && result.hpAfter === 0) {
+    var faint = add('FAINT', { amount: result.hpLost, hpBefore: result.hpBefore, hpAfter: result.hpAfter });
+    if (faint.status !== 'OK') return faint;
+  }
+  return { status: 'OK', events: events, nextSequence: sequence };
+}
+
+
+/**
+ * ORD-05/06: Process a FIFO queue without recursive calls.
+ * processFn must finish/commit the parent request; eventFn then dispatches
+ * its events before child requests are appended and processed.
+ * No arbitrary depth cap is imposed. Nested sources must define anti-loop rules.
+ */
+function damageCoreRunQueue(initialRequests, processFn, eventFn) {
+  if (!Array.isArray(initialRequests) || typeof processFn !== 'function') {
+    return { status: 'INVALID', errors: [{ code: 'INVALID_QUEUE_INPUT', message: 'Queue cần mảng request và processFn.' }], processed: [], events: [] };
+  }
+  var queue = initialRequests.slice(), seen = Object.create(null), processed = [], events = [];
+  for (var i = 0; i < queue.length; i++) {
+    var request = queue[i];
+    if (!request || typeof request.requestId !== 'string' || !request.requestId.trim()) {
+      return { status: 'INVALID', errors: [{ code: 'MISSING_QUEUE_REQUEST_ID', message: 'Mỗi request trong queue cần requestId.' }], processed: processed, events: events };
+    }
+    if (seen[request.requestId]) {
+      return { status: 'INVALID', errors: [{ code: 'DUPLICATE_QUEUE_REQUEST_ID', requestId: request.requestId, message: 'requestId bị trùng trong queue.' }], processed: processed, events: events };
+    }
+    seen[request.requestId] = true;
+    var result;
+    try { result = processFn(request); }
+    catch (error) {
+      return { status: 'INVALID', errors: [{ code: 'QUEUE_PROCESS_ERROR', requestId: request.requestId, message: String(error && error.message || error) }], processed: processed, events: events };
+    }
+    if (!result || result.status === 'INVALID') {
+      return { status: 'INVALID', errors: result && result.errors ? result.errors : [{ code: 'QUEUE_PROCESS_INVALID', requestId: request.requestId, message: 'Processor trả kết quả không hợp lệ.' }], processed: processed, events: events };
+    }
+    processed.push({ request: request, result: result });
+
+    if (typeof eventFn === 'function') {
+      var emitted;
+      try { emitted = eventFn(request, result) || []; }
+      catch (error) {
+        return { status: 'INVALID', errors: [{ code: 'QUEUE_EVENT_ERROR', requestId: request.requestId, message: String(error && error.message || error) }], processed: processed, events: events };
+      }
+      if (!Array.isArray(emitted)) {
+        return { status: 'INVALID', errors: [{ code: 'INVALID_QUEUE_EVENTS', requestId: request.requestId, message: 'eventFn phải trả về mảng event.' }], processed: processed, events: events };
+      }
+      events = events.concat(emitted);
+    }
+
+    var children = Array.isArray(result.nestedRequests) ? result.nestedRequests : [];
+    for (var c = 0; c < children.length; c++) {
+      var child = children[c];
+      if (!child || typeof child.requestId !== 'string' || !child.requestId.trim()) {
+        return { status: 'INVALID', errors: [{ code: 'MISSING_NESTED_REQUEST_ID', parentRequestId: request.requestId, message: 'Nested request cần requestId riêng.' }], processed: processed, events: events };
+      }
+      if (request.mode === 'FIXED' && (child.source === 'REFLECT' || child.source === 'THORN')) {
+        return { status: 'INVALID', errors: [{ code: 'FIXED_REACTION_FORBIDDEN', parentRequestId: request.requestId, childRequestId: child.requestId, message: 'Fixed Damage không được tạo Reflect/Thorn tiếp.' }], processed: processed, events: events };
+      }
+      if (seen[child.requestId] || queue.some(function (queued) { return queued && queued.requestId === child.requestId; })) {
+        return { status: 'INVALID', errors: [{ code: 'DUPLICATE_QUEUE_REQUEST_ID', requestId: child.requestId, message: 'requestId nested bị trùng.' }], processed: processed, events: events };
+      }
+      child.parentRequestId = request.requestId;
+      queue.push(child);
+    }
+  }
+  return { status: 'OK', processed: processed, events: events, queue: [] };
+}
+
+
+/**
+ * ORD-07: Resolve all requests in a tick from tick-start snapshots.
+ * The processor is called for every launched request, even if its attacker
+ * would be KO by another request in this same batch. HP is committed once
+ * per target after all requests have been calculated.
+ */
+function damageCoreResolveBatch(requests, snapshotsById, processFn) {
+  if (!Array.isArray(requests) || !snapshotsById || typeof snapshotsById !== 'object' ||
+      typeof processFn !== 'function') {
+    return { status: 'INVALID', errors: [{ code: 'INVALID_BATCH_INPUT', message: 'Batch cần requests, snapshotsById và processFn.' }] };
+  }
+  var seen = Object.create(null), totals = Object.create(null), results = [];
+  for (var i = 0; i < requests.length; i++) {
+    var request = requests[i];
+    if (!request || typeof request.requestId !== 'string' || !request.requestId.trim() ||
+        !request.target || typeof request.target.id !== 'string') {
+      return { status: 'INVALID', errors: [{ code: 'INVALID_BATCH_REQUEST', index: i, message: 'Request thiếu requestId hoặc target.id.' }], results: results };
+    }
+    if (seen[request.requestId]) {
+      return { status: 'INVALID', errors: [{ code: 'DUPLICATE_BATCH_REQUEST_ID', requestId: request.requestId, message: 'requestId trong batch bị trùng.' }], results: results };
+    }
+    seen[request.requestId] = true;
+    var snapshot = snapshotsById[request.target.id];
+    if (!snapshot || typeof snapshot.hp !== 'number' || !isFinite(snapshot.hp) || snapshot.hp < 0) {
+      return { status: 'INVALID', errors: [{ code: 'MISSING_TICK_SNAPSHOT', targetId: request.target.id, message: 'Thiếu HP snapshot đầu tick cho target.' }], results: results };
+    }
+    var normalized = {};
+    Object.keys(request).forEach(function (key) { normalized[key] = request[key]; });
+    normalized.target = {};
+    Object.keys(request.target).forEach(function (key) { normalized.target[key] = request.target[key]; });
+    normalized.target.hp = snapshot.hp;
+    if (request.attacker && snapshotsById[request.attacker.id]) {
+      normalized.attacker = {};
+      Object.keys(request.attacker).forEach(function (key) { normalized.attacker[key] = request.attacker[key]; });
+      normalized.attacker.hp = snapshotsById[request.attacker.id].hp;
+    }
+    var result;
+    try { result = processFn(normalized, snapshot); }
+    catch (error) {
+      return { status: 'INVALID', errors: [{ code: 'BATCH_PROCESS_ERROR', requestId: request.requestId, message: String(error && error.message || error) }], results: results };
+    }
+    if (!result || result.status === 'INVALID' || typeof result.hpLost !== 'number' ||
+        !isFinite(result.hpLost) || result.hpLost < 0) {
+      return { status: 'INVALID', errors: result && result.errors ? result.errors : [{ code: 'INVALID_BATCH_RESULT', requestId: request.requestId, message: 'Processor phải trả hpLost hợp lệ.' }], results: results };
+    }
+    var targetId = request.target.id;
+    if (!totals[targetId]) totals[targetId] = { hpBefore: snapshot.hp, totalRequestedHpLoss: 0, requestIds: [] };
+    totals[targetId].totalRequestedHpLoss += result.hpLost;
+    totals[targetId].requestIds.push(request.requestId);
+    results.push({ requestId: request.requestId, targetId: targetId, result: result });
+  }
+
+  var commits = {};
+  Object.keys(totals).forEach(function (targetId) {
+    var item = totals[targetId];
+    var hpLost = Math.min(item.hpBefore, item.totalRequestedHpLoss);
+    commits[targetId] = {
+      targetId: targetId,
+      hpBefore: item.hpBefore,
+      totalRequestedHpLoss: item.totalRequestedHpLoss,
+      hpLost: hpLost,
+      hpAfter: Math.max(0, item.hpBefore - hpLost),
+      fainted: item.hpBefore > 0 && item.hpBefore - hpLost <= 0,
+      requestIds: item.requestIds.slice()
+    };
+  });
+  return { status: 'OK', results: results, commits: commits };
 }
