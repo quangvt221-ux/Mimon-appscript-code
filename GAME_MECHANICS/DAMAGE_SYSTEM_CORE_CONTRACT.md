@@ -631,7 +631,7 @@ Nội dung gate cũ này được thay thế bởi quyết định đã duyệt 
 | `damageCoreResolveBatch(requests, snapshotsById, processFn)` | Resolve tất cả request từ tick-start snapshots và trả aggregate HP commits. |
 | `damageCoreProcessBatch(requests, snapshotsById, defensesByRequestId, armorStatesByTarget, armorFn)` | Orchestrate Shield/Immunity preflight, tính từng request từ tick-start snapshots, áp dụng shared Armor một lần mỗi target, final hóa từng hit và cap aggregate HP commit. |
 
-Các helper trên là pure orchestration primitives. `damageCoreProcessBatch()` trả `results`, `commits` và `armorTargets`; caller vẫn sở hữu runtime state, commit thật, event dispatch và batch/tick boundary. `armorFn` phải thuần, không mutate game unit. Helper hiện xử lý shared Armor cho pipeline batch; không tự dispatch events hoặc mutate Arena. Việc helper có trong source hoặc self-test PASS không tự chứng minh Arena gameplay đã tích hợp các semantics này.
+Các helper trên là pure orchestration primitives. `damageCoreProcessBatch()` trả `results`, `commits` và `armorTargets`; mỗi result giữ `request` đã chuẩn hóa và các trường HP (`hpLost`, `hpBefore`, `hpAfter`) đã được điều chỉnh theo phần HP loss thực tế được commit trong batch, để `damageCoreBuildRequestEvents()` có thể tạo HP_LOST/FAINT đúng attribution. Caller vẫn sở hữu runtime state, commit thật, event dispatch và batch/tick boundary. `armorFn` phải thuần, không mutate game unit. Helper hiện xử lý shared Armor cho pipeline batch; không tự dispatch events hoặc mutate Arena. Việc helper có trong source hoặc self-test PASS không tự chứng minh Arena gameplay đã tích hợp các semantics này.
 
 ### ORD-07A — Shared Armor Resolution (Owner-approved option A)
 
