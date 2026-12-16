@@ -374,3 +374,18 @@ Source inspected on `migration/damage-system-core`:
 - Owner also requires immediate combat feedback. Runtime design: synchronous local calculation/commit in the current combat update; presentation events are queued immediately after commit; existing renderer draws once in its next frame. No backend round-trip and no artificial delay to collect a batch.
 - **Not yet integrated into Arena runtime.** `calcDamage()` currently applies Armor independently per hit and `hit()` commits immediately. A tick-phase refactor must collect launched hits before using the shared Armor helper.
 - Test evidence at this revision: executed `damageCoreSelfTest()` directly against the fetched canonical `DamageCore.js` and the script body extracted from `js_damagecore.html`: **53/53 PASS on each copy**. Verified the browser include body matches the canonical source exactly after trimming. `tests/DamageCore.selftest.cjs` now expects 53 checks, but the Node harness was not run as a Node process. This is pure-helper execution only; Arena browser timing/gameplay validation remains pending.
+
+
+## 22. Arena hit pipeline extraction (2026-12-16)
+
+**Branch:** `migration/damage-system-core`  
+**Implementation commits:** `da24ef022f3de158fa77ac0ce6d04db9a07017c2`, `5179739790f109b9c53dfa9b9b72d7e982687739`
+
+- Refactored the Arena `hit()` entry point into a synchronous wrapper that calls `hitPrepare()` followed by `hitApplyOutcome()`.
+- `hitPrepare()` retains the existing pre-damage gates and timing: weather filtering, VFX-flow hit signal, direct-action block, target/liveness/hidden checks, Ability Absorb and Shield gate, Accuracy, Confusion self-hit, move/behind delayed movement, delayed `after` effects, status-only effects, Mirror, `pre` effects, and hit calculation context creation.
+- `hitApplyOutcome()` now delegates to `hitResolveDamage()` and then `hitCommitOutcome()`. The latter retains the current per-hit state/presentation/effect sequence.
+- `hitResolveDamage()` still calls the existing `calcDamage()`, which uses `damageCoreProcessRequest()` and per-hit Armor. It is **not** batch resolution yet.
+- Current function locations in `minimongame/js_battle.html`: `function hit(a,d,power,type,fx,isTackle,acc,mv,fl){` line 510, `function hitPrepare(a,d,power,type,fx,isTackle,acc,mv,fl){` line 517, `function hitApplyOutcome(ctx){` line 570, `function hitResolveDamage(ctx){` line 576, `function hitCommitOutcome(ctx,r){` line 584.
+- Static syntax check of the extracted function declarations: **PASS**. This is not an Arena runtime, browser, gameplay, or regression test.
+- **Behavioral status:** intended as a structure-only refactor with immediate execution preserved. Runtime parity remains **UNVERIFIED** until Arena tests compare the affected hit paths.
+- **Batch integration status:** NOT IMPLEMENTED. No tick boundary, batch collection, shared Armor runtime call, Event dispatcher, or FIFO nested Damage integration was enabled by these commits.
