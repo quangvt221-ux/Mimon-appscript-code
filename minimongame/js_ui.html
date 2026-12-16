@@ -40,8 +40,30 @@ function goldLogOpen(){
   }).catch(function(e){var b=document.getElementById('glog-b');if(b)b.innerHTML='<div class="muted">Mất kết nối, thử lại sau.</div>';netErr(e)});
 }
 document.addEventListener('click',function(e){if(e.target.closest&&e.target.closest('#coins'))goldLogOpen()});
+/* Hoạt cảnh vào chế độ: phủ trước khi render, chỉ đóng khi dữ liệu của màn đã sẵn sàng. */
+var MODE_ARRIVAL={rpg:'Phiêu lưu',ts:'Chiến thuật',td:'Tháp thủ',dungeon:'Dungeon',raid:'Raid'};
+function modeArrivalBegin(v){
+  var old=document.getElementById('mode-arrival');if(old)old.remove();
+  if(!MODE_ARRIVAL[v])return;
+  var o=document.createElement('div');o.id='mode-arrival';o.className='mode-arrival';
+  o.innerHTML='<div class="ma-scene"><div class="ma-title">🚗 Đang đến '+esc(MODE_ARRIVAL[v])+'</div><div class="ma-dest">'+(v==='rpg'?'⚔️':v==='ts'?'♟️':v==='td'?'🗼':v==='dungeon'?'🕳️':'🧭')+'</div><div class="ma-road"></div><div class="ma-car">🚙</div><div class="ma-dust">💨</div><div class="ma-caption">Đang chuẩn bị khu vực…</div></div>';
+  document.body.appendChild(o);
+}
+function modeArrivalDone(v){
+  var o=document.getElementById('mode-arrival');if(!o)return;
+  o.classList.add('leaving');setTimeout(function(){if(o.isConnected)o.remove()},360);
+}
+function modeArrivalFail(v,msg){
+  var o=document.getElementById('mode-arrival');if(!o)return;
+  var c=o.querySelector('.ma-caption');if(c)c.innerHTML=esc(msg||'Chưa tải được dữ liệu.')+'<br><button class="btn small" data-mode-arrival-retry="1">Thử tải lại</button>';
+  var car=o.querySelector('.ma-car');if(car)car.style.animationPlayState='paused';
+}
+document.addEventListener('click',function(e){if(e.target.closest&&e.target.closest('[data-mode-arrival-retry]')){var v=CUR;showView(v)}});
+(function(){var st=document.createElement('style');st.textContent=
+'.mode-arrival{position:fixed;inset:0;z-index:280;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 70%,#24324b 0%,#090d18 72%);overflow:hidden;pointer-events:auto;opacity:1;transition:opacity .35s ease;padding:12px}.mode-arrival.leaving{opacity:0;pointer-events:none}.ma-scene{position:relative;width:min(560px,94vw);height:220px;border-bottom:5px solid #53647c;border-radius:12px;background:linear-gradient(180deg,#17233a 0 70%,#26374b 70%);overflow:hidden;box-shadow:0 18px 55px #0008}.ma-title{position:absolute;top:20px;left:0;right:0;text-align:center;font-size:20px;font-weight:900;color:#e9f3ff;text-shadow:0 3px 10px #000}.ma-dest{position:absolute;right:28px;bottom:8px;font-size:76px;filter:drop-shadow(0 5px 5px #0008)}.ma-road{position:absolute;left:0;right:0;bottom:22px;border-top:3px dashed #e4d7a0aa}.ma-car{position:absolute;left:-120px;bottom:22px;font-size:66px;filter:drop-shadow(0 8px 5px #0009);animation:maCarArrive 2.25s cubic-bezier(.2,.7,.2,1) forwards}.ma-dust{position:absolute;left:49%;bottom:34px;font-size:26px;opacity:0;transform:translateX(-24px);animation:maDust .55s 1.5s ease-out forwards}.ma-caption{position:absolute;bottom:12px;left:0;right:0;text-align:center;font-size:13px;color:#c6d5eb}@keyframes maCarArrive{0%{left:-120px;transform:translateY(0)}65%{left:58%;transform:translateY(-5px)}78%{left:62%;transform:translateY(0)}100%{left:62%;transform:translateY(0)}}@keyframes maDust{to{opacity:1;transform:translateX(-42px) scale(1.25)}}@media(prefers-reduced-motion:reduce){.ma-car,.ma-dust{animation-duration:.01ms}}';
+document.head.appendChild(st)})();
 function showView(v){
-  CUR=v;document.body.dataset.view=v;playMusic('menu');
+  modeArrivalBegin(v);CUR=v;document.body.dataset.view=v;playMusic('menu');
   $$('.tab').forEach(function(t){t.setAttribute('aria-selected',t.dataset.v===v?'true':'false')});
   ['battle','ts','td','gacha','shop','shopi','bag','rpg','inv','team','hub','gc','raid','dungeon','action','room','gal','manage'].forEach(function(n){var e=$('#v-'+n);if(e)e.hidden=(n!==v)});
   if(v==='battle')renderBattle();if(v==='ts')renderTs();if(v==='td')renderTd();if(v==='gacha')renderGacha();if(v==='shop')renderShop();if(v==='shopi')renderShopI();if(v==='bag')renderBag();if(v==='rpg')renderRpg();if(v==='inv')renderInv();if(v==='team')renderTeamView();if(v==='hub')renderHub();if(v==='gc')renderGc();if(v==='raid')renderRaid();if(v==='dungeon')renderDungeon();if(v==='action')renderAction();if(v==='room')renderRoom();if(v==='gal')renderGallery();if(v==='manage')renderManage();
