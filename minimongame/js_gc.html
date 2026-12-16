@@ -48,8 +48,13 @@ function gcCapsuleRun(kind,label){
   var o=document.createElement('div');o.id='gc-capsule-run';o.className='gc-run '+(kind==='withdraw'?'out':'in');
   o.innerHTML='<div class="gc-runbox"><div class="gc-run-title">'+esc(label)+'</div><div class="gc-run-machine"><div class="gc-run-ball" id="gc-run-ball"></div><div class="gc-run-slot">✦</div></div><div class="gc-run-status">Đang xử lý…</div></div>';
   document.body.appendChild(o);
-  var ball=o.querySelector('#gc-run-ball'),a=typeof asResolve==='function'?asResolve('Gacha'):null;
-  if(a&&!a.pending)ball.style.cssText=a.css+a.vars+'background-color:transparent!important;background-blend-mode:normal!important;border:0!important;box-shadow:none!important;mix-blend-mode:normal!important;';
+  var ball=o.querySelector('#gc-run-ball');
+  function applyBallAsset(tryNo){
+    var a=typeof asResolve==='function'?asResolve('Gacha'):null;
+    if(a&&!a.pending){ball.style.cssText=a.css+a.vars+'background-color:transparent!important;background-blend-mode:normal!important;border:0!important;box-shadow:none!important;mix-blend-mode:normal!important;';return}
+    if((!a||a.pending)&&(tryNo||0)<30)setTimeout(function(){if(o.isConnected)applyBallAsset((tryNo||0)+1)},120);
+  }
+  applyBallAsset(0);
   return o;
 }
 function gcCapsuleEnd(ok,msg){
