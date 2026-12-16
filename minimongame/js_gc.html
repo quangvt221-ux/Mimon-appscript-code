@@ -157,8 +157,7 @@ function gcAway(c,t,dt){
 }
 /* Máy đánh tự động theo phong cách chủ pool chọn: atk | run | spell */
 function gcFoeAI(c,dt){
-  if(!alive(c)){c.stateT+=dt;return}
-  tick(c,dt);if(!alive(c))return;
+  if(!alive(c))return;
   if(c.lock>0){c.lock-=dt;return}
   c.state='idle';
   var t=nearest(c,B.units);if(!t)return;
