@@ -516,8 +516,9 @@ Source: `minimongame/DamageCore.js`.
 ## 13.8. Damage Event payload builder 0.6.0
 
 - damageCoreBuildEvent() tạo một event payload theo schema đã có: eventId, requestId, type, source, damageType, attackerId, targetId, attribution, sequence và các trường amount/hpBefore/hpAfter/metadata tùy chọn.
-- Helper chỉ validate và tạo payload. Adapter bắt buộc cung cấp sequence; Core không tự sắp xếp thứ tự event.
-- ORD-04 chỉ được Owner duyệt ở mức chủ đề Event Order, chưa có chi tiết thứ tự/HP commit/dispatch. Vì vậy không tạo dispatcher hoặc tự gán sequence trong Core.
+- `damageCoreBuildEvent()` chỉ validate và tạo một payload; Adapter cấp sequence cho từng event.
+- `damageCoreBuildRequestEvents()` áp thứ tự event đã được duyệt theo ORD-04 và tăng sequence từ `sequenceStart` do Adapter cấp.
+- Event payload phải được tạo/dispatch sau khi Adapter đã commit HP và Defense State. Helper không tự dispatch vào runtime.
 
 
 ## 13.9. End-to-end pure Damage Request orchestrator 0.7.0
