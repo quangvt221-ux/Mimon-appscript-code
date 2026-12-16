@@ -629,8 +629,9 @@ Nội dung gate cũ này được thay thế bởi quyết định đã duyệt 
 | `damageCoreBuildRequestEvents(request, result, sequenceStart)` | Tạo event payload theo ORD-04; caller phải gọi sau khi commit. |
 | `damageCoreRunQueue(initialRequests, processFn, eventFn)` | Chạy FIFO, hoàn tất event parent trước khi xử lý child; không recursive call. |
 | `damageCoreResolveBatch(requests, snapshotsById, processFn)` | Resolve tất cả request từ tick-start snapshots và trả aggregate HP commits. |
+| `damageCoreProcessBatch(requests, snapshotsById, defensesByRequestId, armorStatesByTarget, armorFn)` | Orchestrate Shield/Immunity preflight, tính từng request từ tick-start snapshots, áp dụng shared Armor một lần mỗi target, final hóa từng hit và cap aggregate HP commit. |
 
-Các helper trên là pure orchestration primitives. Adapter vẫn sở hữu runtime state, commit thật, event dispatch và batch/tick boundary. Việc helper có trong source hoặc self-test PASS không tự chứng minh Arena gameplay đã tích hợp các semantics này.
+Các helper trên là pure orchestration primitives. `damageCoreProcessBatch()` trả `results`, `commits` và `armorTargets`; caller vẫn sở hữu runtime state, commit thật, event dispatch và batch/tick boundary. `armorFn` phải thuần, không mutate game unit. Helper hiện xử lý shared Armor cho pipeline batch; không tự dispatch events hoặc mutate Arena. Việc helper có trong source hoặc self-test PASS không tự chứng minh Arena gameplay đã tích hợp các semantics này.
 
 ### ORD-07A — Shared Armor Resolution (Owner-approved option A)
 
@@ -638,6 +639,7 @@ Các helper trên là pure orchestration primitives. Adapter vẫn sở hữu ru
 - Run the target's Armor handler exactly once using the sum of all same-tick pre-Armor damage.
 - Commit Armor state once per target after batch resolution.
 - The pure helper `damageCoreApplyBatchArmor(entries, armorStatesByTarget, armorFn)` implements this shared-pool calculation and returns one next Armor state per target.
+- `damageCoreProcessBatch(...)` now composes the approved same-tick calculation and commit plan: it uses tick-start HP snapshots, excludes Shield/Immunity-blocked requests from Armor aggregation, calls the shared Armor handler once per target, and returns capped HP commit plans plus per-hit proportional attribution.
 - To preserve individual hit attribution and damage-number feedback, post-Armor damage is apportioned proportionally to each request's pre-Armor damage. The total per-hit allocation equals the single shared Armor result; final Damage rounding and HP accounting happen afterward.
 - The helper is a pure primitive. Arena runtime still needs to collect same-tick hits and use it before per-request final HP accounting.
 
