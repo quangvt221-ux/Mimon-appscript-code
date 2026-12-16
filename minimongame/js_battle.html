@@ -102,9 +102,10 @@ function showBattleLoad(idx){
   var iv=setInterval(function(){var k=clamp((Date.now()-t0)/min,0,1);$('#bl-fill').style.width=Math.round(k*92)+'%';$('#bl-txt').textContent=msgs[Math.min(2,Math.floor(k*3))]},80);
   return {t0:t0,min:min,stop:function(ok){clearInterval(iv);if(ok){$('#bl-fill').style.width='100%';$('#bl-txt').textContent='GO!'}}};
 }
-function battleSprites(idx){
+function battleSprites(idx,wavePlan){
   var st=STAGES[idx],l=teamInsts().map(function(it){return getSp(it.sid)});
   if(st&&st.endless){st.preSp=endPick(st,4);st.preSp.forEach(function(p){l.push(getSp(p.id))})}      /* Endless: không tải cả kho, chỉ loài của wave 1; các wave sau tải trước trong wave trước */
+  else if(st&&wavePlan){wavePlan.forEach(function(w){w.forEach(function(e){l.push(getSp(e.id))})})}
   else if(st)st.pool.forEach(function(p){l.push(getSp(p.id))});
   l.forEach(function(sp){if(sp)preloadMoveFx([sp.move1,sp.move2])});teamInsts().forEach(function(it){preloadMoveFx([it.move1,it.move2])});
   return l.filter(Boolean);
@@ -112,13 +113,17 @@ function battleSprites(idx){
 function startBattle(idx,buffs){
   var st=STAGES[idx];if(!st)return;
   if(st.endless){var os=STAGES.filter(function(s){return !s.endless}),ro=os[Math.floor(Math.random()*os.length)];if(ro){st.img=ro.img;st.imgM=ro.imgM}}      /* nền ngẫu nhiên mỗi run */
-  var L=showBattleLoad(idx),pre=prefetchFull(battleSprites(idx),UI_CONFIG.battleLoadMaxMs);
+  var L=showBattleLoad(idx);
   var wait=SYNC.arenaP?SYNC.arenaP.catch(function(){}):Promise.resolve();      /* trận trước chưa chốt xong ở trung tâm thì chờ, tránh lệch lượt chơi */
-  wait.then(function(){return Promise.all([(st.endless?api('startEndless',[S.token,buffs||[]]):api('startStage',[S.token,st.id,buffs||[]])),pre])}).then(function(arr){var r=arr[0];
+  wait.then(function(){return st.endless?api('startEndless',[S.token,buffs||[]]):api('startStage',[S.token,st.id,buffs||[]])}).then(function(r){
+    if(!r.success){L.stop(false);$('#bload').hidden=true;if(r.code!=='SESSION')toast(r.message);return}
+    var pre=prefetchFull(battleSprites(idx,r.wavePlan),UI_CONFIG.battleLoadMaxMs);
+    return pre.then(function(){return r});
+  }).then(function(r){if(!r)return;
     if(!r.success){L.stop(false);$('#bload').hidden=true;if(r.code!=='SESSION')toast(r.message);return}
     S.myItems=r.myItems||S.myItems;S.off=r.serverNow-Date.now();
     var left=Math.max(0,L.min-(Date.now()-L.t0));
-    setTimeout(function(){L.stop(true);setTimeout(function(){$('#bload').hidden=true;startBattleNow(idx,r.mods||{},r.lvAdd,r.arenaLv,r.cfg);if(B)B.runId=r.runId||'';if(st.endless)S.endInfo={cdLeft:r.cdLeft,at:Date.now(),best:r.best,on:true}},300)},left);
+    setTimeout(function(){L.stop(true);setTimeout(function(){$('#bload').hidden=true;startBattleNow(idx,r.mods||{},r.lvAdd,r.arenaLv,r.cfg,r.wavePlan);if(B)B.runId=r.runId||'';if(st.endless)S.endInfo={cdLeft:r.cdLeft,at:Date.now(),best:r.best,on:true}},300)},left);
   }).catch(function(e){L.stop(false);$('#bload').hidden=true;netErr(e)});
 }
 /* Creep cộng thêm: A = làm tròn lên (level TB đội - StageLvBase), tối thiểu 0 (máy chủ tính chính thức khi vào trận) */
@@ -134,12 +139,12 @@ function arenaLvClient(levels,si){
 /* Level creep của wave k theo màn: nền creep + độ dốc riêng của màn (ramp x chênh so với wave 1) */
 function arenaOffTxt(si){var o=((S.cfg&&S.cfg.arenaCreepOff!=null)?S.cfg.arenaCreepOff:-3)+(si||0)*((S.cfg&&S.cfg.arenaStageStep!=null)?S.cfg.arenaStageStep:1);return (o>=0?'+':'')+o}
 function arenaWaveLv(al,st,k){return Math.max(1,al.creep+Math.round((al.ramp||0)*((st.waves[k].lv||0)-(st.waves[0].lv||0))))}
-function startBattleNow(idx,mods,lvAdd,arenaLv,ecfg){
+function startBattleNow(idx,mods,lvAdd,arenaLv,ecfg,wavePlan){
   var team=teamInsts().slice(0,3);
   if(!team.length){toast('Hãy chọn ít nhất 1 Minimon vào đội trong Kho.');return}
   if(lvAdd==null)lvAdd=lvAddClient(team.map(function(i){return i.level}));
   var al=arenaLv||arenaLvClient(team.map(function(i){return i.level}),idx);
-  var stg=Object.assign({},STAGES[idx],{lvAdd:lvAdd,arenaLv:al,bossLv:al.boss,eCfg:ecfg||null,waves:STAGES[idx].waves.map(function(w,k){return Object.assign({},w,{lv:arenaWaveLv(al,STAGES[idx],k)})})});
+  var stg=Object.assign({},STAGES[idx],{lvAdd:lvAdd,arenaLv:al,bossLv:al.boss,eCfg:ecfg||null,wavePlan:wavePlan||null,waves:STAGES[idx].waves.map(function(w,k){return Object.assign({},w,{lv:arenaWaveLv(al,STAGES[idx],k)})})});
   B={fok:1,bg:null,pt:[],sfx:[],idx:idx,stage:stg,t:0,portrait:false,units:team.map(function(it){return mkUnit('p',instToBase(it,mods&&mods[it.iid]),it.level,{})}),
      creeps:[],proj:[],fl:[],fx:[],wave:0,phase:'rest',restT:1.2,spawnQ:[],pend:0,spawnT:0,mark:null,over:false,endT:0,result:null,banner:'WAVE 1',bannerT:1.2};
   $$('.view').forEach(function(v){v.hidden=true});$('#tabs').hidden=true;$('#v-arena').hidden=false;$('#result').hidden=true;$('#prep').hidden=true;
@@ -1192,8 +1197,13 @@ function spawnWave(){
     B.spawnQ=nx.q.slice();B.spawnT=0;B.side0=Math.floor(Math.random()*4);B.sideN=0;B.phase='wave';B.holdT=0;
     B.nextQ=endRoll(st,wn+1);endPre(B.nextQ);return}      /* chọn và tải trước quái wave kế ngay lúc wave này bắt đầu */
   B.wave++;
-  if(B.wave===3)q.push({lv:st.bossLv!=null?st.bossLv:w.lv+1,boss:true});      /* boss vào trước */
-  for(i=0;i<w.n;i++)q.push({lv:w.lv+Math.floor(rnd(-1,1.99)),boss:false});
+  if(st.wavePlan&&st.wavePlan[B.wave-1]){
+    q=st.wavePlan[B.wave-1].map(function(e){return {lv:e.lv,boss:!!e.boss,p:getSp(e.id)}});
+    if(q.some(function(e){return !e.p}))throw new Error('Thiếu Minimon trong Stage wave plan.');
+  }else{
+    if(B.wave===3)q.push({lv:st.bossLv!=null?st.bossLv:w.lv+1,boss:true});
+    for(i=0;i<w.n;i++)q.push({lv:w.lv+Math.floor(rnd(-1,1.99)),boss:false});
+  }
   B.spawnQ=q;B.spawnT=0;B.side0=Math.floor(Math.random()*4);B.sideN=0;
   B.phase='wave';
 }
@@ -1218,7 +1228,7 @@ function spawnTick(dt){
   (B.later=B.later||[]).push({at:B.t+.9,fn:function(){if(B!==BB)return;B.pend=Math.max(0,B.pend-1);if(B.over)return;spawnCreep(q.lv,q.boss,p,q.p)}});
 }
 function spawnCreep(lv,boss,pos,pp){
-  var p=pp||B.stage.pool[Math.floor(Math.random()*B.stage.pool.length)];
+  var p=pp||(B.stage.pool&&B.stage.pool[Math.floor(Math.random()*B.stage.pool.length)]);
   var m=boss?2:1;
   var sp=getSp(p.id)||null;
   var b={name:(boss?'BOSS ':'')+p.n,type:p.t,type2:p.t2,hp:p.hp*CREEP_HP*m,atk:p.atk*CREEP_ATK*m,def:p.def*m,satk:(p.satk!=null?p.satk:p.atk)*CREEP_ATK*m,sdef:(p.sdef!=null?p.sdef:p.def)*m,spe:p.spe*m*((S.cfg&&S.cfg.foeSpeMul>0)?S.cfg.foeSpeMul:.85),crit:sp?sp.crit_base:5,grow:sp?sp.grow:6,range:boss?70:(sp?sp.range_basic:45),moves:sp?[sp.move1,sp.move2]:['',''],sp:sp};
