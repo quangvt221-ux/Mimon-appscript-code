@@ -1,8 +1,8 @@
 # DAMAGE SYSTEM — CORE CONTRACT
 
 Cập nhật: 2026-12-16  
-Branch: `migration/damage-system-core`  
-Trạng thái: **SPECIFICATION + FOUNDATION 0.9.0 — ORD helpers implemented; Arena orchestration integration pending**
+Branch tích hợp: `main` (PR #45; merge commit `3cefd5078208d95264ed70885b7b6f4e14bb9fc8`)  
+Trạng thái: **Damage System task được Owner khép lại ở cấp nền tảng và tích hợp source; gameplay acceptance vẫn theo từng mode.**
 
 ## 1. Mục tiêu và nguyên tắc
 
