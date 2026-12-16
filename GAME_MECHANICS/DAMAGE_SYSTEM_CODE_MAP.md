@@ -512,3 +512,14 @@ Current source locations: `function arenaCaptureDamageSnapshots(units){` line 60
 - **Not connected to `update(dt)`.** Runtime phase boundaries remain undecided; no gameplay behavior has changed by default.
 
 Current source locations: `function hit(a,d,power,type,fx,isTackle,acc,mv,fl){` line 529, `function arenaCaptureBattleDamageSnapshots(){` line 628, `function arenaDamageBatchBegin(){` line 634, `function arenaDamageBatchFlush(){` line 646, `function arenaResolvePreparedHitBatch(preparedHits,snapshotBundle){` line 661.
+
+
+## 31. Snapshot timing for explicit batch coordinator (2026-12-16)
+
+**Branch:** `migration/damage-system-core`  
+**Commit:** `523fca125f83077a6205964a96a67bb52173e78b`
+
+- Changed `arenaDamageBatchBegin()` to open a collection queue without capturing HP/Armor yet.
+- `arenaDamageBatchFlush()` now captures the HP/Armor snapshot immediately before Core resolution. This is necessary because `hitPrepare()` can synchronously apply pre-effects or Confusion self-damage while requests are being collected; a snapshot taken at Begin would otherwise overwrite those changes at commit.
+- Isolated coordinator test changed target HP 100 → 90 and Armor 10 → 5 during hit preparation; Flush captured 90/5 and completed the resolver path using that snapshot.
+- This defines the snapshot boundary as the start of the resolve phase, after hit preparation. It still does not select or activate a live `update(dt)` phase boundary.
