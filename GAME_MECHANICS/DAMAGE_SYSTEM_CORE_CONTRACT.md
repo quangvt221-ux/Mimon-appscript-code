@@ -146,15 +146,20 @@ type BaseDamageInput = {
   power: number;
   attack: number;
   defense: number;
+  formulaConfig?: { divisor: number; levelCoefficient: number };
 };
 ```
 
-Core dùng công thức Base Damage Pokémon Gen V đã được Owner phê duyệt:
+Core dùng công thức Base Damage theo cấu trúc Pokémon Gen V; hai tham số được đọc từ Google Sheet Config:
+
+- `DamageFormulaDivisor` (mặc định 3) là hệ số chia.
+- `DamageLevelCoefficient` (mặc định 2) là hệ số nhân Level trong biểu thức `coefficient × L / 5`.
+- Giá trị thiếu/không hợp lệ dùng mặc định; divisor phải lớn hơn 0, level coefficient không âm.
 
 [
 BaseDamage =
 \left(
-\frac{(2L/5+2)\times Power\times A/D}{50}
+\frac{(DamageLevelCoefficient\times L/5+2)\times Power\times A/D}{DamageFormulaDivisor}
 \right)+2
 ]
 

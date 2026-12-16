@@ -249,7 +249,8 @@ function buildCatalog(sheets: Record<string, unknown[][]>) {
     dailyRunLimit: Math.floor(cfgNum('DungeonDailyRunLimit', 10, 1)), dailyMinimonLimit: Math.floor(cfgNum('DungeonDailyMinimonLimit', 1, 1)),
     maxFloor: Math.floor(cfgNum('DungeonMaxFloor', 60, 1)), enemyLvBase: cfgNum('DungeonEnemyLvBase', 5, 1), enemyLvStep: cfgNum('DungeonEnemyLvStep', 2),
     grow: { hp: growValue('GrowHp'), off: growValue('GrowOff'), spe: growValue('GrowSpe') } };
-  const arenaCfg = { stageLvBase: cfgNum('StageLvBase', 5), stageLvRate: cfgNum('StageLvRate', .6),
+  const arenaCfg = { damageFormulaDivisor: cfgNum('DamageFormulaDivisor', 3, 0.000001), damageLevelCoefficient: cfgNum('DamageLevelCoefficient', 2, 0),
+    stageLvBase: cfgNum('StageLvBase', 5), stageLvRate: cfgNum('StageLvRate', .6),
     creepOff: number(config.ArenaCreepOff, -3), bossTop: Math.max(1, Math.round(cfgNum('ArenaBossTop', 2, 1))),
     bossOff: number(config.ArenaBossOff, 0), stageStep: number(config.ArenaStageStep, 1), ramp: cfgNum('ArenaLvRamp', 0),
     minStageSeconds: cfgNum('MinStageSeconds', 15, 1), rest1Ms: cfgNum('ArenaRest1Ms', 3600000, 0), rest2Ms: cfgNum('ArenaRest2Ms', 7200000, 0) };

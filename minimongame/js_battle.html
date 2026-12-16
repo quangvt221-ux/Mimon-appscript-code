@@ -398,7 +398,7 @@ function calcDamageRequest(a,d,power,type,isTackle,critB,cat,tags,fx,weatherPowP
     modifiers:modifiers
   };
   if(fixedAmount==null){
-    req.base={level:a.lv,power:power,attack:statEff(a,spc?'satk':'atk'),defense:statEff(d,spc?'sdef':'def')};
+    req.base={level:a.lv,power:power,attack:statEff(a,spc?'satk':'atk'),defense:statEff(d,spc?'sdef':'def'),formulaConfig:{divisor:Number((S.cfg||{}).damageFormulaDivisor),levelCoefficient:Number((S.cfg||{}).damageLevelCoefficient)}};
     req.trueRatio=trueRatio;
   }else req.fixed={amount:fixedAmount};
   return {request:req,defense:{immunityActive:absP>0,shieldActive:!!(d.shieldT>0)},armorState:arenaArmorState(d),meta:{mult:mult,crit:crit,ab:absP,trueRatio:trueRatio,damageType:damageType}};

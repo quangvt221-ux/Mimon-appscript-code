@@ -190,15 +190,21 @@ function damageCoreSelfTest() {
   var intent = damageCoreBuildReflectIntent(request, { status: 'APPLIED', damageBeforeArmor: 100 }, 30);
   check('Reflect creates separate Fixed Damage intent', intent.status === 'READY' && intent.mode === 'FIXED' && intent.source === 'REFLECT' && intent.amount === 30);
   check('Reflect intent requires target-side defenses', intent.requiresTargetDefense === true);
-  var baseResult = damageCoreCalculateBaseDamage({ level: 50, power: 80, attack: 100, defense: 100 });
+  var defaultFormula = damageCoreCalculateBaseDamage({ level: 50, power: 80, attack: 100, defense: 100 });
+  check('Default formula reads divisor 3 and level coefficient 2', defaultFormula.status === 'OK' && defaultFormula.formulaConfig.divisor === 3 && defaultFormula.formulaConfig.levelCoefficient === 2 && Math.abs(defaultFormula.baseDamage - (22 * 80 / 3 + 2)) < 1e-10);
+  var customFormula = damageCoreCalculateBaseDamage({ level: 50, power: 80, attack: 100, defense: 100, formulaConfig: { divisor: 4, levelCoefficient: 3 } });
+  check('Formula config overrides divisor and level coefficient', customFormula.status === 'OK' && customFormula.formulaConfig.divisor === 4 && customFormula.formulaConfig.levelCoefficient === 3 && Math.abs(customFormula.baseDamage - (32 * 80 / 4 + 2)) < 1e-10);
+  var invalidFormula = damageCoreCalculateBaseDamage({ level: 50, power: 80, attack: 100, defense: 100, formulaConfig: { divisor: 0, levelCoefficient: -1 } });
+  check('Invalid formula config safely falls back to defaults', invalidFormula.status === 'OK' && invalidFormula.formulaConfig.divisor === 3 && invalidFormula.formulaConfig.levelCoefficient === 2);
+  var baseResult = damageCoreCalculateBaseDamage({ level: 50, power: 80, attack: 100, defense: 100, formulaConfig: { divisor: 50, levelCoefficient: 2 } });
   check('Gen V Base Damage formula', baseResult.status === 'OK' && Math.abs(baseResult.baseDamage - 37.2) < 1e-10);
   var lowDef = damageCoreCalculateBaseDamage({ level: 50, power: 80, attack: 100, defense: -5 });
   check('Negative DEF/SDEF denominator is floored at 1 without mutating input', lowDef.status === 'OK' && lowDef.normalizedDefense === 1);
   check('Negative attack stat is rejected', damageCoreCalculateBaseDamage({ level: 50, power: 80, attack: -1, defense: 100 }).status === 'INVALID');
   check('Negative Power is rejected by base calculator', damageCoreCalculateBaseDamage({ level: 50, power: -1, attack: 100, defense: 100 }).status === 'INVALID');
-  var split = damageCoreBuildBaseComponents({ level: 50, power: 80, attack: 100, defense: 100 }, 50);
+  var split = damageCoreBuildBaseComponents({ level: 50, power: 80, attack: 100, defense: 100, formulaConfig: { divisor: 50, levelCoefficient: 2 } }, 50);
   check('True ratio splits Normal and True components with D=1', split.status === 'OK' && split.trueRatio === 50 && split.trueDamage > split.normalDamage);
-  check('True ratio above 100 is rejected', damageCoreBuildBaseComponents({ level: 50, power: 80, attack: 100, defense: 100 }, 101).status === 'INVALID');
+  check('True ratio above 100 is rejected', damageCoreBuildBaseComponents({ level: 50, power: 80, attack: 100, defense: 100, formulaConfig: { divisor: 50, levelCoefficient: 2 } }, 101).status === 'INVALID');
   var ordered = damageCoreApplyEffectOrder({
     mode: 'NORMAL', normalDamage: 100, trueDamage: 50,
     modifiers: { typeEffectiveness: 2, stab: 1.5, criticalMultiplier: 2, gameMechanicMultiplier: 1.2 }
@@ -213,7 +219,7 @@ function damageCoreSelfTest() {
   check('Final rounding and HP/overkill accounting', final.status === 'APPLIED' && final.finalDamage === 18 && final.hpLost === 12 && final.hpAfter === 0 && final.overkill === 6);
   var req = { requestId: 'math-1', source: 'MOVE', mode: 'NORMAL', damageType: 'PHY',
     attacker: { id: 'A' }, target: { id: 'B', hp: 100 }, attribution: {},
-    base: { level: 50, power: 80, attack: 100, defense: 100 }, trueRatio: 0 };
+    base: { level: 50, power: 80, attack: 100, defense: 100, formulaConfig: { divisor: 50, levelCoefficient: 2 } }, trueRatio: 0 };
   var reqResult = damageCoreCalculateRequest(req, { shieldActive: false });
   check('Unified request calculator validates, Shield-preflights, and calculates', reqResult.status === 'CALCULATED' && reqResult.preflightStatus === 'PASS' && Math.abs(reqResult.combinedDamage - 37.2) < 1e-10);
   var blockedReq = damageCoreCalculateRequest(req, { shieldActive: true });
@@ -225,7 +231,7 @@ function damageCoreSelfTest() {
   check('Mode-rule source is accepted for Fixed Damage', damageCoreCalculateRequest(environmentReq, { shieldActive: false }).combinedDamage === 1);
   var trueReq = { requestId: 'true-1', source: 'MOVE', mode: 'TRUE_ONLY', damageType: 'TRUE',
     attacker: { id: 'A' }, target: { id: 'B', hp: 100 }, attribution: {},
-    base: { level: 50, power: 80, attack: 100, defense: 100 } };
+    base: { level: 50, power: 80, attack: 100, defense: 100, formulaConfig: { divisor: 50, levelCoefficient: 2 } } };
   check('True-only request uses D=1 calculation', damageCoreCalculateRequest(trueReq, { shieldActive: false }).combinedDamage === 3522);
   check('Unified request rejects missing required structure', damageCoreCalculateRequest({ requestId: 'bad' }, {}).status === 'INVALID');
   check('Unified request rejects invalid target HP snapshot', damageCoreCalculateRequest({ requestId: 'bad-hp', source: 'MOVE', mode: 'NORMAL', damageType: 'PHY', attacker: { id: 'A' }, target: { id: 'B' }, attribution: {}, base: { level: 1, power: 1, attack: 1, defense: 1 } }, {}).status === 'INVALID');
@@ -270,7 +276,7 @@ function damageCoreSelfTest() {
   var eventRequest = {
     requestId: 'ord-event-1', source: 'MOVE', mode: 'NORMAL', damageType: 'PHY',
     attacker: { id: 'A' }, target: { id: 'B', hp: 100 }, attribution: {},
-    base: { level: 50, power: 80, attack: 100, defense: 100 }, context: { critical: true }
+    base: { level: 50, power: 80, attack: 100, defense: 100, formulaConfig: { divisor: 50, levelCoefficient: 2 } }, context: { critical: true }
   };
   var orderedEvents = damageCoreBuildRequestEvents(eventRequest, {
     status: 'APPLIED', hpBefore: 100, hpAfter: 0, hpLost: 100, finalDamage: 120
@@ -463,6 +469,16 @@ function damageCoreSelfTest() {
  * @param {{level:number,power:number,attack:number,defense:number}} input
  * @return {{status:string,baseDamage?:number,normalizedDefense?:number,errors?:Array}}
  */
+/** Resolve Sheet-configurable Base Damage formula parameters with safe defaults. */
+function damageCoreResolveFormulaConfig(config) {
+  config = config && typeof config === 'object' ? config : {};
+  var divisor = Number(config.divisor);
+  var levelCoefficient = Number(config.levelCoefficient);
+  if (!isFinite(divisor) || divisor <= 0) divisor = 3;
+  if (!isFinite(levelCoefficient) || levelCoefficient < 0) levelCoefficient = 2;
+  return { divisor: divisor, levelCoefficient: levelCoefficient };
+}
+
 function damageCoreCalculateBaseDamage(input) {
   var errors = [];
   if (!input || typeof input !== 'object') {
@@ -480,7 +496,8 @@ function damageCoreCalculateBaseDamage(input) {
   if (errors.length) return { status: 'INVALID', errors: errors };
 
   var defense = Math.max(1, input.defense);
-  var baseDamage = (((2 * input.level / 5 + 2) * input.power * input.attack / defense) / 50) + 2;
+  var formula = damageCoreResolveFormulaConfig(input.formulaConfig);
+  var baseDamage = (((formula.levelCoefficient * input.level / 5 + 2) * input.power * input.attack / defense) / formula.divisor) + 2;
   if (!isFinite(baseDamage) || baseDamage < 0) {
     return { status: 'INVALID', errors: [{ code: 'INVALID_BASE_RESULT', message: 'Base Damage không hợp lệ.' }] };
   }
@@ -488,7 +505,8 @@ function damageCoreCalculateBaseDamage(input) {
   return {
     status: 'OK',
     baseDamage: baseDamage,
-    normalizedDefense: defense
+    normalizedDefense: defense,
+    formulaConfig: formula
   };
 }
 
@@ -521,7 +539,8 @@ function damageCoreBuildBaseComponents(input, trueRatio) {
       level: input.level,
       power: input.power,
       attack: input.attack,
-      defense: 1
+      defense: 1,
+      formulaConfig: input.formulaConfig
     };
     var trueBase = damageCoreCalculateBaseDamage(trueInput);
     if (trueBase.status !== 'OK') return trueBase;
@@ -1409,4 +1428,5 @@ function damageCoreResolveBatch(requests, snapshotsById, processFn) {
   });
   return { status: 'OK', results: results, commits: commits };
 }
+
 </script>

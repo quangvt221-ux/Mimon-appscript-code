@@ -1787,6 +1787,7 @@ export async function POST(request: NextRequest) {
         stageLvBase: catalog.arenaCfg?.stageLvBase ?? 5, stageLvRate: catalog.arenaCfg?.stageLvRate ?? .6,
         arenaCreepOff: catalog.arenaCfg?.creepOff ?? -3, arenaBossTop: catalog.arenaCfg?.bossTop ?? 2,
         arenaBossOff: catalog.arenaCfg?.bossOff ?? 0, arenaStageStep: catalog.arenaCfg?.stageStep ?? 1, arenaLvRamp: catalog.arenaCfg?.ramp ?? 0,
+        damageFormulaDivisor: catalog.arenaCfg?.damageFormulaDivisor ?? 3, damageLevelCoefficient: catalog.arenaCfg?.damageLevelCoefficient ?? 2,
         summonStatRate: catalog.summonStatRate ?? 0.5,
         killCfg: catalog.battleRewardCfg ?? null } });
   } catch (error) {
