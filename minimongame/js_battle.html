@@ -636,10 +636,8 @@ function arenaDamageBatchBegin(){
     return {status:'INVALID',errors:[{code:'ARENA_DAMAGE_BATCH_MODE_UNSUPPORTED',message:'Batch hiện chỉ dành cho Arena runtime thường, không dùng Action/Simulation.'}]};
   }
   if(B._damageBatchActive)return {status:'INVALID',errors:[{code:'ARENA_DAMAGE_BATCH_ALREADY_ACTIVE',message:'Đã có Damage batch đang mở.'}]};
-  var snapshot=arenaCaptureBattleDamageSnapshots();
-  if(snapshot.status!=='OK')return snapshot;
-  B._damageBatchActive={snapshot:snapshot,preparedHits:[]};
-  return {status:'OK',capturedUnits:Object.keys(snapshot.unitsById).length};
+  B._damageBatchActive={preparedHits:[]};
+  return {status:'OK'};
 }
 
 /** Resolves and applies the currently open Arena damage phase synchronously. */
@@ -650,10 +648,12 @@ function arenaDamageBatchFlush(){
     B._damageBatchActive=null;
     return {status:'OK',preparedHits:0,appliedParents:0,processedNested:0};
   }
-  var resolved=arenaResolvePreparedHitBatch(active.preparedHits,active.snapshot);
+  var snapshot=arenaCaptureBattleDamageSnapshots();
+  if(!snapshot||snapshot.status!=='OK')return snapshot||{status:'INVALID',errors:[{code:'ARENA_DAMAGE_BATCH_SNAPSHOT_FAILED',message:'Không chụp được snapshot trước resolve.'}]};
+  var resolved=arenaResolvePreparedHitBatch(active.preparedHits,snapshot);
   if(!resolved||resolved.status!=='OK')return resolved||{status:'INVALID',errors:[{code:'ARENA_DAMAGE_BATCH_RESOLVE_FAILED',message:'Không resolve được Damage batch.'}]};
   B._damageBatchActive=null;
-  var applied=arenaApplyPreparedHitBatch(resolved,active.snapshot.unitsById);
+  var applied=arenaApplyPreparedHitBatch(resolved,snapshot.unitsById);
   return {status:applied.status,preparedHits:active.preparedHits.length,appliedParents:applied.appliedParents||0,processedNested:applied.processedNested||0,errors:applied.errors||[]};
 }
 
