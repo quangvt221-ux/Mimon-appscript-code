@@ -450,7 +450,7 @@ function damageCoreValidateRequest(request) {
     return { status: 'INVALID', errors: [{ code: 'INVALID_REQUEST', message: 'Damage Request không hợp lệ.' }] };
   }
   if (typeof request.requestId !== 'string' || !request.requestId.trim()) errors.push({ code: 'MISSING_REQUEST_ID', message: 'Thiếu requestId.' });
-  if (['MOVE', 'DOT', 'REFLECT', 'THORN', 'RECOIL', 'WEATHER', 'GAME_MECHANIC', 'MODE_RULE', 'ADDITIONAL_DAMAGE'].indexOf(request.source) < 0) {
+  if (['MOVE', 'DOT', 'REFLECT', 'THORN', 'RECOIL', 'WEATHER', 'ENVIRONMENT', 'GAME_MECHANIC', 'MODE_RULE', 'ADDITIONAL_DAMAGE'].indexOf(request.source) < 0) {
     errors.push({ code: 'INVALID_SOURCE', message: 'Damage Source không thuộc danh mục contract.' });
   }
   if (['NORMAL', 'FIXED', 'TRUE_ONLY'].indexOf(request.mode) < 0) errors.push({ code: 'INVALID_MODE', message: 'Damage Mode không hợp lệ.' });
