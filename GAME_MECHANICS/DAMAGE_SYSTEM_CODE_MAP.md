@@ -441,3 +441,16 @@ Current source locations: `function calcDamageRequest(a,d,power,type,isTackle,cr
 - Critical ordering constraint remains: per-unit `tick()` runs inside sequential AI loops and can apply DOT damage before later units act. A simple end-of-update queue would change status/KO ordering. Do not enable runtime collection until this is handled.
 
 Current source locations: `function calcDamageRequest(a,d,power,type,isTackle,critB,cat,tags,fx,weatherPowPct,actionMul,targetMul,dbyPct,fixedAmount){` line 364, `function calcDamage(a,d,power,type,isTackle,critB,cat,tags,fx,weatherPowPct,actionMul,targetMul,dbyPct,fixedAmount){` line 407, `function calcDamagePreparedRequest(prepared,d){` line 412, `function hit(a,d,power,type,fx,isTackle,acc,mv,fl){` line 521, `function hitPrepare(a,d,power,type,fx,isTackle,acc,mv,fl){` line 528, `function hitApplyOutcome(ctx,resolvedResult){` line 581, `function hitBuildDamageRequest(ctx){` line 587, `function hitResolveDamage(ctx){` line 594, `function arenaResolvePreparedHitBatch(preparedHits,snapshotsById){` line 599, `function hitCommitOutcome(ctx,r){` line 661, `function tick(u,dt){` line 763, `function update(dt){` line 951.
+
+
+## 26. Single-target batch commit seam (2026-12-16)
+
+**Branch:** `migration/damage-system-core`  
+**Commit:** `e984b7351a9263011e4e22fb9f1500e0f624721e`
+
+- Added `arenaCommitPreparedHitBatchState(batch, unitsById)`. It validates all target commit plans before mutation, then commits HP once per target and commits the shared Armor next state once per target.
+- `hitCommitOutcome(ctx, result, options)` now supports `options.skipStateCommit`; `hitApplyOutcome()` forwards the optional settings. This allows per-hit effects/presentation to run after the aggregate target state has already been committed, without re-applying HP/Armor for every request.
+- Isolated mock test: one target with two hits committed HP 100 → 75 and Armor 15 → 0 with exactly one Armor-state commit. Invalid target preflight returned INVALID before mutation. The `skipStateCommit` path left HP/Armor unchanged in its isolated test.
+- This helper is not yet called by `update(dt)` and does not dispatch outcomes or nested requests. Runtime batching remains **NOT IMPLEMENTED**.
+
+Current source locations: `function hitApplyOutcome(ctx,resolvedResult,options){` line 581, `function arenaCommitPreparedHitBatchState(batch,unitsById){` line 662, `function hitCommitOutcome(ctx,r,options){` line 686.
