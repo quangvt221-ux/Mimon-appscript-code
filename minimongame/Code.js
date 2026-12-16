@@ -505,29 +505,46 @@ function typeChartRead_() {
 }
 
 function stageRead_() {
-  var rows = table_(SH.STAGE), list = [];
-  for (var i = 0; i < rows.length; i++) {
-    var r = rows[i];
-    if (!str_(r[0])) continue;
-    list.push({
-      id: str_(r[0]),
-      ten: str_(r[1]),
-      doKho: num_(r[2], 1),
-      vangThuong: num_(r[3], 50),
-      w1_count: num_(r[4], 4), w1_lv: num_(r[5], 2),
-      w2_count: num_(r[6], 5), w2_lv: num_(r[7], 3),
-      w3_count: num_(r[8], 3), w3_lv: num_(r[9], 4),
-      enemyPool: str_(r[10]).split(',').map(function (s) { return s.trim(); }).filter(Boolean),
-      moTa: str_(r[11]),
-      imageId: safeDriveId_(r[12]),
-      imageIdMobile: safeDriveId_(r[13]),
-      tsMap: str_(r[14]),
-      tsSpeed: num_(r[15], 0),
-      weather: str_(r[16]),
-      weatherOn: num_(r[17], 10),
-      weatherOff: num_(r[18], 10)
-    });
+  var url = 'https://raw.githubusercontent.com/quangvt221-ux/Mimon-appscript-code/feature/game-engine-static-data/game_engine/stage/stages.json';
+  var cache = CacheService.getScriptCache(), cacheKey = 'stage_github_json_v1', raw = cache.get(cacheKey), data;
+  if (raw) {
+    try { data = JSON.parse(raw); } catch (e0) { raw = null; }
   }
+  if (!raw) {
+    var response = UrlFetchApp.fetch(url, { muteHttpExceptions: true, followRedirects: true });
+    var status = response.getResponseCode();
+    if (status !== 200) throw new Error('Không tải được Stage JSON từ GitHub (HTTP ' + status + '). Không dùng dữ liệu Stage cũ từ Sheet.');
+    raw = response.getContentText('UTF-8');
+    try { data = JSON.parse(raw); } catch (e1) { throw new Error('Stage JSON trên GitHub không hợp lệ: ' + e1.message); }
+    if (!data || data.schemaVersion !== 1 || !Array.isArray(data.stages) || data.stages.length !== 6) {
+      throw new Error('Stage JSON trên GitHub không đúng schemaVersion hoặc số lượng Stage.');
+    }
+    cache.put(cacheKey, raw, 300);
+  }
+  var allowed = TYPES, ids = {}, coverage = {};
+  var list = data.stages.map(function (s) {
+    if (!s || !s.id || !Array.isArray(s.waves) || s.waves.length !== 3 || !Array.isArray(s.typePool) || s.typePool.length !== 5) {
+      throw new Error('Stage JSON có bản ghi thiếu trường hoặc sai cấu trúc.');
+    }
+    var seen = {};
+    s.typePool.forEach(function (p) {
+      if (!p || allowed.indexOf(p.type) < 0 || seen[p.type] || !(Number(p.weight) > 0)) throw new Error('Type Pool không hợp lệ tại Stage ' + s.id + '.');
+      seen[p.type] = true; coverage[p.type] = true;
+    });
+    if (ids[s.id]) throw new Error('Stage ID bị trùng: ' + s.id);
+    ids[s.id] = true;
+    return {
+      id: String(s.id), ten: String(s.name || s.id), doKho: num_(s.difficulty, 1), vangThuong: num_(s.goldReward, 50),
+      w1_count: 3, w1_lv: num_(s.waves[0].level, 1),
+      w2_count: 4, w2_lv: num_(s.waves[1].level, 2),
+      w3_count: 4, w3_lv: num_(s.waves[2].level, 3),
+      typePool: s.typePool.map(function (p) { return { type: p.type, weight: Number(p.weight) }; }),
+      moTa: String(s.description || ''), imageId: safeDriveId_(s.imageId), imageIdMobile: safeDriveId_(s.imageIdMobile),
+      tsMap: String(s.tsMap || ''), tsSpeed: num_(s.tsSpeed, 0), weather: String(s.weather || ''),
+      weatherOn: num_(s.weatherOn, 10), weatherOff: num_(s.weatherOff, 10), dataVersion: String(data.dataVersion || '')
+    };
+  });
+  if (TYPES.some(function (t) { return !coverage[t]; })) throw new Error('Stage Type Pool chưa phủ đủ 18 hệ.');
   return list;
 }
 
