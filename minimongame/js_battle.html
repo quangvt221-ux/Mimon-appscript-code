@@ -529,6 +529,10 @@ function arenaApplyFixedDamage(owner,target,amount,source,opts){
 function hit(a,d,power,type,fx,isTackle,acc,mv,fl){
   var prepared=hitPrepare(a,d,power,type,fx,isTackle,acc,mv,fl);
   if(!prepared)return;
+  if(B&&B._damageBatchActive&&!B.act){
+    B._damageBatchActive.preparedHits.push(prepared);
+    return;
+  }
   hitApplyOutcome(prepared);
 }
 
@@ -624,6 +628,33 @@ function arenaCaptureDamageSnapshots(units){
 function arenaCaptureBattleDamageSnapshots(){
   if(!B||B.act)return {status:'INVALID',errors:[{code:'ARENA_SNAPSHOT_MODE_UNSUPPORTED',message:'Snapshot helper chỉ dành cho Arena runtime, không dùng Action mode.'}]};
   return arenaCaptureDamageSnapshots((B.units||[]).concat(B.creeps||[]));
+}
+
+/** Starts an explicit Arena damage phase. No update-loop phase is activated automatically yet. */
+function arenaDamageBatchBegin(){
+  if(!B||B.over||B.act||B.sim){
+    return {status:'INVALID',errors:[{code:'ARENA_DAMAGE_BATCH_MODE_UNSUPPORTED',message:'Batch hiện chỉ dành cho Arena runtime thường, không dùng Action/Simulation.'}]};
+  }
+  if(B._damageBatchActive)return {status:'INVALID',errors:[{code:'ARENA_DAMAGE_BATCH_ALREADY_ACTIVE',message:'Đã có Damage batch đang mở.'}]};
+  var snapshot=arenaCaptureBattleDamageSnapshots();
+  if(snapshot.status!=='OK')return snapshot;
+  B._damageBatchActive={snapshot:snapshot,preparedHits:[]};
+  return {status:'OK',capturedUnits:Object.keys(snapshot.unitsById).length};
+}
+
+/** Resolves and applies the currently open Arena damage phase synchronously. */
+function arenaDamageBatchFlush(){
+  if(!B||!B._damageBatchActive)return {status:'INVALID',errors:[{code:'NO_ARENA_DAMAGE_BATCH',message:'Không có Damage batch đang mở.'}]};
+  var active=B._damageBatchActive;
+  if(!active.preparedHits.length){
+    B._damageBatchActive=null;
+    return {status:'OK',preparedHits:0,appliedParents:0,processedNested:0};
+  }
+  var resolved=arenaResolvePreparedHitBatch(active.preparedHits,active.snapshot);
+  if(!resolved||resolved.status!=='OK')return resolved||{status:'INVALID',errors:[{code:'ARENA_DAMAGE_BATCH_RESOLVE_FAILED',message:'Không resolve được Damage batch.'}]};
+  B._damageBatchActive=null;
+  var applied=arenaApplyPreparedHitBatch(resolved,active.snapshot.unitsById);
+  return {status:applied.status,preparedHits:active.preparedHits.length,appliedParents:applied.appliedParents||0,processedNested:applied.processedNested||0,errors:applied.errors||[]};
 }
 
 /** Resolves prepared Arena hits against one explicit HP/Armor snapshot bundle. Does not mutate units. */
