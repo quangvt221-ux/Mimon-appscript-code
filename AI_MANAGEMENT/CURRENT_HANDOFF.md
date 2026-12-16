@@ -28,6 +28,12 @@
 
 Start each mode with source/lifecycle discovery and feature matrix. Owner approves mechanic order and any rule change. Implement in small scopes, test actual gameplay, then run shared-system regression. GAS and Vercel evidence must be recorded separately.
 
+## Arena — approved design baseline (16 December 2026)
+- Owner approved ARENA-D01–ARENA-D05: keep Stage + Endless; no Stage tickets; keep Minimon rest (1h ×0.5 / KO 2h ×0.25); keep 20% max-HP + cooldown reset between waves; keep current rewards.
+- Endless cooldown remains independent from Stage tickets; Minimon rest applies to both branches.
+- Read GAME_MECHANICS/ARENA_GAMEPLAY_SPEC.md. Source audit was performed on GAS main; no gameplay code changed.
+- TASK-0017 remains in discovery/implementation QA: source/data parity, full mechanics matrix and actual Arena gameplay tests remain open.
+
 ## Branch cleanup
 - Merge-history cleanup candidates: `migration/damage-system-core` (#45), `docs/task-registry-unification` (#40), `migration/vercel-rpg-ts-td` (#32).
 - Preserve `main`, backup branch, `task-44-rebuild-crit`, and all branches not proven obsolete.
