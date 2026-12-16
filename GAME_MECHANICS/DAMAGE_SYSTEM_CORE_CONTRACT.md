@@ -44,12 +44,11 @@ Các nguồn đã xác định trong thiết kế:
 - `THORN`
 - `RECOIL`
 - `WEATHER`
-- `ENVIRONMENT`
 - `GAME_MECHANIC`
 - `MODE_RULE`
 - `ADDITIONAL_DAMAGE`
 
-Adapter có thể chuyển mã nguồn legacy sang các giá trị chuẩn này. `ENVIRONMENT` được bổ sung cho sát thương môi trường riêng biệt như vùng bão thu hẹp ở Arena.
+Adapter có thể chuyển mã nguồn legacy sang các giá trị chuẩn này. `MODE_RULE` được dùng cho sát thương riêng của luật Mode như vùng bão thu hẹp ở Arena.
 
 ### 2.3 DamageMode
 
@@ -595,4 +594,4 @@ ORD-04 Event Order, ORD-05 Nested Damage, ORD-06 Recursion Prevention và ORD-07
 - Confusion and Recoil continue to inherit the originating Move category PHY/SPE.
 - `hp-`/`hpo-` remain direct HP effects, not Damage Requests.
 
-- Arena shrinking-storm hazard is additionally routed as `mode = FIXED`, `damageType = TRUE`, `source = ENVIRONMENT`; this prevents a direct HP subtraction path from bypassing Shield/Armor.
+- Arena shrinking-storm hazard is additionally routed as `mode = FIXED`, `damageType = TRUE`, `source = MODE_RULE`; this prevents a direct HP subtraction path from bypassing Shield/Armor.
