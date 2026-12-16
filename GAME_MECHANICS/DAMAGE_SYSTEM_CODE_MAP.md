@@ -570,3 +570,19 @@ Current source locations: `function hit(a,d,power,type,fx,isTackle,acc,mv,fl){` 
 - Repeated validation: Core 54/54 PASS; browser include 54/54 PASS and synchronized; `js_battle.html` and `js_gc.html` syntax PASS; phase-order and exception-flush tests PASS. Browser gameplay/build/deployment remain NOT RUN.
 
 Current source locations: `function hit(a,d,power,type,fx,isTackle,acc,mv,fl){` line 529, `function hitPrepare(a,d,power,type,fx,isTackle,acc,mv,fl){` line 540, `function arenaDamageBatchBegin(){` line 634, `function arenaRunDamagePhase(run){` line 644, `function arenaDamageBatchFlush(){` line 661, `function arenaResolvePreparedHitBatch(preparedHits,snapshotBundle){` line 688, `function arenaApplyPreparedHitBatch(batch,unitsById){` line 776, `function arenaPreTickUnits(dt,frameUnits){` line 979, `function playerAI(u,dt){` line 989, `function cloneAI(u,dt){` line 1018, `function creepAI(c,dt){` line 1045, `function update(dt){` line 1122; `function gcFoeAI(c,dt)` line 159.
+
+
+## 34. Pre-Tick DOT/Weather shared-Armor batch (2026-12-16)
+
+**Branch:** `migration/damage-system-core`  
+**Commits:** `4fb0c8e4a724e4495767d90f8a5a9a1295d6e048`, `db84454b4de1bbd8b9177f5f0f14d8b9e939853d`, `b4f99f9de2c731628ba48346ccfcd6c6118992ce`, `7e0843b177238feca2ad22aadd92152243541a81`, `d9cfff88c98d679b854d42e9a9e24900693407cc`, `26e57c4f9449df8fddc369c574426dd6f1818747`.
+
+- Refactored `statusTick(u,dt,onBeforeDot)` to expose a snapshot seam after `wxUnitTick` and timer/stage-duration updates, immediately before Burn/Blind/Poison processing.
+- `tick()` now routes Arena Pre-Tick status work through `arenaRunPreTickFixedDamage()`. Typed `BURN`, `BLIND`, `POISON`, and `WEATHER` Fixed Damage requests emitted by one unit's status tick are collected together. Snapshot is captured after weather healing/timer changes and before queued DOT is committed.
+- `arenaFlushPreTickFixedBatch()` resolves the fixed requests through `damageCoreProcessBatch()`: shared Armor handler once for that unit's same-tick status requests, aggregate HP cap, one HP/Armor commit, per-request stats/floater and batch KO attribution. Requests are per-unit because these status/weather sources target the ticking unit itself; each unit's batch completes before the next unit's Pre-Tick.
+- Shield blocks retain their feedback; invalid snapshot/Core/commit preflight falls back to immediate per-request Fixed Damage. Invalid per-request results are checked before commit to prevent fallback double-application.
+- Clone Explosion or other typed Fixed Damage created by a Pre-Tick KO is queued and drained iteratively FIFO, including descendants. Action and Simulation paths bypass this Arena-only wrapper and keep their existing immediate behavior.
+- Isolated test: two 20-point TRUE Fixed Damage requests against HP 30 / Armor 15 resolve to HP 5 / Armor 0 with one Armor handler execution. KO test: same batch against HP 20 kills the clone; its Clone child kills a second clone through FIFO; both queues/flags clear. Shield test: HP/Armor unchanged and Shield feedback called for both blocked requests. **PASS**.
+- Core remains 54/54 PASS; browser include remains 54/54 PASS and synchronized; js_battle.html and js_status.html syntax PASS. Browser gameplay remains NOT RUN.
+
+Current source locations: `function arenaApplyFixedDamage(owner,target,amount,source,opts){` line 465, `function arenaFlushPreTickFixedBatch(capture){` line 642, `function arenaRunPreTickFixedDamage(u,dt){` line 714, `function arenaRunDamagePhase(run){` line 743, `function tick(u,dt){` line 1025, `function arenaPreTickUnits(dt,frameUnits){` line 1079, `function update(dt){` line 1222; `statusTick(u,dt,onBeforeDot)` line 714.
