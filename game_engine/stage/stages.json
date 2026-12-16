@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "dataVersion": "1.1.2",
+  "dataVersion": "1.1.3",
   "source": {
     "spreadsheet": "Minimon",
     "sheet": "Stage",
@@ -32,9 +32,26 @@
     "weight": "positive relative selection weight",
     "selection": "Filter each Type to eligible Minimon candidates, then renormalize weights over Types with candidates before selecting a Type and a Minimon.",
     "duplicatePolicy": "No repeated Minimon ID within a Wave; repeats across Waves are allowed.",
-    "bossEligibility": "Boss slots require explicit Boss eligibility metadata; Ultra rarity alone does not imply Boss eligibility.",
+    "bossEligibility": "Boss slots are selected from the same Stage Type Pool; eligible rarities are Ultra and Legend. No separate BossEligible field is required.",
     "counterplayAudit": "Across all six Stage pools, all 18 canonical Types appear at least once. Within each individual pool, no single attacking Type has a multiplier >=2 against more than 3 of its 5 listed single-Type members. Dual-Type Minimon must still be audited using the full Type Chart at runtime.",
-    "coverageAudit": "Across all Stage Type Pools, every one of the 18 canonical Types appears at least once; each individual Stage contains 5 Types."
+    "coverageAudit": "Across all Stage Type Pools, every one of the 18 canonical Types appears at least once; each individual Stage contains 5 Types.",
+    "waveComposition": {
+      "wave1": {
+        "common": 3,
+        "rare": 0,
+        "boss": 0
+      },
+      "wave2": {
+        "common": 3,
+        "rare": 1,
+        "boss": 0
+      },
+      "wave3": {
+        "common": 2,
+        "rare": 1,
+        "boss": 1
+      }
+    }
   },
   "stages": [
     {
