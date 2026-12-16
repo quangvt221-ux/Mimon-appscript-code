@@ -102,7 +102,7 @@ function cleanCode(value: unknown, max = 600) {
   return text(value).replace(/[^A-Za-z0-9_./\-:@~#*+{}\[\]&>(),=_|;]/g, '').slice(0, max);
 }
 
-function mapItems(rows: unknown[][], names: Set<string>) {
+function mapItems(rows: unknown[][]) {
   return records(rows).filter((row) => text(field(row, 'ID'))).map((row) => {
     const id = text(field(row, 'ID'));
     const loai = text(field(row, 'Loai'), 'XP').toUpperCase();
@@ -124,7 +124,7 @@ function mapItems(rows: unknown[][], names: Set<string>) {
       if (/^(hp|atk|def|satk|sdef|spe|crit)$/.test(chiSo)) { kind = 'hold'; hold = { k: 'stat', stat: chiSo, pct: amount }; }
       else { const type = chiSo.match(/^(?:dame|dmg|type)[:_ ]*([a-z]+)$/)?.[1]; if (type) { kind = 'hold'; hold = { k: 'dame', type: type[0].toUpperCase() + type.slice(1), pct: amount }; } }
     }
-    const icon = assetRef(field(row, 'IconId'), names);
+    const icon = text(field(row, 'IconId'));
     return { id, ten: text(field(row, 'Ten')), loai, gia: number(field(row, 'Gia')), giaTri: number(field(row, 'GiaTri')), chiSo,
       moTa: text(field(row, 'MoTa')), tyLe: number(field(row, 'TyLeRoi')), iconId: icon, iconPos: text(field(row, 'IconPos')),
       kind, modes, pct: Math.min(100, pct), hold };
@@ -237,7 +237,7 @@ function buildCatalog(sheets: Record<string, unknown[][]>) {
 
   const duoServer = text(config.AssetServer).toLowerCase();
   const iconRef = assetRef(config.TypeIconsId, assetNames);
-  const items = mapItems(sheets.Item, assetNames);
+  const items = mapItems(sheets.Item);
   const cfgNum = (name: string, fallback: number, min = 0) => Math.max(min, number(config[name], fallback) >= min ? number(config[name], fallback) : fallback);
   const growValue = (name: string) => {
     const raw = text(config[name]);
