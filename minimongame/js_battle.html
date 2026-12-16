@@ -697,27 +697,43 @@ function arenaApplyPreparedHitBatch(batch,unitsById){
   if(!B||B._damageBatchCaptureNested){
     return {status:'INVALID',errors:[{code:'ARENA_BATCH_ALREADY_ACTIVE',message:'Arena batch outcome đang được xử lý hoặc chưa có battle state.'}]};
   }
+  if(!batch||batch.status!=='OK'||!Array.isArray(batch.results)){
+    return {status:'INVALID',errors:[{code:'INVALID_ARENA_BATCH_OUTCOMES',message:'Batch cần status OK và mảng results.'}]};
+  }
+  if(B._damageBatchNestedQueue&&B._damageBatchNestedQueue.length){
+    return {status:'INVALID',errors:[{code:'STALE_ARENA_NESTED_QUEUE',message:'Nested Damage queue cũ chưa được xử lý.'}]};
+  }
   var stateCommit=arenaCommitPreparedHitBatchState(batch,unitsById);
   if(stateCommit.status!=='OK')return stateCommit;
   B._damageBatchNestedQueue=[];
   B._damageBatchCaptureNested=true;
-  var applied=0;
+  var applied=0,errors=[];
   try{
     for(var i=0;i<batch.results.length;i++){
       var entry=batch.results[i];
-      hitApplyOutcome(entry.context,entry.result,{skipStateCommit:true});
-      applied++;
+      try{
+        hitApplyOutcome(entry.context,entry.result,{skipStateCommit:true});
+        applied++;
+      }catch(error){
+        errors.push({phase:'PARENT_OUTCOME',requestId:entry.requestId,message:String(error&&error.message||error)});
+      }
     }
   }finally{
     B._damageBatchCaptureNested=false;
   }
   var nested=B._damageBatchNestedQueue.slice();
   B._damageBatchNestedQueue=[];
+  var processed=0;
   for(var j=0;j<nested.length;j++){
     var child=nested[j];
-    arenaApplyFixedDamage(child.owner,child.target,child.amount,child.source,child.opts);
+    try{
+      arenaApplyFixedDamage(child.owner,child.target,child.amount,child.source,child.opts);
+      processed++;
+    }catch(error){
+      errors.push({phase:'NESTED_DAMAGE',source:child.source,message:String(error&&error.message||error)});
+    }
   }
-  return {status:'OK',appliedParents:applied,processedNested:nested.length,committed:stateCommit.committed};
+  return {status:errors.length?'PARTIAL':'OK',appliedParents:applied,processedNested:processed,committed:stateCommit.committed,errors:errors};
 }
 
 function hitCommitOutcome(ctx,r,options){
