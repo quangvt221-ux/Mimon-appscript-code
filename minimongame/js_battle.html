@@ -658,6 +658,7 @@ function arenaFlushPreTickFixedBatch(capture){
   });
   if(!batch||batch.status!=='OK')return fallback('CORE_RESOLVE_INVALID');
   if((batch.results||[]).some(function(entry){return !entry||!entry.result||entry.result.status==='INVALID'}))return fallback('REQUEST_RESULT_INVALID');
+  if(B._damageBatchCaptureNested||(B._damageBatchNestedQueue&&B._damageBatchNestedQueue.length))return fallback('NESTED_QUEUE_BUSY');
   var targetIds=Object.keys(batch.commits||{}),plans=[];
   for(var i=0;i<targetIds.length;i++){
     var id=targetIds[i],unit=snapshot.unitsById[id],commit=batch.commits[id],armor=batch.armorTargets&&batch.armorTargets[id];
@@ -672,7 +673,6 @@ function arenaFlushPreTickFixedBatch(capture){
     plan.unit.hp=plan.commit.hpAfter;
     if(plan.commit.hpLost>0)plan.unit.hurtT=.2;
   });
-  if(B._damageBatchCaptureNested||(B._damageBatchNestedQueue&&B._damageBatchNestedQueue.length))return fallback('NESTED_QUEUE_BUSY');
   var queue=B._damageBatchNestedQueue=[],processed=0,processedNested=0,errors=[];
   B._damageBatchCaptureNested=true;
   try{
