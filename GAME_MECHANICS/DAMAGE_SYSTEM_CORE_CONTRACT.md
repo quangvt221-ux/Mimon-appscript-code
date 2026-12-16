@@ -677,3 +677,20 @@ Owner approved the following synchronous phase order for Arena `update(dt)`:
 - Typed Fixed Damage generated while applying batch parent outcomes is appended to the nested FIFO queue. Queue draining is iterative; descendants append to the same queue and are not recursively executed.
 
 **Validation status:** source syntax and isolated phase-order/FIFO tests PASS; Core 54/54 and browser include 54/54 PASS. Arena browser gameplay, cross-mode regression, build and deployment remain NOT RUN.
+
+
+## ORD-07C — Pre-Tick Status/DOT Fixed Damage aggregation
+
+**Trạng thái: IMPLEMENTED ON MIGRATION BRANCH — 2026-12-16**
+
+This section supersedes the Pre-Tick Fixed Damage limitation recorded in ORD-07B and Code Map section 32/33.
+
+- During Arena Pre-Tick, `statusTick()` exposes a snapshot seam after `wxUnitTick()` and status/stage timer updates, immediately before Burn/Blind/Poison processing.
+- `WEATHER`, `BURN`, `BLIND`, and `POISON` typed Fixed Damage emitted by one unit's status tick are collected and resolved together using `damageCoreProcessBatch()`.
+- Snapshot includes the unit's HP/Armor after any weather healing and timer changes, but before queued weather/DOT Damage is committed. The batch runs once per ticking unit because these sources target that same unit; its batch commits before the next unit's Pre-Tick.
+- Shared Armor runs once for the unit's combined Pre-Tick Fixed Damage. HP is capped to the snapshot and actual committed HP loss/KO attribution is mapped per request. Armor/HP commit once.
+- Shield-block feedback is retained. Invalid preflight falls back to immediate per-request Fixed Damage. A fallback must occur before any batch commit; never replay requests after a successful commit.
+- Typed Fixed Damage caused by a Pre-Tick KO (for example Clone Explosion) is queued and drained iteratively FIFO, including descendant requests.
+- This does not aggregate arbitrary Fixed Damage from Ability Tick or other sources that do not originate in the four Status/DOT sources above. Action and Simulation retain their independent paths.
+
+**Validation:** isolated shared-Armor, KO/Clone FIFO and Shield-block tests PASS; Core 54/54 and browser include 54/54 PASS; `js_battle.html` / `js_status.html` syntax PASS. Browser gameplay remains NOT RUN.
