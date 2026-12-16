@@ -791,7 +791,7 @@ function arenaDamageBatchFlush(){
     if(typeof console!=='undefined'&&console.error)console.error('[Arena Damage Batch] apply exception after resolve',error);
     return {status:'PARTIAL',preparedHits:active.preparedHits.length,appliedParents:0,processedNested:0,errors:[{phase:'BATCH_APPLY',message:String(error&&error.message||error)}]};
   }
-  if(applied.status==='INVALID')return {status:'INVALID',preparedHits:active.preparedHits.length,appliedParents:0,processedNested:0,errors:applied.errors||[]};
+  if(applied.status==='INVALID')return fallback('BATCH_COMMIT_INVALID');
   if(applied.errors&&applied.errors.length&&typeof console!=='undefined'&&console.error)console.error('[Arena Damage Batch] partial outcomes',applied.errors);
   return {status:applied.status,preparedHits:active.preparedHits.length,appliedParents:applied.appliedParents||0,processedNested:applied.processedNested||0,errors:applied.errors||[]};
 }
