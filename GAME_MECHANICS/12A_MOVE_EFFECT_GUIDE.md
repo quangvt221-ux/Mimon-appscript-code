@@ -200,4 +200,4 @@ Phạm vi triển khai hiện tại: Arena/1vs1/Champion qua `js_status.html`. C
 - If the original hit's DamageType is TRUE, Reflect/Thorn remain on the legacy adapter for now. Do not infer a new DamageType or relabel Reflect/Thorn as TRUE.
 - This convention is implemented in Arena source on `migration/damage-system-core`; browser gameplay validation remains pending.
 
-- Arena hazard outside the shrinking storm ring is also routed as a separate `FIXED` Damage Request with `DamageType = TRUE` and `DamageSource = ENVIRONMENT`; it is not a direct HP subtraction.
+- Arena hazard outside the shrinking storm ring is also routed as a separate `FIXED` Damage Request with `DamageType = TRUE` and `DamageSource = MODE_RULE`; it is not a direct HP subtraction.
