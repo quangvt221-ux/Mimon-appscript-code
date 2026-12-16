@@ -32,6 +32,12 @@ Không tự ý đổi tên, di chuyển hoặc chia tách repository. Cần ki�
 - `DOCUMENTATION/SHARED_ASSET_RULES.md`: quy tắc sử dụng repository asset.
 - `DOCUMENTATION/UI_INTERACTION_AND_AVAILABILITY_RULES.md`: chuẩn UI cho trạng thái nút bấm và Minimon không khả dụng; quy định điều kiện enable/disable, tooltip lý do, đồng bộ trạng thái và tiêu chí QA.
 - `DOCUMENTATION/UI_AVAILABILITY_AUDIT.md`: ma trận audit source theo mode, các thay đổi UI đã làm, kết quả syntax/harness và phần browser QA còn chờ cho GAS/Vercel.
+- `GAME_MECHANICS/DAMAGE_SYSTEM_COMPLETION.md`: tổng kết task Damage System đã được Owner khép lại sau PR #45; phân biệt source integration với gameplay QA.
+- `GAME_MECHANICS/12A_MOVE_EFFECT_GUIDE.md` và `12B_MOVE_EFFECT_CATALOG.md`: hướng dẫn và catalog MoveEffect; section 17 tổng hợp hp-/hpo-, Shield, Armor, Reflect, Thorn, True/Fixed Damage và các cơ chế liên quan.
+- `docs/tasks/TASK_REGISTER.md`: danh sách task chính thức; TASK-0017–TASK-0024 theo dõi hoàn thiện từng mode.
+- `docs/tasks/TASK-0017.md`–`TASK-0024.md`: task riêng cho Arena, 1vs1, Global Champion, RPG, Static/TS, TD, Dungeon và Raid.
+- `AI_MANAGEMENT/PROJECT_DECISION_LOG.md`: quyết định đóng task Damage System và chuyển sang hoàn thiện từng mode.
+- `AI_MANAGEMENT/CURRENT_HANDOFF.md`: trạng thái hiện tại và hướng dẫn tiếp tục công việc.
 
 ## 4. Cách cài đặt
 
