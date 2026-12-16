@@ -1,6 +1,6 @@
 # Stage Data
 
-Canonical file: `stages.json` (data version **1.1.0**).
+Canonical file: `stages.json` (data version **1.1.2**).
 
 ## Stage Type Pool
 
@@ -19,14 +19,18 @@ No repeated Minimon ID is allowed within a Wave; repeats across Waves are allowe
 
 | Stage | Map theme | Type Pool |
 |---|---|---|
-| S1 – Đồi cỏ non | Meadow / beginner area | Grass, Bug, Normal, Flying, Water |
-| S2 – Hẻm Đá | Rocky canyon | Rock, Ground, Steel, Fighting, Poison |
+| S1 – Đồi cỏ non | Meadow / beginner area | Grass, Bug, Normal, Fairy, Water |
+| S2 – Hẻm Đá | Rocky canyon | Rock, Ground, Steel, Fighting, Ghost |
 | S3 – Thủy cung | Aquarium / water | Water, Ice, Electric, Flying, Psychic |
 | S4 – Nhà máy | Electric industrial plant | Electric, Steel, Fire, Poison, Flying |
 | S5 – Bằng Sơn | Icy mountain | Ice, Water, Ground, Rock, Flying |
-| S6 – Hỏa diệm sơn | Volcanic mountain | Fire, Ground, Rock, Dragon, Poison |
+| S6 – Hỏa diệm sơn | Volcanic mountain | Fire, Ground, Rock, Dragon, Dark |
 
 Pools are thematic, not a hard counter roster. They deliberately mix Types with different defensive weaknesses so that one attacking Type cannot be super-effective against every Type in a Stage pool. This is a Type-level safeguard; dual-Type Minimon still require the normal Type Chart calculation.
+
+## Global Type coverage
+
+The union of all six Stage pools must contain **all 18 canonical Types at least once**. Each individual Stage still contains exactly five Types. Current coverage is audited against `typechart/types` when this data is updated.
 
 ## Preserved fields
 
