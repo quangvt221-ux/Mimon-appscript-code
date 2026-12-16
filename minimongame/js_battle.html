@@ -361,7 +361,8 @@ function arenaCommitArmorState(u,state){
   if(before>0&&after<=0)floater(u.x,u.y-u.r-40,'ARMOR BREAK','#ffcf70',12);
   return absorbed;
 }
-function calcDamage(a,d,power,type,isTackle,critB,cat,tags,fx,weatherPowPct,actionMul,targetMul,dbyPct,fixedAmount){
+function calcDamageRequest(a,d,power,type,isTackle,critB,cat,tags,fx,weatherPowPct,actionMul,targetMul,dbyPct,fixedAmount){
+
   var spc=cat==='Special',damageType=spc?'SPE':'PHY';
   var mult=typeMult(type,d.type,d.type2);
   var absP=(a!==d)?abAbsorb_(d,type):0;if(absP>0)mult=0;
@@ -400,11 +401,17 @@ function calcDamage(a,d,power,type,isTackle,critB,cat,tags,fx,weatherPowPct,acti
     req.base={level:a.lv,power:power,attack:statEff(a,spc?'satk':'atk'),defense:statEff(d,spc?'sdef':'def')};
     req.trueRatio=trueRatio;
   }else req.fixed={amount:fixedAmount};
-  var core=damageCoreProcessRequest(req,{immunityActive:absP>0,shieldActive:!!(d.shieldT>0)},{ARMOR:arenaArmorHandler(d)},arenaArmorState(d));
-  if(!core||core.status==='INVALID')return {invalid:true,dmg:0,rawDmg:0,mult:mult,crit:crit,ab:absP,trueRatio:trueRatio,core:core};
+  return {request:req,defense:{immunityActive:absP>0,shieldActive:!!(d.shieldT>0)},armorState:arenaArmorState(d),meta:{mult:mult,crit:crit,ab:absP,trueRatio:trueRatio,damageType:damageType}};
+}
+
+function calcDamage(a,d,power,type,isTackle,critB,cat,tags,fx,weatherPowPct,actionMul,targetMul,dbyPct,fixedAmount){
+  var prepared=calcDamageRequest(a,d,power,type,isTackle,critB,cat,tags,fx,weatherPowPct,actionMul,targetMul,dbyPct,fixedAmount);
+  var meta=prepared.meta;
+  var core=damageCoreProcessRequest(prepared.request,prepared.defense,{ARMOR:arenaArmorHandler(d)},prepared.armorState);
+  if(!core||core.status==='INVALID')return {invalid:true,dmg:0,rawDmg:0,mult:meta.mult,crit:meta.crit,ab:meta.ab,trueRatio:meta.trueRatio,core:core};
   return {
     dmg:core.finalDamage||0,rawDmg:core.damageBeforeArmor||0,hpLost:core.hpLost||0,hpAfter:core.hpAfter,
-    nextState:core.nextState||arenaArmorState(d),mult:mult,crit:crit,ab:absP,trueRatio:trueRatio,damageType:damageType,core:core
+    nextState:core.nextState||prepared.armorState,mult:meta.mult,crit:meta.crit,ab:meta.ab,trueRatio:meta.trueRatio,damageType:meta.damageType,core:core
   };
 }
 function floater(x,y,text,color,size,opt){B.fl.push({x:x,y:y,text:text,color:color,size:size||16,t:0,o:opt||null})}
