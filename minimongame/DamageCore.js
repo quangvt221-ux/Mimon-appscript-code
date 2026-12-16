@@ -424,6 +424,32 @@ function damageCoreSelfTest() {
     shieldBatch.results[0].result.hpLost === 0 &&
     shieldBatch.commits.B.hpAfter === 15);
 
+  var fractionalArmorCalls = 0;
+  var fractionalBatch = damageCoreProcessBatch([
+    { requestId: 'fractional-1', source: 'MODE_RULE', mode: 'FIXED', damageType: 'TRUE',
+      attacker: { id: 'A' }, target: { id: 'B', hp: 100 }, attribution: { damageOwnerId: 'A' }, fixed: { amount: 20 } },
+    { requestId: 'fractional-2', source: 'MODE_RULE', mode: 'FIXED', damageType: 'TRUE',
+      attacker: { id: 'C' }, target: { id: 'B', hp: 100 }, attribution: { damageOwnerId: 'C' }, fixed: { amount: 20 } }
+  ], { A: { hp: 100 }, B: { hp: 100 }, C: { hp: 100 } }, {},
+  { B: { armorHp: 15, armorT: 5 } },
+  function (targetId, totalDamage, state) {
+    fractionalArmorCalls++;
+    var absorbed = Math.min(state.armorHp, totalDamage);
+    return { outputDamage: totalDamage - absorbed,
+      nextState: { armorHp: state.armorHp - absorbed, armorT: state.armorHp - absorbed > 0 ? state.armorT : 0 } };
+  });
+  var fractionalFinalTotal = fractionalBatch.status === 'OK'
+    ? fractionalBatch.results.reduce(function (sum, entry) { return sum + entry.result.finalDamage; }, 0)
+    : -1;
+  check('ORD-07A aggregate rounding conserves fractional shared Armor damage',
+    fractionalBatch.status === 'OK' && fractionalArmorCalls === 1 &&
+    fractionalBatch.armorTargets.B.totalDamageBeforeArmor === 40 &&
+    fractionalBatch.armorTargets.B.totalDamageAfterArmor === 25 &&
+    fractionalBatch.results[0].result.finalDamage === 13 &&
+    fractionalBatch.results[1].result.finalDamage === 12 &&
+    fractionalFinalTotal === 25 &&
+    fractionalBatch.commits.B.hpAfter === 75);
+
   var fail = checks.filter(function (x) { return !x.passed; });
   return { total: checks.length, passed: checks.length - fail.length, failed: fail.length, checks: checks };
 }
