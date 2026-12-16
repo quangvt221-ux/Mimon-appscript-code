@@ -311,3 +311,11 @@ Source: `minimongame/DamageCore.js`.
 - No browser gameplay/runtime test yet.
 
 - Arena shrinking-storm hazard in `js_action.html` no longer subtracts HP directly; it calls `arenaApplyFixedDamage()` as FIXED/TRUE with source ENVIRONMENT, so Shield and Armor are applied.
+
+
+## 21. Arena adapter harness and direct HP-loss audit (2026-12-16)
+
+- Isolated execution of the actual `arenaApplyFixedDamage()` adapter against Damage Core verified: Burn/DoT with Armor 20 and amount 30 leaves HP loss 10 and Armor 0; Weather with active Shield leaves HP/Armor unchanged; Clone Explosion amount 10 against Armor 15 consumes 10 Armor and leaves HP unchanged; PHY Reflect applies as a Fixed Damage request; Environment amount 1 reduces HP by 1.
+- This is an isolated adapter harness with mocked presentation/runtime functions, not browser gameplay validation.
+- Arena direct HP-loss audit across `js_battle.html`, `js_status.html`, `js_action.html`, `js_core.html`, `js_movefx.html`, `js_fx.html`, `js_events.html`, `js_simfx.html`: remaining direct damage subtraction is the Owner-defined `hp-`/`hpo-` Move Effect behavior. Other HP assignments found are initialization, healing, state sync, or KO/commit handling.
+- The storm-ring environmental damage direct subtraction was migrated to `arenaApplyFixedDamage()`; no remaining direct storm-ring HP loss.
