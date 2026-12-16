@@ -32,6 +32,7 @@ Không tự ý đổi tên, di chuyển hoặc chia tách repository. Cần ki�
 - `DOCUMENTATION/SHARED_ASSET_RULES.md`: quy tắc sử dụng repository asset.
 - `DOCUMENTATION/UI_INTERACTION_AND_AVAILABILITY_RULES.md`: chuẩn UI cho trạng thái nút bấm và Minimon không khả dụng; quy định điều kiện enable/disable, tooltip lý do, đồng bộ trạng thái và tiêu chí QA.
 - `DOCUMENTATION/UI_AVAILABILITY_AUDIT.md`: ma trận audit source theo mode, các thay đổi UI đã làm, kết quả syntax/harness và phần browser QA còn chờ cho GAS/Vercel.
+- `GAME_MECHANICS/ARENA_LEVEL_BALANCE_PROPOSAL.md`: phân tích công thức level creep/Boss hiện tại, ví dụ theo cấp đội, Stage, wave và các phương án cân bằng (bản thảo chờ Owner duyệt).
 - `GAME_MECHANICS/ARENA_GAMEPLAY_SPEC.md`: đặc tả Arena được Owner phê duyệt (Stage + Endless), kèm đối chiếu code và QA gates.
 - `GAME_MECHANICS/DAMAGE_SYSTEM_COMPLETION.md`: tổng kết task Damage System đã được Owner khép lại sau PR #45; phân biệt source integration với gameplay QA.
 - `GAME_MECHANICS/12A_MOVE_EFFECT_GUIDE.md` và `12B_MOVE_EFFECT_CATALOG.md`: hướng dẫn và catalog MoveEffect; section 17 tổng hợp hp-/hpo-, Shield, Armor, Reflect, Thorn, True/Fixed Damage và các cơ chế liên quan.
