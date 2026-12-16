@@ -34,6 +34,7 @@ check('healUnit cannot revive a batch-KO unit',
   /function healUnit\(u,amt\)\{\s*if\(!u\|\|!alive\(u\)\)return;/.test(status));
 
 check('Shield blocks hp-/hpo- but does not block hp+ recovery',
+  status.includes("t.shieldT>0&&f.k!=='drain'&&f.k!=='recoil'&&!(f.k==='hp'&&f.n>0)") &&
   status.includes("(((f.k==='hpo'||(f.k==='hp'&&f.n<0))&&t!==a)&&t.shieldT>0)") &&
   !status.includes("((f.k==='hp'||f.k==='hpo')&&t!==a&&t.shieldT>0)"));
 
