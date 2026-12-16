@@ -694,3 +694,17 @@ This section supersedes the Pre-Tick Fixed Damage limitation recorded in ORD-07B
 - This does not aggregate arbitrary Fixed Damage from Ability Tick or other sources that do not originate in the four Status/DOT sources above. Action and Simulation retain their independent paths.
 
 **Validation:** isolated shared-Armor, KO/Clone FIFO and Shield-block tests PASS; Core 54/54 and browser include 54/54 PASS; `js_battle.html` / `js_status.html` syntax PASS. Browser gameplay remains NOT RUN.
+
+
+### ORD-07D — Batch Outcome Attribution, KO/Healing and Flush Safety
+
+**Status: IMPLEMENTED ON MIGRATION BRANCH — 2026-12-16**
+
+- For a simultaneous batch, aggregate HP is committed before per-request outcomes. Only the request marked `batchFainted=true` owns the batch KO attribution; a request marked `batchFainted=false` must not call `killUnit(target, attacker)` solely because the target's already-committed aggregate HP is zero.
+- Direct HP effects (`hp-`, `hpo-`, `ko`) are evaluated after the hit's outcome effects. If such an effect takes a target from positive HP to zero, the Adapter records that direct-effect faint separately so ON_KO Ability can trigger for that hit. It does not override Core batch attribution for the normal damage component.
+- Generic `healUnit()` must not revive a unit whose HP is already zero. Revive mechanics must use an explicit revive path (for example Simulation's `simRevive()`) that deliberately restores the unit's state as well as HP.
+- Pre-commit snapshot/Core/commit-plan invalidity may use immediate fallback. Once successful resolution has entered aggregate commit/outcome application, never replay the same requests through fallback. Outcome exceptions must be returned and logged as partial failures.
+- Simulation is outside the Arena batch coordinator, but must continue to advance its own projectile impacts and delayed/timeline callbacks. Simulation Clone units receive the normal unit tick before Clone AI.
+- Shield blocks Damage and negative direct HP effects on another unit; positive `hp+` recovery is not Damage and is not blocked by Shield.
+
+**Validation:** isolated behavior and source regression checks PASS; browser gameplay remains NOT RUN.
