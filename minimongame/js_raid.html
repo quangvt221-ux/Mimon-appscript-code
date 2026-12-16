@@ -302,7 +302,7 @@ function raidMonReason(it){
   if(!it)return 'Không tìm thấy Minimon.';
   if(it.status&&it.status!=='Live')return 'Minimon không còn khả dụng trong kho.';
   if(it.pending||it.busy)return 'Minimon đang được xử lý.';
-  return minimonBusyReason(it.iid,{training:true,gc:true,hub:true,raid:true})||'';
+  return minimonBusyReason(it.iid,{training:true,hub:true,raid:true})||'';
 }
 function raidMonCards(){
   var cfg=RAID.info.cfg,list=S.inv.slice().sort(function(a,b){return b.level-a.level});
