@@ -1011,16 +1011,23 @@ function damageCoreApplyBatchArmor(entries, armorStatesByTarget, armorFn) {
   }
 
   var targets = {};
-  Object.keys(groups).forEach(function (targetId) {
-    var group = groups[targetId], snapshot = armorStatesByTarget[targetId];
-    if (snapshot == null) throw new Error('MISSING_BATCH_ARMOR_SNAPSHOT:' + targetId);
+  var targetIds = Object.keys(groups);
+  for (var g = 0; g < targetIds.length; g++) {
+    var targetId = targetIds[g], group = groups[targetId], snapshot = armorStatesByTarget[targetId];
+    if (snapshot == null) {
+      return { status: 'INVALID', errors: [{ code: 'MISSING_BATCH_ARMOR_SNAPSHOT', targetId: targetId, message: 'Thiếu Armor snapshot đầu tick.' }] };
+    }
     var stateCopy = {};
     if (typeof snapshot === 'object') Object.keys(snapshot).forEach(function (key) { stateCopy[key] = snapshot[key]; });
-    var outcome = armorFn(targetId, group.total, stateCopy);
+    var outcome;
+    try { outcome = armorFn(targetId, group.total, stateCopy); }
+    catch (error) {
+      return { status: 'INVALID', errors: [{ code: 'BATCH_ARMOR_HANDLER_ERROR', targetId: targetId, message: String(error && error.message || error) }] };
+    }
     if (!outcome || typeof outcome.outputDamage !== 'number' ||
         !isFinite(outcome.outputDamage) || outcome.outputDamage < 0 ||
         outcome.outputDamage > group.total + 1e-9) {
-      throw new Error('INVALID_BATCH_ARMOR_RESULT:' + targetId);
+      return { status: 'INVALID', errors: [{ code: 'INVALID_BATCH_ARMOR_RESULT', targetId: targetId, message: 'Armor handler trả outputDamage không hợp lệ.' }] };
     }
     var remaining = outcome.outputDamage, total = group.total;
     var targetResults = [];
@@ -1047,7 +1054,7 @@ function damageCoreApplyBatchArmor(entries, armorStatesByTarget, armorFn) {
       results: targetResults
     };
     Array.prototype.push.apply(results, targetResults);
-  });
+  }
   return { status: 'OK', targets: targets, results: results };
 }
 
