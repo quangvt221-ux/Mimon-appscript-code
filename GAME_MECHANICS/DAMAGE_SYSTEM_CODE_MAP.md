@@ -319,3 +319,29 @@ Source: `minimongame/DamageCore.js`.
 - This is an isolated adapter harness with mocked presentation/runtime functions, not browser gameplay validation.
 - Arena direct HP-loss audit across `js_battle.html`, `js_status.html`, `js_action.html`, `js_core.html`, `js_movefx.html`, `js_fx.html`, `js_events.html`, `js_simfx.html`: remaining direct damage subtraction is the Owner-defined `hp-`/`hpo-` Move Effect behavior. Other HP assignments found are initialization, healing, state sync, or KO/commit handling.
 - The storm-ring environmental damage direct subtraction was migrated to `arenaApplyFixedDamage()`; no remaining direct storm-ring HP loss.
+
+## 13. ORD-04..ORD-07 — Processing helpers (2026-12-16)
+
+**Branch:** `migration/damage-system-core`  
+**Damage Core:** `minimongame/DamageCore.js` v0.9.0  
+**Browser include:** `minimongame/js_damagecore.html`
+
+### Implemented in the pure Damage Core layer
+
+- `damageCoreBuildRequestEvents()`: builds the approved event sequence after the Adapter has committed HP/Defense state. Shield-blocked damage is a separate `SHIELD_BLOCKED_DAMAGE` branch.
+- `damageCoreRunQueue()`: processes parent request, calls its event callback, then appends nested requests FIFO. It uses iterative queue processing, not recursive calls.
+- `damageCoreResolveBatch()`: normalizes target HP (and attacker HP where a tick snapshot exists) from the supplied tick-start snapshot, processes every launched request, aggregates HP loss by target, and returns one HP commit record per target.
+- Fixed Damage parent requests are rejected if they attempt to enqueue another Reflect/Thorn request. Duplicate request IDs are rejected.
+
+### Important adapter contract
+
+- For simultaneous hits, call batch resolution first; commit the returned per-target HP values; then dispatch each parent request's events in batch order. Append nested requests to the FIFO queue only after the parent event callback has completed.
+- The pure helpers do not mutate Arena units, dispatch browser events, or own the Arena tick.
+- A nested source other than Fixed Damage must define its own anti-loop rule before integration.
+- The queue has no arbitrary depth cap. Duplicate request-ID detection is not a substitute for a source-specific anti-loop rule if a source can continually create new IDs.
+
+### Evidence
+
+- Damage Core self-test: **45/45 PASS** after the ORD helper additions.
+- This is a source-level pure-helper test executed against the fetched branch source. It is not an Arena integration test, browser test, actual gameplay test, cross-mode regression, GAS build test, Vercel build test or deployment test.
+- Arena adapter has not yet been changed to use the new batch/event/queue orchestration. ORD-04..ORD-07 are implemented as Core primitives and documented contracts; runtime integration remains the next task.
