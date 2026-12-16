@@ -593,3 +593,5 @@ ORD-04 Event Order, ORD-05 Nested Damage, ORD-06 Recursion Prevention và ORD-07
 - If the original hit's DamageType is TRUE, Reflect/Thorn deliberately stay on legacy fallback pending a separate mapping rule. This is not a statement that Reflect itself is TRUE.
 - Confusion and Recoil continue to inherit the originating Move category PHY/SPE.
 - `hp-`/`hpo-` remain direct HP effects, not Damage Requests.
+
+- Arena shrinking-storm hazard is additionally routed as `mode = FIXED`, `damageType = TRUE`, `source = ENVIRONMENT`; this prevents a direct HP subtraction path from bypassing Shield/Armor.
