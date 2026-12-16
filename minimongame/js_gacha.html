@@ -12,8 +12,7 @@ var GC = { info: null, busy: false, showRates: false, hist: [] };
     '.gc-hero:before{content:"";position:absolute;inset:-40%;background:conic-gradient(from 0deg,transparent,#8a5cff22,transparent 30%,#3ad0ff22,transparent 60%,#ffd34e1c,transparent 85%);animation:gcSpin 14s linear infinite}' +
     '.gc-hero>*{position:relative}.gc-tk{display:inline-flex;align-items:center;gap:8px;background:#0008;border:1px solid #ffffff2a;border-radius:999px;padding:6px 14px;font-weight:700;margin-bottom:10px}.gc-tk b{color:var(--gold,#ffd34e);font-size:1.15em}' +
     '.gc-ball{width:128px;height:128px;margin:6px auto 12px;animation:gcFloat 3s ease-in-out infinite}' +
-    '.gcb{position:relative;width:100%;height:100%;border-radius:50%;background:linear-gradient(180deg,var(--c1,#ff5c7a) 0 49%,#222 49% 52%,#f4f6ff 52% 100%);box-shadow:inset -10px -12px 0 #0003,inset 8px 8px 0 #fff4,0 10px 28px var(--cg,#ff5c7a66)}' +
-    '.gcb:after{content:"";position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px;border-radius:50%;background:#fff;border:5px solid #222;box-shadow:0 0 0 3px #0003}' +
+    '.gcb{position:relative;width:100%;height:100%;border-radius:18%;background-color:transparent;background-position:center;background-repeat:no-repeat;background-size:contain;filter:drop-shadow(0 10px 18px #7b5cff66)}' +
     '.gc-go{min-height:54px;padding:0 28px;font-size:18px;font-weight:800}.gc-hint{font-size:12px;opacity:.75;margin-top:8px}' +
     '.gc-rates{border:1px solid var(--line,#ffffff22);border-radius:14px;overflow:hidden}.gc-rates .rw{display:flex;align-items:center;gap:8px;padding:6px 10px;border-top:1px solid #ffffff12;font-size:13px}.gc-rates .rw:first-child{border-top:0}.gc-rates .rw b{flex:1;min-width:0}.gc-rates .rw .p{font-variant-numeric:tabular-nums;color:var(--gold,#ffd34e);font-weight:700}.gc-rates .rw .w{opacity:.6;font-size:11px;min-width:48px;text-align:right}' +
     '.gc-hist{display:flex;gap:6px;flex-wrap:wrap}.gc-hist .h{display:flex;align-items:center;gap:6px;background:#ffffff10;border-radius:10px;padding:4px 8px;font-size:12px}' +
@@ -44,12 +43,21 @@ var GC = { info: null, busy: false, showRates: false, hist: [] };
 function gcTier(p) { return p < 0.02 ? { k: 'leg', n: '', c1: '#ff6ad5', cg: '#ff6ad588' } : (p < 0.06 ? { k: 'epic', n: '', c1: '#ffc233', cg: '#ffc23388' } : (p < 0.12 ? { k: 'rare', n: '', c1: '#a66bff', cg: '#a66bff88' } : { k: 'norm', n: '', c1: '#ff5c7a', cg: '#ff5c7a66' })); }
 function gcPct(p) { return (p * 100).toFixed(p < 0.01 ? 2 : 1) + '%'; }
 function gcTickets() { var id = GC.info && GC.info.ticketId; return id ? (S.myItems[id] || 0) : 0; }
+function gcSetGachaAsset(root, attempt) {
+  if (!root) return;
+  var nodes = root.matches && root.matches('.gcb') ? [root] : Array.prototype.slice.call(root.querySelectorAll('.gcb'));
+  if (!nodes.length) return;
+  var a = typeof asResolve === 'function' ? asResolve('Gacha') : null;
+  if (a && !a.pending) { nodes.forEach(function (el) { el.style.cssText = a.css + a.vars + 'background-size:contain;background-position:center;background-repeat:no-repeat;background-color:transparent;border-radius:18%;filter:drop-shadow(0 10px 18px #7b5cff66);'; }); return; }
+  if (a && a.pending && (attempt || 0) < 30) setTimeout(function () { if (root.isConnected) gcSetGachaAsset(root, (attempt || 0) + 1); }, 120);
+}
 
 function renderGacha() {
   var v = $('#v-gacha'); if (!v) return;
   v.innerHTML = '<div class="panel gc-wrap"><h2>Gacha</h2><div class="gc-hero"><div class="gc-tk" id="gc-tk">🎫 Đang tìm vé…</div><div class="gc-ball"><div class="gcb"></div></div>' +
     '<button class="btn pri gc-go" id="gc-go" disabled>Đang tìm vé…</button><div class="gc-hint">Mỗi lượt dùng 1 vé • Ra Minimon <b>Lv' + ((GC.info && GC.info.level) || 3) + '</b> kèm IV và Ability ngẫu nhiên • Vé rơi sau các trận đấu</div></div>' +
     '<div id="gc-hist"></div><button class="btn" id="gc-rt">📊 Xem tỉ lệ quay</button><div id="gc-rates"></div></div>';
+  gcSetGachaAsset(v);
   gcUpdate();
   if (!GC.info) { GC.fail = false; gcUpdate(); api('gachaStatus', [S.token]).then(function (r) { if (r && r.success) { GC.info = r; if (r.ticketId) S.myItems[r.ticketId] = r.tickets; if (CUR === 'gacha') renderGacha(); } else { GC.fail = true; gcUpdate(); toast((r && r.message) || 'Không tải được Gacha.'); } }).catch(function (e) { GC.fail = true; gcUpdate(); netErr(e); }); }
 }
@@ -76,7 +84,7 @@ function gcRoll() {
   GC.busy = true; GC.tm = []; var req = 'g' + Date.now().toString(36) + Math.random().toString(36).slice(2, 9);
   var o = document.createElement('div'); o.className = 'gcov'; o.id = 'gcov';
   o.innerHTML = '<div class="rays"></div><div class="stage"><div class="gcb"></div><div class="mon"></div><div class="flash"></div></div><div class="nm"></div><div class="ivt">Đặc tính (IV)</div><div class="ivs"></div><div class="abt">Ability</div><div class="ab"></div><div class="acts"><button class="btn pri" id="gc-again">Quay tiếp</button><button class="btn" id="gc-rel">Thả</button><button class="btn" id="gc-ok">Xong</button></div><div class="tap" id="gc-tap">Đang quay…</div>';
-  document.body.appendChild(o); playSfx('click');
+  document.body.appendChild(o); gcSetGachaAsset(o); playSfx('click');
   var t0 = Date.now(), tick = setInterval(function () { playSfx('click'); }, 700);
   GC.tm.push(setTimeout(function () { clearInterval(tick); }, 4000));
   api('gachaRoll', [S.token, req]).catch(function (e) {                      // mất mạng: thử lại 1 lần cùng reqId (không trừ vé hai lần)
