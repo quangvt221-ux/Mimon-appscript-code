@@ -45,16 +45,16 @@ var MODE_ARRIVAL={rpg:'Phiêu lưu',ts:'Chiến thuật',td:'Tháp thủ',dungeo
 function modeArrivalBegin(v){
   var old=document.getElementById('mode-arrival');if(old)old.remove();
   if(!MODE_ARRIVAL[v])return;
-  var o=document.createElement('div');o.id='mode-arrival';o.className='mode-arrival';
+  var o=document.createElement('div');o.id='mode-arrival';o.className='mode-arrival';o.dataset.mode=v;
   o.innerHTML='<div class="ma-scene"><div class="ma-title">🚗 Đang đến '+esc(MODE_ARRIVAL[v])+'</div><div class="ma-dest">'+(v==='rpg'?'⚔️':v==='ts'?'♟️':v==='td'?'🗼':v==='dungeon'?'🕳️':'🧭')+'</div><div class="ma-road"></div><div class="ma-car">🚙</div><div class="ma-dust">💨</div><div class="ma-caption">Đang chuẩn bị khu vực…</div></div>';
   document.body.appendChild(o);
 }
 function modeArrivalDone(v){
-  var o=document.getElementById('mode-arrival');if(!o)return;
+  var o=document.getElementById('mode-arrival');if(!o|| (v&&o.dataset.mode!==v))return;
   o.classList.add('leaving');setTimeout(function(){if(o.isConnected)o.remove()},360);
 }
 function modeArrivalFail(v,msg){
-  var o=document.getElementById('mode-arrival');if(!o)return;
+  var o=document.getElementById('mode-arrival');if(!o|| (v&&o.dataset.mode!==v))return;
   var c=o.querySelector('.ma-caption');if(c)c.innerHTML=esc(msg||'Chưa tải được dữ liệu.')+'<br><button class="btn small" data-mode-arrival-retry="1">Thử tải lại</button>';
   var car=o.querySelector('.ma-car');if(car)car.style.animationPlayState='paused';
 }
