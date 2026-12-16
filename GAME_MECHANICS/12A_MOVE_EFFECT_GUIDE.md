@@ -201,3 +201,8 @@ Phạm vi triển khai hiện tại: Arena/1vs1/Champion qua `js_status.html`. C
 - This convention is implemented in Arena source on `migration/damage-system-core`; browser gameplay validation remains pending.
 
 - Arena hazard outside the shrinking storm ring is also routed as a separate `FIXED` Damage Request with `DamageType = TRUE` and `DamageSource = MODE_RULE`; it is not a direct HP subtraction.
+
+
+## 17. Clarification — Shield và hồi HP
+
+Shield chặn sát thương, không chặn hồi phục. Vì vậy `hp+` (hồi theo HP hiện tại) vẫn hồi HP cho đồng minh đang có Shield. Các hiệu ứng trừ HP `hp-`/`hpo-` lên đơn vị khác vẫn bị Shield chặn theo quy tắc đã duyệt; tự áp dụng lên bản thân tiếp tục xuyên Shield.
