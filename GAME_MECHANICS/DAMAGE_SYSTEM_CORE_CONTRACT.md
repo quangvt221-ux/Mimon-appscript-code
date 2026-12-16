@@ -580,7 +580,7 @@ Nội dung gate cũ này được thay thế bởi quyết định đã duyệt 
 
 ## 13.14. Source-level validation results
 
-- `damageCoreSelfTest()`: canonical `DamageCore.js` 40/40 PASS; browser include `js_damagecore.html` 40/40 PASS.
+- `damageCoreSelfTest()`: 57 checks are defined in the current canonical source and browser include. The repository harness enforces 57 checks and exact source synchronization; execution evidence must be recorded separately.
 - Canonical JS and browser include match exactly after removing the wrapper script tags.
 - JavaScript syntax parse: `js_battle.html`, `js_status.html`, `js_core.html`, `js_damagecore.html` all PASS.
 - Parser checks: Move `true30`, bracket alias `true[30]?rain`, and Ability `true: +30` all parse to the expected 30% value; weather condition `rain` is retained.
