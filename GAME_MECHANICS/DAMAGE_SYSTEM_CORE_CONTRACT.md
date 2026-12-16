@@ -2,7 +2,7 @@
 
 Cập nhật: 2026-12-16  
 Branch: `migration/damage-system-core`  
-Trạng thái: **SPECIFICATION + FOUNDATION 0.8.0 — đang tích hợp Arena Adapter**
+Trạng thái: **SPECIFICATION + FOUNDATION 0.9.0 — ORD helpers implemented; Arena orchestration integration pending**
 
 ## 1. Mục tiêu và nguyên tắc
 
@@ -529,13 +529,9 @@ Source: `minimongame/DamageCore.js`.
 - Không ghi HP vào actor runtime, không dispatch Damage Events, không thực thi nestedRequests. Adapter vẫn chịu trách nhiệm commit và event order.
 
 
-### 11.1. ORD-04..ORD-07 — implementation gate
+### 11.1. ORD-04..ORD-07 — implementation gate (SUPERSEDED)
 
-ORD-04 Event Order, ORD-05 Nested Damage, ORD-06 Recursion Prevention và ORD-07 Simultaneous Damage đã được xác nhận là các chủ đề trong Processing Pipeline thống nhất, nhưng chi tiết thực thi chưa được Owner chốt. Vì vậy:
-- Event builder chỉ tạo payload khi Adapter cấp sequence; không tự dispatch hoặc gán sequence.
-- Defense runner chỉ trả nestedRequests; không tự thực thi hoặc xếp hàng request con.
-- Chỉ áp dụng recursion rule đã được chốt riêng: Fixed Damage không được Reflect tiếp. Không tự đặt depth limit/visited policy tổng quát.
-- Không tự đặt thứ tự hoặc atomicity cho simultaneous Damage Requests.
+Nội dung gate cũ này được thay thế bởi quyết định đã duyệt và helper API tại mục 14. Không còn áp dụng nhận định rằng chi tiết ORD-04..ORD-07 đang chờ Owner chốt.
 
 
 ## 13.10. Browser source availability
@@ -596,7 +592,7 @@ ORD-04 Event Order, ORD-05 Nested Damage, ORD-06 Recursion Prevention và ORD-07
 
 - Arena shrinking-storm hazard is additionally routed as `mode = FIXED`, `damageType = TRUE`, `source = MODE_RULE`; this prevents a direct HP subtraction path from bypassing Shield/Armor.
 
-## 11. Processing Order — ORD-04 đến ORD-07 (APPROVED)
+## 14. Processing Order — ORD-04 đến ORD-07 (APPROVED)
 
 ### ORD-04 — Commit và Event Order
 
