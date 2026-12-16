@@ -498,3 +498,17 @@ Current source locations: `function arenaApplyFixedDamage(owner,target,amount,so
 - The helper allows the caller to choose a phase boundary, but no live update-loop boundary has been selected or activated.
 
 Current source locations: `function arenaCaptureDamageSnapshots(units){` line 608, `function arenaCaptureBattleDamageSnapshots(){` line 624, `function arenaResolvePreparedHitBatch(preparedHits,snapshotBundle){` line 630.
+
+
+## 30. Explicit Arena batch coordinator (2026-12-16)
+
+**Branch:** `migration/damage-system-core`  
+**Commit:** `7eefc76be3bd290fd040533de6aae9951cf99db0`
+
+- `hit()` now collects prepared contexts only while `B._damageBatchActive` is explicitly set; otherwise it continues the immediate legacy path. This keeps Action/Simulation behavior unchanged unless a caller explicitly starts an Arena batch.
+- Added `arenaDamageBatchBegin()` and `arenaDamageBatchFlush()`. Begin rejects Action/Simulation and re-entry. Flush resolves the collected contexts using an explicit snapshot bundle, then applies the aggregate commit and FIFO reaction adapter synchronously.
+- Flush leaves the batch open if Core resolution returns INVALID, so prepared contexts are not silently discarded. After successful resolution it closes the collection phase and applies the results.
+- Isolated coordinator test: one hit was collected without applying an outcome; flush called the resolver once, applied one parent, and closed the active batch. Action mode begin was rejected.
+- **Not connected to `update(dt)`.** Runtime phase boundaries remain undecided; no gameplay behavior has changed by default.
+
+Current source locations: `function hit(a,d,power,type,fx,isTackle,acc,mv,fl){` line 529, `function arenaCaptureBattleDamageSnapshots(){` line 628, `function arenaDamageBatchBegin(){` line 634, `function arenaDamageBatchFlush(){` line 646, `function arenaResolvePreparedHitBatch(preparedHits,snapshotBundle){` line 661.
