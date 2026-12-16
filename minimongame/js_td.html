@@ -113,14 +113,14 @@ function tdMiniMap(s) {
 /* ---------------- Sảnh ---------------- */
 function renderTd() {
   var el = $('#v-td'); if (!el) return;
-  if (TD.g) return;
+  if (TD.g) { modeArrivalDone('td'); return; }
   tdPendFlush();
   if (TD.home) { tdHomeDraw(); } else el.innerHTML = '<div class="panel tdh"><h2>🗼 Tháp thủ</h2>' + loadingHtml('Đang tải Tháp thủ', 3) + '</div>';
   api('tdStatus', [S.token]).then(function (r) {
-    if (!r || !r.success) { el.innerHTML = '<div class="panel tdh"><h2>🗼 Tháp thủ</h2><p class="muted">' + esc((r && r.message) || 'Không tải được.') + '</p></div>'; return; }
-    TD.home = r; TD.off = r.serverNow - Date.now(); if (!TD.g) tdHomeDraw();
+    if (!r || !r.success) { modeArrivalFail('td',(r&&r.message)||'Không tải được Tháp thủ.'); return; }
+    TD.home = r; TD.off = r.serverNow - Date.now(); if (!TD.g) tdHomeDraw(); modeArrivalDone('td');
     clearInterval(TD.tick); TD.tick = setInterval(function () { if (CUR !== 'td' || TD.g) { clearInterval(TD.tick); return; } tdHomeTimer(); }, 1000);
-  }).catch(netErr);
+  }).catch(function(e){modeArrivalFail('td','Mất kết nối khi tải Tháp thủ.');netErr(e)});
 }
 function tdHomeTimer() {
   var r = TD.home; if (!r) return; var e = $('#td-cd'); if (!e) return;

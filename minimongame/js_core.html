@@ -154,7 +154,7 @@ function abParse(effect,ov){
     else if(kind==='wxmaster'){var wm=parseFloat(body);if(wm>1)o.wxMaster=wm}      /* nhân luật của thời tiết mình gọi ra */
     else if(kind==='wx'){m=/^([\w\/*]+)\s*=\s*(.+)$/.exec(body);if(m)o.wx.push({w:m[1].toLowerCase().split('/').filter(Boolean),fx:m[2]})}      /* wx:rain=spe+2 */
     else if(kind==='wxhp'){body.split(',').forEach(function(p){var q=/^\s*([\w\/*]+)\s*=\s*([+-]?[\d.]+)\s*$/.exec(p);if(q)o.wxhp.push({w:q[1].toLowerCase().split('/').filter(Boolean),pct:parseFloat(q[2])})})}      /* wxhp:rain=1,sun=-1 (% máu tối đa / giây) */
-    else if(['dmgout','dmgin','critdmg','stab','critblock'].indexOf(kind)>=0){var md=abMod(kind,body);if(md)o.mods.push(md)}
+    else if(['dmgout','dmgin','critdmg','stab','critblock','true'].indexOf(kind)>=0){var md=abMod(kind,body);if(md&&(kind!=='true'||md.v>=0))o.mods.push(md)}
   });
   return abApplyOvr(o,ov);
 }
@@ -177,7 +177,7 @@ function mapInst(x){
 var TINTS=['#12261c','#2a2218','#10222c','#25182a','#2a1a1a'];
 function lockHasIid(list,iid){var id=String(iid);return Array.isArray(list)&&list.some(function(x){return String(x)===id})}
 function syncMinimonBusyIds(){
-  var all=(S.trainingIids||[]).concat(S.gcIids||[],S.raidIids||[],S.hubIids||[],S.legacyBusyIids||[]).map(String);
+  var all=(S.trainingIids||[]).concat(S.raidIids||[],S.hubIids||[],S.legacyBusyIids||[]).map(String);
   S.roomIids=all.filter(function(id,i){return id&&all.indexOf(id)===i});
 }
 function isTrainingRoom(iid){return lockHasIid(S.trainingIids,iid)}
@@ -185,7 +185,7 @@ function isGcLocked(iid){return lockHasIid(S.gcIids,iid)||(typeof gcInPool==='fu
 function isRaidLocked(iid){return lockHasIid(S.raidIids,iid)||(typeof RAID!=='undefined'&&RAID&&RAID.act&&(RAID.act.squad||[]).some(function(u){return String(u.id)===String(iid)}))}
 function isHubLocked(iid){return lockHasIid(S.hubIids,iid)||(typeof hubLocked==='function'&&hubLocked(iid))}
 function minimonBusyReasons(iid,flags){
-  flags=flags||{training:true,gc:true,raid:true,hub:true,rpg:true};
+  flags=flags||{training:true,raid:true,hub:true,rpg:true};
   var reasons=[];
   if(flags.training&&isTrainingRoom(iid))reasons.push('Đang ở Phòng huấn luyện hoặc đang vận chuyển về.');
   if(flags.raid&&isRaidLocked(iid))reasons.push('Đang tham gia Raid; hãy gọi đội về và nhận thưởng trước.');

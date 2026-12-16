@@ -286,7 +286,7 @@ function abCond_(u, c, ctx) {
   return false;
 }
 function abMods_(a, d, ctx) {
-  var o = { mul: 1, critAdd: 0, stabAdd: 0, critBlock: false };
+  var o = { mul: 1, critAdd: 0, stabAdd: 0, trueAdd: 0, critBlock: false };
   if (a === d) return o;
   var t = String(ctx.type || '').toLowerCase();
   [[a, 'dmgout'], [d, 'dmgin']].forEach(function (q) {
@@ -300,6 +300,7 @@ function abMods_(a, d, ctx) {
       if (m.k === 'dmgout' || m.k === 'dmgin') o.mul *= Math.max(0, 1 + m.v / 100);
       else if (m.k === 'critdmg') o.critAdd += m.v;
       else if (m.k === 'stab') o.stabAdd += m.v;
+      else if (m.k === 'true' && q[1] === 'dmgout') o.trueAdd += m.v;
     });
   });
   return o;
@@ -332,28 +333,90 @@ function abTickTrig_(u,dt){
   if(u.abT>=2.5){u.abT-=2.5;abTrig_('turnend',u,foes(),ctx)}
 }
 /* a vừa gây dmg lên d: ON_HIT/ON_CONTACT của d, ON_DEAL/ON_KO của a. Tiếp xúc = Range <= 100 (hoặc đòn thường) */
-function abHit_(a,d,r,mv,isTackle){
-  if(a===d||!(r.dmg>0))return;
+function abHit_(a,d,r,mv,isTackle,effectFainted){
+  if(a===d||(!(r.dmg>0)&&!effectFainted&&r.batchFainted!==true))return;
   var ctx={mult:r.mult,power:mv?mv.power:0,tags:mv?mv.tags:null},contact=!!isTackle||!mv||mv.range==null||mv.range<=CONTACT_R;
   abTrig_('hit',d,a,ctx);
   if(contact)abTrig_('contact',d,a,ctx);
   abTrig_('deal',a,d,ctx);
-  if(d.hp<=0)abTrig_('ko',a,d,ctx);
+  if(r.batchFainted===true||effectFainted||(r.batchFainted==null&&d.hp<=0))abTrig_('ko',a,d,ctx);
 }
 /* Ability absorb:hệ+N của người nhận: % hồi máu (0 nếu không khớp hệ chiêu) */
 function abAbsorb_(d,type){var l=d&&d.ab&&d.ab.absorb;if(!l||!l.length||!type)return 0;var t=String(type).toLowerCase(),p=0;l.forEach(function(x){if(x.ty.indexOf(t)>=0)p+=x.pct});return p}
-function calcDamage(a,d,power,type,isTackle,critB,cat,tags){
-  var spc=cat==='Special';
+function arenaDamageId(){B.damageSeq=(B.damageSeq||0)+1;return 'arena-'+B.damageSeq}
+function arenaArmorState(u){return {armorHp:Math.max(0,Number(u&&u.armorHp)||0),armorT:Math.max(0,Number(u&&u.armorT)||0)}}
+function arenaArmorHandler(){
+  return function(ctx){
+    var st=ctx.state||{armorHp:0,armorT:0},hp=Math.max(0,Number(st.armorHp)||0),tm=Math.max(0,Number(st.armorT)||0);
+    if(tm<=0||hp<=0||ctx.damage<=0)return {outputDamage:ctx.damage,nextState:{armorHp:hp,armorT:tm}};
+    var absorbed=Math.min(hp,ctx.damage),left=Math.max(0,hp-absorbed);
+    return {outputDamage:Math.max(0,ctx.damage-absorbed),absorbedDamage:absorbed,nextState:{armorHp:left,armorT:left<=0?0:tm,armorBroken:left<=0}};
+  };
+}
+function arenaCommitArmorState(u,state){
+  if(!state)return 0;
+  var before=Math.max(0,Number(u.armorHp)||0),after=Math.max(0,Number(state.armorHp)||0),absorbed=Math.max(0,before-after);
+  u.armorHp=after;u.armorT=Math.max(0,Number(state.armorT)||0);
+  if(absorbed>0)floater(u.x,u.y-u.r-24,'🛡 -'+Math.round(absorbed),'#9ed7ff',12);
+  if(before>0&&after<=0)floater(u.x,u.y-u.r-40,'ARMOR BREAK','#ffcf70',12);
+  return absorbed;
+}
+function calcDamageRequest(a,d,power,type,isTackle,critB,cat,tags,fx,weatherPowPct,actionMul,targetMul,dbyPct,fixedAmount){
+
+  var spc=cat==='Special',damageType=spc?'SPE':'PHY';
   var mult=typeMult(type,d.type,d.type2);
-  var absP=(a!==d)?abAbsorb_(d,type):0;if(absP>0)mult=0;      // Ability hấp thụ hệ: không nhận sát thương
+  var absP=(a!==d)?abAbsorb_(d,type):0;if(absP>0)mult=0;
   var crit=Math.random()*100<critChance(a,critB);
-  var base=(statEff(a,spc?'satk':'atk')*power/Math.max(statEff(d,spc?'sdef':'def'),1))*(.8+a.lv*.05);
-  var mm=modMul(a,d,type,cat);if(mm===0)mult=0;
-  var ab=abMods_(a,d,{type:type,power:power,mult:mult,cat:cat,tags:tags});   // TASK Ability: không thực thi critBlock/critdmg cũ trong luồng Crit mới
-  var hd=(a.hd&&a.hd.type===type)?1+a.hd.pct/100:1;      // vật phẩm cầm: +% sát thương chiêu cùng hệ
-  var sp0=S.rpgCfg&&S.rpgCfg.stab!=null?S.rpgCfg.stab:20,stab=(type&&(a.type===type||a.type2===type))?1+(sp0+ab.stabAdd)/100:1;   // STAB: chiêu cùng hệ với Minimon (Config StabPct, mặc định +20%)
-  var dmg=base*mult*(crit?calcCritDmgMult():1)*rnd(.85,1)*mm*hd*stab*ab.mul;
-  return {dmg:Math.max(mult===0?0:1,Math.round(dmg)),mult:mult,crit:crit,ab:absP};
+  var ab=abMods_(a,d,{type:type,power:power,mult:mult,cat:cat,tags:tags});
+  var hd=(a.hd&&a.hd.type===type)?1+a.hd.pct/100:1;
+  var sp0=S.rpgCfg&&S.rpgCfg.stab!=null?S.rpgCfg.stab:20;
+  var stab=(type&&(a.type===type||a.type2===type))?1+(sp0+ab.stabAdd)/100:1;
+  var parts=modMulParts(a,d,type,cat),moveTrue=0;
+  (fx||[]).forEach(function(f){
+    if(f.k!=='true')return;
+    if(f.wxc&&!wxCondOk(f.wxc))return;
+    if(f.cnd&&!fxCondOk(f.cnd,d))return;
+    if(f.rate<100&&Math.random()*100>=f.rate)return;
+    moveTrue+=f.n;
+  });
+  var trueRatio=clamp(moveTrue+(ab.trueAdd||0),0,100);
+  var modifiers={
+    typeEffectiveness:mult,
+    stab:stab,
+    criticalMultiplier:crit?calcCritDmgMult({moveBonus:ab.critAdd}):1,
+    randomMultiplier:rnd(.85,1),
+    weatherMultiplier:parts.weather*Math.max(0,1+(Number(weatherPowPct)||0)/100),
+    abilityMultiplier:ab.mul,
+    itemMultiplier:hd,
+    moveMultiplier:parts.move*(1+(Number(dbyPct)||0)/100),
+    gameMechanicMultiplier:(actionMul==null?1:actionMul)*(targetMul==null?1:targetMul)
+  };
+  var req={
+    requestId:arenaDamageId(),source:'MOVE',mode:fixedAmount==null?'NORMAL':'FIXED',damageType:damageType,
+    attacker:{id:String(uidOf(a))},target:{id:String(uidOf(d)),hp:d.hp},
+    attribution:{originalAttackerId:String(uidOf(a)),damageOwnerId:String(uidOf(a))},
+    modifiers:modifiers
+  };
+  if(fixedAmount==null){
+    req.base={level:a.lv,power:power,attack:statEff(a,spc?'satk':'atk'),defense:statEff(d,spc?'sdef':'def'),formulaConfig:{divisor:Number((S.cfg||{}).damageFormulaDivisor),levelCoefficient:Number((S.cfg||{}).damageLevelCoefficient)}};
+    req.trueRatio=trueRatio;
+  }else req.fixed={amount:fixedAmount};
+  return {request:req,defense:{immunityActive:absP>0,shieldActive:!!(d.shieldT>0)},armorState:arenaArmorState(d),meta:{mult:mult,crit:crit,ab:absP,trueRatio:trueRatio,damageType:damageType}};
+}
+
+function calcDamage(a,d,power,type,isTackle,critB,cat,tags,fx,weatherPowPct,actionMul,targetMul,dbyPct,fixedAmount){
+  var prepared=calcDamageRequest(a,d,power,type,isTackle,critB,cat,tags,fx,weatherPowPct,actionMul,targetMul,dbyPct,fixedAmount);
+  return calcDamagePreparedRequest(prepared,d);
+}
+
+function calcDamagePreparedRequest(prepared,d){
+  var meta=prepared.meta;
+  var core=damageCoreProcessRequest(prepared.request,prepared.defense,{ARMOR:arenaArmorHandler(d)},prepared.armorState);
+  if(!core||core.status==='INVALID')return {invalid:true,dmg:0,rawDmg:0,mult:meta.mult,crit:meta.crit,ab:meta.ab,trueRatio:meta.trueRatio,core:core};
+  return {
+    dmg:core.finalDamage||0,rawDmg:core.damageBeforeArmor||0,hpLost:core.hpLost||0,hpAfter:core.hpAfter,
+    nextState:core.nextState||prepared.armorState,mult:meta.mult,crit:meta.crit,ab:meta.ab,trueRatio:meta.trueRatio,damageType:meta.damageType,core:core
+  };
 }
 function floater(x,y,text,color,size,opt){B.fl.push({x:x,y:y,text:text,color:color,size:size||16,t:0,o:opt||null})}
 function ring(x,y,color,r1,dur){B.fx.push({x:x,y:y,color:color,r0:6,r1:r1||40,t:0,dur:dur||.3})}
@@ -386,20 +449,118 @@ function applyFxT(fl,a,d,fx,dmg,mv){
   }
   applyFx(a,d,fx,dmg,mv,fl&&fl.cs);
 }
+/* Arena Fixed Damage adapter: request có DamageType được xử lý bởi Damage Core (Shield -> Effect/Defense -> HP); request chưa có mapping hợp lệ mới dùng legacy fallback. Không dùng cho HP cost/heal. */
+function arenaShieldGate(target){
+  if(!target)return false;
+  var gate=damageCoreShieldGate({
+    requestId:'shield-'+String(uidOf(target))+'-'+String(B&&B.t||0),
+    target:{id:String(uidOf(target))}
+  },{shieldActive:!!(target.shieldT>0)});
+  if(gate.status!=='BLOCKED')return false;
+  floater(target.x,target.y-target.r-6,'SHIELD','#bfe6ff',15);
+  ring(target.x,target.y,'#8fd0ff',target.r+18,.3);
+  playSfx('miss');
+  return true;
+}
+function arenaApplyFixedDamage(owner,target,amount,source,opts){
+  opts=opts||{};
+  if(!target||!alive(target))return 0;
+  var raw=Math.max(0,Number(amount)||0);if(raw<=0)return 0;
+
+  /* Any typed Fixed Damage generated by a parent outcome (Reflect/Thorn/Recoil/Clone, etc.) is a FIFO child. */
+  if(B&&B._damageBatchCaptureNested&&opts.damageType&&!opts._damageBatchDispatch){
+    var nestedOpts={};Object.keys(opts).forEach(function(key){nestedOpts[key]=opts[key]});
+    B._damageBatchNestedQueue=B._damageBatchNestedQueue||[];
+    B._damageBatchNestedQueue.push({owner:owner,target:target,amount:raw,source:source,opts:nestedOpts});
+    return 0;
+  }
+
+  /* Fixed Damage có DamageType rõ ràng thì đi qua Damage Core; các nguồn chưa chốt mapping giữ legacy adapter. */
+  if(opts.damageType){
+    var elementType=opts.elementType||null;
+    var absorb=(elementType&&owner!==target)?abAbsorb_(target,elementType):0;
+    var preTickCapture=B&&B._preTickFixedCapture&&!opts.preventLethal&&['BURN','BLIND','POISON','WEATHER'].indexOf(source)>=0;
+    if(!absorb&&!preTickCapture&&arenaShieldGate(target))return 0;
+    var srcMap={CONFUSED:'GAME_MECHANIC',CLONE:'GAME_MECHANIC',BURN:'DOT',BLIND:'DOT',POISON:'DOT',REFLECT:'REFLECT',THORN:'THORN',RECOIL:'RECOIL',WEATHER:'WEATHER'};
+    var src=srcMap[source]||'ADDITIONAL_DAMAGE';
+    var mods={typeEffectiveness:1,stab:1,criticalMultiplier:1,randomMultiplier:1,weatherMultiplier:1,abilityMultiplier:1,itemMultiplier:1,moveMultiplier:1,gameMechanicMultiplier:1};
+    if(opts.modifiers)Object.keys(opts.modifiers).forEach(function(k){mods[k]=opts.modifiers[k]});
+    if(elementType)mods.typeEffectiveness=typeMult(elementType,target.type,target.type2);
+    var attackerId=owner?String(uidOf(owner)):'SYSTEM';
+    var req={requestId:arenaDamageId(),source:src,mode:'FIXED',damageType:opts.damageType,
+      attacker:{id:attackerId},target:{id:String(uidOf(target)),hp:target.hp},
+      attribution:{originalAttackerId:attackerId,damageOwnerId:attackerId,source:source||'DAMAGE'},
+      fixed:{amount:raw},modifiers:mods};
+    if(preTickCapture){
+      var capture=B._preTickFixedCapture;
+      capture.requests.push(req);
+      capture.defensesByRequestId[req.requestId]={immunityActive:absorb>0,shieldActive:!!(target.shieldT>0)};
+      capture.meta[req.requestId]={owner:owner,target:target,amount:raw,source:source,opts:opts,absorb:absorb};
+      return 0;
+    }
+    var handlers={ARMOR:arenaArmorHandler(target)};
+    if(opts.preventLethal)handlers.ENDURE_SURVIVAL=function(ctx){return {outputDamage:Math.min(ctx.damage,Math.max(0,target.hp-1)),metadata:{preventLethal:true}}};
+    var result=damageCoreProcessRequest(req,{immunityActive:absorb>0,shieldActive:!!(target.shieldT>0)},handlers,arenaArmorState(target));
+    if(result.status==='BLOCKED'){
+      if(result.blockedBy==='SHIELD')arenaShieldGate(target);
+      else if(result.blockedBy==='IMMUNITY_NEGATION'&&absorb>0&&alive(target))healUnit(target,Math.max(1,Math.round(target.maxhp*absorb/100)),'ABSORB');
+      return 0;
+    }
+    if(result.status==='INVALID')return 0;
+    arenaCommitArmorState(target,result.nextState);
+    var dealt=result.finalDamage||0,lostHp=result.hpLost||0;
+    if(lostHp<=0)return 0;
+    target.hp=result.hpAfter;target.hurtT=.2;
+    if(opts.track!==false){
+      if(target.side==='p')target.taken=(target.taken||0)+dealt;
+      if(owner&&owner!==target&&owner.side==='p'){owner.dmg=(owner.dmg||0)+dealt;dmgBy(owner,DMG_OTHER,dealt)}
+    }
+    floater(target.x,target.y-target.r-10,(source||'DAMAGE')+' -'+dealt,source==='REFLECT'?'#d2a8ff':'#ffb36b',15);
+    if(target.hp<=0)killUnit(target,owner||null);
+    return dealt;
+  }
+
+  if(arenaShieldGate(target))return 0;
+  var rawLegacy=Math.max(0,Math.round(raw));if(rawLegacy<=0)return 0;
+  var lost=armorTake(target,rawLegacy);
+  if(opts.preventLethal)lost=Math.min(lost,Math.max(0,target.hp-1));
+  if(lost<=0)return 0;
+  target.hp-=lost;target.hurtT=.2;
+  if(opts.track!==false){
+    if(target.side==='p')target.taken=(target.taken||0)+lost;
+    if(owner&&owner!==target&&owner.side==='p'){owner.dmg=(owner.dmg||0)+lost;dmgBy(owner,DMG_OTHER,lost)}
+  }
+  floater(target.x,target.y-target.r-10,(source||'DAMAGE')+' -'+lost,source==='REFLECT'?'#d2a8ff':'#ffb36b',15);
+  if(target.hp<=0)killUnit(target,owner||null);
+  return lost;
+}
 function hit(a,d,power,type,fx,isTackle,acc,mv,fl){
+  var prepared=hitPrepare(a,d,power,type,fx,isTackle,acc,mv,fl);
+  if(!prepared)return;
+  if(B&&B._damageBatchActive&&!B.act){
+    B._damageBatchActive.preparedHits.push(prepared);
+    return;
+  }
+  hitApplyOutcome(prepared);
+}
+
+/** Synchronous hit preparation. Preserves all current pre-damage gates and timing. */
+function hitPrepare(a,d,power,type,fx,isTackle,acc,mv,fl){
+
   fx=fx||[];fl=fl||{};if(acc===undefined||acc===null)acc=100;
   if(fl.re&&fl.tl)tlRe(mv,a,d);      /* Timeline: mỗi lần Re phát lại lớp T tại mục tiêu */
-  var wxm=wxMoveFx(fx),wxSure=wxm.sure;fx=wxm.fx;if(wxm.pow)power=Math.max(0,power*(1+wxm.pow/100));if(wxm.mt)type=wxm.mt;      /* ?điều kiện thời tiết: lọc hiệu ứng, pow / sure / mtype */
+  var wxm=wxMoveFx(fx),wxSure=wxm.sure;fx=wxm.fx;if(wxm.mt)type=wxm.mt;      /* ?điều kiện thời tiết: lọc hiệu ứng, pow / sure / mtype */
   var FLW=mv&&mv.vfxFlow&&B.fok&&fl.cs!=null&&!tlMode(mv);      /* VFX Flow: chỉ báo sự kiện cho lớp trình bày, không đổi logic */
   if(FLW)flowHitSeen(mv,fl.cs,d);
   if(B.act&&AC.blocked(a,d,mv,fl)){if(FLW)flowMiss(mv,fl.cs,d);return}      /* Đấu trực tiếp (js_action): né / ra khỏi tầm */
   if(!alive(d)||(d.hiddenT>0&&!fx.some(function(f){return f.pierce}))){if(FLW)flowMiss(mv,fl.cs,d);return}
-  if(d.shieldT>0&&a!==d){floater(d.x,d.y-d.r-6,'SHIELD','#bfe6ff',15);ring(d.x,d.y,'#8fd0ff',d.r+18,.3);playSfx('miss');if(FLW)flowMiss(mv,fl.cs,d);return}
+  var absorbPre=(a!==d)?abAbsorb_(d,type):0;
+  if(!absorbPre&&arenaShieldGate(d)){if(FLW)flowMiss(mv,fl.cs,d);return}
   if(!fl.noAcc&&!wxSure&&!(B.sim&&SIM.always)&&!rollAcc(a,acc,d)){playSfx('miss');a.miss=(a.miss||0)+1;floater(d.x,d.y-d.r-6,'MISS','#9aa5b8',16);if(FLW)flowMiss(mv,fl.cs,d);return}
   if(!fl.noConf&&a.confuseT>0&&Math.random()<FX_CFG.confuseSelf){
-    var cr=calcDamage(a,a,Math.max(power,tkl().power),type,isTackle,0),cd=Math.max(1,Math.round(cr.dmg*FX_CFG.confuseDmg));
-    a.hp-=cd;a.hurtT=.25;if(a.side==='p')a.taken=(a.taken||0)+cd;floater(a.x,a.y-a.r-6,'CONFUSED -'+cd,'#ffb36b',15);playSfx('hit');
-    if(FLW)flowMiss(mv,fl.cs,d);if(a.hp<=0)killUnit(a,null);return;
+    var cr=calcDamage(a,a,Math.max(power,tkl().power),type,isTackle,0),cd=Math.max(0,(cr.rawDmg||0)*FX_CFG.confuseDmg);
+    arenaApplyFixedDamage(null,a,cd,'CONFUSED',{track:false,damageType:(mv?mv.cat==='Special':(isTackle&&tkl().cat==='Special'))?'SPE':'PHY'});
+    if(FLW)flowMiss(mv,fl.cs,d);return;
   }
   /* move#after: di chuyển trước (hiệu ứng move chỉ áp 1 lần), sát thương đến sau khi di chuyển xong */
   var isMvA=function(f){return (f.k==='move'&&f.order==='after')||f.k==='behind'};      /* behind luôn đi trước, sát thương đến sau khi bay xong */
@@ -427,41 +588,383 @@ function hit(a,d,power,type,fx,isTackle,acc,mv,fl){
   var fixF=fx.filter(function(f){return f.k==='fix'})[0];
   if(power<=0&&!fixF){playSfx('status');applyFxT(fl,a,d,fx,0,mv);statusFx(d,type,mv,false,fl.cs);return}
   var cb=0,pow0=power,actionMul=B.act&&typeof AC!=='undefined'&&AC.damageMultiplier?AC.damageMultiplier():1;fx.forEach(function(f){if(f.k==='movecrit')cb+=f.n});
-  power*=actionMul;
-  if(mv){if(mv.target==='aoe')power*=COMBAT.aoeMult;else if(mv.target==='double')power*=COMBAT.doubleMult}
+  var targetMul=mv?(mv.target==='aoe'?COMBAT.aoeMult:mv.target==='double'?COMBAT.doubleMult:1):1;
   if(d.mirrorT>0&&!isTackle&&a!==d){floater(d.x,d.y-d.r-8,'MIRROR','#d6f0ff',15);ring(d.x,d.y,'#bfe6ff',d.r+16,.3);playSfx('miss');if(FLW)flowMiss(mv,fl.cs,d);applyFxT(fl,a,d,fx,0,mv);return}      // mirror: miễn nhiễm sát thương chiêu (trừ Tackle), hiệu ứng khác vẫn áp
   var dcat=(mv?mv.cat==='Special':(isTackle&&tkl().cat==='Special'))?'Special':'Physical';
   var preF=fx.filter(function(f){return f.order==='pre'});      /* #pre: áp hiệu ứng trước khi tính sát thương (đòn chỉ đến khi đã trúng) */
   if(preF.length){applyFx(a,d,preF,0,mv,fl.cs);fx=fx.filter(function(f){return f.order!=='pre'})}
-  var r=fixF?{dmg:Math.round(fixF.n*actionMul),crit:false,mult:1}:calcDamage(a,d,power,type,isTackle,cb,mv?mv.cat:(isTackle?tkl().cat:undefined),mv&&mv.tags),dby=fixF?{pct:0,names:[]}:dbyPct(a,d,fx);      // fix[x]: sát thương cố định tuyệt đối
-  if(dby.pct>0&&r.dmg>0){r.dmg=Math.max(1,Math.round(r.dmg*(1+dby.pct/100)));floater(d.x,d.y-d.r-32,'+'+dby.pct+'% '+dby.names.join('/').toUpperCase(),'#ff9ac8',12)}
-  var rawDmg=r.dmg;      // sát thương trước khi giáp hấp thụ: thorn / reflect tính theo đây
-  r.dmg=armorTake(d,r.dmg);
-  d.hp-=r.dmg;d.hurtT=.25;playSfx(r.crit?'crit':r.mult>1?'superhit':'hit');
+  var dby=dbyPct(a,d,fx);
+  return {a:a,d:d,power:power,type:type,fx:fx,isTackle:isTackle,mv:mv,fl:fl,FLW:FLW,wxm:wxm,fixF:fixF,cb:cb,pow0:pow0,actionMul:actionMul,targetMul:targetMul,dcat:dcat,dby:dby};
+}
+
+/** Applies one prepared hit outcome; batch mode supplies a result after aggregate state commit. */
+function hitApplyOutcome(ctx,resolvedResult,options){
+  var r=resolvedResult||hitResolveDamage(ctx);
+  hitCommitOutcome(ctx,r,options);
+}
+
+/** Builds a MOVE request from the already-prepared hit context without resolving Defense/HP. */
+function hitBuildDamageRequest(ctx){
+  var a=ctx.a,d=ctx.d,power=ctx.power,type=ctx.type,isTackle=ctx.isTackle,mv=ctx.mv,fx=ctx.fx;
+  var wxm=ctx.wxm,fixF=ctx.fixF,cb=ctx.cb,actionMul=ctx.actionMul,targetMul=ctx.targetMul,dby=ctx.dby;
+  return calcDamageRequest(a,d,power,type,isTackle,cb,mv?mv.cat:(isTackle?tkl().cat:undefined),mv&&mv.tags,fx,wxm.pow,actionMul,targetMul,dby.pct,fixF?fixF.n:null);
+}
+
+/** Immediate compatibility resolver. Batch adapter may instead process hitBuildDamageRequest() results together. */
+function hitResolveDamage(ctx){
+  return calcDamagePreparedRequest(hitBuildDamageRequest(ctx),ctx.d);
+}
+
+/** Resolves prepared Arena hits as one batch. Does not mutate units or dispatch effects. */
+/** Captures one explicit HP/Armor snapshot set for an Arena resolution phase. */
+function arenaCaptureDamageSnapshots(units){
+  if(!Array.isArray(units))return {status:'INVALID',errors:[{code:'INVALID_ARENA_SNAPSHOT_UNITS',message:'Cần danh sách units.'}]};
+  var hpById={},armorById={},unitsById={};
+  for(var i=0;i<units.length;i++){
+    var unit=units[i];if(!unit)continue;
+    var id=String(uidOf(unit)),hp=Number(unit.hp);
+    if(!id||!isFinite(hp)||hp<0)return {status:'INVALID',errors:[{code:'INVALID_ARENA_UNIT_SNAPSHOT',index:i,message:'Unit thiếu ID hoặc HP hợp lệ.'}]};
+    if(unitsById[id]&&unitsById[id]!==unit)return {status:'INVALID',errors:[{code:'DUPLICATE_ARENA_UNIT_ID',targetId:id,message:'Hai unit có cùng ID.'}]};
+    unitsById[id]=unit;
+    hpById[id]={id:id,hp:hp};
+    armorById[id]=arenaArmorState(unit);
+  }
+  return {status:'OK',hpById:hpById,armorById:armorById,unitsById:unitsById};
+}
+
+/** Convenience snapshot for the current Arena battle; caller chooses the phase boundary. */
+function arenaCaptureBattleDamageSnapshots(){
+  if(!B||B.act)return {status:'INVALID',errors:[{code:'ARENA_SNAPSHOT_MODE_UNSUPPORTED',message:'Snapshot helper chỉ dành cho Arena runtime, không dùng Action mode.'}]};
+  return arenaCaptureDamageSnapshots((B.units||[]).concat(B.creeps||[]));
+}
+
+/** Resolves typed Fixed Damage emitted by one unit's Status/DOT tick as a shared-Armor batch. */
+function arenaFlushPreTickFixedBatch(capture){
+  if(!capture||!capture.requests||!capture.requests.length)return {status:'OK',requests:0};
+  function fallback(reason){
+    var done=0,errors=[];
+    capture.requests.forEach(function(request){
+      var meta=capture.meta[request.requestId];
+      try{arenaApplyFixedDamage(meta.owner,meta.target,meta.amount,meta.source,meta.opts);done++}
+      catch(error){errors.push(String(error&&error.message||error))}
+    });
+    return {status:errors.length?'PARTIAL':'FALLBACK',requests:capture.requests.length,processed:done,reason:reason,errors:errors};
+  }
+  var snapshot=capture.snapshot;
+  if(!snapshot||snapshot.status!=='OK')return fallback('SNAPSHOT_INVALID');
+  var armorHandler=arenaArmorHandler();
+  var batch=damageCoreProcessBatch(capture.requests,snapshot.hpById,capture.defensesByRequestId,snapshot.armorById,function(targetId,damage,state){
+    return armorHandler({step:'ARMOR',damage:damage,state:state});
+  });
+  if(!batch||batch.status!=='OK')return fallback('CORE_RESOLVE_INVALID');
+  if((batch.results||[]).some(function(entry){return !entry||!entry.result||entry.result.status==='INVALID'}))return fallback('REQUEST_RESULT_INVALID');
+  if(B._damageBatchCaptureNested||(B._damageBatchNestedQueue&&B._damageBatchNestedQueue.length))return fallback('NESTED_QUEUE_BUSY');
+  var targetIds=Object.keys(batch.commits||{}),plans=[];
+  for(var i=0;i<targetIds.length;i++){
+    var id=targetIds[i],unit=snapshot.unitsById[id],commit=batch.commits[id],armor=batch.armorTargets&&batch.armorTargets[id];
+    if(!unit||!commit||typeof commit.hpAfter!=='number'||!isFinite(commit.hpAfter)||commit.hpAfter<0||
+       (armor&&(!armor.nextState||typeof armor.nextState.armorHp!=='number'||!isFinite(armor.nextState.armorHp)||armor.nextState.armorHp<0))){
+      return fallback('COMMIT_PREFLIGHT_INVALID');
+    }
+    plans.push({unit:unit,commit:commit,armor:armor||null});
+  }
+  plans.forEach(function(plan){
+    if(plan.armor)arenaCommitArmorState(plan.unit,plan.armor.nextState);
+    plan.unit.hp=plan.commit.hpAfter;
+    if(plan.commit.hpLost>0)plan.unit.hurtT=.2;
+  });
+  var queue=B._damageBatchNestedQueue=[],processed=0,processedNested=0,errors=[];
+  B._damageBatchCaptureNested=true;
+  try{
+    for(var j=0;j<batch.results.length;j++){
+      var entry=batch.results[j],meta=capture.meta[entry.requestId],result=entry.result,target=meta.target;
+      try{
+        if(result.status==='BLOCKED'){
+          if(result.blockedBy==='SHIELD')arenaShieldGate(target);
+          else if(result.blockedBy==='IMMUNITY_NEGATION'&&meta.absorb>0&&alive(target))healUnit(target,Math.max(1,Math.round(target.maxhp*meta.absorb/100)),'ABSORB');
+          processed++;continue;
+        }
+        var dealt=result.finalDamage||0,lostHp=result.hpLost||0;
+        if(lostHp>0){
+          if(meta.opts.track!==false){
+            if(target.side==='p')target.taken=(target.taken||0)+dealt;
+            if(meta.owner&&meta.owner!==target&&meta.owner.side==='p'){meta.owner.dmg=(meta.owner.dmg||0)+dealt;dmgBy(meta.owner,DMG_OTHER,dealt)}
+          }
+          floater(target.x,target.y-target.r-10,(meta.source||'DAMAGE')+' -'+dealt,meta.source==='REFLECT'?'#d2a8ff':'#ffb36b',15);
+          if(entry.batchFainted)killUnit(target,meta.owner||null);
+        }
+        processed++;
+      }catch(error){errors.push({phase:'PRETICK_OUTCOME',requestId:entry.requestId,message:String(error&&error.message||error)})}
+    }
+    for(var cursor=0;cursor<queue.length;cursor++){
+      var child=queue[cursor],dispatchOpts={};
+      Object.keys(child.opts||{}).forEach(function(key){dispatchOpts[key]=child.opts[key]});
+      dispatchOpts._damageBatchDispatch=true;
+      try{arenaApplyFixedDamage(child.owner,child.target,child.amount,child.source,dispatchOpts);processedNested++}
+      catch(error){errors.push(String(error&&error.message||error))}
+    }
+  }finally{
+    B._damageBatchCaptureNested=false;
+    B._damageBatchNestedQueue=[];
+  }
+  if(errors.length&&typeof console!=='undefined'&&console.error)console.error('[Arena Pre-Tick Fixed Damage] outcome errors',errors);
+  return {status:errors.length?'PARTIAL':'OK',requests:capture.requests.length,processed:processed,processedNested:processedNested,queuedNested:queue.length,errors:errors,committed:batch.commits,armorTargets:batch.armorTargets};
+}
+
+/** Captures typed Fixed Damage emitted during one unit's Status/DOT work. */
+function arenaRunPreTickFixedDamage(u,dt){
+  var capture={requests:[],defensesByRequestId:{},meta:{},snapshot:null};
+  B._preTickFixedCapture=capture;
+  var thrown=null;
+  try{
+    statusTick(u,dt,function(){
+      capture.snapshot=arenaCaptureDamageSnapshots([u]);
+      if(capture.snapshot.status==='OK'){
+        var id=String(uidOf(u)),armor=capture.snapshot.armorById[id];
+        if(armor&&armor.armorT<=0)armor.armorHp=0;
+      }
+    });
+  }catch(error){thrown=error}
+  B._preTickFixedCapture=null;
+  if(capture.requests.length)arenaFlushPreTickFixedBatch(capture);
+  if(thrown)throw thrown;
+}
+
+/** Starts one synchronous, phase-scoped Arena Damage batch. */
+function arenaDamageBatchBegin(){
+  if(!B||B.over||B.act||B.sim){
+    return {status:'INVALID',errors:[{code:'ARENA_DAMAGE_BATCH_MODE_UNSUPPORTED',message:'Batch hiện chỉ dành cho Arena runtime thường, không dùng Action/Simulation.'}]};
+  }
+  if(B._damageBatchActive)return {status:'INVALID',errors:[{code:'ARENA_DAMAGE_BATCH_ALREADY_ACTIVE',message:'Đã có Damage batch đang mở.'}]};
+  B._damageBatchActive={preparedHits:[]};
+  return {status:'OK'};
+}
+
+/** Runs one isolated synchronous Damage phase and guarantees its batch is flushed. */
+function arenaRunDamagePhase(run){
+  if(typeof run!=='function')return {status:'INVALID',errors:[{code:'INVALID_DAMAGE_PHASE_CALLBACK'}]};
+  if(B&&B._damageBatchActive)throw new Error('Arena Damage phase lồng nhau hoặc batch cũ chưa được đóng.');
+  var opened=arenaDamageBatchBegin();
+  if(!opened||opened.status!=='OK'){
+    run();
+    return opened||{status:'INVALID',errors:[{code:'ARENA_DAMAGE_PHASE_BEGIN_FAILED'}]};
+  }
+  var thrown=null,result=null;
+  try{run()}catch(error){thrown=error}
+  try{if(B&&B._damageBatchActive)result=arenaDamageBatchFlush()}
+  catch(flushError){if(!thrown)thrown=flushError}
+  if(thrown)throw thrown;
+  return result;
+}
+
+/** Resolves the current Arena phase; invalid preflight falls back to immediate per-hit outcomes. */
+function arenaDamageBatchFlush(){
+  if(!B||!B._damageBatchActive)return {status:'INVALID',errors:[{code:'NO_ARENA_DAMAGE_BATCH',message:'Không có Damage batch đang mở.'}]};
+  var active=B._damageBatchActive;
+  if(!active.preparedHits.length){
+    B._damageBatchActive=null;
+    return {status:'OK',preparedHits:0,appliedParents:0,processedNested:0};
+  }
+  function fallback(reason){
+    B._damageBatchActive=null;
+    var applied=0,errors=[];
+    active.preparedHits.forEach(function(ctx){
+      try{hitApplyOutcome(ctx);applied++}
+      catch(error){errors.push(String(error&&error.message||error))}
+    });
+    return {status:errors.length?'PARTIAL':'FALLBACK',preparedHits:active.preparedHits.length,appliedParents:applied,processedNested:0,fallbackReason:reason,errors:errors};
+  }
+  var snapshot,resolved;
+  try{
+    snapshot=arenaCaptureBattleDamageSnapshots();
+    if(!snapshot||snapshot.status!=='OK')return fallback('SNAPSHOT_INVALID');
+    resolved=arenaResolvePreparedHitBatch(active.preparedHits,snapshot);
+    if(!resolved||resolved.status!=='OK')return fallback('CORE_RESOLVE_INVALID');
+  }catch(error){
+    return fallback('RESOLVE_EXCEPTION:'+String(error&&error.message||error));
+  }
+  B._damageBatchActive=null;
+  var applied;
+  try{applied=arenaApplyPreparedHitBatch(resolved,snapshot.unitsById)}
+  catch(error){
+    /* Resolve was successful and commit may have started: never replay these requests through fallback. */
+    if(typeof console!=='undefined'&&console.error)console.error('[Arena Damage Batch] apply exception after resolve',error);
+    return {status:'PARTIAL',preparedHits:active.preparedHits.length,appliedParents:0,processedNested:0,errors:[{phase:'BATCH_APPLY',message:String(error&&error.message||error)}]};
+  }
+  if(applied.status==='INVALID')return fallback('BATCH_COMMIT_INVALID');
+  if(applied.errors&&applied.errors.length&&typeof console!=='undefined'&&console.error)console.error('[Arena Damage Batch] partial outcomes',applied.errors);
+  return {status:applied.status,preparedHits:active.preparedHits.length,appliedParents:applied.appliedParents||0,processedNested:applied.processedNested||0,errors:applied.errors||[]};
+}
+
+/** Resolves prepared Arena hits against one explicit HP/Armor snapshot bundle. Does not mutate units. */
+function arenaResolvePreparedHitBatch(preparedHits,snapshotBundle){
+  if(!Array.isArray(preparedHits)||!snapshotBundle||snapshotBundle.status!=='OK'||
+     !snapshotBundle.hpById||!snapshotBundle.armorById){
+    return {status:'INVALID',errors:[{code:'INVALID_ARENA_HIT_BATCH_INPUT',message:'Cần preparedHits và snapshot bundle OK.'}]};
+  }
+  var snapshotsById=snapshotBundle.hpById,armorSnapshotsByTarget=snapshotBundle.armorById;
+  var requests=[],defensesByRequestId={},armorStatesByTarget={},preparedById=Object.create(null);
+  for(var i=0;i<preparedHits.length;i++){
+    var ctx=preparedHits[i];
+    if(!ctx||!ctx.d||!ctx.a)return {status:'INVALID',errors:[{code:'INVALID_PREPARED_HIT',index:i,message:'Hit context thiếu attacker hoặc target.'}]};
+    var prepared=hitBuildDamageRequest(ctx),request=prepared.request;
+    if(!request||!request.requestId||!request.target||!request.target.id){
+      return {status:'INVALID',errors:[{code:'INVALID_PREPARED_DAMAGE_REQUEST',index:i,message:'Không tạo được Damage Request hợp lệ.'}]};
+    }
+    var targetId=request.target.id,snapshot=snapshotsById[targetId],armorSnapshot=armorSnapshotsByTarget[targetId];
+    if(!snapshot||typeof snapshot.hp!=='number'||!isFinite(snapshot.hp)||snapshot.hp<0){
+      return {status:'INVALID',errors:[{code:'MISSING_ARENA_TICK_SNAPSHOT',targetId:targetId,message:'Thiếu HP snapshot đầu phase.'}]};
+    }
+    if(!armorSnapshot||typeof armorSnapshot.armorHp!=='number'||!isFinite(armorSnapshot.armorHp)||armorSnapshot.armorHp<0||
+       typeof armorSnapshot.armorT!=='number'||!isFinite(armorSnapshot.armorT)||armorSnapshot.armorT<0){
+      return {status:'INVALID',errors:[{code:'MISSING_ARENA_ARMOR_SNAPSHOT',targetId:targetId,message:'Thiếu Armor snapshot đầu phase.'}]};
+    }
+    if(preparedById[request.requestId]){
+      return {status:'INVALID',errors:[{code:'DUPLICATE_ARENA_HIT_REQUEST',requestId:request.requestId,message:'Damage Request ID bị trùng.'}]};
+    }
+    armorStatesByTarget[targetId]=armorSnapshot;
+    requests.push(request);
+    defensesByRequestId[request.requestId]=prepared.defense;
+    preparedById[request.requestId]={context:ctx,prepared:prepared};
+  }
+  var armorHandler=arenaArmorHandler();
+  var batch=damageCoreProcessBatch(requests,snapshotsById,defensesByRequestId,armorStatesByTarget,function(targetId,damage,state){
+    return armorHandler({step:'ARMOR',damage:damage,state:state});
+  });
+  if(!batch||batch.status!=='OK')return batch||{status:'INVALID',errors:[{code:'ARENA_HIT_BATCH_FAILED',message:'Damage Core không trả kết quả batch.'}]};
+  var results=batch.results.map(function(entry){
+    var item=preparedById[entry.requestId],meta=item.prepared.meta,result=entry.result;
+    var armorTarget=batch.armorTargets[entry.targetId];
+    return {
+      requestId:entry.requestId,
+      context:item.context,
+      request:entry.request,
+      result:{
+        dmg:result.finalDamage||0,
+        rawDmg:result.damageBeforeArmor||0,
+        hpLost:result.hpLost||0,
+        hpAfter:result.hpAfter,
+        nextState:armorTarget?armorTarget.nextState:armorSnapshotsByTarget[entry.targetId],
+        mult:meta.mult,
+        crit:meta.crit,
+        ab:meta.ab,
+        trueRatio:meta.trueRatio,
+        damageType:meta.damageType,
+        batchFainted:entry.batchFainted===true,
+        core:result
+      },
+      batch:entry
+    };
+  });
+  return {status:'OK',results:results,commits:batch.commits,armorTargets:batch.armorTargets,snapshotBundle:snapshotBundle};
+}
+
+/** Commits one aggregate HP/Armor state per target after a prepared-hit batch resolves. */
+function arenaCommitPreparedHitBatchState(batch,unitsById){
+  if(!batch||batch.status!=='OK'||!batch.commits||!unitsById||typeof unitsById!=='object'){
+    return {status:'INVALID',errors:[{code:'INVALID_ARENA_BATCH_COMMIT',message:'Cần batch OK và unitsById.'}]};
+  }
+  var targetIds=Object.keys(batch.commits),plans=[];
+  for(var i=0;i<targetIds.length;i++){
+    var targetId=targetIds[i],unit=unitsById[targetId],commit=batch.commits[targetId];
+    if(!unit||!commit||typeof commit.hpAfter!=='number'||!isFinite(commit.hpAfter)||commit.hpAfter<0){
+      return {status:'INVALID',errors:[{code:'MISSING_ARENA_BATCH_TARGET',targetId:targetId,message:'Thiếu unit hoặc HP commit hợp lệ.'}]};
+    }
+    var armor=batch.armorTargets&&batch.armorTargets[targetId];
+    if(armor&&(!armor.nextState||typeof armor.nextState.armorHp!=='number'||!isFinite(armor.nextState.armorHp)||armor.nextState.armorHp<0)){
+      return {status:'INVALID',errors:[{code:'INVALID_ARENA_BATCH_ARMOR_STATE',targetId:targetId,message:'Armor nextState không hợp lệ.'}]};
+    }
+    plans.push({targetId:targetId,unit:unit,commit:commit,armor:armor||null});
+  }
+  plans.forEach(function(plan){
+    if(plan.armor)arenaCommitArmorState(plan.unit,plan.armor.nextState);
+    plan.unit.hp=plan.commit.hpAfter;
+    plan.unit.hurtT=.25;
+  });
+  return {status:'OK',committed:plans.map(function(plan){return {targetId:plan.targetId,hpBefore:plan.commit.hpBefore,hpAfter:plan.commit.hpAfter,hpLost:plan.commit.hpLost,armor:plan.armor?plan.armor.nextState:null};})};
+}
+
+/** Applies committed batch results in parent request order, then resolves queued reaction Damage FIFO. */
+function arenaApplyPreparedHitBatch(batch,unitsById){
+  if(!B||B._damageBatchCaptureNested){
+    return {status:'INVALID',errors:[{code:'ARENA_BATCH_ALREADY_ACTIVE',message:'Arena batch outcome đang được xử lý hoặc chưa có battle state.'}]};
+  }
+  if(!batch||batch.status!=='OK'||!Array.isArray(batch.results)){
+    return {status:'INVALID',errors:[{code:'INVALID_ARENA_BATCH_OUTCOMES',message:'Batch cần status OK và mảng results.'}]};
+  }
+  if(B._damageBatchNestedQueue&&B._damageBatchNestedQueue.length){
+    return {status:'INVALID',errors:[{code:'STALE_ARENA_NESTED_QUEUE',message:'Nested Damage queue cũ chưa được xử lý.'}]};
+  }
+  var stateCommit=arenaCommitPreparedHitBatchState(batch,unitsById);
+  if(stateCommit.status!=='OK')return stateCommit;
+  var queue=B._damageBatchNestedQueue=[];
+  B._damageBatchCaptureNested=true;
+  var applied=0,processed=0,errors=[];
+  try{
+    for(var i=0;i<batch.results.length;i++){
+      var entry=batch.results[i];
+      try{
+        hitApplyOutcome(entry.context,entry.result,{skipStateCommit:true});
+        applied++;
+      }catch(error){
+        errors.push({phase:'PARENT_OUTCOME',requestId:entry.requestId,message:String(error&&error.message||error)});
+      }
+    }
+    /* FIFO drain: nested fixed damage may enqueue further children (e.g. Clone Explosion). */
+    for(var cursor=0;cursor<queue.length;cursor++){
+      var child=queue[cursor],dispatchOpts={};
+      Object.keys(child.opts||{}).forEach(function(key){dispatchOpts[key]=child.opts[key]});
+      dispatchOpts._damageBatchDispatch=true;
+      try{
+        arenaApplyFixedDamage(child.owner,child.target,child.amount,child.source,dispatchOpts);
+        processed++;
+      }catch(error){
+        errors.push({phase:'NESTED_DAMAGE',source:child.source,message:String(error&&error.message||error)});
+      }
+    }
+  }finally{
+    B._damageBatchCaptureNested=false;
+    B._damageBatchNestedQueue=[];
+  }
+  if(errors.length&&typeof console!=='undefined'&&console.error)console.error('[Arena Damage Batch] outcome errors',errors);
+  return {status:errors.length?'PARTIAL':'OK',appliedParents:applied,processedNested:processed,committed:stateCommit.committed,queuedNested:queue.length,errors:errors};
+}
+
+function hitCommitOutcome(ctx,r,options){
+  options=options||{};
+  var a=ctx.a,d=ctx.d,power=ctx.power,type=ctx.type,fx=ctx.fx,isTackle=ctx.isTackle,mv=ctx.mv,fl=ctx.fl;
+  var FLW=ctx.FLW,wxm=ctx.wxm,fixF=ctx.fixF,cb=ctx.cb,pow0=ctx.pow0,actionMul=ctx.actionMul,targetMul=ctx.targetMul,dcat=ctx.dcat,dby=ctx.dby;
+  if(r.invalid||r.core&&r.core.status==='BLOCKED'&&r.core.blockedBy==='SHIELD'){if(r.core&&r.core.blockedBy==='SHIELD')arenaShieldGate(d);if(FLW)flowMiss(mv,fl.cs,d);return}
+  if(dby.pct>0&&r.dmg>0)floater(d.x,d.y-d.r-32,'+'+dby.pct+'% '+dby.names.join('/').toUpperCase(),'#ff9ac8',12);
+  var rawDmg=r.rawDmg;      // Damage Core trả Reflect Basis trước Armor, sau Effect Order
+  if(!options.skipStateCommit){
+    arenaCommitArmorState(d,r.nextState);
+    d.hp=r.hpAfter;
+  }
+  d.hurtT=.25;playSfx(r.crit?'crit':r.mult>1?'superhit':'hit');
   if(JUICE.on&&!isTackle){var big=r.dmg>=d.maxhp*.25;if(r.crit||r.mult>1||big){B.hitstop=big&&r.crit?.1:.06;B.shake=Math.min(1,(B.shake||0)+(r.crit?.6:.35))}}
   if(a&&a.side==='p'){a.dmg+=r.dmg;dmgBy(a,isTackle?'Đòn thường':((mv&&mv.name)||'Đòn thường'),r.dmg)}
   if(d.side==='p')d.taken=(d.taken||0)+r.dmg;
   floater(d.x+rnd(-10,10),d.y-d.r-8,String(r.dmg),'#ffffff',18,{kind:d.side==='p'?'taken':'dealt',crit:r.crit,mult:r.mult,bc:tcol(type)});
-  if(r.mult===0)floater(d.x,d.y-d.r-30,'MIỄN NHIỄM','#cfd8ea',12);
+  if(r.mult===0&&r.dmg===0)floater(d.x,d.y-d.r-30,'MIỄN NHIỄM','#cfd8ea',12);
   if(r.ab>0&&alive(d)){floater(d.x,d.y-d.r-44,'✦ '+((d.ab&&d.ab.ten)||'Ability'),'#ffd86b',12);healUnit(d,d.maxhp*r.ab/100)}      // Ability hấp thụ hệ: hồi máu
   if(FLW)flowLand(a,d,mv,fl.cs,{crit:r.crit,mult:r.mult,dmg:r.dmg,big:r.dmg>=d.maxhp*.25});
   impactFx(a,d,type,mv,isTackle||(mv&&mv.range<PROJ_R));
+  var hpBeforeEffects=d.hp;
   applyFxT(fl,a,d,fx,r.dmg,mv);
-  if(rawDmg>0&&alive(a)&&a!==d){      // thorn / reflect: phản % sát thương nhận vào (thật, không qua chỉ số) cho kẻ đánh; thornP/thornS và reflect P/S chỉ phản đúng loại
+  var effectFainted=hpBeforeEffects>0&&d.hp<=0;
+  if(rawDmg>0&&!fixF&&alive(a)&&a!==d){      // Fixed Damage không kích hoạt Thorn/Reflect; thorn / reflect: phản % sát thương nhận vào (thật, không qua chỉ số) cho kẻ đánh; thornP/thornS và reflect P/S chỉ phản đúng loại
     [['THORN',d.thornT>0&&d.thornN>0&&(!d.thornCat||d.thornCat===dcat)?d.thornN:0,'#b6ff7a'],['REFLECT',d.reflectT>0&&d.reflN>0&&(!d.reflCat||d.reflCat===dcat)?d.reflN:0,'#d2a8ff']].forEach(function(q){
       if(!q[1]||!alive(a))return;
-      var rf=armorTake(a,Math.max(1,Math.round(rawDmg*q[1]/100)));if(rf<=0)return;
-      a.hp-=rf;a.hurtT=.2;
-      if(a.side==='p')a.taken=(a.taken||0)+rf;if(d.side==='p'){d.dmg=(d.dmg||0)+rf;dmgBy(d,DMG_OTHER,rf)}
-      floater(a.x,a.y-a.r-10,q[0]+' -'+rf,q[2],15);if(a.hp<=0)killUnit(a,d);
+      var reflectType=(r.damageType==='PHY'||r.damageType==='SPE')?r.damageType:null;var rf=arenaApplyFixedDamage(d,a,Math.max(0,rawDmg*q[1]/100),q[0],{track:true,damageType:reflectType});
     });
   }
-  abHit_(a,d,r,mv,isTackle);      // Ability: trigger
+  abHit_(a,d,r,mv,isTackle,effectFainted);      // Ability: trigger, including direct hp-/hpo-/ko effect KO
   if(!fl.re&&d.hp>0&&a.hp>0){      // re[x]: các đòn thêm lần lượt sau 0.25s (đã trúng nên không tung lại chính xác)
     var rn=reCount(fx);
     for(var ri=1;ri<=rn;ri++)(function(k){(B.later=B.later||[]).push({at:B.t+.25*k,fn:function(){if(alive(a)&&alive(d))hit(a,d,pow0,type,fx.filter(function(f){return f.k!=='move'&&f.k!=='behind'}),isTackle,100,mv,{late:true,noAcc:true,noConf:true,cs:fl.cs,re:true,tl:fl.tl})}})})(ri);
   }
-  if(d.hp<=0)killUnit(d,a);else knock(a,d,r.dmg);
+  if(d.hp<=0){if(r.batchFainted!==false)killUnit(d,a)}else knock(a,d,r.dmg);
 }
 function tackle(a,d){
   a.cd=tackleSec(a)*cdScale(a);a.state='attack';a.lock=.28;a.lunge=.25;a.lx=d.x-a.x;a.ly=d.y-a.y;
@@ -544,7 +1047,8 @@ function tick(u,dt){
   if(u.passT>0)u.passT-=dt;
   if(u.hurtT>0)u.hurtT-=dt;if(u.lunge>0)u.lunge-=dt;
   if(u.boss&&u.skillCd>0)u.skillCd-=dt;
-  statusTick(u,dt);
+  if(B&&!B.act&&!B.sim)arenaRunPreTickFixedDamage(u,dt);
+  else statusTick(u,dt);
   abTickTrig_(u,dt);
 }
 /* Chế độ Auto: tự xếp hàng chiêu (ưu tiên sát thương × khắc hệ cao nhất) ngay khi chiêu hồi xong */
@@ -587,10 +1091,20 @@ function fearRun(u,dt){
   var dx=u.x-src.x,dy=u.y-src.y,m=Math.hypot(dx,dy)||1,box=arenaBox(),tx=clamp(u.x+dx/m*speedOf(u)*dt,box.l+u.r,box.r-u.r),ty=clamp(u.y+dy/m*speedOf(u)*dt,box.t+u.r,box.b-u.r);
   moveToward(u,tx,ty,dt);u.queue=-1;return true;
 }
+/** Runs all per-unit timers, Status/DOT and Ability Tick before either side chooses an action. */
+function arenaPreTickUnits(dt,frameUnits){
+  if(!B)return;
+  var units=Array.isArray(frameUnits)?frameUnits:(B.units||[]).slice().concat((B.creeps||[]).slice());
+  for(var i=0;i<units.length;i++){
+    var u=units[i];
+    if(alive(u))tick(u,dt);
+    else u.stateT=(u.stateT||0)+dt;
+  }
+}
+
 function playerAI(u,dt){
   if(u.clone){cloneAI(u,dt);return}      /* Clone phe người chơi: AI riêng, không điều khiển tay */
-  if(!alive(u)){u.stateT+=dt;return}
-  tick(u,dt);if(!alive(u))return;
+  if(!alive(u))return;
   if(fearRun(u,dt))return;
   if(u.lock>0){u.lock-=dt;return}
   u.state='idle';
@@ -618,8 +1132,7 @@ function playerAI(u,dt){
 /* AI của Clone (cả hai phe). A: đủ hành động (chiêu chỉ dùng được sau khi hết khóa 10 giây) · B: di chuyển + đánh thường · C: chỉ chạy khỏi kẻ địch gần nhất · D: đứng yên.
    Hết giờ (cloneT) thì biến mất, không nổ. */
 function cloneAI(u,dt){
-  if(!alive(u)){u.stateT+=dt;return}
-  tick(u,dt);if(!alive(u))return;
+  if(!alive(u))return;
   if(u.cloneT<1e8){u.cloneT-=dt;if(u.cloneT<=0){cloneExpire(u);return}}
   if(u.cloneLock>0)u.cloneLock-=dt;
   if(fearRun(u,dt))return;
@@ -648,8 +1161,7 @@ function cloneAI(u,dt){
 function creepAI(c,dt){
   if(c.clone){cloneAI(c,dt);return}      /* Clone phe địch */
   if(c.gcStyle){gcFoeAI(c,dt);return}      /* Global Champion: đối thủ chạy theo phong cách riêng (js_gc.html) */
-  if(!alive(c)){c.stateT+=dt;return}
-  tick(c,dt);if(!alive(c))return;
+  if(!alive(c))return;
   if(fearRun(c,dt))return;
   if(c.lock>0){c.lock-=dt;return}
   c.state='idle';
@@ -725,26 +1237,53 @@ function separate(){
 }
 function update(dt){
   B.t+=dt;
-  if(B.sim)simAI(dt);else{B.units.forEach(function(u){playerAI(u,dt)});
-  B.creeps.forEach(function(c){creepAI(c,dt)})}
-  B.proj=B.proj.filter(function(p){
+  if(B.sim)simAI(dt);
+  else{
+    /* Chốt danh sách đầu frame: unit được tạo trong Pre-Tick/AI bắt đầu tham gia từ frame kế tiếp. */
+    var frameUnits=(B.units||[]).slice(),frameCreeps=(B.creeps||[]).slice();
+    /* Pha 1: mọi đơn vị chạy timer, Status, DOT, Ability Tick trước khi AI hai phe bắt đầu. */
+    arenaPreTickUnits(dt,frameUnits.concat(frameCreeps));
+    /* Pha 2: thu thập đòn của cả hai phe rồi resolve chung, cho phép mutual KO. */
+    if(!B.over&&!B.act){
+      arenaRunDamagePhase(function(){
+        frameUnits.forEach(function(u){playerAI(u,dt)});
+        frameCreeps.forEach(function(c){creepAI(c,dt)});
+      });
+    }else{
+      frameUnits.forEach(function(u){playerAI(u,dt)});
+      frameCreeps.forEach(function(c){creepAI(c,dt)});
+    }
+  }
+  /* Pha 3: projectile impact batch riêng, sau batch hành động trực tiếp. */
+  if(!B.over&&!B.act){
+    var runProjectilePhase=function(){
+    B.proj=B.proj.filter(function(p){
     if(!alive(p.to)||(p.to.hiddenT>0&&!(p.mv.fx&&p.mv.fx.some(function(f){return f.pierce}))))return false;
     var dx=p.to.x-p.x,dy=p.to.y-p.y,d=Math.hypot(dx,dy),st=460*dt;
     if(d<=st+p.to.r*.6){hit(p.from,p.to,p.mv.power,p.mv.type,p.mv.fx,false,p.mv.acc,p.mv,{cs:p.cs});return false}
     p.trail.push({x:p.x,y:p.y});if(p.trail.length>9)p.trail.shift();
     var tc=TFX[p.mv.type];if(tc&&Math.random()<.5){if(tc[0]==='flame')pt(p.x,p.y,rnd(-10,10),-rnd(10,40),.4,'flame',tc[1],rnd(3,6));else if(tc[0]==='leaf')pt(p.x,p.y,rnd(-20,20),rnd(-20,20),.5,'leaf',tc[1],3,{w:5,rot:0});else if(tc[0]==='dot')pt(p.x,p.y,rnd(-15,15),rnd(-15,15),.4,'dot',tc[2],2.5)}
     p.x+=dx/d*st;p.y+=dy/d*st;return true;
-  });
+    });
+    };
+    if(B.sim)runProjectilePhase();else arenaRunDamagePhase(runProjectilePhase);
+  }
+  /* Pha 4: Timeline / Flow / thời tiết / delayed callback được xử lý trong một batch riêng. */
+  if(!B.over&&!B.act){
+  var runDelayedPhase=function(){
   if(B.flows&&B.flows.length)flowUpdate(dt);
   if(B.tls&&B.tls.length)tlUpdate();
   if(B.weather)weatherTick(dt);
   if(B.stage&&B.stage.wx)stageWxTick(dt);
   if(B.wx&&B.wx.length)weatherUpdate(dt);
-  if(B.later&&B.later.length){var lq=B.later;B.later=[];lq.forEach(function(q){if(B.t>=q.at)q.fn();else B.later.push(q)})}      // gọi q.fn() có thể đẩy thêm việc vào B.later (re, #after, move#after): không được mất
+  if(B.later&&B.later.length){var lq=B.later;B.later=[];lq.forEach(function(q){if(B.t>=q.at)q.fn();else B.later.push(q)})}
+  };
+  if(B.sim)runDelayedPhase();else arenaRunDamagePhase(runDelayedPhase);
+  }
   separate();
   B.dockSyncT=(B.dockSyncT||0)+dt;if(B.dockSyncT>=.1){B.dockSyncT=0;dockSkillSync()}
   B.creeps=B.creeps.filter(function(c){return alive(c)||c.stateT<1.2});
-  B.units=B.units.filter(function(u){return !u.clone||alive(u)||u.stateT<1.2});      /* Clone phe người chơi: bỏ khỏi danh sách sau khi gục (đơn vị gốc không bị đổi chỉ số vì Clone luôn nằm cuối) */
+  B.units=B.units.filter(function(u){return !u.clone||alive(u)||u.stateT<1.2});
   B.units.concat(B.creeps).forEach(function(u){statusEmit(u,dt)});updatePt(dt);
   B.fl.forEach(function(f){f.t+=dt});B.fl=B.fl.filter(function(f){return f.t<.9});
   B.fx.forEach(function(f){f.t+=dt});B.fx=B.fx.filter(function(f){return f.t<f.dur});
@@ -752,17 +1291,17 @@ function update(dt){
   if(B.bannerT>0)B.bannerT-=dt;
   if(B.sim){simTick(dt);return}
   if(B.over){B.endT+=dt;return}
-  var liveCreeps=B.creeps.filter(function(c){return alive(c)&&!c.clone}).length;      /* Clone địch không giữ wave */
+  var liveCreeps=B.creeps.filter(function(c){return alive(c)&&!c.clone}).length;
   if(B.phase==='wave')spawnTick(dt);
   if(B.phase==='rest'){
     B.restT-=dt;
     if(B.restT<=0&&!endHold(dt)){spawnWave();B.banner='WAVE '+B.wave+(bossWave()?' · BOSS':'');B.bannerT=1.4;if(bossWave()){playSfx('boss');playMusic('boss')}else playSfx('wave')}
   }else if(B.phase==='wave'&&liveCreeps===0&&!(B.spawnQ&&B.spawnQ.length)&&!B.pend){
-    B.cleared=B.wave;cloneSweep('c');      /* hết wave: Clone địch biến mất, không nổ */
+    B.cleared=B.wave;cloneSweep('c');
     if(B.wave>=3&&!B.stage.endless){finish(true)}else{B.phase='rest';B.restT=2;B.banner='WAVE '+(B.wave+1);B.bannerT=2;waveRecover()}
   }
-  if(B.gc&&!B.over){if(!B.creeps.some(function(c){return alive(c)&&!c.clone}))finish(true);else if(B.t>B.gc.limit)finish(false)}      /* Global Champion: hạ đối thủ = thắng, hết giờ = thua */
-  if(!B.over&&B.units.every(function(u){return u.clone||!alive(u)}))finish(false);      /* thua khi mọi đơn vị GỐC gục (Clone không cứu được) */
+  if(B.gc&&!B.over){if(!B.creeps.some(function(c){return alive(c)&&!c.clone}))finish(true);else if(B.t>B.gc.limit)finish(false)}
+  if(!B.over&&B.units.every(function(u){return u.clone||!alive(u)}))finish(false);
 }
 /* Hết mỗi wave: đồng đội còn sống hồi 20% máu tối đa (ArenaWaveHeal) và làm mới hồi chiêu */
 function waveRecover(){

@@ -26,7 +26,7 @@
               Burn giảm 50% ATK (chỉ đòn Physical) trong lúc bỏng; hết Burn / clean / clear thì ATK về bình thường.
               Có chữ p ở cuối (atk+10p) = cộng/trừ thẳng theo điểm chỉ số thay vì theo bậc.
    Tức thời : heal[x] (mặc định self)  drain[x] (target)  recoil[x] (người tung chịu)  movecrit[x] (+x% chí mạng riêng cho chiêu)
-              hp+x / hp-x (x% máu hiện tại, mặc định target)  push[x] (đẩy lùi x * PushMul * độ rộng Minimon, mặc định x=1; Config PushMul, mặc định 2)
+              hp+x (hồi theo % HP hiện tại) · hp-x (trừ theo % HP tối đa, có thể kết liễu) · hpo-x (trừ theo % HP hiện tại, có thể kết liễu)  push[x] (đẩy lùi x * PushMul * độ rộng Minimon, mặc định x=1; Config PushMul, mặc định 2)
    Khác    : re[x] clear clean ko[x] hpo[x]
    Clone (đơn vị thật; Đấu trường/Arena/Champion/1vs1; RPG/TD/Dungeon dùng mô hình lớp giáp + bonus damage theo đặc tả; Static/TS chờ xác minh kiến trúc): clone[X]-[Y]-[Z]-[W]-[A|B|C|D][@self][%tỉ_lệ][&giây]   (mặc định X50 Y50 Z0 W0 A, &giây mặc định = cloneTime, &0 = đến hết trận; chỉ dùng @self)
               X = % chỉ số (atk def satk sdef spe) của người tạo lúc sinh · Y = % HP hiện tại của người tạo (HP ban đầu bất biến) · Z = % HP ban đầu gây nổ khi BỊ HẠ (0 = không nổ) · W = bán kính nổ (0 = chỉ kẻ trực tiếp hạ Clone)
@@ -141,7 +141,7 @@ var ST_KEYS=Object.keys(FX_CFG.status);
 var FX_ALIAS={paralysis:'para',paralyze:'para',stun:'para',silence:'silent',dmg:'dame',damage:'dame',dam:'dame',taken:'hurt',dmgtaken:'hurt'};
 var FX_SCOPES={self:'self',target:'target',foe:'target',all:'all',ali:'ali',ally:'ali'};
 var FX_DEBUFF=['burn','poison','slow','para','freeze','sleep'];   /* chỉ 1 trạng thái bất lợi cùng lúc */
-var FX_DEFSCOPE={summon:'self',clone:'self',behind:'self',weather:'self',wxclear:'self',mpow:'self',msure:'self',mtype:'self',recharge:'self',flinch:'target',blind:'target',reflect:'self',armor:'self',fix:'target',move:'self',heal:'self',drain:'target',recoil:'self',hp:'target',push:'target',taunt:'self',thorn:'self',mirror:'self'};
+var FX_DEFSCOPE={summon:'self',clone:'self',behind:'self',weather:'self',wxclear:'self',mpow:'self',msure:'self',mtype:'self',recharge:'self',flinch:'target',blind:'target',reflect:'self',armor:'self',fix:'target',move:'self',heal:'self',drain:'target',recoil:'self',hp:'target',push:'target',taunt:'self',thorn:'self',mirror:'self',true:'self'};
 var FX_DEFN={heal:50,drain:50,recoil:25,movecrit:10,hp:10,ko:10,hpo:10,push:1,thorn:30,fix:10,reflect:10,armor:10};
 
 /* ---- Đọc cú pháp ---- */
@@ -156,7 +156,7 @@ function fxLegacy(t){
 function parseFx(str){
   var out=[];
   String(str||'').split(/[;,|]/).forEach(function(raw){
-    var tok=fxLegacy(raw.trim().toLowerCase().replace(/\s+/g,''));if(!tok)return;
+    var tok=fxLegacy(raw.trim().toLowerCase().replace(/\s+/g,''));if(!tok)return;var trm=tok.match(/^true\[(\d+(?:\.\d+)?)\]((?:[@%&#^~?].*)?)$/);if(trm)tok='true'+trm[1]+trm[2];
     /* stack[x]: cho phép cộng dồn hiệu ứng tối đa x lần (mặc định 5; armor: x = % máu tối đa giáp được cộng dồn tới, mặc định 50). Dùng cho hurt/dame, burn/poison, flinch, armor. Đặt ở đâu sau mã cũng được: hurt20stack3 · burn%80stack5 · armor20-5stack50 */
     var stk=null,sm=tok.match(/stack(\d*\.?\d*)/);if(sm){stk=sm[1]===''?-1:parseFloat(sm[1]);tok=tok.replace(sm[0],'')}
     /* dame[x]by[burn/poison/...]: tách danh sách trạng thái ra trước khi đọc cú pháp thường */
@@ -201,6 +201,7 @@ function parseFx(str){
       else f.order=(mm[2]==='after')?'after':(mm[2]==='pre'||mm[2]==='first')?'pre':'before';      /* #after: sát thương chờ hiệu ứng hết · #pre: hiệu ứng áp TRƯỚC khi tính sát thương (vd def-3 rồi mới đánh) */
     }
     if(code==='fix'){f.k='fix';f.n=Math.max(1,Math.round(f.n===null?FX_DEFN.fix:Math.abs(f.n)))}
+    else if(code==='true'){if(f.n===null||!isFinite(f.n)||f.n<0)return;f.k='true';f.n=clamp(f.n,0,100);f.order='before';f.time=null;f.scope='self';f.scopes=['self']}
     else if(FX_CFG.status[code]){f.k='status';
       if(code==='thorn')f.tc=tcat;
       else if(code==='reflect'){var rx=px||{};f.n=clamp(rx.b===null||rx.b===undefined?FX_DEFN.reflect:rx.b,0,1000);if(f.time===null)f.time=rx.a===null||rx.a===undefined?FX_CFG.status.reflect.t:Math.max(0,rx.a);f.rc=rx.c==='p'?'Physical':rx.c==='s'?'Special':null}
@@ -306,11 +307,7 @@ function cloneBoom(d,src){
   ring(d.x,d.y,'#ffb36b',w>0?w:d.r+30,.45);floater(d.x,d.y-d.r-26,'BOOM','#ffb36b',16);
   tg.forEach(function(t){
     if(!alive(t)||t.hiddenT>0)return;
-    if(t.shieldT>0){floater(t.x,t.y-t.r-6,'SHIELD','#bfe6ff',15);return}
-    var v=armorTake(t,dmg);t.hp-=v;t.hurtT=.25;
-    if(d.side==='p'){d.dmg=(d.dmg||0)+v}if(t.side==='p')t.taken=(t.taken||0)+v;
-    floater(t.x+rnd(-10,10),t.y-t.r-8,String(v),'#ffb36b',18);
-    if(t.hp<=0)killUnit(t,d);
+    var v=arenaApplyFixedDamage(d,t,dmg,'CLONE',{track:true,damageType:'TRUE'});
   });
 }
 /* ---- Summon (Đấu trường / 1vs1 / Global Champion): Minimon theo ID ở cấp thấp hơn người tung, đơn vị thật dùng chung hạ tầng Clone (u.clone + u.summoned) ----
@@ -382,6 +379,7 @@ function applyStat(u,stat,n,pts,time,quiet){
   floater(u.x,u.y-u.r-14,STG_NAME[stat]+(up?' ▲':' ▼')+(s.n+s.p===before?' (tối đa)':''),up?'#6fdc8c':'#ff8e8e',15);
 }
 function healUnit(u,amt){
+  if(!u||!alive(u))return;      // Healing never revives a unit already KO'd; explicit revive paths set HP directly.
   amt=Math.round(Math.min(amt,u.maxhp-u.hp));if(amt<=0)return;
   u.hp+=amt;floater(u.x,u.y-u.r-10,'+'+amt,'#6fdc8c',17);
   for(var i=0;i<8;i++)pt(u.x+rnd(-u.r,u.r),u.y+u.r*.4,rnd(-8,8),-rnd(30,70),.8,'dot','#8dffb0',rnd(2,4));
@@ -485,22 +483,29 @@ function fxRecipients(a,d,scope,mv,f){
   }
   return mine.concat(foesOf(a).filter(alive)).filter(function(u){return u===a||edge(a,u)<=rng});
 }
-function applyOne(a,t,f,dmg){
+function applyOne(a,t,f,dmg,mv){
   if(!alive(t))return;
   var rate=f.rate,hostile=t.side!==a.side;
   if(t.boss&&(f.k==='status'||f.k==='stat'))rate*=FX_CFG.bossRateMul;
   if(rate<100&&Math.random()*100>=rate)return;
-  if(hostile&&((t.hiddenT>0&&!f.pierce)||(t.shieldT>0&&f.k!=='drain'&&f.k!=='recoil')))return;
+  if((hostile&&((t.hiddenT>0&&!f.pierce)||(t.shieldT>0&&f.k!=='drain'&&f.k!=='recoil'&&!(f.k==='hp'&&f.n>0))))||(((f.k==='hpo'||(f.k==='hp'&&f.n<0))&&t!==a)&&t.shieldT>0))return;
   if(hostile&&t.mirrorT>0&&(f.k==='ko'||f.k==='hpo'||(f.k==='hp'&&f.n<0))){floater(t.x,t.y-t.r-14,'MIRROR','#d6f0ff',14);return}
   if(f.k==='status'){setStatus(t,f.code,fxTime(t,f),a,f.n,f);if(f.code==='flinch'&&t!==a)t.castTok=0}      /* flinch lên kẻ khác: hủy chiêu đang niệm */
   else if(f.k==='stat'){if(t!==a&&f.n<0&&(abImm(t,'stat-')||abImm(t,f.code+'-'))){floater(t.x,t.y-t.r-14,'MIỄN NHIỄM','#ffffff',14,{bc:'#4a5568'});return}applyStat(t,f.code,f.n,f.pts,f.time===0?FX_CFG.PERM:(f.time===null?FX_CFG.stageTime:f.time*(t.boss?FX_CFG.bossTimeMul:1)));if(t!==a&&f.n<0&&alive(t))abTrig_('statdrop',t,a,{mult:1,power:0})}
   else if(f.k==='dmod')addMod(t,f);
   else if(f.k==='heal')healUnit(t,t.maxhp*f.n/100);
   else if(f.k==='drain'){if(dmg>0)healUnit(a,dmg*f.n/100)}
-  else if(f.k==='recoil'){if(dmg>0){var rc=Math.round(dmg*f.n/100);if(rc>0&&a.hp>1){a.hp=Math.max(1,a.hp-rc);floater(a.x,a.y-a.r-10,'-'+rc,'#ff8e8e',15)}}}
+  else if(f.k==='recoil'){if(dmg>0){var rc=dmg*f.n/100;if(rc>0)arenaApplyFixedDamage(a,a,rc,'RECOIL',{track:false,preventLethal:true,damageType:mv&&mv.cat==='Special'?'SPE':'PHY'})}}
   else if(f.k==='hp'){
-    var ch=Math.round(t.hp*f.n/100);
-    if(ch>0)healUnit(t,ch);else if(ch<0){var loss=Math.min(-ch,t.hp-1);if(loss>0){t.hp-=loss;t.hurtT=.2;floater(t.x,t.y-t.r-10,'-'+loss,'#ff8e8e',15)}}
+    if(f.n>0)healUnit(t,Math.round(t.hp*f.n/100));
+    else if(f.n<0){
+      var loss=Math.min(t.hp,Math.round(t.maxhp*Math.abs(f.n)/100));
+      if(loss>0){t.hp-=loss;t.hurtT=.2;
+        if(a.side==='p'){a.dmg=(a.dmg||0)+loss;dmgBy(a,DMG_OTHER,loss)}if(t.side==='p')t.taken=(t.taken||0)+loss;
+        floater(t.x,t.y-t.r-10,'-'+loss+' ('+Math.abs(f.n)+'% HP tối đa)','#ff8e8e',15);
+        if(t.hp<=0)killUnit(t,a);
+      }
+    }
   }
   else if(f.k==='push')pushUnit(a,t,f.n);
   else if(f.k==='size')sizeShift(a,t,f);
@@ -510,9 +515,9 @@ function applyOne(a,t,f,dmg){
   else if(f.k==='behind')behindUnit(a,t);
   else if(f.k==='ko'){if(Math.random()*100<f.n*(t.boss?FX_CFG.bossRateMul:1)){floater(t.x,t.y-t.r-14,'K.O.!','#ff4d4d',20,{bc:'#7a1010'});killUnit(t,a)}}
   else if(f.k==='hpo'){
-    var lo=Math.min(t.hp,Math.max(1,Math.round(t.hp*f.n/100)));t.hp-=lo;t.hurtT=.2;
+    var lo=Math.min(t.hp,Math.max(0,Math.round(t.hp*Math.abs(f.n)/100)));if(lo>0){t.hp-=lo;t.hurtT=.2;
     if(a.side==='p'){a.dmg=(a.dmg||0)+lo;dmgBy(a,DMG_OTHER,lo)}if(t.side==='p')t.taken=(t.taken||0)+lo;
-    floater(t.x,t.y-t.r-10,'-'+lo+' ('+f.n+'% HP hiện tại)','#ff9ac8',16);if(t.hp<=0)killUnit(t,a);
+    floater(t.x,t.y-t.r-10,'-'+lo+' ('+Math.abs(f.n)+'% HP hiện tại)','#ff9ac8',16);if(t.hp<=0)killUnit(t,a);}
   }
   else if(f.k==='clear'||f.k==='clean')clearUnit(t,f.k==='clean');
 }
@@ -530,12 +535,13 @@ function reCount(fx){
 /* cs = mã lượt tung chiêu: các hiệu ứng @ali / @all chỉ áp 1 lần dù chiêu trúng nhiều mục tiêu */
 /* ---- Tăng/giảm sát thương (Dame/Hurt) ---- */
 function modOk(x,t,c){return (!x.cat||x.cat===c)&&(!x.types.length||x.types.indexOf(t)>=0)}
-function modMul(a,d,type,cat){
+function modMulParts(a,d,type,cat){
   var t=String(type||'').toLowerCase(),c=cat==='Special'?'Special':'Physical',m=1;
   (a.mods||[]).forEach(function(x){if(x.code==='dame'&&modOk(x,t,c))m*=Math.max(0,1+x.n/100)});
   (d.mods||[]).forEach(function(x){if(x.code==='hurt'&&modOk(x,t,c))m*=Math.max(0,1+x.n/100)});
-  return m*wxModMul(a,d,t,c);      /* + thời tiết */
+  return {move:m,weather:wxModMul(a,d,t,c)};
 }
+function modMul(a,d,type,cat){var p=modMulParts(a,d,type,cat);return p.move*p.weather;}
 function modLabel(x){return (x.code==='dame'?'DAME ':'HURT ')+(x.n>0?'+':'')+x.n+'%'+(x.c>1?' x'+x.c:'')+(x.cat==='Physical'?' ^P':x.cat==='Special'?' ^S':'')+(x.types.length?' ~'+x.types.join('~'):'')}
 function addMod(u,f){
   var sig=f.code+f.n+'|'+(f.cat||'')+'|'+f.types.join(','),time=f.time===0?FX_CFG.PERM:(f.time===null?FX_CFG.stageTime:f.time*(u.boss?FX_CFG.bossTimeMul:1));
@@ -689,7 +695,7 @@ function wxUnitTick(u,dt){
   u.wxAcc=(u.wxAcc||0)+u.maxhp*p/100*dt;
   if(u.wxAcc>0&&u.hp>=u.maxhp){u.wxAcc=0;return}
   if(u.wxAcc>=1-1e-9){var n=Math.floor(u.wxAcc+1e-9);u.wxAcc-=n;healUnit(u,n)}
-  else if(u.wxAcc<=-1+1e-9){var l=Math.floor(-u.wxAcc+1e-9);u.wxAcc+=l;u.hp-=l;u.hurtT=.2;floater(u.x,u.y-u.r-10,'-'+l,'#ff8e8e',15);if(u.hp<=0)killUnit(u,null)}
+  else if(u.wxAcc<=-1+1e-9){var l=Math.floor(-u.wxAcc+1e-9);u.wxAcc+=l;arenaApplyFixedDamage(null,u,l,'WEATHER',{track:false,damageType:'TRUE'})}
 }
 function applyFx(a,d,fx,dmg,mv,cs){
   B._fxTarget=d;
@@ -697,16 +703,16 @@ function applyFx(a,d,fx,dmg,mv,cs){
   var snap=null;
   for(var q=0;q<fx.length;q++){if(!fx[q].cnd)continue;snap=snap||{};var okl=[];fx[q].scopes.forEach(function(sc){fxRecipients(a,d,sc,mv,fx[q]).forEach(function(t){if(okl.indexOf(t)<0&&fxCondOk(fx[q].cnd,t))okl.push(t)})});snap[q]=okl}
   for(var i=0;i<fx.length;i++){
-    var f=fx[i];if(f.k==='movecrit'||f.k==='re'||f.k==='dby'||f.k==='fix'||f.k==='mpow'||f.k==='msure'||f.k==='mtype')continue;
+    var f=fx[i];if(f.k==='movecrit'||f.k==='re'||f.k==='dby'||f.k==='fix'||f.k==='true'||f.k==='mpow'||f.k==='msure'||f.k==='mtype')continue;
     if(f.wxc&&!wxCondOk(f.wxc))continue;
     if(f.k==='weather'){weatherStart(a,f);continue}      /* thời tiết: toàn trận, không theo người nhận */
     if(f.k==='wxclear'){weatherEnd(a,true);continue}
     if((fxMulti(f)||f.k==='clone'||f.k==='summon')&&cs){a._fxd=a._fxd||{};var key=(mv?mv.id:'')+':'+i;if(a._fxd[key]===cs)continue;a._fxd[key]=cs}
-    var seen=[];f.scopes.forEach(function(sc){fxRecipients(a,d,sc,mv,f).forEach(function(t){if(seen.indexOf(t)<0){seen.push(t);if(snap&&snap[i]&&snap[i].indexOf(t)<0)return;applyOne(a,t,f,dmg)}})});
+    var seen=[];f.scopes.forEach(function(sc){fxRecipients(a,d,sc,mv,f).forEach(function(t){if(seen.indexOf(t)<0){seen.push(t);if(snap&&snap[i]&&snap[i].indexOf(t)<0)return;applyOne(a,t,f,dmg,mv)}})});
   }
 }
 /* Mỗi khung hình: đếm ngược trạng thái, gây sát thương theo thời gian, khóa hành động */
-function statusTick(u,dt){
+function statusTick(u,dt,onBeforeDot){
   var i,c,f,g,k;
   wxUnitTick(u,dt);if(u.hp<=0)return;
   for(i=0;i<ST_KEYS.length;i++){c=ST_KEYS[i];f=c+'T';if(u[f]>0&&u[f]<1e8)u[f]-=dt}
@@ -714,9 +720,10 @@ function statusTick(u,dt){
   if(u.szT>0&&u.szT<1e8){u.szT-=dt;if(u.szT<=0)szClear(u)}      /* Size Shift hết hạn: về 1,0x (&0 = PERM không đếm) */
   if(u.mods&&u.mods.length){u.mods.forEach(function(x){if(x.t<1e8)x.t-=dt});u.mods=u.mods.filter(function(x){return x.t>0})}
   for(i=0;i<STG_KEYS.length;i++){k=STG_KEYS[i];g=u.stg[k];if(g.t>0&&g.t<1e8){g.t-=dt;if(g.t<=0){g.n=0;g.p=0;g.t=0}}}
-  if(u.burnT>0){u.burnAcc=(u.burnAcc||0)+u.maxhp*FX_CFG.burnDot*(u.burnStk||1)*dt;if(u.burnAcc>=1){var n=Math.floor(u.burnAcc);u.burnAcc-=n;u.hp-=n;if(u.hp<=0){killUnit(u,u.burnSrc);return}}}
-  if(u.blindT>0){u.rootAcc=(u.rootAcc||0)+u.maxhp*.05*dt;if(u.rootAcc>=1){var rn=Math.floor(u.rootAcc);u.rootAcc-=rn;u.hp-=rn;if(u.hp<=0){killUnit(u,u.blindSrc);return}}}
-  if(u.poisonT>0){u.poisonAcc=(u.poisonAcc||0)+u.maxhp*FX_CFG.poisonDot*(u.poisonStk||1)*dt;if(u.poisonAcc>=1){var n2=Math.floor(u.poisonAcc);u.poisonAcc-=n2;u.hp-=n2;if(u.hp<=0){killUnit(u,u.poisonSrc);return}}}
+  if(typeof onBeforeDot==='function')onBeforeDot();
+  if(u.burnT>0){u.burnAcc=(u.burnAcc||0)+u.maxhp*FX_CFG.burnDot*(u.burnStk||1)*dt;if(u.burnAcc>=1){var n=Math.floor(u.burnAcc);u.burnAcc-=n;arenaApplyFixedDamage(u.burnSrc,u,n,'BURN',{track:false,damageType:'TRUE'});if(u.hp<=0)return}}
+  if(u.blindT>0){u.rootAcc=(u.rootAcc||0)+u.maxhp*.05*dt;if(u.rootAcc>=1){var rn=Math.floor(u.rootAcc);u.rootAcc-=rn;arenaApplyFixedDamage(u.blindSrc,u,rn,'BLIND',{track:false,damageType:'TRUE'});if(u.hp<=0)return}}
+  if(u.poisonT>0){u.poisonAcc=(u.poisonAcc||0)+u.maxhp*FX_CFG.poisonDot*(u.poisonStk||1)*dt;if(u.poisonAcc>=1){var n2=Math.floor(u.poisonAcc);u.poisonAcc-=n2;arenaApplyFixedDamage(u.poisonSrc,u,n2,'POISON',{track:false,damageType:'TRUE'});if(u.hp<=0)return}}
   if(u.sleepT>0){
     u.sleepAcc=(u.sleepAcc||0)+dt;
     if(u.sleepAcc>=1){u.sleepAcc-=1;var p=FX_CFG.sleepWake0+FX_CFG.sleepWakeStep*(u.sleepRolls||0);u.sleepRolls=(u.sleepRolls||0)+1;if(Math.random()<p){u.sleepT=0;floater(u.x,u.y-u.r-14,'WAKE','#ffffff',14)}}

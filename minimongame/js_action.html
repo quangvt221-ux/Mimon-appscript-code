@@ -333,7 +333,7 @@ var AC=(function(){
       A.fireTick+=dt;
       while(A.fireTick>=1){
         A.fireTick-=1;var box=arenaBox(),cx=(box.l+box.r)/2,cy=(box.t+box.b)/2,rad=stormRadius();
-        [me,foe].forEach(function(u){if(alive(u)&&Math.hypot(u.x-cx,u.y-cy)>rad){var burn=Math.max(1,Math.ceil(u.maxhp*.01));u.hp=Math.max(0,u.hp-burn);floater(u.x,u.y-u.r-8,'LỬA -'+burn,'#ff7b35',14)}});
+        [me,foe].forEach(function(u){if(alive(u)&&Math.hypot(u.x-cx,u.y-cy)>rad){var burn=Math.max(1,Math.ceil(u.maxhp*.01));arenaApplyFixedDamage(null,u,burn,'MODE_RULE',{track:false,damageType:'TRUE'});}});
       }
     }
     if(!B.over){playerAI(me,foe,dt);botAI(foe,me,dt)}

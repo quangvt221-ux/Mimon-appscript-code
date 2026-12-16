@@ -31,6 +31,7 @@ function tsCfg_() {
   return TS_MEMO_.cfg = { tileSheet: str_(m['TsTileSheet'] || ''), tileMap: str_(m['TsTileMap'] || '').replace(/[^A-Za-z]/g, '').toUpperCase() || 'NNNNNPPFFSBISEH', hpMul: n('TsHpMul', 1, 0.1), cooldownMin: n('TsCooldownMin', 60, 0), stepDiv: n('TsStepDiv', 10, 1),
     cdSec: n('TsCdSec', 5, 0.5), waveHeal: n('TsWaveHeal', 20, 0), maxTurns: Math.round(n('TsMaxTurns', 40, 3)), enemyMul: n('TsEnemyMul', 0.5, 0.1),
     rewardMul: n('TsRewardMul', 1, 0), goldMul: n('TsGoldMul', 1, 0), corpseHeal: n('TsCorpseHeal', 10, 0), bossSteps: Math.round(n('TsBossSteps', 2, 0)), dmgMul: n('TsDmgMul', 3, 0.1), healMul: r.healMul, summonStatRate: r.summonStatRate,
+    damageFormulaDivisor: r.damageFormulaDivisor, damageLevelCoefficient: r.damageLevelCoefficient, stab: r.stab,
     boss: n('TsBoss', 1, 0) > 0 ? 1 : 0, bossLvAdd: Math.round(n('TsBossLvAdd', 3, 0)), bossHpMul: n('TsBossHpMul', 4, 0.1), bossGoldMul: n('TsBossGoldMul', 4, 0), spawnMinDist: Math.round(n('TsSpawnMinDist', 3, 0)), xpKillW: n('TsXpKillWeight', 1, 0),
     itemEvery: Math.round(n('TsItemEvery', 2, 1)), itemMin: Math.round(n('TsItemMin', 1, 1)), itemMaxDrop: Math.round(n('TsItemMaxDrop', 3, 1)), itemCap: Math.round(n('TsItemMax', 6, 1)),
     itemTurns: Math.round(n('TsItemBuffTurns', 5, 1)), itemHeal: n('TsItemHealPct', 30, 0) };

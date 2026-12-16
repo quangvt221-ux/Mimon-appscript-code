@@ -1,10 +1,10 @@
 # MINIMON BATTLE — MOVE EFFECT CATALOG
-## Nhóm 01: Hiệu ứng tăng/giảm chỉ số
+## Nhóm 01: Hiệu ứng tăng/giảm chỉ số, trạng thái phòng thủ và trừ HP
 
-- **Phiên bản:** 1.0 — Tách từ tài liệu Move Effect v3.1
+- **Phiên bản:** 1.1 — Bổ sung đặc tả Shield và Reflect theo quyết định Damage System
 - **Ngày đối chiếu nguồn:** 15/12/2026
 - **Nguồn:** Google Sheet `Minimon` (`MoveGuide`, `Move`) và repository `quangvt221-ux/Mimon-appscript-code`
-- **Phạm vi:** `atk`, `def`, `satk`, `sdef`, `spe`, `acc`, `eva`, `crit`
+- **Phạm vi:** `atk`, `def`, `satk`, `sdef`, `spe`, `acc`, `eva`, `crit`, `shield`, `reflect`
 - **Tài liệu hướng dẫn:** `12A_MOVE_EFFECT_GUIDE.md`
 
 > Đây là tài liệu tra cứu dành cho cả người thiết kế game và người phát triển. Phần “Hiểu nhanh” giải thích hiệu ứng bằng ngôn ngữ thông thường; phần kỹ thuật cung cấp cú pháp, công thức và nguồn đối chiếu. Các kết luận chỉ áp dụng trong phạm vi code/nguồn đã kiểm tra.
@@ -430,3 +430,176 @@ Bảng dưới đây là dữ liệu lọc từ Google Sheet `Move`, giữ chu�
 | Phiên bản | Nội dung |
 |---|---|
 | 1.0 | Tách phần hướng dẫn và phần danh mục chi tiết từ tài liệu Move Effect v3.1; trình bày lại phần danh mục theo hướng người thiết kế và người đọc game có thể tra cứu. |
+
+
+---
+
+## 12. Nhóm trạng thái phòng thủ và phản sát thương
+
+### DEF-01 — `shield`: Khiên chặn toàn bộ sát thương
+
+**Hiểu nhanh:** Khiên tạo một trạng thái bảo vệ trong một khoảng thời gian. Trong thời gian đó, mọi sát thương nhận vào bị chặn hoàn toàn. Khiên không phải một thanh HP và không bị vỡ do nhận đòn.
+
+**Cú pháp Move Effect**
+
+| Cú pháp | Ý nghĩa |
+|---|---|
+| `shield` | Bật Shield với thời hạn mặc định của Mode |
+| `shield@self&5` | Bật Shield cho bản thân trong 5 giây |
+| `shield@ali&5` | Bật Shield cho đồng minh theo phạm vi được engine hỗ trợ trong 5 giây |
+| `shield@target&5` | Áp dụng Shield cho mục tiêu nếu Move/engine cho phép |
+
+- **Đích mặc định:** `self`.
+- **Thời hạn:** `&x` là x giây theo quyết định thiết kế mới. Không được hiểu là x lượt. `&0` tiếp tục tuân theo quy tắc vĩnh viễn/hết trận riêng của parser nếu Move sử dụng.
+- **Hiệu lực đã được Owner chốt:** Chặn mọi Damage Request, bất kể Damage Type hay Damage Source; bao gồm Move Attack, Fixed Damage, True Damage, DoT, Weather, Reflect, Thorn, Recoil, Confusion tự đánh và sát thương môi trường. Bao gồm cả sát thương tự gây.
+- **Khi chặn:** HP Lost = 0; không đi tiếp qua Armor; không phát sinh Reflect/Thorn hoặc hiệu ứng phụ cần Damage thực tế/HP Lost. Shield không tiêu hao và không bị phá bởi hit.
+- **Không phải Damage:** Các khoản trừ HP được phân loại là chi phí HP, không phải Damage Request, cần được phân loại riêng; không tự động đưa qua Shield.
+- **Sự kiện:** `SHIELD_ACTIVATED`, `SHIELD_BLOCKED_DAMAGE`, `SHIELD_EXPIRED`. Không dùng `SHIELD_BROKEN` khi hết thời hạn.
+- **Giới hạn triển khai:** Code hiện tại chưa đồng nhất. Arena có thời hạn status theo giây; RPG parser hiện ép Shield về 1 lượt; Dungeon hiện tiêu thụ Shield sau một hit. Vì vậy không ghi nhận cơ chế mới là đã triển khai hoàn chỉnh.
+
+**Ví dụ:** `shield@self&5` — Minimon tự kích hoạt khiên trong 5 giây. Nếu trúng một đòn trong khoảng thời gian này, toàn bộ sát thương bị chặn; khiên vẫn còn hiệu lực cho các đòn tiếp theo cho đến khi hết 5 giây.
+
+### DEF-02 — `reflect`: Phản sát thương
+
+**Hiểu nhanh:** Khi đang có Reflect, Minimon phản lại một tỷ lệ sát thương của đòn vừa nhận cho bên tấn công. Phần phản lại được xử lý như một Damage Request mới, không phải một phần tiếp tục của đòn gốc.
+
+**Cú pháp đã được parser ghi nhận**
+
+| Cú pháp | Ý nghĩa |
+|---|---|
+| `reflect` | Reflect theo tỷ lệ mặc định 10%, thời hạn mặc định của Mode |
+| `reflect&5` | Reflect mặc định trong 5 giây |
+| `reflect5-30` | Thời hạn 5 giây, phản 30% |
+| `reflect5-30-p` | Thời hạn 5 giây, phản 30% đối với Physical |
+| `reflect5-30-s` | Thời hạn 5 giây, phản 30% đối với Special |
+| `reflect5-30-p@self` | Tương tự, chỉ định rõ người nhận trạng thái là bản thân |
+
+- **Đích mặc định:** `self`.
+- **Tham số:** `reflect[x]-[y]-[P/S]`: x là thời hạn giây, y là tỷ lệ phần trăm; P/S là bộ lọc loại đòn Physical/Special. Có thể dùng `&x` để chỉ thời hạn theo cú pháp chung.
+- **Reflect Basis đã được Owner chốt:** sát thương sau Shield, trước Armor. Nếu Shield chặn đòn gốc thì Reflect không kích hoạt.
+- **Loại sát thương phản lại:** Fixed Damage, không gọi Base Damage Function và không phải True Damage.
+- **Chống lặp:** Fixed Damage không được Reflect tiếp; Reflect Request không kích hoạt Reflect đệ quy.
+- **Phòng thủ của người nhận:** Reflect Request vẫn đi qua Shield/Defense của người bị phản. Nếu người đó đang có Shield, sát thương phản lại bị chặn.
+- **Tình trạng code hiện tại:** Arena đang lấy raw damage trước Armor; RPG/Tactical và Dungeon có đường lấy damage sau Armor. Một số đường Reflect đang trừ HP trực tiếp, chưa đi qua một Damage Request độc lập và chưa đồng nhất kiểm tra Shield. Cần chuẩn hóa bằng Damage Core/Adapter.
+- **Không đồng nhất Reflect với Thorn:** Cả hai có thể phản sát thương nhưng phải giữ loại hiệu ứng, tỷ lệ và điều kiện riêng; quyết định Fixed Damage/không Reflect tiếp được áp dụng cho Reflect.
+
+**Ví dụ:** `reflect5-30-p@self` — trong 5 giây, bản thân phản lại 30% Reflect Basis của các đòn Physical hợp lệ. Nếu Shield chặn đòn thì không có phản sát thương. Nếu người tấn công đang có Shield, Fixed Damage phản lại cũng bị chặn.
+
+### 12.3. Bảng trạng thái triển khai
+
+| Mode / code path | Shield cũ | Reflect cũ | Việc cần chuẩn hóa |
+|---|---|---|---|
+| Arena / 1vs1 — `js_status.html`, `js_battle.html` | Có gate chặn đòn; một số đường HP loss khác chưa qua gate | Dùng raw damage trước Armor nhưng trừ HP trực tiếp | Một gate chung cho mọi Damage Source; Reflect thành Fixed Damage Request |
+| RPG — `Rpgengine.js`, `js_rpgengine.html` | `rpgTurns()` ép Shield thành 1 lượt | `rpgThorn_()` nhận lượng sau Armor và trừ HP trực tiếp | Thời hạn giây; Shield gate toàn nguồn; Reflect basis trước Armor và request mới |
+| Tactical / TD — `Tsengine.js`, `Tdenegine.js` | Kế thừa một phần logic RPG/Tactical | Dùng `rpgThorn_()` | Đồng bộ với RPG và kiểm tra từng nguồn Damage |
+| Dungeon — `js_dungeon.html` | Shield bị xóa sau một hit | Reflect dựa trên damage sau Armor, trừ HP trực tiếp | Shield có thời hạn; Reflect Fixed Request và Shield ở phía người nhận |
+
+**Nguồn code đối chiếu trên branch `migration/damage-system-core`:**
+- `minimongame/js_status.html` — parser `fxParse`, `FX_CFG.status`, `applyFx`, status DoT và các đường damage trực tiếp.
+- `minimongame/js_battle.html` — `hit()`, raw damage, Armor và Reflect.
+- `minimongame/Rpgengine.js` — `rpgParseFx()`, `rpgTurns()`, `rpgApplyOne()`, `rpgDeal_()`, `rpgThorn_()`.
+- `minimongame/Tsengine.js` — `tsHit_()`, gọi pipeline RPG/Tactical.
+- `minimongame/js_dungeon.html` — `ehit()`, Shield one-hit, Armor và Reflect.
+
+**Trạng thái:** Quy tắc thiết kế `CONFIRMED`; một phần cơ chế cũ `IMPLEMENTED`; chuẩn hóa gameplay theo quy tắc mới `NOT IMPLEMENTED`. Đã tạo foundation `minimongame/DamageCore.js` (Shield gate/Reflect intent), helper smoke test `UNIT-TESTED` 9/9 PASS, nhưng chưa nối vào Mode Adapter; gameplay test `NOT RUN`.
+
+
+---
+
+## 13. Nhóm hiệu ứng trừ HP trực tiếp
+
+### HP-01 — `hp-N`: Trừ theo HP tối đa
+
+**Hiểu nhanh:** Trừ một tỷ lệ phần trăm tính trên HP tối đa của đơn vị nhận hiệu ứng, không phải HP hiện tại.
+
+- **Cú pháp:** `hp-50@target` = trừ 50% HP tối đa của mục tiêu.
+- **Công thức:** `HP Lost = round(MaxHP × N / 100)`.
+- Có thể làm HP về 0 và kết liễu đơn vị.
+- Nếu tự áp dụng lên bản thân (`@self`), hiệu ứng xuyên qua Shield của bản thân.
+- Nếu áp dụng lên đơn vị khác, dù là đối phương hay đồng minh, Shield đang hoạt động chặn hiệu ứng.
+- Bỏ qua Armor và trừ trực tiếp HP.
+- `hp+N` vẫn là nhánh hồi HP theo hành vi hiện tại; quy tắc mới ở đây áp dụng cho nhánh `hp-N`.
+
+### HP-02 — `hpo-N`: Trừ theo HP hiện tại
+
+**Hiểu nhanh:** Trừ một tỷ lệ phần trăm tính trên lượng HP hiện tại tại thời điểm hiệu ứng được áp dụng.
+
+- **Cú pháp:** `hpo-50@target` = trừ 50% HP hiện tại của mục tiêu. Dữ liệu cũ dạng `hpo50` vẫn được parser hiểu là trừ 50% HP hiện tại.
+- **Công thức:** `HP Lost = round(CurrentHP × N / 100)`, giới hạn tối đa bằng HP hiện tại.
+- Có thể làm HP về 0 và kết liễu đơn vị.
+- Nếu tự áp dụng lên bản thân (`@self`), hiệu ứng xuyên qua Shield của bản thân.
+- Nếu áp dụng lên đơn vị khác, dù là đối phương hay đồng minh, Shield đang hoạt động chặn hiệu ứng.
+- Bỏ qua Armor và trừ trực tiếp HP.
+
+### Phân biệt và phạm vi triển khai
+
+| Tiêu chí | `hp-N` | `hpo-N` |
+|---|---|---|
+| Cơ sở tính | HP tối đa | HP hiện tại |
+| Có thể kết liễu | Có | Có |
+| Shield bản thân khi tự áp dụng | Xuyên qua | Xuyên qua |
+| Shield đối phương/đồng minh | Bị chặn | Bị chặn |
+| Armor | Bỏ qua | Bỏ qua |
+| Phân loại | HP trực tiếp, không qua Damage Request thông thường | HP trực tiếp, không qua Damage Request thông thường |
+
+**Lưu ý:** Đây là quy tắc thiết kế đã được Owner xác nhận. Code Arena/1vs1/Champion vừa được cập nhật trong `minimongame/js_status.html`; chưa có gameplay test. RPG, TD, Dungeon và Vercel chưa được cập nhật hoặc xác minh theo quy tắc này.
+
+
+---
+
+## 14. Quy tắc phối hợp Move Effect với Base Damage
+
+Mục này không bổ sung cú pháp mới; nó quy định cách các Effect của Move được chuyển sang Damage Core.
+
+1. `Power` của Move được đưa vào Base Damage theo công thức Pokémon Gen V. Không nhân Power lần thứ hai trong Move Modifier.
+2. Các hiệu ứng làm thay đổi lượng sát thương phải được resolve thành multiplier/flag thuộc đúng Effect Order; không tự viết lại Base Damage.
+3. `true[x]` từ Move và Ability cộng trực tiếp, tổng tối đa 100%. Phần Normal dùng DEF/SDEF đã chọn; phần True được tính riêng với D = 1 và bỏ qua Effect 1–8.
+4. Normal áp dụng Effect 1–8, sau đó cộng True component và áp dụng Effect 9. True-only bỏ qua Effect 1–8 và vẫn áp dụng Effect 9.
+5. Fixed Damage (`fix[x]`) không gọi Base Damage Function nhưng áp dụng Effect 1–9. Không đồng nhất Fixed Damage với True Damage.
+6. `hp-N` và `hpo-N` tiếp tục là HP trực tiếp theo mục 13; không chuyển chúng thành Base Damage, Fixed Damage hoặc True Damage.
+7. Chỉ làm tròn Damage cuối cùng một lần ngay trước HP subtraction; giữ số thập phân ở Base Damage và các component.
+8. Mỗi Damage Request chỉ có một target. Adapter resolve Immunity/Negation và Sharing trước; Damage Core xử lý Immunity/Negation preflight rồi mới chạy Shield. Shield chặn thì không chạy Effect Order hoặc Armor.
+9. Kết quả `CALCULATED` từ Damage Core là kết quả trung gian trước Armor/Defense; không được coi là HP Lost hoặc damage cuối cùng.
+10. Sau Shield, Adapter cung cấp handler cho Armor → Damage Reduction → Damage Cap → Endure/Survival → Conversion → Reflection. Core chỉ điều phối thứ tự và kiểm tra output; không tự suy ra state transition riêng của từng Mode.
+11. Event payload có thể được tạo bằng Damage Core, nhưng Adapter phải cấp sequence và dispatch theo ORD-04 đã được Owner chốt; không tự đặt thứ tự event.
+12. Kết quả end-to-end từ Damage Core là kết quả tính toán thuần. Adapter phải commit HP, xử lý KO, dispatch events và xử lý nested requests theo các quy tắc ORD đã được Owner chốt.
+13. Browser source đã nạp Damage Core; chỉ ghi nhận một Mode là IMPLEMENTED khi Adapter Mode đó thực sự gọi Core và các bài test gameplay tương ứng đã đạt.
+
+**Trạng thái:** Quy tắc thiết kế CONFIRMED theo Damage System contract. Helper Base Damage, Effect Order và finalization đã có trong DamageCore.js 0.3.0; chưa nối vào Mode runtime, chưa có gameplay test.
+
+
+---
+
+## 15. True Damage ratio — `true[x]`
+
+| Layer | Syntax | Meaning |
+|---|---|---|
+| Move Effect | `true30` or `true[30]` | Convert 30 percentage points of this hit into the True component. |
+| Ability Effect | `true: +30` | Add 30 percentage points to outgoing hit's True ratio. |
+
+- The Move and Ability values add; cap the combined ratio at 100%.
+- This token is calculation metadata for the current hit. It is not applied as a status and has no duration/target scope.
+- The True component uses D = 1, bypasses Effect 1–8, and still receives Effect 9. The Normal component follows the normal Effect Order.
+- Fixed Damage does not split into Normal/True components; it remains Damage Mode FIXED and applies Effect 1–9.
+- **Implementation status:** parser and Arena calculation adapter are wired on `migration/damage-system-core`; runtime validation is pending. Arena Confusion/Recoil, Reflect/Thorn for original PHY/SPE hits, DoT, Weather, Clone Explosion and storm-ring Environment are routed through typed Fixed Damage Core requests. Reflect/Thorn from original TRUE hits remain legacy pending a separate mapping decision. Other Modes are not wired yet.
+
+
+---
+
+## 16. Arena Fixed Damage source mapping
+
+| Source | Damage Mode | DamageType | Notes |
+|---|---|---|---|
+| Burn / Blind / Poison DoT | FIXED | TRUE | Fixed amount; not TRUE_ONLY and not Base Damage. |
+| Weather Damage | FIXED | TRUE | Fixed amount; uses Effect 1–9 and Defense. |
+| Clone Explosion | FIXED | TRUE | Fixed amount; uses Effect 1–9 and Defense. |
+| Arena storm-ring hazard | FIXED | TRUE | Source MODE_RULE; Shield/Armor apply. |
+| Reflect / Thorn | FIXED | Inherit PHY/SPE from original hit | If original hit is TRUE, remains legacy pending a separate mapping rule. |
+
+All listed typed Fixed Damage requests pass through Arena Shield and Armor via Damage Core. Fixed Damage does not recursively trigger Reflect/Thorn. This is the approved implementation convention; runtime validation is pending.
+
+
+## 13. Clarification — Shield và HP recovery
+
+- `hp+` là hồi phục, không phải sát thương; Shield không chặn hiệu ứng này.
+- `hp-`/`hpo-` là hiệu ứng mất HP trực tiếp và vẫn tuân theo quy tắc Shield đã duyệt: tự áp dụng lên bản thân được xuyên Shield; áp dụng lên đơn vị khác bị Shield chặn.

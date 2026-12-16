@@ -4,7 +4,7 @@
    Tính lượt bằng rpgStep (js_rpgengine.html, cùng bộ máy với máy chủ) nên bấm là chạy ngay;
    các lượt được gửi NGẦM xuống máy chủ qua hàng đợi (rgFlush), máy chủ tính lại và quyết định vàng/CurHP/PP.
    ===================================================================== */
-var RPG={st:null,D:null,iid:'',tok:'',q:[],sent:0,sending:false,sigs:{},busy:false,fast:false,vf:1,armT:0,lastSync:'',timer:0};
+var RPG={st:null,D:null,iid:'',runId:'',tok:'',q:[],sent:0,sending:false,sigs:{},busy:false,fast:false,vf:1,armT:0,lastSync:'',timer:0};
 function rgEl(id){return document.getElementById(id)}
 function rgCss(){
   if(rgEl('rpg-css'))return;
@@ -92,9 +92,9 @@ function rgInfo(it){
 }
 function rpgRegen2(cur,max,at,unit,now){return rpgRegenPP(cur,max,at,unit,now)}
 function renderRpg(){
-  if(RPG.tok!==S.token){RPG.st=null;RPG.q=[];RPG.tok=S.token;RPG.busy=false}
+  if(RPG.tok!==S.token){RPG.st=null;RPG.q=[];RPG.runId='';RPG.tok=S.token;RPG.busy=false;RPG.sending=false;clearTimeout(RPG.rt);RPG.rt=0}
   var v=rgEl('v-rpg');if(!v)return;
-  if(RPG.st){drawArena();return}
+  if(RPG.st){drawArena();if(CUR==='rpg')modeArrivalDone('rpg');return}
   var live=S.inv.filter(function(i){return i.status==='Live'}).sort(function(a,b){return b.level-a.level}),c=rgCfg();
   var h='<div class="panel"><h2>Phiêu lưu <span class="muted small">chế độ theo lượt</span></h2><p class="hint">Đưa 1 Minimon đi một mình, đánh vô hạn tầng. Mỗi lượt chọn 1 trong 4 chiêu (Tackle không giới hạn; 2 chiêu của Minimon tốn PP; 1 chiêu “mượn” cùng hệ, chỉ 5 lần mỗi trận). Bên nào SPE cao hơn ra đòn trước. Hạ quái nhận xu, quái càng lên tầng càng mạnh. HP và PP không tự đầy: hồi 1 HP mỗi '+c.hpMin+' phút, 1 PP mỗi '+c.ppMin+' phút. Cần HP từ '+c.minHpPct+'% trở lên mới được vào. Có thể rút lui bất cứ lúc nào và giữ xu đã kiếm.</p></div>';
   if(!live.length)h+='<div class="panel muted" style="margin-top:10px">Kho trống. Ghé Cửa hàng Minimon để mua Minimon.</div>';
@@ -113,6 +113,7 @@ function renderRpg(){
     h+='</div>';
   }
   v.innerHTML=h;
+  if(CUR==='rpg')modeArrivalDone('rpg');
   clearInterval(RPG.timer);RPG.timer=setInterval(function(){if(CUR==='rpg'&&!RPG.st&&!document.hidden)renderRpg();else if(CUR!=='rpg'||RPG.st)clearInterval(RPG.timer)},30000);
 }
 /* ---------- Vào / tiếp tục ---------- */
@@ -133,7 +134,7 @@ function rgStart(iid,btn){
     S.off=r.serverNow-Date.now();S.rpgActive=r.iid;
     var lh=document.querySelector('.rg-ldh');if(lh)lh.textContent='Đang tải hình ảnh Minimon';
     var go=function(){
-      RPG.D=r.data;RPG.st=r.state;RPG.iid=r.iid;if(!r.resumed){RPG.drops=[];RPG.lvq=null;RPG.candy=0}RPG.sent=r.state.n;RPG.q=[];RPG.sigs={};RPG.busy=false;RPG.vf=r.state.floor;
+      RPG.D=r.data;RPG.st=r.state;RPG.iid=r.iid;RPG.runId=r.runId||'';if(!r.resumed){RPG.drops=[];RPG.lvq=null;RPG.candy=0}RPG.sent=r.state.n;RPG.q=[];RPG.sigs={};RPG.busy=false;RPG.vf=r.state.floor;
       if(r.resumed)toast('Tiếp tục lượt phiêu lưu đang chơi.');else if(r.state.buffs&&r.state.buffs.length)toast('Buff: '+r.state.buffs.join(', '));
       renderRpg();
     };
@@ -623,15 +624,15 @@ function rgKick(){
 function rgTimeout(p,ms){return new Promise(function(res,rej){var t=setTimeout(function(){rej(new Error('timeout'))},ms);p.then(function(r){clearTimeout(t);res(r)},function(e){clearTimeout(t);rej(e)})})}
 function rgRetry(){
   RPG.fail=(RPG.fail||0)+1;RPG.lastSync='err';rgSyncLabel();
-  clearTimeout(RPG.rt);RPG.rt=setTimeout(rgFlush,Math.min(8000,1000*Math.pow(2,RPG.fail-1)));
+  clearTimeout(RPG.rt);RPG.rt=setTimeout(function(){RPG.rt=0;rgFlush()},Math.min(8000,1000*Math.pow(2,RPG.fail-1)));
 }
 function rgFlush(){
-  clearTimeout(RPG.ft);
+  clearTimeout(RPG.ft);clearTimeout(RPG.rt);RPG.rt=0;
   if(RPG.sending||!RPG.q.length)return;
   RPG.sending=true;var batch=RPG.q.slice(),n0=RPG.sent;rgSyncLabel();
-  rgTimeout(api('rpgAct',[S.token,n0,batch]),30000).then(function(r){
+  rgTimeout(api('rpgAct',[S.token,n0,batch,RPG.runId]),30000).then(function(r){
     RPG.sending=false;
-    if(r&&r.code==='NORUN'){RPG.q=[];RPG.fail=0;RPG.lastSync='';rgSyncLabel();if(RPG.st&&!RPG.st.over)toast(r.message);return}
+    if(r&&(r.code==='NORUN'||r.code==='STALE_RUN')){RPG.q=[];RPG.runId='';RPG.fail=0;RPG.lastSync='';rgSyncLabel();if(RPG.st&&!RPG.st.over)toast(r.message||'Lượt lưu cũ đã được đối chiếu.');return}
     if(r&&(r.success||r.resync)){
       RPG.lastSync='';RPG.fail=0;
       if(r.resync){rgAdopt(r.state);return}
@@ -642,7 +643,7 @@ function rgFlush(){
       if(r.xp){var xq=xpApply([r.xp]);xq.forEach(function(q){var ex=(RPG.lvq||[]).filter(function(y){return y.iid===q.iid})[0];if(ex)ex.nw=q.nw;else(RPG.lvq=RPG.lvq||[]).push(q)})}   /* XP cộng thẳng cho Minimon; gom các lần lên cấp để hiện bảng khi thoát */
       if(r.drops&&r.drops.length){RPG.drops=(RPG.drops||[]).concat(r.drops);toast('Nhặt được: '+r.drops.map(function(d){return d.ten}).join(', '));rgShowDrops()}
       var ls=RPG.sigs[r.n];if(ls&&ls!==r.sig)rgResync();
-    }else if(r&&r.state){RPG.fail=0;toast('Máy chủ đồng bộ lại lượt chơi.');rgAdopt(r.state);return}
+    }else if(r&&r.state){RPG.fail=0;toast(r.message||'Máy chủ đồng bộ lại lượt chơi.');rgAdopt(r.state);return}
     else{rgRetry();return}          /* bận / lỗi tạm thời: giữ nguyên hàng đợi và thử lại, không bỏ lượt nào */
     if(RPG.q.length)rgFlush();else rgSyncLabel();
   }).catch(function(){RPG.sending=false;rgRetry()});

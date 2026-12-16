@@ -15,7 +15,20 @@ var GCP={st:null,busy:false,tick:0,styleSel:'atk',pick:null};
   '.gcc .st{display:flex;gap:10px;flex-wrap:wrap;font-size:12px}.gcc .st span{background:var(--panel2);border-radius:8px;padding:3px 8px}'+
   '.gcsty{display:flex;gap:6px;flex-wrap:wrap}.gcsty button{font:inherit;padding:6px 10px;border-radius:10px;border:2px solid var(--line);background:var(--panel2);color:inherit;cursor:pointer}.gcsty button.on{border-color:var(--gold);background:rgba(255,194,51,.16)}'+
   '.gcpk{display:grid;gap:6px;max-height:42vh;overflow:auto;margin:8px 0}.gcpk .rmpick{margin:0}.gcpk .rmpick.unavailable{opacity:.38;filter:grayscale(1);cursor:not-allowed}.gcpk .rmpick.unavailable:hover{border-color:transparent}'+
-  '.gcvs{display:flex;gap:10px;align-items:center;justify-content:center;font-weight:800}';
+  '.gc-run{position:fixed;inset:0;z-index:310;display:grid;place-items:center;background:rgba(5,8,16,.94);backdrop-filter:blur(8px);padding:18px}.gc-runbox{width:min(520px,96vw);text-align:center;padding:22px;border-radius:20px;background:linear-gradient(145deg,#17233b,#0d1220);border:1px solid #8ba8d355;box-shadow:0 22px 70px #000b}.gc-run-title{font-weight:900;font-size:18px;color:#eaf3ff}.gc-run-machine{position:relative;height:150px;margin:18px auto 10px;max-width:380px;border-radius:18px;background:linear-gradient(180deg,#192b44,#111a2a);border:2px solid #71849f;overflow:hidden;display:flex;align-items:center;justify-content:flex-end;padding:25px}.gc-run-slot{width:88px;height:100px;border-radius:18px 18px 28px 28px;border:5px solid #8196b3;background:linear-gradient(#0d1523,#263b55);display:grid;place-items:center;color:#9eeaff;font-size:30px;box-shadow:inset 0 0 24px #000b}.gc-run-ball{position:absolute;left:22px;top:38px;width:72px;height:72px;background-position:center;background-repeat:no-repeat;background-size:contain;transform-origin:center;filter:drop-shadow(0 8px 8px #0008)}.gc-run.in .gc-run-ball{animation:gcRollIn 1.7s cubic-bezier(.2,.75,.2,1) forwards}.gc-run.out .gc-run-ball{left:auto;right:22px;animation:gcRollOut 1.7s cubic-bezier(.2,.75,.2,1) forwards}.gc-run-status{font-size:13px;color:#bfd0e6;min-height:24px}.gc-run.success .gc-run-slot{box-shadow:0 0 30px #47e6ff88,inset 0 0 20px #47e6ff44}.gc-run.failure .gc-run-slot{border-color:#e89b9b}@keyframes gcRollIn{0%{left:22px;transform:rotate(0) scale(1)}75%{left:calc(100% - 125px);transform:rotate(650deg) scale(.9)}100%{left:calc(100% - 105px);transform:rotate(760deg) scale(.65);opacity:.15}}@keyframes gcRollOut{0%{right:22px;transform:rotate(0) scale(.65);opacity:.15}25%{opacity:1}100%{right:calc(100% - 125px);transform:rotate(-760deg) scale(1);opacity:1}}'+
+  '.gc-run [data-gcrun-close]{margin-top:12px}'+
+  '.gcvs{display:flex;gap:10px;align-items:center;justify-content:center;font-weight:800}'+
+  '.gc-machine{position:relative;display:grid;grid-template-columns:100px minmax(100px,1fr) 96px;gap:10px;align-items:center;margin:12px 0 4px;padding:14px;border-radius:16px;background:linear-gradient(140deg,#18243b,#101522 65%,#25203a);border:1px solid #ffffff24;overflow:hidden;min-height:140px}'+
+  '.gc-machine:before{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent,#ffffff0b,transparent);transform:translateX(-100%);animation:gcMachShine 4s linear infinite}'+
+  '.gc-orb{width:82px;height:82px;justify-self:center;background-position:center;background-repeat:no-repeat;background-size:contain;filter:drop-shadow(0 7px 9px #0009)}'+
+  '.gc-slot{position:relative;height:104px;border:5px solid #63748c;border-radius:18px 18px 28px 28px;background:linear-gradient(#111a2b,#283c53);box-shadow:inset 0 0 18px #000b,0 6px 12px #0007;display:grid;place-items:center;overflow:hidden}'+
+  '.gc-slot:before{content:"";position:absolute;inset:8px;border:2px solid #8ca9c9;border-radius:12px;opacity:.3}.gc-slot:after{content:"";position:absolute;left:10%;right:10%;height:7px;bottom:14px;border-radius:50%;background:#3ee6ff;box-shadow:0 0 14px #3ee6ff;opacity:.5}'+
+  '.gc-machine .gc-brand{font-size:12px;font-weight:900;letter-spacing:.12em;text-align:center;color:#dce9ff;text-transform:uppercase}.gc-machine .gc-label{font-size:11px;color:#9eb3cc;text-align:center;margin-top:5px}'+
+  '.gc-machine .gc-slotball{position:absolute;z-index:2;width:54px;height:54px;background-position:center;background-size:contain;background-repeat:no-repeat;top:-70px;left:50%;transform:translateX(-50%);opacity:0}'+
+  '.gc-machine.play .gc-orb{animation:gcOrbIn 1.45s cubic-bezier(.2,.7,.2,1) forwards}.gc-machine.play .gc-slotball{animation:gcBallDrop 1.4s .2s cubic-bezier(.2,.8,.2,1) forwards}.gc-machine.play .gc-slot{animation:gcSlotPulse .6s 1.45s ease 2}.gc-machine.done .gc-slot{box-shadow:inset 0 0 30px #48eaff66,0 0 22px #42eaff55}.gc-machine.done .gc-slotball{top:32px;opacity:1}'+
+  '@keyframes gcOrbIn{0%{transform:translateX(0) translateY(0) scale(1) rotate(0);opacity:1}55%{transform:translateX(50px) translateY(-14px) scale(.88) rotate(18deg);opacity:1}100%{transform:translateX(100px) translateY(20px) scale(.22) rotate(40deg);opacity:0}}'+
+  '@keyframes gcBallDrop{0%{top:-70px;opacity:0;transform:translateX(-50%) scale(.5)}35%{opacity:1}75%{top:34px;transform:translateX(-50%) scale(1.06)}100%{top:32px;opacity:1;transform:translateX(-50%) scale(.94)}}'+
+  '@keyframes gcSlotPulse{50%{filter:brightness(1.8);box-shadow:0 0 28px #48eaff}}@keyframes gcMachShine{to{transform:translateX(100%)}}';
   document.head.appendChild(st);
 })();
 
@@ -29,6 +42,35 @@ function renderGc(){
   if(!GCP.st)el.innerHTML='<div class="card">'+loadingHtml('Đang tải Global Champion',3)+'</div>';
   gcLoad(function(){if(CUR==='gc')gcDraw()});
   if(GCP.st)gcDraw();
+}
+function gcCapsuleRun(kind,label){
+  var old=document.getElementById('gc-capsule-run');if(old)old.remove();
+  var o=document.createElement('div');o.id='gc-capsule-run';o.className='gc-run '+(kind==='withdraw'?'out':'in');
+  o.innerHTML='<div class="gc-runbox"><div class="gc-run-title">'+esc(label)+'</div><div class="gc-run-machine"><div class="gc-run-ball" id="gc-run-ball"></div><div class="gc-run-slot">✦</div></div><div class="gc-run-status">Đang xử lý…</div></div>';
+  document.body.appendChild(o);
+  var ball=o.querySelector('#gc-run-ball');
+  function applyBallAsset(tryNo){
+    var a=typeof asResolve==='function'?asResolve('Gacha'):null;
+    if(a&&!a.pending){ball.style.cssText=a.css+a.vars+'background-color:transparent!important;background-blend-mode:normal!important;border:0!important;box-shadow:none!important;mix-blend-mode:normal!important;';return}
+    if((!a||a.pending)&&(tryNo||0)<30)setTimeout(function(){if(o.isConnected)applyBallAsset((tryNo||0)+1)},120);
+  }
+  applyBallAsset(0);
+  return o;
+}
+function gcCapsuleEnd(ok,msg){
+  var o=document.getElementById('gc-capsule-run');if(!o)return;
+  function finish(){if(!o.isConnected)return;o.classList.toggle('success',!!ok);o.classList.toggle('failure',!ok);var st=o.querySelector('.gc-run-status');if(st)st.innerHTML=esc(msg)+(ok?'':'<br><button class="btn small" data-gcrun-close="1">Đóng</button>');if(ok)setTimeout(function(){if(o.isConnected)o.remove()},900)}
+  if(ok)setTimeout(finish,1750);else finish();
+}
+function gcVerifyPool(iid,shouldExist,attempt,cb){
+  if(attempt>=8){cb(false,GCP.st);return}
+  api('gcStatus',[S.token]).then(function(r){
+    if(r&&r.success){
+      var exists=(r.mine||[]).some(function(x){return String(x.iid)===String(iid)});
+      if(exists===shouldExist){cb(true,r);return}
+      setTimeout(function(){gcVerifyPool(iid,shouldExist,attempt+1,cb)},450);
+    }else setTimeout(function(){gcVerifyPool(iid,shouldExist,attempt+1,cb)},450);
+  }).catch(function(){setTimeout(function(){gcVerifyPool(iid,shouldExist,attempt+1,cb)},450)});
 }
 function gcCd(){var r=GCP.st?GCP.st.readyAt-gcNow():0;return r>0?r:0}
 function gcCdTxt(ms){var s=Math.ceil(ms/1000),m=Math.floor(s/60);return m+':'+('0'+(s%60)).slice(-2)}
@@ -74,27 +116,40 @@ function gcJoinDlg(){
     if(b&&b.dataset.gcx==='ok'){
       if(!GCP.pick){toast('Hãy chọn một Minimon.');return}
       var chosen=S.inv.filter(function(i){return String(i.iid)===String(GCP.pick)})[0],why=gcJoinUnavailableReason(chosen);if(why){GCP.pick=null;toast(why);[].forEach.call(o.querySelectorAll('[data-gcpk]'),function(x){x.style.borderColor=''});syncJoinButton();return}
-      var bf=document.getElementById('gc-buff').value;b.disabled=true;
-      api('gcJoin',[S.token,GCP.pick,GCP.styleSel,bf||'']).then(function(r){
-        if(!r||!r.success){b.disabled=false;syncJoinButton();toast((r&&r.message)||'Không đưa vào pool được.');return}
-        if(r.myItems)S.myItems=r.myItems;o.remove();toast('Đã đưa vào pool Global Champion.');gcLoad(function(){gcDraw()});
-        if(typeof refreshData==='function')try{refreshData()}catch(e){}
-      }).catch(function(er){syncJoinButton();netErr(er)});
+      var bf=document.getElementById('gc-buff').value,joinId=String(GCP.pick);
+      o.remove();gcCapsuleRun('join','Đang đưa bóng vào pool Global Champion…');
+      GCP.busy=true;
+      api('gcJoin',[S.token,joinId,GCP.styleSel,bf||'']).then(function(r){
+        if(!r||!r.success){GCP.busy=false;gcCapsuleEnd(false,(r&&r.message)||'Không đưa được Minimon vào pool.');return}
+        if(r.myItems)S.myItems=r.myItems;
+        gcVerifyPool(joinId,true,0,function(ok,status){
+          GCP.busy=false;
+          if(ok){GCP.st=status;S.gcIids=(status.mine||[]).map(function(m){return String(m.iid)});if(typeof syncMinimonBusyIds==='function')syncMinimonBusyIds();gcDraw();gcCapsuleEnd(true,'Minimon đã xuất hiện trong danh sách pool.');if(typeof refreshData==='function')try{refreshData()}catch(e){}}
+          else{gcCapsuleEnd(false,'Máy chủ đã nhận yêu cầu nhưng Minimon chưa xuất hiện trong danh sách. Hãy tải lại để kiểm tra.');}
+        });
+      }).catch(function(er){GCP.busy=false;gcCapsuleEnd(false,'Không kết nối được máy chủ. '+(er&&er.message||''));netErr(er)});
     }
   });
   document.body.appendChild(o);
 }
 function gcWithdraw(id){
-  if(GCP.busy)return;if(!confirm('Gỡ Minimon này khỏi pool? Thưởng tích luỹ sẽ được trả cho bạn; BUFF chưa dùng sẽ được hoàn lại.'))return;
-  GCP.busy=true;
-  api('gcWithdraw',[S.token,id]).then(function(r){
-    GCP.busy=false;
-    if(!r||!r.success){toast((r&&r.message)||'Không gỡ được.');return}
-    toast('Đã gỡ khỏi pool'+(r.gold||r.xp?': +'+r.gold+' xu, +'+r.xp+' XP '+(r.pending?'đang chờ ở Trung tâm.':'đã cộng.'):'.'));
-    if(r.pending&&typeof hubNew==='function')hubNew();
-    if(r.myItems)S.myItems=r.myItems;if(r.newGold!=null){S.coins=r.newGold;refreshCoins()}
-    gcLoad(function(){gcDraw()});if(typeof refreshData==='function')try{refreshData()}catch(e){}
-  }).catch(function(e){GCP.busy=false;netErr(e)});
+  if(GCP.busy)return;
+  var m=(GCP.st&&GCP.st.mine||[]).filter(function(x){return String(x.id)===String(id)})[0];
+  var it=m&&S.inv.filter(function(x){return String(x.iid)===String(m.iid)})[0],sp=it&&getSp(it.sid);
+  gconfirm('Gỡ Minimon khỏi pool?',(sp?monName(it,sp)+' ':'Minimon ')+(it?iidTag(it):'')+' sẽ rời Global Champion. Thưởng tích luỹ được trả cho bạn; BUFF chưa dùng được hoàn lại.','Gỡ khỏi pool',function(){
+    GCP.busy=true;gcCapsuleRun('withdraw','Đang thu hồi bóng khỏi Global Champion…');
+    api('gcWithdraw',[S.token,id]).then(function(r){
+      if(!r||!r.success){GCP.busy=false;gcCapsuleEnd(false,(r&&r.message)||'Không gỡ được Minimon khỏi pool.');return}
+      if(r.myItems)S.myItems=r.myItems;if(r.newGold!=null){S.coins=r.newGold;refreshCoins()}
+      if(r.pending&&typeof hubNew==='function')hubNew();
+      gcVerifyPool(m&&m.iid,false,0,function(ok,status){
+        GCP.busy=false;
+        if(!ok){gcCapsuleEnd(false,'Yêu cầu đã gửi nhưng Minimon vẫn còn trong danh sách pool. Chưa xác nhận hoàn tất.');return}
+        GCP.st=status;S.gcIids=(status.mine||[]).map(function(x){return String(x.iid)});if(typeof syncMinimonBusyIds==='function')syncMinimonBusyIds();
+        gcDraw();gcCapsuleEnd(true,'Đã gỡ Minimon khỏi pool.'+(r.gold||r.xp? ' Thưởng: +'+(r.gold||0)+' xu, +'+(r.xp||0)+' XP.':''));if(typeof refreshData==='function')try{refreshData()}catch(e){}
+      });
+    }).catch(function(e){GCP.busy=false;gcCapsuleEnd(false,'Lỗi kết nối khi gỡ khỏi pool.');netErr(e)});
+  });
 }
 /* ---- Thách đấu: tự động 1v1 thời gian thực bằng engine Đấu trường ---- */
 function gcFightUnavailableReason(it){if(!it)return 'Không tìm thấy Minimon.';if(it.pending||it.busy)return 'Minimon đang được xử lý.';var reason=minimonBusyReason(it.iid,{training:true,raid:true});if(reason)return reason;if(gcInPool(it.iid))return 'Đang ở trong pool Global Champion.';return '';}
@@ -157,8 +212,7 @@ function gcAway(c,t,dt){
 }
 /* Máy đánh tự động theo phong cách chủ pool chọn: atk | run | spell */
 function gcFoeAI(c,dt){
-  if(!alive(c)){c.stateT+=dt;return}
-  tick(c,dt);if(!alive(c))return;
+  if(!alive(c))return;
   if(c.lock>0){c.lock-=dt;return}
   c.state='idle';
   var t=nearest(c,B.units);if(!t)return;
@@ -221,6 +275,7 @@ SYNC.kinds.gc={
   }
 };
 document.addEventListener('click',function(e){
+  if(e.target.closest&&e.target.closest('[data-gcrun-close]')){var run=document.getElementById('gc-capsule-run');if(run)run.remove();return}
   var b=e.target.closest&&e.target.closest('[data-gcfight]');if(b&&!b.disabled){gcFightDlg();return}
   b=e.target.closest&&e.target.closest('[data-gcjoin]');if(b&&!b.disabled){gcJoinDlg();return}
   b=e.target.closest&&e.target.closest('[data-gcout]');if(b){gcWithdraw(b.dataset.gcout)}

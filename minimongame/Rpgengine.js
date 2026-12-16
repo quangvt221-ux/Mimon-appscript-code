@@ -519,12 +519,20 @@ function rpgAbAbsorbHeal_(d, did, r, ev) {
   ev.push({ t: 'abil', who: did, id: d.ab && d.ab.id });
   rpgHeal(d, did, d.maxhp * r.ab / 100, ev);
 }
+/* Base Damage dùng chung DamageCore; hệ số đặc thù của mode áp ở lớp ngoài. */
+function rpgBaseDamage_(level, power, attack, defense, D) {
+  var cfg = (D && D.cfg) || {};
+  var result = damageCoreCalculateBaseDamage({ level: level, power: power, attack: attack, defense: defense,
+    formulaConfig: { divisor: cfg.damageFormulaDivisor, levelCoefficient: cfg.damageLevelCoefficient } });
+  if (result.status !== 'OK') throw new Error('DamageCore Base Damage invalid: ' + JSON.stringify(result.errors || []));
+  return result.baseDamage;
+}
 function rpgCalc(st, D, a, d, power, type, isTackle, critB, cat, fx, tags) {
   var sp_ = cat === 'Special';
   var mult = rpgTypeMult(D.chart, type, d.type, d.type2);
   var absP = (a !== d) ? rpgAbAbsorb_(d, type) : 0; if (absP > 0) mult = 0;      // Ability hấp thụ hệ: không nhận sát thương
   var crit = rpgRand(st) * 100 < rpgCritPct(a, critB);
-  var base = (rpgEff(a, sp_ ? 'satk' : 'atk') * power / Math.max(rpgEff(d, sp_ ? 'sdef' : 'def'), 1)) * (0.8 + a.lv * 0.05);
+  var base = rpgBaseDamage_(a.lv, power, rpgEff(a, sp_ ? 'satk' : 'atk'), rpgEff(d, sp_ ? 'sdef' : 'def'), D);
   var mm = rpgModMul(a, d, type, cat) * rpgWxMul(st, a, d, type, cat); if (mm === 0) mult = 0;
   var ab = rpgAbMods_(a, d, { type: type, power: power, mult: mult, cat: cat, tags: tags });   // TASK Ability: không thực thi critBlock/critdmg cũ trong luồng Crit mới
   var hd = (a.hd && a.hd.type === type) ? 1 + a.hd.pct / 100 : 1;      // vật phẩm cầm tăng sát thương chiêu cùng hệ
@@ -589,7 +597,7 @@ function rpgSummonBonus_(st, a, d, D) {
   var sm = a.sm; if (!sm || !(a.s.armor > 0) || !(a.armorHp > 0) || !D) return 0;
   var best = 0, stab = 1 + (((D.cfg && D.cfg.stab != null) ? D.cfg.stab : 20)) / 100;
   sm.ms.forEach(function (m) {
-    var v = ((m.sp ? sm.satk : sm.atk) * m.p * (m.aoe ? RPG_FX.aoeMul : 1) / Math.max(rpgEff(d, m.sp ? 'sdef' : 'def'), 1)) * (0.8 + sm.lv * 0.05)
+    var v = rpgBaseDamage_(sm.lv, m.p * (m.aoe ? RPG_FX.aoeMul : 1), (m.sp ? sm.satk : sm.atk), rpgEff(d, m.sp ? 'sdef' : 'def'), D)
       * rpgTypeMult(D.chart, m.he, d.type, d.type2) * ((m.he && (m.he === sm.he || m.he === sm.he2)) ? stab : 1) * (st && st.dm || 1);
     if (v > best) best = v;
   });
