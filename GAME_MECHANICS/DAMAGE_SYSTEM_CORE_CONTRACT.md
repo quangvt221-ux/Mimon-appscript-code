@@ -595,3 +595,39 @@ ORD-04 Event Order, ORD-05 Nested Damage, ORD-06 Recursion Prevention và ORD-07
 - `hp-`/`hpo-` remain direct HP effects, not Damage Requests.
 
 - Arena shrinking-storm hazard is additionally routed as `mode = FIXED`, `damageType = TRUE`, `source = MODE_RULE`; this prevents a direct HP subtraction path from bypassing Shield/Armor.
+
+## 11. Processing Order — ORD-04 đến ORD-07 (APPROVED)
+
+### ORD-04 — Commit và Event Order
+
+- Adapter hoàn tất Defense State và HP commit trước khi dispatch Damage Events.
+- Chuỗi event mặc định của hit được áp dụng: `CRITICAL_HIT → DAMAGE_DEALT → DAMAGE_RECEIVED → HP_LOST → FAINT`.
+- Bỏ `CRITICAL_HIT` nếu hit không Critical; bỏ `HP_LOST` nếu HP thực tế không giảm; `FAINT` chỉ phát khi HP chuyển từ lớn hơn 0 về 0.
+- Shield block là nhánh riêng: chỉ phát `SHIELD_BLOCKED_DAMAGE`; không phát Damage/HP Lost/Faint cho request bị Shield chặn.
+- `ARMOR_BROKEN` và `SURVIVE_LETHAL` là event theo kết quả handler tương ứng, không nằm trong chuỗi mặc định.
+
+### ORD-05/06 — Nested FIFO Queue và Recursion Prevention
+
+- Parent request phải hoàn tất resolve/commit và dispatch event trước khi child request bắt đầu.
+- Child requests được append theo thứ tự tạo vào FIFO queue; mỗi child có `requestId` riêng và `parentRequestId`.
+- Không dùng recursive call để chạy child request.
+- Fixed Damage không được tạo Reflect/Thorn tiếp. Không áp arbitrary depth cap; nested source mới phải khai báo anti-loop rule riêng.
+- Queue phát hiện requestId trùng; đây là guard chống enqueue trùng cùng request, không thay thế anti-loop policy của từng source.
+
+### ORD-07 — Simultaneous Batch
+
+- Các request được phát động trong cùng tick được resolve bằng snapshot đầu tick.
+- Mọi request trong batch đều được xử lý kể cả khi attacker bị KO trong batch đó.
+- Cộng HP loss theo target và commit HP một lần sau khi tất cả request trong batch đã resolve; tổng HP loss được cap ở HP snapshot.
+- Mutual KO được phép.
+- Sau batch commit, dispatch events theo request order; sau khi event của parent hoàn tất, nested requests được đưa vào FIFO queue.
+
+### Damage Core 0.9.0 helper API
+
+| Helper | Trách nhiệm |
+|---|---|
+| `damageCoreBuildRequestEvents(request, result, sequenceStart)` | Tạo event payload theo ORD-04; caller phải gọi sau khi commit. |
+| `damageCoreRunQueue(initialRequests, processFn, eventFn)` | Chạy FIFO, hoàn tất event parent trước khi xử lý child; không recursive call. |
+| `damageCoreResolveBatch(requests, snapshotsById, processFn)` | Resolve tất cả request từ tick-start snapshots và trả aggregate HP commits. |
+
+Các helper trên là pure orchestration primitives. Adapter vẫn sở hữu runtime state, commit thật, event dispatch và batch/tick boundary. Việc helper có trong source hoặc self-test PASS không tự chứng minh Arena gameplay đã tích hợp các semantics này.
