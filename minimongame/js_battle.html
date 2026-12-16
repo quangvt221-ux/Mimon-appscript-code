@@ -595,6 +595,69 @@ function hitResolveDamage(ctx){
   return calcDamagePreparedRequest(hitBuildDamageRequest(ctx),ctx.d);
 }
 
+/** Resolves prepared Arena hits as one batch. Does not mutate units or dispatch effects. */
+function arenaResolvePreparedHitBatch(preparedHits,snapshotsById){
+  if(!Array.isArray(preparedHits)||!snapshotsById||typeof snapshotsById!=='object'){
+    return {status:'INVALID',errors:[{code:'INVALID_ARENA_HIT_BATCH_INPUT',message:'Cần preparedHits và tick-start snapshots.'}]};
+  }
+  var requests=[],defensesByRequestId={},armorStatesByTarget={},preparedById=Object.create(null);
+  for(var i=0;i<preparedHits.length;i++){
+    var ctx=preparedHits[i];
+    if(!ctx||!ctx.d||!ctx.a)return {status:'INVALID',errors:[{code:'INVALID_PREPARED_HIT',index:i,message:'Hit context thiếu attacker hoặc target.'}]};
+    var prepared=hitBuildDamageRequest(ctx),request=prepared.request;
+    if(!request||!request.requestId||!request.target||!request.target.id){
+      return {status:'INVALID',errors:[{code:'INVALID_PREPARED_DAMAGE_REQUEST',index:i,message:'Không tạo được Damage Request hợp lệ.'}]};
+    }
+    var targetId=request.target.id,snapshot=snapshotsById[targetId];
+    if(!snapshot||typeof snapshot.hp!=='number'||!isFinite(snapshot.hp)||snapshot.hp<0){
+      return {status:'INVALID',errors:[{code:'MISSING_ARENA_TICK_SNAPSHOT',targetId:targetId,message:'Thiếu HP snapshot đầu tick cho target.'}]};
+    }
+    if(preparedById[request.requestId]){
+      return {status:'INVALID',errors:[{code:'DUPLICATE_ARENA_HIT_REQUEST',requestId:request.requestId,message:'Damage Request ID bị trùng.'}]};
+    }
+    if(!Object.prototype.hasOwnProperty.call(armorStatesByTarget,targetId)){
+      armorStatesByTarget[targetId]=prepared.armorState;
+    }else{
+      var first=armorStatesByTarget[targetId],next=prepared.armorState;
+      if(!first||!next||first.armorHp!==next.armorHp||first.armorT!==next.armorT){
+        return {status:'INVALID',errors:[{code:'INCONSISTENT_ARENA_ARMOR_SNAPSHOT',targetId:targetId,message:'Các hit cùng target không dùng chung Armor snapshot.'}]};
+      }
+    }
+    requests.push(request);
+    defensesByRequestId[request.requestId]=prepared.defense;
+    preparedById[request.requestId]={context:ctx,prepared:prepared};
+  }
+  var armorHandler=arenaArmorHandler();
+  var batch=damageCoreProcessBatch(requests,snapshotsById,defensesByRequestId,armorStatesByTarget,function(targetId,damage,state){
+    return armorHandler({step:'ARMOR',damage:damage,state:state});
+  });
+  if(!batch||batch.status!=='OK')return batch||{status:'INVALID',errors:[{code:'ARENA_HIT_BATCH_FAILED',message:'Damage Core không trả kết quả batch.'}]};
+  var results=batch.results.map(function(entry){
+    var item=preparedById[entry.requestId],meta=item.prepared.meta,result=entry.result;
+    var armorTarget=batch.armorTargets[entry.targetId];
+    return {
+      requestId:entry.requestId,
+      context:item.context,
+      request:entry.request,
+      result:{
+        dmg:result.finalDamage||0,
+        rawDmg:result.damageBeforeArmor||0,
+        hpLost:result.hpLost||0,
+        hpAfter:result.hpAfter,
+        nextState:armorTarget?armorTarget.nextState:item.prepared.armorState,
+        mult:meta.mult,
+        crit:meta.crit,
+        ab:meta.ab,
+        trueRatio:meta.trueRatio,
+        damageType:meta.damageType,
+        core:result
+      },
+      batch:entry
+    };
+  });
+  return {status:'OK',results:results,commits:batch.commits,armorTargets:batch.armorTargets};
+}
+
 function hitCommitOutcome(ctx,r){
   var a=ctx.a,d=ctx.d,power=ctx.power,type=ctx.type,fx=ctx.fx,isTackle=ctx.isTackle,mv=ctx.mv,fl=ctx.fl;
   var FLW=ctx.FLW,wxm=ctx.wxm,fixF=ctx.fixF,cb=ctx.cb,pow0=ctx.pow0,actionMul=ctx.actionMul,targetMul=ctx.targetMul,dcat=ctx.dcat,dby=ctx.dby;
