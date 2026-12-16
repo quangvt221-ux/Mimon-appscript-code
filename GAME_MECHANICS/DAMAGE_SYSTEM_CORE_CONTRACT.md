@@ -630,3 +630,20 @@ Nội dung gate cũ này được thay thế bởi quyết định đã duyệt 
 | `damageCoreResolveBatch(requests, snapshotsById, processFn)` | Resolve tất cả request từ tick-start snapshots và trả aggregate HP commits. |
 
 Các helper trên là pure orchestration primitives. Adapter vẫn sở hữu runtime state, commit thật, event dispatch và batch/tick boundary. Việc helper có trong source hoặc self-test PASS không tự chứng minh Arena gameplay đã tích hợp các semantics này.
+
+### ORD-07A — Shared Armor Resolution (Owner-approved option A)
+
+- Same-tick Damage Requests targeting the same unit are aggregated after Shield and pre-Armor modifiers.
+- Run the target's Armor handler exactly once using the sum of all same-tick pre-Armor damage.
+- Commit Armor state once per target after batch resolution.
+- The pure helper `damageCoreApplyBatchArmor(entries, armorStatesByTarget, armorFn)` implements this shared-pool calculation and returns one next Armor state per target.
+- To preserve individual hit attribution and damage-number feedback, post-Armor damage is apportioned proportionally to each request's pre-Armor damage. The total per-hit allocation equals the single shared Armor result; final Damage rounding and HP accounting happen afterward.
+- The helper is a pure primitive. Arena runtime still needs to collect same-tick hits and use it before per-request final HP accounting.
+
+### PERF-01 — Immediate Arena Feedback
+
+- Combat calculations and state commits must remain local and synchronous; never await network/GAS/Sheets/Vercel for a hit.
+- Commit HP/Armor first, then enqueue damage numbers, HP/Armor bar changes, hit reactions, and KO presentation in the same update/frame cycle.
+- Do not create a separate render per request; the existing frame renderer paints the committed batch once.
+- Do not add an artificial batching delay to wait for more hits. Use the existing gameplay tick/frame boundary.
+- Browser validation must confirm that the visible result appears by the next render frame after resolution, without loading indicators or backend latency.
