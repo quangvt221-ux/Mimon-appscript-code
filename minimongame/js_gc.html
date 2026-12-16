@@ -273,6 +273,7 @@ SYNC.kinds.gc={
   }
 };
 document.addEventListener('click',function(e){
+  if(e.target.closest&&e.target.closest('[data-gcrun-close]')){var run=document.getElementById('gc-capsule-run');if(run)run.remove();return}
   var b=e.target.closest&&e.target.closest('[data-gcfight]');if(b&&!b.disabled){gcFightDlg();return}
   b=e.target.closest&&e.target.closest('[data-gcjoin]');if(b&&!b.disabled){gcJoinDlg();return}
   b=e.target.closest&&e.target.closest('[data-gcout]');if(b){gcWithdraw(b.dataset.gcout)}
