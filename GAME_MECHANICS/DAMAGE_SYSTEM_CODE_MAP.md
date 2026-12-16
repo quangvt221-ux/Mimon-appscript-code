@@ -389,3 +389,15 @@ Source inspected on `migration/damage-system-core`:
 - Static syntax check of the extracted function declarations: **PASS**. This is not an Arena runtime, browser, gameplay, or regression test.
 - **Behavioral status:** intended as a structure-only refactor with immediate execution preserved. Runtime parity remains **UNVERIFIED** until Arena tests compare the affected hit paths.
 - **Batch integration status:** NOT IMPLEMENTED. No tick boundary, batch collection, shared Armor runtime call, Event dispatcher, or FIFO nested Damage integration was enabled by these commits.
+
+
+## 23. Arena Damage Request preparation extraction (2026-12-16)
+
+**Branch:** `migration/damage-system-core`  
+**Commit:** `49e9126269a3ffc9457e56d2aeb9689ef59fae1e`
+
+- Added `calcDamageRequest()` to build the canonical MOVE Damage Request, resolved preflight flags, Armor snapshot, and calculation metadata without calling `damageCoreProcessRequest()`.
+- `calcDamage()` now remains the compatibility/immediate adapter: it calls `calcDamageRequest()`, then invokes the existing `damageCoreProcessRequest()` with the per-hit Armor handler, and maps the result to the legacy `calcDamage()` result shape. Existing callers therefore remain synchronous and keep the previous result fields.
+- This creates the request-preparation seam needed for a later Arena batch adapter. It does **not** enable batching; current hits still resolve Armor and HP independently.
+- Current function locations in `minimongame/js_battle.html`: `function calcDamageRequest(a,d,power,type,isTackle,critB,cat,tags,fx,weatherPowPct,actionMul,targetMul,dbyPct,fixedAmount){` line 364, `function calcDamage(a,d,power,type,isTackle,critB,cat,tags,fx,weatherPowPct,actionMul,targetMul,dbyPct,fixedAmount){` line 407, `function hit(a,d,power,type,fx,isTackle,acc,mv,fl){` line 517, `function hitPrepare(a,d,power,type,fx,isTackle,acc,mv,fl){` line 524, `function hitApplyOutcome(ctx){` line 577, `function hitResolveDamage(ctx){` line 583, `function hitCommitOutcome(ctx,r){` line 591.
+- Validation: Damage Core self-test executed directly in the V8 tool runtime: **53/53 PASS**. Extracted `calcDamageRequest()`/`calcDamage()` functions passed syntax and a mocked adapter check confirming request shape and legacy result mapping. Full Arena/browser gameplay and Node harness remain **NOT RUN**.
