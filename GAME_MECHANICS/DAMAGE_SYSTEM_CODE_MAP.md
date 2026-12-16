@@ -372,4 +372,4 @@ Source inspected on `migration/damage-system-core`:
 - Added two ORD-07 tests for capped HP-loss attribution and unequal proportional contributions.
 - Owner also requires immediate combat feedback. Runtime design: synchronous local calculation/commit in the current combat update; presentation events are queued immediately after commit; existing renderer draws once in its next frame. No backend round-trip and no artificial delay to collect a batch.
 - **Not yet integrated into Arena runtime.** `calcDamage()` currently applies Armor independently per hit and `hit()` commits immediately. A tick-phase refactor must collect launched hits before using the shared Armor helper.
-- Test evidence at this revision: Damage Core canonical/browser include target **50/50 PASS**; source-level helper test only, not browser timing/gameplay validation.
+- Test evidence at this revision: Damage Core canonical/browser include target **50 checks defined; execution pending** at this revision. The previous 48/48 run predates the two new ORD-07 attribution tests; no 50/50 PASS claim is made. Browser timing/gameplay validation is also pending.
