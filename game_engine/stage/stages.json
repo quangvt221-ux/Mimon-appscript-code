@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "dataVersion": "1.1.0",
+  "dataVersion": "1.1.1",
   "source": {
     "spreadsheet": "Minimon",
     "sheet": "Stage",
@@ -32,7 +32,8 @@
     "weight": "positive relative selection weight",
     "selection": "Filter each Type to eligible Minimon candidates, then renormalize weights over Types with candidates before selecting a Type and a Minimon.",
     "duplicatePolicy": "No repeated Minimon ID within a Wave; repeats across Waves are allowed.",
-    "bossEligibility": "Boss slots require explicit Boss eligibility metadata; Ultra rarity alone does not imply Boss eligibility."
+    "bossEligibility": "Boss slots require explicit Boss eligibility metadata; Ultra rarity alone does not imply Boss eligibility.",
+    "counterplayAudit": "For every Stage pool, no single attacking Type has multiplier >=2 against every listed single-Type member. Recheck dual-Type Minimon using the full Type Chart at runtime."
   },
   "stages": [
     {
@@ -234,7 +235,7 @@
           "weight": 1
         },
         {
-          "type": "Ground",
+          "type": "Flying",
           "weight": 1
         }
       ],
