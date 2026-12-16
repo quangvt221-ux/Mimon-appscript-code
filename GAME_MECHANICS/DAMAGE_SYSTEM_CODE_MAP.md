@@ -422,3 +422,22 @@ Source inspected on `migration/damage-system-core`:
 - `js_action.html` has a separate action-mode update loop but shares `hit()`. Keep that runtime on the immediate compatibility path unless its own batch behavior is separately approved and tested.
 
 Current source locations: `function calcDamageRequest(a,d,power,type,isTackle,critB,cat,tags,fx,weatherPowPct,actionMul,targetMul,dbyPct,fixedAmount){` line 364, `function calcDamage(a,d,power,type,isTackle,critB,cat,tags,fx,weatherPowPct,actionMul,targetMul,dbyPct,fixedAmount){` line 407, `function calcDamagePreparedRequest(prepared,d){` line 412, `function hit(a,d,power,type,fx,isTackle,acc,mv,fl){` line 521, `function hitPrepare(a,d,power,type,fx,isTackle,acc,mv,fl){` line 528, `function hitApplyOutcome(ctx,resolvedResult){` line 581, `function hitBuildDamageRequest(ctx){` line 587, `function hitResolveDamage(ctx){` line 594, `function hitCommitOutcome(ctx,r){` line 598, `function tick(u,dt){` line 700, `function update(dt){` line 888.
+
+
+## 25. Arena batch adapter and aggregate rounding correction (2026-12-16)
+
+**Branch:** `migration/damage-system-core`  
+**Core commits:** `2f08fc6407e601e1d2e46fd051abbb5522fdae7f`, `a19537248d72ddb20ba758af59dfb9644f2b13fb`  
+**Browser include sync:** `ed4de8f58856d7587b224f6cc3907155883b2b09`, `cd2f4b111e9568b2712f3ed9f4375a9ac4b57dba`  
+**Test runner:** `4bc144bf8f92435da6e02fa154957b6a2eaf0289`  
+**Contract:** `56aeb13db569260ab6974dd9b96ef6c71b7b2bda`
+
+- Added `arenaResolvePreparedHitBatch(preparedHits, snapshotsById)`: builds requests from prepared Arena hit contexts, validates common per-target Armor snapshots, invokes `damageCoreProcessBatch()`, and maps the results back to the legacy hit result shape. It returns a commit plan and per-hit results; it does not mutate units, dispatch effects, or run from `update(dt)` yet.
+- Found and fixed a rounding-conservation issue: two requests each allocated 12.5 post-Armor Damage could previously be rounded independently to 13 + 13 = 26, although the shared post-Armor total was 25.
+- `damageCoreProcessBatch()` now rounds the aggregate post-Armor total once and allocates integer per-hit final Damage using largest remainder; ties preserve request order. The contract documents this rule.
+- Added a fractional shared-Armor regression test. The test confirms pre-Armor total 40, Armor absorption 15, post-Armor aggregate 25, per-hit final Damage 13 + 12, and committed HP loss 25.
+- Damage Core self-test now reports **54/54 PASS** for both canonical source and browser include. Browser include is byte-for-byte synchronized. Full `js_battle.html` syntax **PASS**. Isolated Arena batch adapter test: **PASS**; Armor handler invoked once for one target; runtime units remain unchanged by the adapter.
+- **Not integrated:** no batch collection in `update(dt)`; no runtime HP/Armor commit from batch; no Damage Event dispatch or nested FIFO processing. Arena gameplay remains **NOT RUN**.
+- Critical ordering constraint remains: per-unit `tick()` runs inside sequential AI loops and can apply DOT damage before later units act. A simple end-of-update queue would change status/KO ordering. Do not enable runtime collection until this is handled.
+
+Current source locations: `function calcDamageRequest(a,d,power,type,isTackle,critB,cat,tags,fx,weatherPowPct,actionMul,targetMul,dbyPct,fixedAmount){` line 364, `function calcDamage(a,d,power,type,isTackle,critB,cat,tags,fx,weatherPowPct,actionMul,targetMul,dbyPct,fixedAmount){` line 407, `function calcDamagePreparedRequest(prepared,d){` line 412, `function hit(a,d,power,type,fx,isTackle,acc,mv,fl){` line 521, `function hitPrepare(a,d,power,type,fx,isTackle,acc,mv,fl){` line 528, `function hitApplyOutcome(ctx,resolvedResult){` line 581, `function hitBuildDamageRequest(ctx){` line 587, `function hitResolveDamage(ctx){` line 594, `function arenaResolvePreparedHitBatch(preparedHits,snapshotsById){` line 599, `function hitCommitOutcome(ctx,r){` line 661, `function tick(u,dt){` line 763, `function update(dt){` line 951.
