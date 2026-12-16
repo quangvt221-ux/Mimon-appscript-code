@@ -339,7 +339,7 @@ function abHit_(a,d,r,mv,isTackle){
   abTrig_('hit',d,a,ctx);
   if(contact)abTrig_('contact',d,a,ctx);
   abTrig_('deal',a,d,ctx);
-  if(d.hp<=0)abTrig_('ko',a,d,ctx);
+  if(r.batchFainted===true||(r.batchFainted==null&&d.hp<=0))abTrig_('ko',a,d,ctx);
 }
 /* Ability absorb:hệ+N của người nhận: % hồi máu (0 nếu không khớp hệ chiêu) */
 function abAbsorb_(d,type){var l=d&&d.ab&&d.ab.absorb;if(!l||!l.length||!type)return 0;var t=String(type).toLowerCase(),p=0;l.forEach(function(x){if(x.ty.indexOf(t)>=0)p+=x.pct});return p}
@@ -650,6 +650,7 @@ function arenaResolvePreparedHitBatch(preparedHits,snapshotsById){
         ab:meta.ab,
         trueRatio:meta.trueRatio,
         damageType:meta.damageType,
+        batchFainted:entry.batchFainted===true,
         core:result
       },
       batch:entry
