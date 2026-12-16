@@ -280,12 +280,12 @@ function raidLoad(full){
   if(RAID.busy)return;
   var since=(RAID.act&&!full)?RAID.log.length:0;
   api('raidInfo',[S.token,since]).then(function(r){
-    if(!r||!r.success){if(r&&r.code!=='SESSION')toast((r&&r.message)||'Không tải được Raid.');return}
+    if(!r||!r.success){modeArrivalFail('raid',(r&&r.message)||'Không tải được Raid.');if(r&&r.code!=='SESSION')toast((r&&r.message)||'Không tải được Raid.');return}
     S.off=r.serverNow-Date.now();RAID.info=r;
     var a=r.active;S.raidIids=a?(a.squad||[]).map(function(u){return String(u.id)}):[];if(typeof syncMinimonBusyIds==='function')syncMinimonBusyIds();
     if(a){if(!RAID.act||RAID.act.id!==a.id||a.logFrom===0){RAID.log=a.log.slice()}else{RAID.log=RAID.log.slice(0,a.logFrom).concat(a.log)}RAID.act=a}else{RAID.act=null;RAID.log=[]}
-    if(CUR==='raid')raidDraw();
-  }).catch(netErr);
+    if(CUR==='raid'){raidDraw();modeArrivalDone('raid')}
+  }).catch(function(e){modeArrivalFail('raid','Mất kết nối khi tải Raid.');netErr(e)});
 }
 function raidStartTimers(){
   clearInterval(RAID.tick);clearInterval(RAID.poll);
