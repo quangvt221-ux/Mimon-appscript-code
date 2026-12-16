@@ -1,16 +1,37 @@
 # Stage Data
 
-Target canonical data file: `stages.json`.
+Canonical file: `stages.json` (data version **1.1.0**).
 
-This folder is reserved for the shared Stage configuration consumed by GAS and Vercel.
+## Stage Type Pool
 
-**Migration status: not migrated.** Do not populate this file from assumptions. First inspect the live Google Sheets Stage tab, current `stageList_()` reader, Arena code and all consumers.
+Each Stage has a curated pool of **4–5 canonical Minimon Types** selected to match the map theme. Every Type currently has `weight: 1`, so eligible Types have equal relative selection weight. Runtime selection must:
 
-The migration must preserve:
-- Existing Stage IDs and display names.
-- Wave counts, enemy counts and levels.
-- Boss configuration.
-- Reward fields and difficulty fields.
-- Existing defaults and backward-compatible behavior.
+1. Filter each Type to Minimon candidates eligible for the current slot (rarity, level, Arena eligibility and Boss eligibility where relevant).
+2. Remove Minimon IDs already selected in the current Wave.
+3. Discard Types with no eligible candidates, then renormalize the configured weights across the remaining Types.
+4. Select a Type by its weight, then select a Minimon from that Type's eligible candidates.
 
-After audit, define a versioned JSON schema and add automated validation. Google Sheets will receive a backup snapshot of each accepted version.
+No repeated Minimon ID is allowed within a Wave; repeats across Waves are allowed. If a slot has no eligible candidate, treat it as a configuration/data error. Do not silently change rarity or duplicate an ID.
+
+**Boss eligibility:** Ultra rarity does not automatically mean Boss. Boss slots require an explicit Boss-eligibility field or equivalent source metadata; this data file does not invent that metadata.
+
+## Curated pools
+
+| Stage | Map theme | Type Pool |
+|---|---|---|
+| S1 – Đồi cỏ non | Meadow / beginner area | Grass, Bug, Normal, Flying, Water |
+| S2 – Hẻm Đá | Rocky canyon | Rock, Ground, Steel, Fighting, Poison |
+| S3 – Thủy cung | Aquarium / water | Water, Ice, Electric, Flying, Psychic |
+| S4 – Nhà máy | Electric industrial plant | Electric, Steel, Fire, Poison, Ground |
+| S5 – Bằng Sơn | Icy mountain | Ice, Water, Ground, Rock, Flying |
+| S6 – Hỏa diệm sơn | Volcanic mountain | Fire, Ground, Rock, Dragon, Poison |
+
+Pools are thematic, not a hard counter roster. They deliberately mix Types with different defensive weaknesses so that one attacking Type cannot be super-effective against every Type in a Stage pool. This is a Type-level safeguard; dual-Type Minimon still require the normal Type Chart calculation.
+
+## Preserved fields
+
+Stage IDs, names, difficulty, gold reward, all three Wave counts/levels, descriptions, image IDs, map fields and weather fields are retained from the Stage spreadsheet snapshot. The old `enemyPool` list of fixed Minimon IDs is replaced by `typePool`.
+
+## Integration status
+
+This is a versioned shared-data contract for GAS and Vercel. Runtime loaders/adapters are not changed by this migration. Do not switch either runtime until its consumer code is audited and its adapter is implemented and tested.
