@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "dataVersion": "1.1.1",
+  "dataVersion": "1.1.2",
   "source": {
     "spreadsheet": "Minimon",
     "sheet": "Stage",
@@ -33,7 +33,8 @@
     "selection": "Filter each Type to eligible Minimon candidates, then renormalize weights over Types with candidates before selecting a Type and a Minimon.",
     "duplicatePolicy": "No repeated Minimon ID within a Wave; repeats across Waves are allowed.",
     "bossEligibility": "Boss slots require explicit Boss eligibility metadata; Ultra rarity alone does not imply Boss eligibility.",
-    "counterplayAudit": "For every Stage pool, no single attacking Type has multiplier >=2 against every listed single-Type member. Recheck dual-Type Minimon using the full Type Chart at runtime."
+    "counterplayAudit": "For every Stage pool, no single attacking Type has multiplier >=2 against every listed single-Type member. Recheck dual-Type Minimon using the full Type Chart at runtime.",
+    "coverageAudit": "Across all Stage Type Pools, every one of the 18 canonical Types appears at least once; each individual Stage contains 5 Types."
   },
   "stages": [
     {
@@ -72,7 +73,7 @@
           "weight": 1
         },
         {
-          "type": "Flying",
+          "type": "Fairy",
           "weight": 1
         },
         {
@@ -129,7 +130,7 @@
           "weight": 1
         },
         {
-          "type": "Poison",
+          "type": "Ghost",
           "weight": 1
         }
       ],
@@ -341,7 +342,7 @@
           "weight": 1
         },
         {
-          "type": "Poison",
+          "type": "Dark",
           "weight": 1
         }
       ],
