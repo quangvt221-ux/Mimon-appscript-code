@@ -467,6 +467,14 @@ function arenaApplyFixedDamage(owner,target,amount,source,opts){
   if(!target||!alive(target))return 0;
   var raw=Math.max(0,Number(amount)||0);if(raw<=0)return 0;
 
+  /* Batch parent outcomes collect Reflect/Thorn/Recoil as FIFO children, then resolve them after all parents. */
+  if(B&&B._damageBatchCaptureNested&&opts.damageType&&['REFLECT','THORN','RECOIL'].indexOf(source)>=0){
+    var nestedOpts={};Object.keys(opts).forEach(function(key){nestedOpts[key]=opts[key]});
+    B._damageBatchNestedQueue=B._damageBatchNestedQueue||[];
+    B._damageBatchNestedQueue.push({owner:owner,target:target,amount:raw,source:source,opts:nestedOpts});
+    return 0;
+  }
+
   /* Fixed Damage có DamageType rõ ràng thì đi qua Damage Core; các nguồn chưa chốt mapping giữ legacy adapter. */
   if(opts.damageType){
     var elementType=opts.elementType||null;
@@ -682,6 +690,34 @@ function arenaCommitPreparedHitBatchState(batch,unitsById){
     plan.unit.hurtT=.25;
   });
   return {status:'OK',committed:plans.map(function(plan){return {targetId:plan.targetId,hpBefore:plan.commit.hpBefore,hpAfter:plan.commit.hpAfter,hpLost:plan.commit.hpLost,armor:plan.armor?plan.armor.nextState:null};})};
+}
+
+/** Applies committed batch results in parent request order, then resolves queued reaction Damage FIFO. */
+function arenaApplyPreparedHitBatch(batch,unitsById){
+  if(!B||B._damageBatchCaptureNested){
+    return {status:'INVALID',errors:[{code:'ARENA_BATCH_ALREADY_ACTIVE',message:'Arena batch outcome đang được xử lý hoặc chưa có battle state.'}]};
+  }
+  var stateCommit=arenaCommitPreparedHitBatchState(batch,unitsById);
+  if(stateCommit.status!=='OK')return stateCommit;
+  B._damageBatchNestedQueue=[];
+  B._damageBatchCaptureNested=true;
+  var applied=0;
+  try{
+    for(var i=0;i<batch.results.length;i++){
+      var entry=batch.results[i];
+      hitApplyOutcome(entry.context,entry.result,{skipStateCommit:true});
+      applied++;
+    }
+  }finally{
+    B._damageBatchCaptureNested=false;
+  }
+  var nested=B._damageBatchNestedQueue.slice();
+  B._damageBatchNestedQueue=[];
+  for(var j=0;j<nested.length;j++){
+    var child=nested[j];
+    arenaApplyFixedDamage(child.owner,child.target,child.amount,child.source,child.opts);
+  }
+  return {status:'OK',appliedParents:applied,processedNested:nested.length,committed:stateCommit.committed};
 }
 
 function hitCommitOutcome(ctx,r,options){
