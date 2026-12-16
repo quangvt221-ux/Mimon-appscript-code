@@ -94,7 +94,7 @@ function rpgRegen2(cur,max,at,unit,now){return rpgRegenPP(cur,max,at,unit,now)}
 function renderRpg(){
   if(RPG.tok!==S.token){RPG.st=null;RPG.q=[];RPG.runId='';RPG.tok=S.token;RPG.busy=false;RPG.sending=false;clearTimeout(RPG.rt);RPG.rt=0}
   var v=rgEl('v-rpg');if(!v)return;
-  if(RPG.st){drawArena();return}
+  if(RPG.st){drawArena();if(CUR==='rpg')modeArrivalDone('rpg');return}
   var live=S.inv.filter(function(i){return i.status==='Live'}).sort(function(a,b){return b.level-a.level}),c=rgCfg();
   var h='<div class="panel"><h2>Phiêu lưu <span class="muted small">chế độ theo lượt</span></h2><p class="hint">Đưa 1 Minimon đi một mình, đánh vô hạn tầng. Mỗi lượt chọn 1 trong 4 chiêu (Tackle không giới hạn; 2 chiêu của Minimon tốn PP; 1 chiêu “mượn” cùng hệ, chỉ 5 lần mỗi trận). Bên nào SPE cao hơn ra đòn trước. Hạ quái nhận xu, quái càng lên tầng càng mạnh. HP và PP không tự đầy: hồi 1 HP mỗi '+c.hpMin+' phút, 1 PP mỗi '+c.ppMin+' phút. Cần HP từ '+c.minHpPct+'% trở lên mới được vào. Có thể rút lui bất cứ lúc nào và giữ xu đã kiếm.</p></div>';
   if(!live.length)h+='<div class="panel muted" style="margin-top:10px">Kho trống. Ghé Cửa hàng Minimon để mua Minimon.</div>';
@@ -113,6 +113,7 @@ function renderRpg(){
     h+='</div>';
   }
   v.innerHTML=h;
+  if(CUR==='rpg')modeArrivalDone('rpg');
   clearInterval(RPG.timer);RPG.timer=setInterval(function(){if(CUR==='rpg'&&!RPG.st&&!document.hidden)renderRpg();else if(CUR!=='rpg'||RPG.st)clearInterval(RPG.timer)},30000);
 }
 /* ---------- Vào / tiếp tục ---------- */
