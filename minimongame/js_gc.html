@@ -54,9 +54,8 @@ function gcCapsuleRun(kind,label){
 }
 function gcCapsuleEnd(ok,msg){
   var o=document.getElementById('gc-capsule-run');if(!o)return;
-  o.classList.toggle('success',!!ok);o.classList.toggle('failure',!ok);
-  var st=o.querySelector('.gc-run-status');if(st)st.innerHTML=esc(msg)+(ok?'':'<br><button class="btn small" data-gcrun-close="1">Đóng</button>');
-  if(ok)setTimeout(function(){if(o.isConnected)o.remove()},1000);
+  function finish(){if(!o.isConnected)return;o.classList.toggle('success',!!ok);o.classList.toggle('failure',!ok);var st=o.querySelector('.gc-run-status');if(st)st.innerHTML=esc(msg)+(ok?'':'<br><button class="btn small" data-gcrun-close="1">Đóng</button>');if(ok)setTimeout(function(){if(o.isConnected)o.remove()},900)}
+  if(ok)setTimeout(finish,1750);else finish();
 }
 function gcVerifyPool(iid,shouldExist,attempt,cb){
   if(attempt>=8){cb(false,GCP.st);return}
@@ -77,7 +76,6 @@ function gcDraw(){
     '<div class="card" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:space-between"><span>⚔️ Thách đấu: '+(cd>0?'chờ <b id="gc-cd">'+gcCdTxt(cd)+'</b> nữa (mỗi '+r.cfg.cdMin+' phút 1 trận)':'<b style="color:var(--good)">sẵn sàng</b>')+'<br><small class="muted">Lệch level tối đa '+r.cfg.gap+' (Minimon pool cao hơn sẽ bị hạ level cho vừa). Không có đối thủ phù hợp thì gặp Minimon ngẫu nhiên.</small></span>'+
     '<button class="btn pri" data-gcfight="1"'+(cd>0||GCP.busy||!r.enabled?' disabled':'')+'>⚔️ Thách đấu</button></div>'+
     '<div class="gctop" style="margin-top:14px"><h3 style="margin:0">Minimon của tôi trong pool ('+mine.length+'/'+r.cfg.maxPool+')</h3><button class="btn" data-gcjoin="1"'+(mine.length>=r.cfg.maxPool||!r.enabled?' disabled':'')+'>➕ Đưa vào pool</button></div>'+
-    '<div class="gc-machine" id="gc-machine"><div class="gc-orb" id="gc-orb"></div><div><div class="gc-brand">Champion Capsule System</div><div class="gc-label">Đưa bóng vào máy để đăng ký Minimon</div></div><div class="gc-slot"><div class="gc-slotball" id="gc-slotball"></div></div></div>'+
     '<div class="gcgrid">'+(mine.length?mine.map(gcCard).join(''):'<div class="card"><p class="muted">Chưa có Minimon nào trong pool.</p></div>')+'</div>';
   el.innerHTML=h;
   clearInterval(GCP.tick);if(cd>0)GCP.tick=setInterval(function(){var e=document.getElementById('gc-cd');if(!e||CUR!=='gc'){clearInterval(GCP.tick);return}var c=gcCd();if(c<=0){clearInterval(GCP.tick);gcDraw()}else e.textContent=gcCdTxt(c)},1000);
@@ -128,7 +126,6 @@ function gcJoinDlg(){
     }
   });
   document.body.appendChild(o);
-  var orb=document.getElementById('gc-orb');if(orb){var resolved=asResolve('Gacha');if(resolved&&!resolved.pending)orb.style.cssText=resolved.css+resolved.vars}
 }
 function gcWithdraw(id){
   if(GCP.busy)return;
