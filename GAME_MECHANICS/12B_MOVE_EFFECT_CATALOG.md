@@ -597,3 +597,9 @@ Mục này không bổ sung cú pháp mới; nó quy định cách các Effect c
 | Reflect / Thorn | FIXED | Inherit PHY/SPE from original hit | If original hit is TRUE, remains legacy pending a separate mapping rule. |
 
 All listed typed Fixed Damage requests pass through Arena Shield and Armor via Damage Core. Fixed Damage does not recursively trigger Reflect/Thorn. This is the approved implementation convention; runtime validation is pending.
+
+
+## 13. Clarification — Shield và HP recovery
+
+- `hp+` là hồi phục, không phải sát thương; Shield không chặn hiệu ứng này.
+- `hp-`/`hpo-` là hiệu ứng mất HP trực tiếp và vẫn tuân theo quy tắc Shield đã duyệt: tự áp dụng lên bản thân được xuyên Shield; áp dụng lên đơn vị khác bị Shield chặn.
