@@ -1,0 +1,285 @@
+{
+  "schemaVersion": 1,
+  "dataVersion": "1.0.0",
+  "source": {
+    "spreadsheet": "Minimon",
+    "sheet": "Stage",
+    "sourceColumns": [
+      "StageID",
+      "Ten",
+      "DoKho",
+      "VangThuong",
+      "W1_count",
+      "W1_lv",
+      "W2_count",
+      "W2_lv",
+      "W3_count",
+      "W3_lv",
+      "EnemyPool",
+      "MoTa",
+      "ImageId",
+      "ImageIdMobile",
+      "TsMap",
+      "TsSpeed",
+      "Weather",
+      "WeatherOn",
+      "WeatherOff"
+    ],
+    "migration": "faithful snapshot; mapped to runtime stageRead_() field names"
+  },
+  "stages": [
+    {
+      "id": "S1",
+      "name": "Đồi cỏ non",
+      "difficulty": 1,
+      "goldReward": 60,
+      "waves": [
+        {
+          "wave": 1,
+          "enemyCount": 4,
+          "level": 1
+        },
+        {
+          "wave": 2,
+          "enemyCount": 5,
+          "level": 2
+        },
+        {
+          "wave": 3,
+          "enemyCount": 5,
+          "level": 3
+        }
+      ],
+      "enemyPool": [
+        "M002",
+        "M003",
+        "M008",
+        "M016",
+        "M020",
+        "M021",
+        "M024",
+        "M025"
+      ],
+      "description": "Đồi cỏ cho người mới bắt đầu",
+      "imageId": "1kmbd32rqra2WZ8UWRS3ImUJfzZfIJwF8",
+      "imageIdMobile": "",
+      "tsMap": "",
+      "tsSpeed": 0,
+      "weather": "none,sun,fog",
+      "weatherOn": 10,
+      "weatherOff": 10
+    },
+    {
+      "id": "S2",
+      "name": "Hẻm Đá",
+      "difficulty": 2,
+      "goldReward": 90,
+      "waves": [
+        {
+          "wave": 1,
+          "enemyCount": 5,
+          "level": 2
+        },
+        {
+          "wave": 2,
+          "enemyCount": 6,
+          "level": 3
+        },
+        {
+          "wave": 3,
+          "enemyCount": 6,
+          "level": 4
+        }
+      ],
+      "enemyPool": [
+        "M001",
+        "M005",
+        "M008",
+        "M009",
+        "M012",
+        "M023",
+        "M026",
+        "M027",
+        "M028",
+        "M032"
+      ],
+      "description": "Hẻm đá",
+      "imageId": "1XND60GX6FdJD2OFImaGkZ93AWM5JaYyM",
+      "imageIdMobile": "",
+      "tsMap": "",
+      "tsSpeed": 0,
+      "weather": "sun,fog,rain",
+      "weatherOn": 10,
+      "weatherOff": 10
+    },
+    {
+      "id": "S3",
+      "name": "Thủy cung",
+      "difficulty": 3,
+      "goldReward": 120,
+      "waves": [
+        {
+          "wave": 1,
+          "enemyCount": 6,
+          "level": 3
+        },
+        {
+          "wave": 2,
+          "enemyCount": 7,
+          "level": 4
+        },
+        {
+          "wave": 3,
+          "enemyCount": 7,
+          "level": 5
+        }
+      ],
+      "enemyPool": [
+        "M002",
+        "M003",
+        "M006",
+        "M016",
+        "M018",
+        "M020",
+        "M030"
+      ],
+      "description": "Cung điện nước",
+      "imageId": "11FF3Wp6qAPixjYvAwWIHVGvdd50dewUC",
+      "imageIdMobile": "",
+      "tsMap": "",
+      "tsSpeed": 0,
+      "weather": "rain,storm,fog",
+      "weatherOn": 10,
+      "weatherOff": 10
+    },
+    {
+      "id": "S4",
+      "name": "Nhà máy",
+      "difficulty": 4,
+      "goldReward": 150,
+      "waves": [
+        {
+          "wave": 1,
+          "enemyCount": 7,
+          "level": 4
+        },
+        {
+          "wave": 2,
+          "enemyCount": 8,
+          "level": 5
+        },
+        {
+          "wave": 3,
+          "enemyCount": 8,
+          "level": 6
+        }
+      ],
+      "enemyPool": [
+        "M004",
+        "M005",
+        "M008",
+        "M011",
+        "M015",
+        "M012",
+        "M023",
+        "M027",
+        "M031"
+      ],
+      "description": "Nhà máy điện",
+      "imageId": "1suLF_yGe0-IfZx0_pFl0-s6IBeF4r3cA",
+      "imageIdMobile": "",
+      "tsMap": "",
+      "tsSpeed": 0,
+      "weather": "fog,storm",
+      "weatherOn": 10,
+      "weatherOff": 10
+    },
+    {
+      "id": "S5",
+      "name": "Bằng Sơn",
+      "difficulty": 5,
+      "goldReward": 180,
+      "waves": [
+        {
+          "wave": 1,
+          "enemyCount": 8,
+          "level": 5
+        },
+        {
+          "wave": 2,
+          "enemyCount": 9,
+          "level": 6
+        },
+        {
+          "wave": 3,
+          "enemyCount": 9,
+          "level": 7
+        }
+      ],
+      "enemyPool": [
+        "M001",
+        "M002",
+        "M006",
+        "M014",
+        "M012",
+        "M018",
+        "M019",
+        "M021",
+        "M028",
+        "M032"
+      ],
+      "description": "Núi Băng",
+      "imageId": "1ZuFIG-DLBcSIte3kt0-utgjMm-Zrb0cv",
+      "imageIdMobile": "",
+      "tsMap": "",
+      "tsSpeed": 0,
+      "weather": "snow/hail,fog",
+      "weatherOn": 10,
+      "weatherOff": 10
+    },
+    {
+      "id": "S6",
+      "name": "Hỏa diệm sơn",
+      "difficulty": 6,
+      "goldReward": 220,
+      "waves": [
+        {
+          "wave": 1,
+          "enemyCount": 9,
+          "level": 6
+        },
+        {
+          "wave": 2,
+          "enemyCount": 10,
+          "level": 7
+        },
+        {
+          "wave": 3,
+          "enemyCount": 10,
+          "level": 8
+        }
+      ],
+      "enemyPool": [
+        "M001",
+        "M004",
+        "M005",
+        "M006",
+        "M015",
+        "M012",
+        "M013",
+        "M023",
+        "M028",
+        "M029",
+        "M032"
+      ],
+      "description": "Núi lửa nham thạch",
+      "imageId": "1TxGZoyscRT2nl1uEgHzIz3kY2mGQGVMA",
+      "imageIdMobile": "",
+      "tsMap": "",
+      "tsSpeed": 0,
+      "weather": "sun,sand,fog",
+      "weatherOn": 10,
+      "weatherOff": 10
+    }
+  ]
+}
