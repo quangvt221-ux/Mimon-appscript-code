@@ -98,7 +98,7 @@ Các quy tắc trên tiếp tục có hiệu lực như đã được Owner duy�
 Các quyết định trên không tự giải quyết:
 - Validation cho các stat khác ngoài mẫu số DEF/SDEF.
 - Giới hạn multiplier âm hoặc quá lớn.
-- Chi tiết state transition của từng Defense handler và event sequence theo ORD-01..ORD-07.
+- Chi tiết state transition của từng Defense handler và các quy tắc ORD chưa được duyệt riêng tại thời điểm ghi DMG-21; ORD-04..ORD-07 đã được duyệt ngày 2026-12-16.
 
 
 ## DMG-22 — Validation stat và multiplier
@@ -143,7 +143,7 @@ Quyết định này là quy tắc validation đầu vào; không thay đổi c�
 
 ### Phạm vi chưa được quyết định
 
-- Event sequence chi tiết và thứ tự dispatch các phản ứng gameplay theo ORD-01..ORD-07 vẫn cần được Owner duyệt riêng.
+- Event sequence và nested/simultaneous processing đã được Owner duyệt tại ORD-04..ORD-07 (2026-12-16); các handler phản ứng cụ thể vẫn phải tuân thủ contract.
 - Cách biểu diễn/đếm thời gian Shield trong từng Mode (giây thực, tick hoặc clock của Mode) cần được Adapter quy đổi đúng với thời hạn tính bằng giây; không được tự đổi `&5` thành 5 lượt.
 
 
