@@ -343,3 +343,22 @@ Nội dung gate này phản ánh trạng thái trước khi Owner phê duyệt c
 - Damage Core self-test: **46/46 PASS** after the ORD helper additions.
 - This is a source-level pure-helper test executed against the fetched branch source. It is not an Arena integration test, browser test, actual gameplay test, cross-mode regression, GAS build test, Vercel build test or deployment test.
 - Arena adapter has not yet been changed to use the new batch/event/queue orchestration. ORD-04..ORD-07 are implemented as Core primitives and documented contracts; runtime integration remains the next task.
+
+## 18. Arena runtime integration discovery for ORD (2026-12-16)
+
+Source inspected on `migration/damage-system-core`:
+
+- `minimongame/js_battle.html:calcDamage()` calls `damageCoreProcessRequest()` for the primary hit and returns the result to `hit()`.
+- `arenaApplyFixedDamage()` calls `damageCoreProcessRequest()` for typed Fixed Damage.
+- `hit()` commits Armor/HP immediately, applies hit effects, then calls Reflect/Thorn synchronously through `arenaApplyFixedDamage()`.
+- `update(dt)` processes `playerAI()` and `creepAI()` sequentially, processes projectile impacts by calling `hit()`, then runs delayed callbacks from `B.later`. The order is not currently a tick-start Damage Request batch.
+- No generic `dispatchEvent` / `CustomEvent` / Damage Event bus or existing `DAMAGE_DEALT` / `HP_LOST` consumer was found in `js_battle.html`, `js_action.html` or `js_events.html`. Existing Ability/status callbacks are feature-specific, not a generic Damage Event dispatcher.
+
+### Consequence / next integration work
+
+1. ORD-04 requires an Arena event consumer/dispatcher contract. The Core can now build ordered payloads, but there is no existing generic event bus to connect to.
+2. ORD-05/06 requires moving synchronous Reflect/Thorn execution into a FIFO post-parent queue while preserving existing attribution, effects and KO behavior.
+3. ORD-07 cannot be satisfied by wrapping the current `hit()` call: Arena currently resolves hits during sequential AI/projectile/delayed-callback processing. A tick-phase refactor must collect launched Damage Requests, calculate against tick-start snapshots, commit target HP/Defense State after the batch, then dispatch events and process nested requests.
+4. Multiple same-tick hits can each return a `nextState` based on the same Defense snapshot. The Owner-approved rule defines HP aggregation, but a generic merge rule for simultaneous Defense State changes (for example multiple hits consuming the same Armor pool) is not yet specified. Do not silently invent one.
+
+**Status:** Core primitives and documentation are implemented; Arena runtime ORD integration is **NOT RUN / NOT IMPLEMENTED**. This is a discovery finding, not a gameplay test.
