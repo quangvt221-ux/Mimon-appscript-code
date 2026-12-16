@@ -580,7 +580,7 @@ function listSheets() {
 function minimonList_() { return memo_('mini', CACHE_TTL, minimonRead_); }
 function moveList_() { return memo_('move', CACHE_TTL, moveRead_); }
 function typeChart_() { return memo_('type', CACHE_TTL, typeChartRead_); }
-function stageList_() { return memo_('stage', CACHE_TTL, stageRead_); }
+function stageList_() { return memo_('stage_github_v1', CACHE_TTL, stageRead_); }
 function itemList_() { return memo_('item', CACHE_TTL, itemRead_); }
 function evoTable_() { return memo_('evot', CACHE_TTL, evoTableRead_); }
 function movePoolMap_() { return memo_('mpool', CACHE_TTL, movePoolRead_); }
