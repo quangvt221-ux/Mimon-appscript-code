@@ -270,7 +270,7 @@ function damageCoreSelfTest() {
   var eventRequest = {
     requestId: 'ord-event-1', source: 'MOVE', mode: 'NORMAL', damageType: 'PHY',
     attacker: { id: 'A' }, target: { id: 'B', hp: 100 }, attribution: {},
-    context: { critical: true }
+    base: { level: 50, power: 80, attack: 100, defense: 100 }, context: { critical: true }
   };
   var orderedEvents = damageCoreBuildRequestEvents(eventRequest, {
     status: 'APPLIED', hpBefore: 100, hpAfter: 0, hpLost: 100, finalDamage: 120
