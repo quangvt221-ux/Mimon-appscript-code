@@ -581,7 +581,7 @@ Mục này không bổ sung cú pháp mới; nó quy định cách các Effect c
 - This token is calculation metadata for the current hit. It is not applied as a status and has no duration/target scope.
 - The True component uses D = 1, bypasses Effect 1–8, and still receives Effect 9. The Normal component follows the normal Effect Order.
 - Fixed Damage does not split into Normal/True components; it remains Damage Mode FIXED and applies Effect 1–9.
-- **Implementation status:** parser and Arena calculation adapter are wired on `migration/damage-system-core`; runtime validation is pending. Arena Confusion/Recoil typed Fixed Damage are also routed through Core. Reflect/Thorn and environmental DoT/Weather/Clone remain legacy pending mapping. Other Modes are not wired yet.
+- **Implementation status:** parser and Arena calculation adapter are wired on `migration/damage-system-core`; runtime validation is pending. Arena Confusion/Recoil, Reflect/Thorn for original PHY/SPE hits, DoT, Weather, Clone Explosion and storm-ring Environment are routed through typed Fixed Damage Core requests. Reflect/Thorn from original TRUE hits remain legacy pending a separate mapping decision. Other Modes are not wired yet.
 
 
 ---
