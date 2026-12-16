@@ -309,3 +309,5 @@ Source: `minimongame/DamageCore.js`.
 - Confusion and Recoil continue to use originating Move category PHY/SPE.
 - All typed requests use Shield and Armor through Damage Core; fixed amount is not treated as Base Damage or TRUE_ONLY.
 - No browser gameplay/runtime test yet.
+
+- Arena shrinking-storm hazard in `js_action.html` no longer subtracts HP directly; it calls `arenaApplyFixedDamage()` as FIXED/TRUE with source ENVIRONMENT, so Shield and Armor are applied.
