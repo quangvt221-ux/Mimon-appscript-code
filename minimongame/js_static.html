@@ -123,10 +123,10 @@ function renderTs() {
   var sk = ''; for (var q = 0; q < 4; q++) sk += '<div class="tsstage"><div><span class="tsk" style="width:' + (120 + q * 18) + 'px;height:18px"></span><span class="tsk" style="width:90%;height:12px;margin-top:8px"></span></div><span class="tsk" style="width:112px;height:46px"></span></div>';
   if (!(TS.home && TS.home.eng === TS_ENG)) el.innerHTML = '<div class="panel tsh"><h2>♟️ Chiến thuật</h2>' + loadingHtml('Đang tải Chiến thuật') + '<span class="tsk" style="width:70%;height:12px;margin:8px 0 12px"></span><div class="tsrow"><span class="tsk" style="width:150px;height:28px"></span><span class="tsk" style="width:120px;height:28px"></span></div>' + sk + '</div>';
   api('tsStatus', [S.token]).then(function (r) {
-    if (!r || !r.success) { el.innerHTML = '<div class="panel tsh"><h2>♟️ Chiến thuật</h2><p class="muted">' + esc((r && r.message) || 'Không tải được.') + '</p></div>'; return; }
-    TS.home = r; TS.off = r.serverNow - Date.now(); tsHomeDraw();
+    if (!r || !r.success) { modeArrivalFail('ts',(r&&r.message)||'Không tải được Chiến thuật.'); return; }
+    TS.home = r; TS.off = r.serverNow - Date.now(); tsHomeDraw(); modeArrivalDone('ts');
     clearInterval(TS.tick); TS.tick = setInterval(function () { if (CUR !== 'ts' || TS.g) { clearInterval(TS.tick); return; } tsHomeTimer(); }, 1000);
-  }).catch(netErr);
+  }).catch(function(e){modeArrivalFail('ts','Mất kết nối khi tải Chiến thuật.');netErr(e)});
 }
 function tsHomeTimer() {
   var r = TS.home; if (!r) return; var e = $('#ts-cd'); if (!e) return;
