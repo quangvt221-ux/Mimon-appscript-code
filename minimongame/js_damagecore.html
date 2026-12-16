@@ -327,6 +327,29 @@ function damageCoreSelfTest() {
     sameTargetBatch.commits.B.hpLost === 10 && sameTargetBatch.commits.B.hpAfter === 0 &&
     sameTargetBatch.results[0].result.snapshotHp === 10 && sameTargetBatch.results[1].result.targetHp === 10);
 
+
+  var armorBatchCalls = 0;
+  var armorBatch = damageCoreApplyBatchArmor([
+    { requestId: 'armor-hit-1', targetId: 'B', damageBeforeArmor: 30 },
+    { requestId: 'armor-hit-2', targetId: 'B', damageBeforeArmor: 30 }
+  ], { B: { armorHp: 20, armorT: 5 } }, function (targetId, totalDamage, state) {
+    armorBatchCalls++;
+    var absorbed = Math.min(state.armorHp, totalDamage);
+    return { outputDamage: totalDamage - absorbed, absorbedDamage: absorbed,
+      nextState: { armorHp: state.armorHp - absorbed, armorT: state.armorT } };
+  });
+  check('ORD-07A aggregates same-target damage and invokes Armor once',
+    armorBatch.status === 'OK' && armorBatchCalls === 1 &&
+    armorBatch.targets.B.totalDamageBeforeArmor === 60 &&
+    armorBatch.targets.B.totalDamageAfterArmor === 40 &&
+    armorBatch.targets.B.nextState.armorHp === 0);
+  check('ORD-07A proportionally attributes post-Armor damage to each hit',
+    armorBatch.status === 'OK' &&
+    armorBatch.results[0].postArmorDamage === 20 &&
+    armorBatch.results[1].postArmorDamage === 20 &&
+    armorBatch.results[0].armorAbsorbed === 10 &&
+    armorBatch.results[1].armorAbsorbed === 10);
+
   var fail = checks.filter(function (x) { return !x.passed; });
   return { total: checks.length, passed: checks.length - fail.length, failed: fail.length, checks: checks };
 }
@@ -957,6 +980,85 @@ function damageCoreRunQueue(initialRequests, processFn, eventFn) {
  * would be KO by another request in this same batch. HP is committed once
  * per target after all requests have been calculated.
  */
+
+
+/**
+ * ORD-07A: Apply a shared Armor pool once per target for all same-tick hits.
+ * Each hit's post-Armor amount is allocated proportionally to preserve
+ * per-request attribution and immediate individual hit feedback.
+ * This helper operates before per-request final rounding/HP accounting.
+ */
+function damageCoreApplyBatchArmor(entries, armorStatesByTarget, armorFn) {
+  if (!Array.isArray(entries) || !armorStatesByTarget ||
+      typeof armorStatesByTarget !== 'object' || typeof armorFn !== 'function') {
+    return { status: 'INVALID', errors: [{ code: 'INVALID_BATCH_ARMOR_INPUT', message: 'Cần entries, armorStatesByTarget và armorFn.' }] };
+  }
+  var groups = Object.create(null), seen = Object.create(null), results = [];
+  for (var i = 0; i < entries.length; i++) {
+    var entry = entries[i];
+    if (!entry || typeof entry.requestId !== 'string' || !entry.requestId.trim() ||
+        typeof entry.targetId !== 'string' || !entry.targetId.trim() ||
+        typeof entry.damageBeforeArmor !== 'number' || !isFinite(entry.damageBeforeArmor) ||
+        entry.damageBeforeArmor < 0) {
+      return { status: 'INVALID', errors: [{ code: 'INVALID_BATCH_ARMOR_ENTRY', index: i, message: 'Mỗi entry cần requestId, targetId và damageBeforeArmor hợp lệ.' }] };
+    }
+    if (seen[entry.requestId]) {
+      return { status: 'INVALID', errors: [{ code: 'DUPLICATE_BATCH_ARMOR_REQUEST', requestId: entry.requestId, message: 'requestId bị trùng.' }] };
+    }
+    seen[entry.requestId] = true;
+    if (!groups[entry.targetId]) groups[entry.targetId] = { total: 0, entries: [] };
+    groups[entry.targetId].total += entry.damageBeforeArmor;
+    groups[entry.targetId].entries.push(entry);
+  }
+
+  var targets = {};
+  var targetIds = Object.keys(groups);
+  for (var g = 0; g < targetIds.length; g++) {
+    var targetId = targetIds[g], group = groups[targetId], snapshot = armorStatesByTarget[targetId];
+    if (snapshot == null) {
+      return { status: 'INVALID', errors: [{ code: 'MISSING_BATCH_ARMOR_SNAPSHOT', targetId: targetId, message: 'Thiếu Armor snapshot đầu tick.' }] };
+    }
+    var stateCopy = {};
+    if (typeof snapshot === 'object') Object.keys(snapshot).forEach(function (key) { stateCopy[key] = snapshot[key]; });
+    var outcome;
+    try { outcome = armorFn(targetId, group.total, stateCopy); }
+    catch (error) {
+      return { status: 'INVALID', errors: [{ code: 'BATCH_ARMOR_HANDLER_ERROR', targetId: targetId, message: String(error && error.message || error) }] };
+    }
+    if (!outcome || typeof outcome.outputDamage !== 'number' ||
+        !isFinite(outcome.outputDamage) || outcome.outputDamage < 0 ||
+        outcome.outputDamage > group.total + 1e-9) {
+      return { status: 'INVALID', errors: [{ code: 'INVALID_BATCH_ARMOR_RESULT', targetId: targetId, message: 'Armor handler trả outputDamage không hợp lệ.' }] };
+    }
+    var remaining = outcome.outputDamage, total = group.total;
+    var targetResults = [];
+    group.entries.forEach(function (entry, index) {
+      var share;
+      if (index === group.entries.length - 1) share = remaining;
+      else share = total > 0 ? outcome.outputDamage * entry.damageBeforeArmor / total : 0;
+      share = Math.max(0, Math.min(remaining, share));
+      remaining -= share;
+      targetResults.push({
+        requestId: entry.requestId,
+        targetId: targetId,
+        damageBeforeArmor: entry.damageBeforeArmor,
+        postArmorDamage: share,
+        armorAbsorbed: entry.damageBeforeArmor - share
+      });
+    });
+    targets[targetId] = {
+      targetId: targetId,
+      totalDamageBeforeArmor: group.total,
+      totalDamageAfterArmor: outcome.outputDamage,
+      totalArmorAbsorbed: group.total - outcome.outputDamage,
+      nextState: outcome.nextState == null ? stateCopy : outcome.nextState,
+      results: targetResults
+    };
+    Array.prototype.push.apply(results, targetResults);
+  }
+  return { status: 'OK', targets: targets, results: results };
+}
+
 function damageCoreResolveBatch(requests, snapshotsById, processFn) {
   if (!Array.isArray(requests) || !snapshotsById || typeof snapshotsById !== 'object' ||
       typeof processFn !== 'function') {
