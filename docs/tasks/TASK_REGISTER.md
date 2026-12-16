@@ -2,7 +2,7 @@
 
 > **Một công việc độc lập = một mã TASK.** Các bước khảo sát, triển khai theo mode, kiểm thử và sửa lỗi con được ghi trong mục tiêu của task, không tạo mã task riêng.
 >
-> Snapshot: tổng hợp lại từ Work Register v2.0 (13/12/2026), handoff và nội dung GitHub Issue đã kiểm tra ngày 14/12/2026. Branch tài liệu đang chờ review; chưa merge vào `main`.
+> Snapshot: cập nhật 16/12/2026 sau khi Damage System PR #45 đã merge vào `main`. TASK-0017–TASK-0024 là nhóm task mới để hoàn thiện lần lượt từng mode.
 
 ## Quy ước trạng thái
 
@@ -38,6 +38,14 @@
 | [TASK-0014](TASK-0014.md) | UI, trải nghiệm và hiệu năng | Chưa bắt đầu | Chưa giao | Work Register G |
 | [TASK-0015](TASK-0015.md) | Art, Animation, VFX và Audio | Chưa bắt đầu | Chưa giao | Work Register H |
 | [TASK-0016](TASK-0016.md) | QA, Regression và Release Operations | Chưa bắt đầu | Chưa giao | Work Register I |
+| [TASK-0017](TASK-0017.md) | Hoàn thiện Arena / Đấu trường | READY — khảo sát mode | Chưa giao | #46 |
+| [TASK-0018](TASK-0018.md) | Hoàn thiện 1vs1 | READY — khảo sát mode | Chưa giao | #47 |
+| [TASK-0019](TASK-0019.md) | Hoàn thiện Global Champion / Champion | READY — khảo sát mode | Chưa giao | #48 |
+| [TASK-0020](TASK-0020.md) | Hoàn thiện RPG / Phiêu lưu | READY — khảo sát mode | Chưa giao | #49 |
+| [TASK-0021](TASK-0021.md) | Hoàn thiện Static / TS | READY — xác minh kiến trúc trước | Chưa giao | #50 |
+| [TASK-0022](TASK-0022.md) | Hoàn thiện Tower Defense (TD) | READY — khảo sát mode | Chưa giao | #51 |
+| [TASK-0023](TASK-0023.md) | Hoàn thiện Dungeon | READY — khảo sát mode | Chưa giao | #52 |
+| [TASK-0024](TASK-0024.md) | Hoàn thiện Raid | READY — khảo sát mode | Chưa giao | #53 |
 
 ## Quy tắc AI được giao lần cuối
 
@@ -45,6 +53,12 @@
 - Người đăng comment hoặc người tạo Issue không mặc nhiên là AI thực hiện.
 - Nếu Issue không có assignee và không có báo cáo giao việc rõ ràng: ghi **Chưa xác minh**.
 - Mỗi lần giao mới phải cập nhật tên AI, ngày giao, người giao, phạm vi và link bằng chứng trong file task.
+
+## Damage System — trạng thái 16/12/2026
+
+- Task Damage System tổng được Owner xác nhận khép lại sau khi PR #45 merge vào `main`; xem `GAME_MECHANICS/DAMAGE_SYSTEM_COMPLETION.md`.
+- Việc khép task tổng không đồng nghĩa mọi mode đã tích hợp hoặc gameplay QA đã PASS. Các phần việc theo runtime/mode được theo dõi trong TASK-0017–TASK-0024.
+- Critical Hit rebuild vẫn là Issue #44 riêng; không gộp trạng thái của issue này vào Damage Core.
 
 ## Quy tắc cập nhật kết quả
 
