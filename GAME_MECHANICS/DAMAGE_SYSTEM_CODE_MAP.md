@@ -556,3 +556,17 @@ Current source locations: `function hit(a,d,power,type,fx,isTackle,acc,mv,fl){` 
 - Action mode still contains its original `tick(u,dt)` path. Browser gameplay, cross-mode regression, build and deployment remain **NOT RUN**.
 
 Current source locations: `function hit(a,d,power,type,fx,isTackle,acc,mv,fl){` line 529, `function hitPrepare(a,d,power,type,fx,isTackle,acc,mv,fl){` line 540, `function arenaDamageBatchBegin(){` line 634, `function arenaRunDamagePhase(run){` line 644, `function arenaDamageBatchFlush(){` line 661, `function arenaResolvePreparedHitBatch(preparedHits,snapshotBundle){` line 688, `function arenaApplyPreparedHitBatch(batch,unitsById){` line 776, `function arenaPreTickUnits(dt,frameUnits){` line 979, `function playerAI(u,dt){` line 989, `function cloneAI(u,dt){` line 1018, `function creepAI(c,dt){` line 1045, `function update(dt){` line 1122; Global Champion `function gcFoeAI(c,dt){` line 159.
+
+
+## 33. Runtime phase hardening and nested FIFO completion (2026-12-16)
+
+**Branch:** `migration/damage-system-core`  
+**Source commits:** `b51468073245765ab0413287f422e645985f5977`, `ad5f04b86a57f3dd1d77d67a54a5e51b3a1a1993`, `3303650585cb7928ad19990330d47e9a560554ce`, `9ce5debbd26aa0283a70b0497a221b6716c79741`, `3eea1740f8cb839aff5ca7f41c13c1f5c41ae920`, `75c221bfe93c224ce4b1d954a29060927acc52a9`, `3c6963fe659550310720867ff4d45dd6bca238f7`.
+
+- Added `arenaRunDamagePhase(run)`: begins a phase, executes synchronously, and flushes in the error path before rethrowing the original phase error. A failed batch preflight falls back to applying collected MOVE outcomes immediately in request order; test confirms the queue closes and both prepared hits are applied.
+- Captured frame-start `B.units` and `B.creeps` lists before Pre-Tick. Units created during Pre-Tick/AI do not unexpectedly join the current frame's AI loop; they participate from the next frame.
+- Moved Global Champion `gcFoeAI()` timer/Status work into the common Pre-Tick; `js_action.html` retains its existing independent tick path.
+- Extended the parent-outcome FIFO capture to all typed Fixed Damage generated during parent outcomes, not only Reflect/Thorn/Recoil. FIFO draining remains active while children execute; descendants (including Clone Explosion chains) append to the same queue and are processed iteratively. Isolated chain test processed REFLECT → CLONE → descendant CLONE after both parent outcomes, with queue/capture state cleared.
+- Repeated validation: Core 54/54 PASS; browser include 54/54 PASS and synchronized; `js_battle.html` and `js_gc.html` syntax PASS; phase-order and exception-flush tests PASS. Browser gameplay/build/deployment remain NOT RUN.
+
+Current source locations: `function hit(a,d,power,type,fx,isTackle,acc,mv,fl){` line 529, `function hitPrepare(a,d,power,type,fx,isTackle,acc,mv,fl){` line 540, `function arenaDamageBatchBegin(){` line 634, `function arenaRunDamagePhase(run){` line 644, `function arenaDamageBatchFlush(){` line 661, `function arenaResolvePreparedHitBatch(preparedHits,snapshotBundle){` line 688, `function arenaApplyPreparedHitBatch(batch,unitsById){` line 776, `function arenaPreTickUnits(dt,frameUnits){` line 979, `function playerAI(u,dt){` line 989, `function cloneAI(u,dt){` line 1018, `function creepAI(c,dt){` line 1045, `function update(dt){` line 1122; `function gcFoeAI(c,dt)` line 159.
