@@ -98,7 +98,7 @@ function renderRoom(){
   var cached=ROOM.st||roomCacheGet();
   if(cached){ROOM.st=cached;if(cached.off!=null)ROOM.off=cached.off;roomSync();roomDraw()}
   else{var l=$('#room-list');if(l)l.innerHTML=roomSkeleton()}
-  var trip=$('#room-cartrip');
+  var trip=$('#room-cartrip');if(trip)trip.dataset.started=String(Date.now());
   roomFetch().then(function(r){
     if(ver!==ROOM.ver)return;
     if(!r||!r.success){
@@ -107,7 +107,7 @@ function renderRoom(){
       toast(msg);return;
     }
     roomApply(r);roomDraw();ROOM.ready=true;
-    if(trip&&trip.isConnected){trip.classList.add('leaving');setTimeout(function(){if(trip.isConnected)trip.remove()},380)}
+    if(trip&&trip.isConnected){var wait=Math.max(0,2250-(Date.now()-(+trip.dataset.started||Date.now())));setTimeout(function(){if(!trip.isConnected)return;trip.classList.add('leaving');setTimeout(function(){if(trip.isConnected)trip.remove()},380)},wait)}
   }).catch(function(e){
     if(ver!==ROOM.ver)return;
     if(trip){var cap=trip.querySelector('.rm-tripcaption');if(cap)cap.innerHTML='Đường đến phòng tập đang gián đoạn.<br><button class="btn small rm-tripretry" data-rmretry="1">Thử tải lại</button>'}
