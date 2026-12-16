@@ -468,3 +468,18 @@ Current source locations: `function hitApplyOutcome(ctx,resolvedResult,options){
 - This is attribution plumbing only; the batch adapter is still not connected to the live update loop.
 
 Current source locations: `function abHit_(a,d,r,mv,isTackle){` line 336, `function arenaResolvePreparedHitBatch(preparedHits,snapshotsById){` line 599, `function arenaCommitPreparedHitBatchState(batch,unitsById){` line 663, `function hitCommitOutcome(ctx,r,options){` line 687.
+
+
+## 28. Parent outcomes and FIFO reaction Damage adapter (2026-12-16)
+
+**Branch:** `migration/damage-system-core`  
+**Commits:** `a691aa5773a819fde29cb15b35cfcb3558fac8a1`, `a589719555b8629467c46bbc3dcece7721c36226`
+
+- Added a scoped capture path in `arenaApplyFixedDamage()`: while batch parent outcomes are being applied, typed `REFLECT`, `THORN`, and `RECOIL` requests are appended to `B._damageBatchNestedQueue` instead of being resolved inline. Calls outside that scope remain unchanged.
+- Added `arenaApplyPreparedHitBatch(batch, unitsById)`: validates batch state, commits HP/Armor once per target, applies parent outcomes in request order with `skipStateCommit`, then resolves captured reaction Damage in FIFO order.
+- The outcome helper resets the capture flag in `finally`, drains the queue after all parent outcomes, and reports `PARTIAL` if individual outcome/nested operations throw. It rejects stale nested queues and re-entry before commit.
+- Isolated test confirmed order: aggregate state commit → parent 1 → parent 2 → nested REFLECT → nested RECOIL → nested THORN. Queue is cleared and capture flag reset. Actual `arenaApplyFixedDamage()` interception test confirmed a typed REFLECT request is captured without immediate Damage resolution.
+- **Not integrated:** `update(dt)` does not collect or invoke this adapter. No browser gameplay or cross-mode test has been run.
+- **Still pending:** generic Damage Event dispatch/consumer and the tick/status ordering decision documented in section 25. Do not connect this adapter to the live update loop yet.
+
+Current source locations: `function arenaApplyFixedDamage(owner,target,amount,source,opts){` line 465, `function arenaCommitPreparedHitBatchState(batch,unitsById){` line 671, `function arenaApplyPreparedHitBatch(batch,unitsById){` line 696, `function hitCommitOutcome(ctx,r,options){` line 739.
