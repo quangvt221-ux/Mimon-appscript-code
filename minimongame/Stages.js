@@ -48,7 +48,7 @@ function stageIndex_(stageId) {
 function stageTypeKeys_(m) {
   return [String(m.he || '').trim(), String(m.he2 || '').trim()].filter(Boolean);
 }
-function stagePickSlot_(st, mons, rarityList, used, lv) {
+function stagePickSlot_(st, mons, rarityList, used, lv, isBoss) {
   var buckets = [], totalWeight = 0;
   st.typePool.forEach(function (tp) {
     var candidates = mons.filter(function (m) {
@@ -70,7 +70,7 @@ function stagePickSlot_(st, mons, rarityList, used, lv) {
   }
   var mon = chosen.candidates[Math.floor(Math.random() * chosen.candidates.length)];
   used[mon.id] = true;
-  return { id: mon.id, lv: lv, boss: rarityList.length > 1 };
+  return { id: mon.id, lv: lv, boss: !!isBoss };
 }
 function stageBuildWavePlan_(st, mons, arenaLv, teamLevels) {
   var plan = [], highest = Math.max.apply(null, teamLevels || [1]);
@@ -78,7 +78,7 @@ function stageBuildWavePlan_(st, mons, arenaLv, teamLevels) {
   var commonLv = Math.max(1, num_(arenaLv && arenaLv.creep, 1));
   for (var w = 0; w < 3; w++) {
     var used = {}, slots = [];
-    var creepCount = w === 0 ? 3 : 3;
+    var creepCount = w === 2 ? 2 : 3;
     var rareCount = w === 1 ? 1 : (w === 2 ? 1 : 0);
     for (var c = 0; c < creepCount; c++) {
       slots.push(stagePickSlot_(st, mons, ['Common'], used, commonLv + w));
@@ -86,7 +86,7 @@ function stageBuildWavePlan_(st, mons, arenaLv, teamLevels) {
     for (var r = 0; r < rareCount; r++) {
       slots.push(stagePickSlot_(st, mons, ['Rare'], used, commonLv + w));
     }
-    if (w === 2) slots.unshift(stagePickSlot_(st, mons, ['Ultra', 'Legend'], used, bossLv));
+    if (w === 2) slots.unshift(stagePickSlot_(st, mons, ['Ultra', 'Legend'], used, bossLv, true));
     plan.push(slots);
   }
   return plan;
