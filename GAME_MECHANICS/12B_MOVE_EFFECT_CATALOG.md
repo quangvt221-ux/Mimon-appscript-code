@@ -603,3 +603,96 @@ All listed typed Fixed Damage requests pass through Arena Shield and Armor via D
 
 - `hp+` là hồi phục, không phải sát thương; Shield không chặn hiệu ứng này.
 - `hp-`/`hpo-` là hiệu ứng mất HP trực tiếp và vẫn tuân theo quy tắc Shield đã duyệt: tự áp dụng lên bản thân được xuyên Shield; áp dụng lên đơn vị khác bị Shield chặn.
+
+
+---
+
+## 17. MoveEffect liên quan trực tiếp đến Damage System — bản tổng hợp 16/12/2026
+
+Mục này gom các cơ chế đã có quyết định hoặc code liên quan đến Damage System. Đây là **bản đồ cơ chế và trạng thái**, không phải xác nhận tất cả mode đã triển khai đồng nhất. Khi có khác biệt giữa mode, giữ rõ khác biệt cho đến khi task mode xử lý.
+
+### 17.1. `hp-N` — trừ theo HP tối đa
+
+- Ví dụ: `hp-50@target`.
+- Damage không gọi Base Damage, không phải Fixed Damage và không phải True Damage; đây là direct HP effect.
+- HP Lost = round(MaxHP × N / 100), giới hạn theo HP hiện tại.
+- Có thể gây KO; bỏ qua Armor.
+- Tự áp dụng lên bản thân xuyên Shield; áp dụng lên đơn vị khác bị Shield chặn.
+- `hp+N` là hồi phục, không phải direct HP loss.
+
+### 17.2. `hpo-N` — trừ theo HP hiện tại
+
+- Ví dụ mới: `hpo-50@target`; dữ liệu cũ `hpo50` được parser đọc như hpo hiện tại.
+- HP Lost = round(CurrentHP × N / 100), giới hạn theo HP hiện tại.
+- Có thể gây KO; bỏ qua Armor.
+- Quy tắc Shield giống `hp-N`: self-cost xuyên Shield; tác động lên unit khác bị Shield chặn.
+- **Không ghi mã này là `hp0`** nếu chưa có token `hp0` riêng trong parser/MoveGuide. Tên được xác minh trong tài liệu/code hiện tại là `hpo`.
+
+### 17.3. `reflect` — phản sát thương
+
+- Cú pháp được parser ghi nhận: `reflect`, `reflect&5`, `reflect5-30`, `reflect5-30-p`, `reflect5-30-s`.
+- Mặc định: 10%; mặc định duration theo cấu hình status của engine. Tham số P/S giới hạn loại đòn Physical/Special.
+- Reflect Basis theo quyết định Owner: damage sau Shield, trước Armor.
+- Nếu đòn gốc bị Shield chặn, Reflect Basis bằng 0.
+- Phản sát thương là một Fixed Damage Request mới; không gọi Base Damage; không phải True Damage.
+- Request phản phải đi qua Shield/Defense của người nhận. Fixed Damage/Reflect không kích hoạt Reflect tiếp.
+- Damage Core có helper tạo Reflect intent; Adapter phải gán DamageType theo mapping được duyệt và gửi request qua defense của bên nhận.
+
+### 17.4. `thorn[x]` — gai phản sát thương
+
+- Cú pháp: `thorn`, `thorn30` hoặc `thorn[x]` theo parser/MoveGuide; mặc định 30%, thời hạn mặc định 10 giây trong cấu hình Arena đã đối chiếu.
+- `thornP` chỉ phản Physical; `thornS` chỉ phản Special.
+- Thorn là status riêng, không đồng nhất với Reflect. Giữ riêng tỷ lệ, bộ lọc category và feedback/source.
+- Code Arena lấy damage trước Armor từ kết quả Damage Core cho Reflect/Thorn; RPG/Tactical dùng `rpgThorn_()` với lượng damage đã gây mất HP sau Armor. Dungeon có đường xử lý riêng. Chưa được tuyên bố đồng nhất basis trên mọi mode.
+- Trong Arena, Fixed Damage không kích hoạt Thorn/Reflect tiếp; typed Thorn/Reflect từ hit PHY/SPE được chuyển thành Fixed Damage qua adapter. Hit gốc TRUE vẫn còn đường legacy theo code map.
+- Cần kiểm thử riêng trường hợp hit bị Shield, hit bị Armor hấp thụ một phần/toàn bộ, attacker KO, target KO, P/S filter, nested FIFO và attribution.
+
+### 17.5. `shield` — khiên
+
+- Ví dụ: `shield@self&5`.
+- Theo quyết định Owner, Shield chặn Damage Request trước Effect Order và Armor; không tiêu hao theo hit.
+- Bao gồm Move Damage, Fixed Damage, True Damage, DoT, Weather, Reflect, Thorn, Recoil, Confusion và environment damage khi các nguồn đó đã được chuyển thành Damage Request.
+- Direct HP effects có quy tắc riêng: self `hp-/hpo-` xuyên Shield; tác động lên unit khác bị Shield chặn. `hp+` không bị chặn.
+- Code cũ khác nhau giữa Arena/RPG/Dungeon; cần xác minh adapter và gameplay từng mode.
+
+### 17.6. `armor[x]-[y]` — giáp hấp thụ
+
+- Armor là lớp hấp thụ damage riêng, không phải DEF/SDEF và không phải Shield.
+- Damage Core điều phối Armor qua Defense handler; state Armor vẫn do adapter/mode sở hữu.
+- Cần xác minh duration, stacking, cap, depletion, refresh, event và batch behavior theo từng mode trước khi dùng như một luật toàn game.
+
+### 17.7. `true[x]` — tỷ lệ True Damage của hit
+
+- Ví dụ: `true30` hoặc `true[30]`; Ability `true: +30`.
+- Move và Ability cộng tỷ lệ, tối đa 100%.
+- True component dùng D=1, bỏ qua Effect 1–8, vẫn nhận Effect 9.
+- Đây là metadata của hit hiện tại, không phải status có duration.
+
+### 17.8. `fix[x]` — Fixed Damage
+
+- Fixed Damage không gọi Base Damage Function; áp dụng Effect 1–9 theo contract.
+- Không đồng nhất FIXED mode với DamageType TRUE. Nguồn fixed phải có DamageType/source mapping rõ ràng.
+- Không được Reflect/Thorn đệ quy.
+
+### 17.9. Nhóm MoveEffect đã có tài liệu riêng
+
+- **Stat stages:** `atk`, `def`, `satk`, `sdef`, `spe`, `acc`, `eva`, `crit` — các mục 1–8 ở catalog.
+- **Clone:** xem `12_MOVE_EFFECT_REFERENCE.md` và MoveEffect guide; hỗ trợ theo mode phải đối chiếu source, không mặc định toàn game.
+- **Size Shift:** xem `12_MOVE_EFFECT_REFERENCE.md`; giữ riêng logic kích thước/hitbox/hit bonus.
+- **Summon:** xem `12_MOVE_EFFECT_REFERENCE.md`; scope đã duyệt trước đây là Arena, 1vs1, Global Champion; mode khác không tự động được hỗ trợ.
+- Các trạng thái khác (Burn, Poison, Blind, Freeze, Slow, Para, Sleep, Confuse, Flinch, Push, Taunt, Mirror, Recoil, Drain, Heal...) cần được rà theo parser và engine cụ thể khi xử lý task mode.
+
+### 17.10. Trạng thái kiểm chứng tổng hợp
+
+| Cơ chế | Đặc tả / quyết định | Code có bằng chứng | Tích hợp đồng nhất mọi mode |
+|---|---|---|---|
+| hp-/hpo- | CONFIRMED | Arena/1vs1/Champion được cập nhật; RPG có hpo path riêng; mode khác cần trace | NO |
+| Shield | CONFIRMED | Có các đường cũ và Core gate/adapter Arena | NO |
+| Reflect | CONFIRMED | Arena adapter và legacy path khác mode | NO |
+| Thorn | Có parser/status và xử lý riêng | Arena/RPG/Dungeon có code path riêng | NO |
+| Armor | Có code/handler | Engine-specific state | NO |
+| True ratio | CONFIRMED | Parser + Arena adapter source | NO |
+| Fixed Damage | CONFIRMED | Arena typed Fixed adapter; các mode khác cần trace | NO |
+| Clone / Size Shift / Summon | Có tài liệu và quyết định riêng | Phụ thuộc mode | NO — cần matrix |
+
+**Quy tắc cập nhật:** mỗi thay đổi mới phải ghi rõ source file/function, mode, runtime, trạng thái test. Không đổi `NOT RUN` thành `PASS` chỉ vì code đã merge.
