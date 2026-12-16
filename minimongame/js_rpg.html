@@ -642,7 +642,7 @@ function rgFlush(){
       if(r.xp){var xq=xpApply([r.xp]);xq.forEach(function(q){var ex=(RPG.lvq||[]).filter(function(y){return y.iid===q.iid})[0];if(ex)ex.nw=q.nw;else(RPG.lvq=RPG.lvq||[]).push(q)})}   /* XP cộng thẳng cho Minimon; gom các lần lên cấp để hiện bảng khi thoát */
       if(r.drops&&r.drops.length){RPG.drops=(RPG.drops||[]).concat(r.drops);toast('Nhặt được: '+r.drops.map(function(d){return d.ten}).join(', '));rgShowDrops()}
       var ls=RPG.sigs[r.n];if(ls&&ls!==r.sig)rgResync();
-    }else if(r&&r.state){RPG.fail=0;toast('Máy chủ đồng bộ lại lượt chơi.');rgAdopt(r.state);return}
+    }else if(r&&r.state){RPG.fail=0;toast(r.message||'Máy chủ đồng bộ lại lượt chơi.');rgAdopt(r.state);return}
     else{rgRetry();return}          /* bận / lỗi tạm thời: giữ nguyên hàng đợi và thử lại, không bỏ lượt nào */
     if(RPG.q.length)rgFlush();else rgSyncLabel();
   }).catch(function(){RPG.sending=false;rgRetry()});
