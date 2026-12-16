@@ -370,6 +370,50 @@ function damageCoreSelfTest() {
     armorBatch.results[0].armorAbsorbed === 10 &&
     armorBatch.results[1].armorAbsorbed === 10);
 
+  var batchArmorCalls = 0;
+  var integratedBatch = damageCoreProcessBatch([
+    { requestId: 'integrated-1', source: 'MODE_RULE', mode: 'FIXED', damageType: 'TRUE',
+      attacker: { id: 'A' }, target: { id: 'B', hp: 999 }, attribution: { damageOwnerId: 'A' }, fixed: { amount: 30 } },
+    { requestId: 'integrated-2', source: 'MODE_RULE', mode: 'FIXED', damageType: 'TRUE',
+      attacker: { id: 'C' }, target: { id: 'B', hp: 1 }, attribution: { damageOwnerId: 'C' }, fixed: { amount: 30 } }
+  ], { A: { hp: 100 }, B: { hp: 35 }, C: { hp: 100 } }, {}, { B: { armorHp: 20, armorT: 5 } },
+  function (targetId, totalDamage, state) {
+    batchArmorCalls++;
+    var absorbed = Math.min(state.armorHp, totalDamage);
+    return { outputDamage: totalDamage - absorbed,
+      nextState: { armorHp: state.armorHp - absorbed, armorT: state.armorHp - absorbed > 0 ? state.armorT : 0 } };
+  });
+  check('ORD-07/07A integrated batch uses tick snapshots, shared Armor and capped HP commit',
+    integratedBatch.status === 'OK' && batchArmorCalls === 1 &&
+    integratedBatch.armorTargets.B.totalDamageBeforeArmor === 60 &&
+    integratedBatch.armorTargets.B.totalDamageAfterArmor === 40 &&
+    integratedBatch.commits.B.hpBefore === 35 &&
+    integratedBatch.commits.B.hpAfter === 0 &&
+    integratedBatch.results[0].result.finalDamage === 20 &&
+    integratedBatch.results[1].result.finalDamage === 20 &&
+    Math.abs(integratedBatch.results[0].committedHpLost - 17.5) < 1e-9 &&
+    Math.abs(integratedBatch.results[1].committedHpLost - 17.5) < 1e-9);
+  var shieldBatchArmorCalls = 0;
+  var shieldBatch = damageCoreProcessBatch([
+    { requestId: 'shielded-batch', source: 'MODE_RULE', mode: 'FIXED', damageType: 'TRUE',
+      attacker: { id: 'A' }, target: { id: 'B', hp: 20 }, attribution: { damageOwnerId: 'A' }, fixed: { amount: 50 } },
+    { requestId: 'open-batch', source: 'MODE_RULE', mode: 'FIXED', damageType: 'TRUE',
+      attacker: { id: 'C' }, target: { id: 'B', hp: 20 }, attribution: { damageOwnerId: 'C' }, fixed: { amount: 10 } }
+  ], { A: { hp: 100 }, B: { hp: 20 }, C: { hp: 100 } },
+  { 'shielded-batch': { shieldActive: true }, 'open-batch': { shieldActive: false } },
+  { B: { armorHp: 5, armorT: 5 } },
+  function (targetId, totalDamage, state) {
+    shieldBatchArmorCalls++;
+    var absorbed = Math.min(state.armorHp, totalDamage);
+    return { outputDamage: totalDamage - absorbed, nextState: { armorHp: state.armorHp - absorbed, armorT: state.armorT } };
+  });
+  check('ORD-07/07A Shield-blocked requests do not enter shared Armor aggregation',
+    shieldBatch.status === 'OK' && shieldBatchArmorCalls === 1 &&
+    shieldBatch.armorTargets.B.totalDamageBeforeArmor === 10 &&
+    shieldBatch.results[0].result.status === 'BLOCKED' &&
+    shieldBatch.results[0].result.hpLost === 0 &&
+    shieldBatch.commits.B.hpAfter === 15);
+
   var fail = checks.filter(function (x) { return !x.passed; });
   return { total: checks.length, passed: checks.length - fail.length, failed: fail.length, checks: checks };
 }
@@ -1079,6 +1123,140 @@ function damageCoreApplyBatchArmor(entries, armorStatesByTarget, armorFn) {
   return { status: 'OK', targets: targets, results: results };
 }
 
+/**
+ * ORD-07/07A orchestration: calculate same-tick requests from tick-start
+ * snapshots, apply one shared Armor pass per target, then cap aggregate HP
+ * loss once per target. armorFn must be pure and must not mutate game units.
+ *
+ * defensesByRequestId contains the already-resolved immunity/shield flags.
+ * armorStatesByTarget contains tick-start Armor snapshots.
+ */
+function damageCoreProcessBatch(requests, snapshotsById, defensesByRequestId, armorStatesByTarget, armorFn) {
+  if (!Array.isArray(requests) || !snapshotsById || typeof snapshotsById !== 'object' ||
+      !defensesByRequestId || typeof defensesByRequestId !== 'object' ||
+      !armorStatesByTarget || typeof armorStatesByTarget !== 'object') {
+    return { status: 'INVALID', errors: [{ code: 'INVALID_PROCESS_BATCH_INPUT', message: 'Batch cần requests, HP snapshots, defense map và Armor snapshots.' }] };
+  }
+
+  var normalizedRequests = [], prepared = Object.create(null), armorEntries = [];
+  for (var i = 0; i < requests.length; i++) {
+    var request = requests[i];
+    if (!request || !request.target || typeof request.target.id !== 'string') {
+      return { status: 'INVALID', errors: [{ code: 'INVALID_PROCESS_BATCH_REQUEST', index: i, message: 'Request thiếu target.id.' }] };
+    }
+    var snapshot = snapshotsById[request.target.id];
+    if (!snapshot || typeof snapshot.hp !== 'number' || !isFinite(snapshot.hp) || snapshot.hp < 0) {
+      return { status: 'INVALID', errors: [{ code: 'MISSING_TICK_SNAPSHOT', targetId: request.target.id, message: 'Thiếu HP snapshot đầu tick.' }] };
+    }
+    var normalized = {};
+    Object.keys(request).forEach(function (key) { normalized[key] = request[key]; });
+    normalized.target = {};
+    Object.keys(request.target).forEach(function (key) { normalized.target[key] = request.target[key]; });
+    normalized.target.hp = snapshot.hp;
+    if (request.attacker && snapshotsById[request.attacker.id]) {
+      normalized.attacker = {};
+      Object.keys(request.attacker).forEach(function (key) { normalized.attacker[key] = request.attacker[key]; });
+      normalized.attacker.hp = snapshotsById[request.attacker.id].hp;
+    }
+
+    var calculation = damageCoreCalculateRequest(normalized, defensesByRequestId[request.requestId] || {});
+    if (!calculation || calculation.status === 'INVALID') {
+      return { status: 'INVALID', errors: calculation && calculation.errors ? calculation.errors : [{ code: 'BATCH_CALCULATION_FAILED', requestId: request.requestId }] };
+    }
+    normalizedRequests.push(normalized);
+    prepared[request.requestId] = { request: normalized, calculation: calculation, hpSnapshot: snapshot };
+    if (calculation.preflightStatus === 'PASS' && calculation.damageBeforeArmor > 0) {
+      armorEntries.push({
+        requestId: request.requestId,
+        targetId: request.target.id,
+        damageBeforeArmor: calculation.damageBeforeArmor
+      });
+    }
+  }
+
+  var armorBatch = { status: 'OK', targets: {}, results: [] };
+  if (armorEntries.length) {
+    if (typeof armorFn !== 'function') {
+      return { status: 'INVALID', errors: [{ code: 'MISSING_BATCH_ARMOR_HANDLER', message: 'Có hit cần Armor nhưng chưa cung cấp armorFn.' }] };
+    }
+    armorBatch = damageCoreApplyBatchArmor(armorEntries, armorStatesByTarget, armorFn);
+    if (armorBatch.status !== 'OK') return armorBatch;
+  }
+
+  var armorByRequest = Object.create(null);
+  armorBatch.results.forEach(function (entry) { armorByRequest[entry.requestId] = entry; });
+  var provisional = Object.create(null);
+  normalizedRequests.forEach(function (request) {
+    var item = prepared[request.requestId], calculation = item.calculation;
+    if (calculation.status === 'BLOCKED') {
+      provisional[request.requestId] = calculation;
+      return;
+    }
+    var armorResult = armorByRequest[request.requestId];
+    var postArmorDamage = armorResult ? armorResult.postArmorDamage : 0;
+    var finalized = damageCoreFinalizeDamage(postArmorDamage, item.hpSnapshot.hp);
+    if (finalized.status === 'INVALID') {
+      provisional[request.requestId] = finalized;
+      return;
+    }
+    provisional[request.requestId] = {
+      requestId: request.requestId,
+      status: finalized.status,
+      source: request.source,
+      damageType: request.damageType,
+      mode: request.mode,
+      baseDamage: calculation.baseDamage,
+      normalDamage: calculation.normalDamage,
+      trueDamage: calculation.trueDamage,
+      fixedDamage: calculation.fixedDamage,
+      combinedDamage: calculation.combinedDamage,
+      damageBeforeArmor: calculation.damageBeforeArmor || 0,
+      postDefenseDamage: postArmorDamage,
+      finalDamage: finalized.finalDamage,
+      hpBefore: finalized.hpBefore,
+      hpAfter: finalized.hpAfter,
+      hpLost: finalized.hpLost,
+      overkill: finalized.overkill,
+      shieldBlocked: false,
+      blockedAt: null,
+      blockedBy: null,
+      defenseResults: armorResult ? [{
+        step: 'ARMOR',
+        inputDamage: armorResult.damageBeforeArmor,
+        outputDamage: armorResult.postArmorDamage,
+        absorbedDamage: armorResult.armorAbsorbed
+      }] : [],
+      nestedRequests: [],
+      attribution: request.attribution,
+      events: [],
+      nextState: null
+    };
+  });
+
+  var resolved = damageCoreResolveBatch(normalizedRequests, snapshotsById, function (request) {
+    return provisional[request.requestId];
+  });
+  if (resolved.status !== 'OK') return resolved;
+  resolved.results.forEach(function (entry) {
+    var calculation = prepared[entry.requestId].calculation;
+    if (calculation.status === 'BLOCKED') {
+      entry.result = calculation;
+      entry.result.hpLost = 0;
+      entry.result.finalDamage = 0;
+      entry.result.hpBefore = prepared[entry.requestId].hpSnapshot.hp;
+      entry.result.hpAfter = entry.result.hpBefore;
+    }
+    entry.calculation = calculation;
+    entry.armor = armorByRequest[entry.requestId] || null;
+  });
+  return {
+    status: 'OK',
+    results: resolved.results,
+    commits: resolved.commits,
+    armorTargets: armorBatch.targets
+  };
+}
+
 function damageCoreResolveBatch(requests, snapshotsById, processFn) {
   if (!Array.isArray(requests) || !snapshotsById || typeof snapshotsById !== 'object' ||
       typeof processFn !== 'function') {
@@ -1163,5 +1341,4 @@ function damageCoreResolveBatch(requests, snapshotsById, processFn) {
   });
   return { status: 'OK', results: results, commits: commits };
 }
-
 </script>
