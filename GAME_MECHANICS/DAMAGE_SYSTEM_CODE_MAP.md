@@ -586,3 +586,19 @@ Current source locations: `function hit(a,d,power,type,fx,isTackle,acc,mv,fl){` 
 - Core remains 54/54 PASS; browser include remains 54/54 PASS and synchronized; js_battle.html and js_status.html syntax PASS. Browser gameplay remains NOT RUN.
 
 Current source locations: `function arenaApplyFixedDamage(owner,target,amount,source,opts){` line 465, `function arenaFlushPreTickFixedBatch(capture){` line 642, `function arenaRunPreTickFixedDamage(u,dt){` line 714, `function arenaRunDamagePhase(run){` line 743, `function tick(u,dt){` line 1025, `function arenaPreTickUnits(dt,frameUnits){` line 1079, `function update(dt){` line 1222; `statusTick(u,dt,onBeforeDot)` line 714.
+
+
+## 35. Independent review fixes — Arena Runtime (2026-12-16)
+
+**Branch:** `migration/damage-system-core`
+
+- Fixed Recoil's missing Move context: `applyOne(a,t,f,dmg,mv)` now receives the current Move from `applyFx()`, preserving Physical/Special classification when creating the typed RECOIL Fixed Damage request.
+- Prevented healing from reviving a unit whose HP was already committed to zero by a simultaneous batch. `healUnit()` now ignores non-alive units; explicit Simulation revive remains a dedicated direct-HP path.
+- Corrected simultaneous KO attribution: `hitCommitOutcome()` only calls `killUnit(target, attacker)` for the request whose Core result has `batchFainted !== false`. Earlier non-fainting requests cannot steal kill credit merely because aggregate HP was committed to zero before outcomes run.
+- Added direct-effect KO detection around `applyFxT()`. An `hp-`, `hpo-` or `ko` effect that actually takes a still-alive target to zero can trigger ON_KO Ability even when the underlying normal hit did not own the batch faint.
+- Simulation mode now advances projectiles and the Delayed/Timeline phase (Flow, Timeline, Weather and due `B.later` callbacks) on its immediate compatibility path; it does not enter Arena Damage batches. Simulation Clone units now receive `tick()` before Clone AI in Auto and manual simulation modes.
+- Hardened Arena batch flush: snapshot/Core exceptions fall back before commit; once a batch has resolved and apply/commit may have begun, requests are never replayed through immediate fallback. Safe pre-commit INVALID commit plans retain the immediate fallback path.
+- Partial parent/nested outcome failures are returned and logged with request/source context instead of being silently lost.
+- Shield gate for direct HP effects now blocks only negative `hp-` and `hpo-` on another unit. Positive `hp+` is recovery, not Damage, and is not blocked by Shield.
+
+**Validation:** Core self-test 54/54 PASS; canonical Core and browser include synchronized; full script syntax parse PASS for `js_status.html`, `js_battle.html`, `js_simfx.html`; isolated behavioral checks PASS for Recoil Special classification, dead-unit heal rejection, live-unit healing, and direct-effect ON_KO trigger. Static regression checks PASS for Simulation Projectile/Timeline, Simulation Clone tick, batch faint attribution, Shield/HP recovery and error reporting. Browser gameplay, cross-mode gameplay, GAS, Vercel build/deploy remain NOT RUN.
