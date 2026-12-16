@@ -458,7 +458,7 @@ async function rpgStart(db: any, playerId: string, args: any[], catalog: any) {
   const iid = String(args[1] || ''), buffs = Array.isArray(args[2]) ? args[2].map(String).slice(0, 2) : [];
   const active = await assertNoConflictingRun(db, playerId, 'rpg'), now = Date.now(), data = rpgData(catalog);
   if (active?.snapshot?.mode === 'rpg') {
-    return { success: true, resumed: true, iid: String(active.snapshot.iid), state: active.snapshot.state, data, serverNow: now };
+    return { success: true, resumed: true, iid: String(active.snapshot.iid), runId: String(active.run_id || ''), state: active.snapshot.state, data, serverNow: now };
   }
   const inventory = await loadOwned(db, playerId, catalog), owned = inventory.find((item) => item.instanceId === iid);
   if (!owned) throw new Error('Không tìm thấy Minimon trong kho.');
@@ -521,24 +521,29 @@ async function rpgStart(db: any, playerId: string, args: any[], catalog: any) {
   if (error || !started) throw new Error(error?.message || 'Không tạo được lượt Phiêu lưu.');
   if (started.reused && started.run?.snapshot?.state) {
     const resumed = started.run.snapshot;
-    return { success: true, resumed: true, iid: String(resumed.iid),
+    return { success: true, resumed: true, iid: String(resumed.iid), runId: String(started.run.run_id || ''),
       state: resumed.state, data, serverNow: now };
   }
-  return { success: true, resumed: false, iid, state: st, data, serverNow: now, myItems: itemCounts(await loadItems(db, playerId)) };
+  return { success: true, resumed: false, iid, runId: String(started.run.run_id || ''), state: st, data, serverNow: now, myItems: itemCounts(await loadItems(db, playerId)) };
 }
 async function rpgAct(db: any, playerId: string, args: any[], catalog: any) {
   const n0 = Math.max(0, Math.floor(num(args[1]))), actions = Array.isArray(args[2]) ? args[2].slice(0, 40) : [];
+  const expectedRunId = String(args[3] || '');
   let run = await getActiveRun(db, playerId, 'rpg');
   if (run && await abandonExpiredRun(db, playerId, run)) run = null;
   if (!run) {
     const { data: recentRows, error: recentError } = await db.from('game_mode_runs')
-      .select('status,finish_response').eq('player_id', playerId).eq('mode', 'rpg')
+      .select('run_id,status,finish_response').eq('player_id', playerId).eq('mode', 'rpg')
       .order('started_at', { ascending: false }).limit(1);
     if (recentError) throw new Error(recentError.message);
-    if (recentRows?.[0]?.status === 'Finished' && recentRows[0].finish_response) {
+    if (recentRows?.[0]?.status === 'Finished' && recentRows[0].finish_response
+      && (!expectedRunId || String(recentRows[0].run_id) === expectedRunId)) {
       return { ...recentRows[0].finish_response, duplicate: true };
     }
     return { success: false, code: 'NORUN', message: 'Lượt Phiêu lưu không còn (đã kết thúc hoặc hết hạn).' };
+  }
+  if (expectedRunId && String(run.run_id) !== expectedRunId) {
+    return { success: false, code: 'STALE_RUN', message: 'Hàng đợi lưu thuộc lượt Phiêu lưu cũ; đã bỏ qua để bảo vệ lượt mới.' };
   }
   const data = rpgData(catalog), oldState = run.snapshot.state;
   if (!oldState) throw new Error('Dữ liệu lượt Phiêu lưu bị thiếu.');
