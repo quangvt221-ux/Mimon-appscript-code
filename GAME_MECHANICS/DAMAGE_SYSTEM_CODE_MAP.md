@@ -523,3 +523,36 @@ Current source locations: `function hit(a,d,power,type,fx,isTackle,acc,mv,fl){` 
 - `arenaDamageBatchFlush()` now captures the HP/Armor snapshot immediately before Core resolution. This is necessary because `hitPrepare()` can synchronously apply pre-effects or Confusion self-damage while requests are being collected; a snapshot taken at Begin would otherwise overwrite those changes at commit.
 - Isolated coordinator test changed target HP 100 → 90 and Armor 10 → 5 during hit preparation; Flush captured 90/5 and completed the resolver path using that snapshot.
 - This defines the snapshot boundary as the start of the resolve phase, after hit preparation. It still does not select or activate a live `update(dt)` phase boundary.
+
+
+## 32. Owner-approved Arena runtime phase integration (2026-12-16)
+
+**Owner approval:** 2026-12-16, approved four-phase update order.  
+**Branch:** `migration/damage-system-core`  
+**Branch head at documentation:** `unavailable`  
+**Branch relation:** 233 commits ahead of `main`, 0 behind.
+
+### Implemented runtime order
+
+1. **Pre-Tick:** `arenaPreTickUnits(dt, frameUnits)` runs `tick()` for the frame-start participant snapshot (`B.units` followed by `B.creeps`). This executes timers, Status/DOT and Ability Tick before either side's AI. Dead units receive one `stateT` increment. Units created during Pre-Tick/AI join on the next frame.
+2. **AI Batch:** Player and Creep AI run from the same frame-start participant lists inside one `arenaRunDamagePhase()`. `hit()` collects prepared MOVE contexts; the batch resolves and commits after both AI loops, enabling simultaneous/mutual KO for attacks launched in this phase.
+3. **Projectile Batch:** projectile impacts are collected and resolved after the AI batch.
+4. **Delayed/Timeline Batch:** Flow, Timeline, weather updates and due `B.later` callbacks are processed in a separate synchronous batch after projectile impacts.
+
+- Removed `tick()` from `playerAI()`, `cloneAI()`, `creepAI()` and Global Champion `gcFoeAI()`; the Action mode's `tick()` call is unchanged. Simulation path remains outside this Arena batch coordinator.
+- Added `arenaRunDamagePhase()` to flush in a guarded path even when phase work throws. `arenaDamageBatchFlush()` falls back to immediate per-hit application if snapshot/Core/commit preflight is invalid; it does not silently drop collected MOVE hits.
+- During parent outcome application, all typed Fixed Damage created by outcomes is captured as FIFO child work. The queue drains iteratively; children that create further typed Fixed Damage append to the same queue (e.g. Clone Explosion chains), avoiding recursive nested execution.
+- Pre-Tick Status/DOT/Weather Fixed Damage still uses the existing synchronous typed Fixed Damage adapter; it is applied before AI and is not yet aggregated with MOVE requests in the AI batch.
+- Batch boundaries are phase-scoped: AI, Projectile and Delayed/Timeline requests do not merge across phase flushes. This is the Owner-approved runtime interpretation of the previously approved simultaneous batch rule; see ORD-07B in the contract and decisions.
+
+### Validation
+
+- Canonical Damage Core self-test: **54/54 PASS**.
+- Browser include self-test: **54/54 PASS**; canonical/browser include byte-for-byte synchronized.
+- Full JavaScript syntax: `js_battle.html` **PASS**, `js_gc.html` **PASS**.
+- Isolated update-order test: Pre-Tick → AI begin → Player AI hit → Creep AI hit → AI flush → Projectile begin/hit/flush → Flow/Timeline/weather/delayed begin/callback/hit/flush → separate. **PASS**.
+- Isolated phase-runner exception test: phase flush runs in error path, then original error is rethrown. **PASS**.
+- Isolated nested FIFO test: parent 1 → parent 2 → REFLECT child → CLONE child → CLONE explosion descendant; queue cleared and capture flag reset. **PASS**.
+- Action mode still contains its original `tick(u,dt)` path. Browser gameplay, cross-mode regression, build and deployment remain **NOT RUN**.
+
+Current source locations: `function hit(a,d,power,type,fx,isTackle,acc,mv,fl){` line 529, `function hitPrepare(a,d,power,type,fx,isTackle,acc,mv,fl){` line 540, `function arenaDamageBatchBegin(){` line 634, `function arenaRunDamagePhase(run){` line 644, `function arenaDamageBatchFlush(){` line 661, `function arenaResolvePreparedHitBatch(preparedHits,snapshotBundle){` line 688, `function arenaApplyPreparedHitBatch(batch,unitsById){` line 776, `function arenaPreTickUnits(dt,frameUnits){` line 979, `function playerAI(u,dt){` line 989, `function cloneAI(u,dt){` line 1018, `function creepAI(c,dt){` line 1045, `function update(dt){` line 1122; Global Champion `function gcFoeAI(c,dt){` line 159.
