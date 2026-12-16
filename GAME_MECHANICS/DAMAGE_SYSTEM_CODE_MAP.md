@@ -368,6 +368,8 @@ Source inspected on `migration/damage-system-core`:
 - Owner selected option A: aggregate all same-tick pre-Armor damage by target and run Armor handler once per target.
 - Added `damageCoreApplyBatchArmor()` to `DamageCore.js`; it calculates shared Armor absorption and proportionally allocates post-Armor damage to individual requests so each hit retains its own attribution and damage-number value.
 - Added two self-tests: one Armor handler call per target; proportional allocation and conserved aggregate post-Armor damage.
+- `damageCoreResolveBatch()` now also apportions the capped, actually committed HP loss (`committedHpLost`) proportionally across requests and exposes per-request batch HP boundaries plus the single batch-faint attribution. This prevents event/feedback adapters from summing uncapped per-hit HP loss beyond the target's tick-start HP.
+- Added two ORD-07 tests for capped HP-loss attribution and unequal proportional contributions.
 - Owner also requires immediate combat feedback. Runtime design: synchronous local calculation/commit in the current combat update; presentation events are queued immediately after commit; existing renderer draws once in its next frame. No backend round-trip and no artificial delay to collect a batch.
 - **Not yet integrated into Arena runtime.** `calcDamage()` currently applies Armor independently per hit and `hit()` commits immediately. A tick-phase refactor must collect launched hits before using the shared Armor helper.
-- Test evidence at this revision: Damage Core canonical/browser include target **48/48 PASS**; source-level helper test only, not browser timing/gameplay validation.
+- Test evidence at this revision: Damage Core canonical/browser include target **50/50 PASS**; source-level helper test only, not browser timing/gameplay validation.

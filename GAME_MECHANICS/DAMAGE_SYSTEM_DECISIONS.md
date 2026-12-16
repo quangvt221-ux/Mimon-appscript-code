@@ -186,6 +186,7 @@ Quyết định này là quy tắc validation đầu vào; không thay đổi c�
 - Các Damage Request được phát động trong cùng tick tạo thành một batch.
 - Tất cả request trong batch được tính từ snapshot đầu tick; không dùng HP đã bị giảm bởi request khác trong cùng batch.
 - Sau khi tính xong toàn bộ request, cộng HP loss theo từng target và commit HP một lần cho mỗi target; tổng HP loss không vượt quá HP snapshot.
+- Phần HP loss thực tế được commit được phân bổ tỷ lệ theo HP loss mà từng request đóng góp; request cuối nhận phần dư số học để tổng phân bổ khớp chính xác với HP commit. Adapter dùng `committedHpLost` cho HP_LOST attribution, không dùng tổng HP loss yêu cầu chưa cap.
 - Một attack đã được phát động trong batch vẫn được resolve dù attacker bị KO bởi request khác trong chính batch đó.
 - Mutual KO được phép.
 - Nested requests phát sinh trong batch được đưa vào FIFO queue sau khi batch cha đã commit và hoàn tất event theo ORD-04/ORD-05.

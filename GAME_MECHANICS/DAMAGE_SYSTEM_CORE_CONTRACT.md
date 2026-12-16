@@ -617,6 +617,7 @@ Nội dung gate cũ này được thay thế bởi quyết định đã duyệt 
 - Các request được phát động trong cùng tick được resolve bằng snapshot đầu tick.
 - Mọi request trong batch đều được xử lý kể cả khi attacker bị KO trong batch đó.
 - Cộng HP loss theo target và commit HP một lần sau khi tất cả request trong batch đã resolve; tổng HP loss được cap ở HP snapshot.
+- `damageCoreResolveBatch()` phân bổ phần HP loss thực tế (`committedHpLost`) về từng request theo tỷ lệ đóng góp của request vào tổng HP loss yêu cầu; request cuối nhận phần dư để bảo toàn tổng. Kèm `batchHpBefore`, `batchHpAfter`, `batchFainted` để Adapter tạo event/feedback theo phần HP thực tế đã commit. `batchFainted` chỉ đúng ở request làm HP tổng hợp chạm 0 theo thứ tự request.
 - `damageCoreResolveBatch()` hiện trả HP commit plan; không tự merge nhiều `nextState` Defense (ví dụ nhiều hit cùng làm giảm Armor). Adapter phải reconcile Defense State theo snapshot/handler semantics trước khi runtime integration được coi là hoàn tất.
 - Mutual KO được phép.
 - Sau batch commit, dispatch events theo request order; sau khi event của parent hoàn tất, nested requests được đưa vào FIFO queue.
