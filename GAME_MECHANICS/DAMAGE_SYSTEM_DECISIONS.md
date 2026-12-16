@@ -261,3 +261,11 @@ Evidence: `minimongame/js_battle.html` (`arenaPreTickUnits`, `arenaRunDamagePhas
 - Scope is limited to the four listed Status/DOT sources. Other Fixed Damage and Action/Simulation paths remain unchanged.
 
 Evidence: Code Map section 34; isolated shared-Armor (HP 30 / Armor 15 / two 20 Damage requests → HP 5), KO/Clone FIFO and Shield-block tests PASS. Browser gameplay NOT RUN.
+
+
+## DMG-26 — Shield không chặn HP recovery
+
+- Shield chặn Damage Request và các hiệu ứng trực tiếp gây mất HP theo quy tắc đã duyệt.
+- `hp-` và `hpo-` áp lên đơn vị khác vẫn bị Shield chặn; tự áp dụng lên bản thân tiếp tục theo quy tắc xuyên Shield đã duyệt.
+- `hp+` là hồi phục HP, không phải Damage. Shield không được chặn hiệu ứng hồi phục này.
+- Đây là phần làm rõ phạm vi của quyết định Shield đã duyệt, không thay đổi quy tắc Shield chặn Burn/Poison/Weather/Reflect/Thorn/Recoil hoặc sát thương tự gây.
