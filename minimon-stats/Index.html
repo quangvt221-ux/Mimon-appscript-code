@@ -1048,8 +1048,8 @@ function viewAnim(root){
  window.MBL_LAB_RAF=requestAnimationFrame(tick);
 }
 function labTlAsset(code){
- var m=String(code||'').match(/([A-Za-z]\w*):(\d+)-(\d+)\.(\d+)/);if(!m)return null;
- var id=m[1],a=+m[2],b=+m[3],row=+m[4],meta=labMeta(id);
+ var m=String(code||'').match(/([A-Za-z]\w*):(\d+)(?:-(\d+))?\.(\d+)/);if(!m)return null;
+ var id=m[1],a=+m[2],b=+(m[3]||m[2]),row=+m[4],meta=labMeta(id);
  return {id:id,first:a,last:b,row:row,meta:meta,loop:/\/loop/i.test(code),reverse:/\/rev/i.test(code)};
 }
 function labTlCode(code){
