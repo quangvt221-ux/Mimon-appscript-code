@@ -46,14 +46,17 @@ function stageIndex_(stageId) {
 
 /* Lập trước 3 Wave ở máy chủ. Boss lấy trong Type Pool như creep, nhưng chỉ nhận Ultra/Legend. */
 function stageTypeKeys_(m) {
-  return [String(m.he || '').trim(), String(m.he2 || '').trim()].filter(Boolean);
+  return [String(m.he || '').trim().toLowerCase(), String(m.he2 || '').trim().toLowerCase()].filter(Boolean);
+}
+function stageRarityKey_(m) {
+  return String(m && m.doHiem || '').trim().toLowerCase();
 }
 function stagePickSlot_(st, mons, rarityList, used, lv, isBoss) {
   var buckets = [], totalWeight = 0;
   st.typePool.forEach(function (tp) {
     var candidates = mons.filter(function (m) {
-      return rarityList.indexOf(String(m.doHiem || '').trim()) >= 0 &&
-        stageTypeKeys_(m).indexOf(tp.type) >= 0 && !used[m.id];
+      return rarityList.some(function (r) { return String(r).trim().toLowerCase() === stageRarityKey_(m); }) &&
+        stageTypeKeys_(m).indexOf(String(tp.type || '').trim().toLowerCase()) >= 0 && !used[m.id];
     });
     if (candidates.length) {
       buckets.push({ type: tp.type, weight: Number(tp.weight), candidates: candidates });
