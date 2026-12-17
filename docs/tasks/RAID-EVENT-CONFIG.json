@@ -1,0 +1,55 @@
+{
+  "schemaVersion": 1,
+  "feature": "RAID_EVENT_SYSTEM",
+  "status": "PROPOSAL_ONLY",
+  "approvalNote": "Các thông số dưới đây là cơ sở dữ liệu thiết kế ban đầu; chỉ eventIntervalSec và nguyên tắc thời lượng lượt về bằng lượt đi được Owner tạm chốt. Các xác suất, trọng số và mức thưởng chưa được duyệt để bật gameplay.",
+  "schedule": {
+    "eventIntervalSec": 120,
+    "outboundDurationMinutes": [
+      10,
+      20,
+      30,
+      40,
+      50,
+      60
+    ],
+    "returnDurationMultiplier": 1,
+    "totalDurationFormula": "outboundDurationMinutes * 2",
+    "eventsPerLegFormula": "outboundDurationMinutes * 60 / eventIntervalSec",
+    "outboundAndReturnEventCountMustMatch": true
+  },
+  "combat": {
+    "targetShareForSimulation": 0.5,
+    "targetShareStatus": "SIMULATION_ONLY_NOT_APPROVED",
+    "eventFamilyWeights": {},
+    "note": "Không tự suy ra hoặc áp dụng trọng số event khi chưa có phê duyệt và kết quả mô phỏng."
+  },
+  "progression": {
+    "difficultyRamp": "GRADUAL",
+    "creepSelection": "Use real Minimon catalog species, base stats, growth, type, basic moves and assets; no invented species or move IDs.",
+    "creepLevelReference": "Team living-member average level; final formula requires simulation/Owner confirmation."
+  },
+  "battle": {
+    "playerMoves": "Equipped moves from Raid-start snapshot; validate against live Move data.",
+    "creepMoves": "Valid basic moves/learnset for selected Minimon species.",
+    "typeEffectiveness": "Use existing TypeChart data.",
+    "hpPersistence": "Raid-local HP overlay/snapshot only; never mutate shared Minimon HP/stats.",
+    "rewards": [
+      "Gold",
+      "Items"
+    ],
+    "experienceEnabled": false
+  },
+  "gating": {
+    "task0025WeatherMustBeConfirmedCompleteBeforeImplementation": true,
+    "allowedBeforeGate": [
+      "Static documentation and data catalog files under docs/tasks/"
+    ],
+    "prohibitedBeforeGate": [
+      "GAS/Vercel source changes",
+      "runtime/gameplay changes",
+      "Google Sheets/Config writes",
+      "deployments"
+    ]
+  }
+}
