@@ -2,7 +2,7 @@
 
 > **Một công việc độc lập = một mã TASK.** Các bước khảo sát, triển khai theo mode, kiểm thử và sửa lỗi con được ghi trong mục tiêu của task, không tạo mã task riêng.
 >
-> Snapshot: cập nhật 16/12/2026 sau khi Damage System PR #45 đã merge vào `main`. TASK-0017–TASK-0024 là nhóm task mới để hoàn thiện lần lượt từng mode.
+> Snapshot: cập nhật 17/12/2026 sau PR #55 merge vào `main` và Vercel Production READY. TASK-0017–TASK-0024 tiếp tục theo dõi nghiệm thu từng mode; hotfix không tự đóng các task lớn.
 
 ## Quy ước trạng thái
 
@@ -73,3 +73,11 @@
 ## Mẫu task
 
 Dùng [TASK_TEMPLATE.md](TASK_TEMPLATE.md). Không tạo mã mới cho cùng một mục tiêu đã có.
+
+## Release / hotfix 2026-12-17
+
+- PR #55 đã squash-merge vào `main`, commit `c72e0cc007c2eecf99c4a451cbdcaaf5881a5ea8`.
+- Vercel Production deployment `dpl_AivwBvgGKsCLiqvRMh7213YpbfqJ` đạt READY cho đúng commit trên; alias https://myminimon.vercel.app.
+- Phạm vi: Arena pool fallback và đội hình; quy tắc khóa Minimon theo Phòng tập/Trung tâm nhận thưởng; RPG rarity pool theo tầng; animation xe/khói; bỏ caption trùng khi tải Phòng huấn luyện; bỏ khóa chéo RPG/Global Champion đối với Dungeon; màu/pattern attack range; animation nhận thưởng Dungeon.
+- Trạng thái task: code đã merge/deploy; **gameplay QA NOT RUN / chờ Owner kiểm tra**. Không đánh dấu TASK-0017 hoặc TASK-0023 hoàn thành tổng thể.
+- Không có bằng chứng deploy GAS trong release này.
