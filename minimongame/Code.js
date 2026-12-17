@@ -535,7 +535,9 @@ function stageTypePoolParse_(value, stageId) {
   return pool;
 }
 function stageSheetTypePools_() {
-  var sh = sheet_(SH.STAGE), data = sh.getDataRange().getValues(), result = {};
+  var result = {}, sh;
+  try { sh = sheet_(SH.STAGE); } catch (e) { return result; }
+  var data = sh.getDataRange().getValues();
   if (!data || data.length < 2) return result;
   var headers = data[0].map(function (v) { return str_(v).toLowerCase().replace(/[\\s_]/g, ''); });
   var idCol = headers.indexOf('stageid'); if (idCol < 0) idCol = headers.indexOf('id');
