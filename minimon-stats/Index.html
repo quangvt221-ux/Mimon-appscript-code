@@ -1016,7 +1016,7 @@ function showCfg() {
 }
 
 
-var LAB={animId:'',animFps:12,animPlay:true,animImg:null,vfxId:'',vfxFps:12,vfxPlay:true,vfxImg:null,frame:0};
+var LAB={animId:'',animFps:12,animPlay:true,animImg:null,vfxId:'',vfxFps:12,vfxPlay:true,vfxImg:null,frame:0,tlCast:'',tlTarget:'',tlMove:'',tlCode:''};
 var LAB_STATES=[['Front Idle',0],['Move Right',1],['Back Idle',2],['Attack Right',3],['Hurt Right',4],['Die',5]];
 function labKey(m){return String(m.spriteSheetId||m.icon||'').split(/[:#@~]/)[0];}
 function labMeta(k,m){var a=(S.data.assets||{})[k]||{};return {cols:+a.cols||+(m&&m.sheetCols)||1,rows:+a.rows||+(m&&m.sheetRows)||1,fw:+a.fw||0,fh:+a.fh||0,has:!!a.has};}
@@ -1048,23 +1048,61 @@ function viewAnim(root){
  window.MBL_LAB_RAF=requestAnimationFrame(tick);
 }
 function viewVfx(root){
- var assets=S.data.assets||{},keys=Object.keys(assets).filter(function(k){return assets[k].has;}).sort();
- if(!LAB.vfxId&&keys.length)LAB.vfxId=keys[0];
- var meta=labMeta(LAB.vfxId),opts=keys.map(function(k){return '<option value="'+esc(k)+'"'+(k===LAB.vfxId?' selected':'')+'>'+esc(k)+'</option>';}).join('');
- root.innerHTML='<div class="panel"><h4>VFX Lab — Asset Explorer & Sprite Preview</h4><div class="labbar"><label>Asset <select id="vfx-asset">'+(opts||'<option value="">Không có asset khả dụng</option>')+'</select></label><label>FPS <input id="vfx-fps" type="range" min="1" max="30" value="'+LAB.vfxFps+'"><b id="vfx-fps-v">'+LAB.vfxFps+'</b></label><button class="btn pri sm" id="vfx-toggle">'+(LAB.vfxPlay?'Tạm dừng':'Phát')+'</button><button class="btn sm" id="vfx-step">Tiến 1 frame</button><button class="btn sm" id="vfx-reset">Về đầu</button></div><div class="labpreview"><div><div class="labstage"><canvas id="vfx-cv" width="360" height="300"></canvas></div><div class="labmeta"><span id="vfx-frame">Frame 1</span><span>'+meta.cols*meta.rows+' frames</span></div></div><div class="kv"><div><small>Asset ID</small><b>'+esc(LAB.vfxId||'—')+'</b></div><div><small>Grid</small><b>'+meta.cols+' × '+meta.rows+'</b></div><div><small>Frame size</small><b>'+(meta.fw||'auto')+' × '+(meta.fh||'auto')+'</b></div></div><div class="labstatus" id="vfx-status">Đang tải asset…</div><div class="hint">Preview tuần tự toàn bộ frame trái sang phải, trên xuống dưới. Chỉ đọc asset, không thay đổi gameplay.</div></div></div></div>';
- $('#vfx-asset').onchange=function(){LAB.vfxId=this.value;LAB.vfxImg=null;LAB.frame=0;render();};
- $('#vfx-fps').oninput=function(){LAB.vfxFps=+this.value;$('#vfx-fps-v').textContent=LAB.vfxFps;};
- $('#vfx-toggle').onclick=function(){LAB.vfxPlay=!LAB.vfxPlay;this.textContent=LAB.vfxPlay?'Tạm dừng':'Phát';};
- $('#vfx-step').onclick=function(){LAB.vfxPlay=false;LAB.frame++;paint();$('#vfx-toggle').textContent='Phát';};
- $('#vfx-reset').onclick=function(){LAB.frame=0;paint();};
- function paint(){var cv=$('#vfx-cv');if(!cv||!LAB.vfxImg)return;var total=Math.max(1,meta.cols*meta.rows),n=LAB.frame%total;labDraw(cv,LAB.vfxImg,meta,n);$('#vfx-frame').textContent='Frame '+(n+1)+' / '+total;}
- if(!LAB.vfxId){$('#vfx-status').textContent='Không có asset có nguồn ảnh trong registry.';return;}
- getImage(LAB.vfxId,function(img){if(!img){var st=$('#vfx-status');if(st)st.textContent='Không tải được asset. Kiểm tra AssetDuo/GitHub/Drive.';return;}LAB.vfxImg=img;paint();var st=$('#vfx-status');if(st)st.textContent='Đã tải '+img.naturalWidth+'×'+img.naturalHeight+' px · '+meta.cols+'×'+meta.rows+' frame';});
- var last=0,acc=0;
- function tick(ts){if(S.U.tab!=='vfx')return;if(LAB.vfxPlay&&LAB.vfxImg){if(!last)last=ts;acc+=Math.min(100,ts-last);last=ts;var dt=1000/Math.max(1,LAB.vfxFps);if(acc>=dt){var n=Math.floor(acc/dt);acc-=n*dt;LAB.frame+=n;paint();}}else last=ts;window.MBL_LAB_RAF=requestAnimationFrame(tick);}
- window.MBL_LAB_RAF=requestAnimationFrame(tick);
+ var mons=S.data.mons.slice().sort(function(a,b){return a.ten.localeCompare(b.ten,'vi');});
+ var moves=S.data.moves||{},moveIds=Object.keys(moves).sort();
+ if(!LAB.tlCast&&mons.length)LAB.tlCast=mons[0].id;
+ if(!LAB.tlTarget&&mons.length)LAB.tlTarget=(mons[1]||mons[0]).id;
+ if(!LAB.tlMove&&moveIds.length)LAB.tlMove=moveIds[0];
+ var cm=mons.filter(function(x){return x.id===LAB.tlCast})[0]||mons[0];
+ var tm=mons.filter(function(x){return x.id===LAB.tlTarget})[0]||mons[0];
+ var mv=moves[LAB.tlMove]||moves[moveIds[0]]||{};
+ var castKey=labKey(cm||{}),targetKey=labKey(tm||{});
+ var castMeta=labMeta(castKey,cm),targetMeta=labMeta(targetKey,tm);
+ var moveOpts=moveIds.map(function(id){var m=moves[id];return '<option value="'+esc(id)+'"'+(id===LAB.tlMove?' selected':'')+'>'+esc(id+' · '+(m.ten||id)+' · '+(m.he||'')+' · '+(m.power>0?m.power:'Status'))+'</option>';}).join('');
+ var monOpts=function(sel){return mons.map(function(m){return '<option value="'+esc(m.id)+'"'+(m.id===sel?' selected':'')+'>'+esc(m.id+' · '+m.ten)+'</option>';}).join('');};
+ var effective=LAB.tlCode.trim()?LAB.tlCode: (mv.vfxTl||'');
+ var dameMatch=effective.match(/(?:^|;)Dame=\(?([\d.]+)\)?/i),effectMatch=effective.match(/(?:^|;)Effect=\(?([\d.]+)\)?/i);
+ var dame=dameMatch?dameMatch[1]:'(không đặt; mặc định tick 10)',effect=effectMatch?effectMatch[1]:'(không đặt)';
+ root.innerHTML='<div class="panel"><h4>VFX Lab — Timeline</h4>'+
+  '<div class="labbar"><label>Minimon cast <select id="vfx-tl-cast">'+monOpts(LAB.tlCast)+'</select></label>'+
+  '<label>Minimon target <select id="vfx-tl-target">'+monOpts(LAB.tlTarget)+'</select></label></div>'+
+  '<div class="labbar"><label>Move <select id="vfx-tl-move">'+moveOpts+'</select></label>'+
+  '<span class="hint">Power: <b>'+esc(mv.power||0)+'</b> · Accuracy: <b>'+esc(mv.acc==null?100:mv.acc)+'%</b> · Type: <b>'+esc(mv.he||'—')+'</b> · Target: <b>'+esc(mv.target||'single')+'</b></span></div>'+
+  '<div class="labgrid" style="grid-template-columns:repeat(2,minmax(0,1fr))">'+
+   '<div class="labcard"><h4>Người tung</h4><div class="labstage"><canvas id="vfx-tl-cast-cv" width="220" height="220"></canvas></div><div class="labmeta"><span>'+esc(cm?cm.id+' · '+cm.ten:'—')+'</span><span>'+esc(castKey||'No sprite')+'</span></div></div>'+
+   '<div class="labcard"><h4>Mục tiêu</h4><div class="labstage"><canvas id="vfx-tl-target-cv" width="220" height="220"></canvas></div><div class="labmeta"><span>'+esc(tm?tm.id+' · '+tm.ten:'—')+'</span><span>'+esc(targetKey||'No sprite')+'</span></div></div>'+
+  '</div>'+
+  '<div class="labcard" style="margin-top:12px"><h4>Dữ liệu Move <span>đọc từ Sheet Move</span></h4>'+
+   '<div class="kv"><div><small>Dame</small><b>'+esc(dame)+'</b></div><div><small>Effect</small><b>'+esc(effect)+'</b></div><div><small>CastTime</small><b>'+esc(mv.castT||'Mặc định')+'</b></div><div><small>VfxMode trong Sheet</small><b>'+esc(mv.vfxMode||'—')+'</b></div></div>'+
+   '<div class="hint" style="margin-top:8px">Dame / Effect trong bảng trên được lấy từ mã Timeline hiệu lực. Dữ liệu Move gốc không bị thay đổi.</div></div>'+
+  '<div class="labcard" style="margin-top:12px"><h4>VfxTl — cấu hình thử</h4>'+
+   '<textarea id="vfx-tl-code" rows="4" style="width:100%;font:12px/1.5 var(--mono);background:var(--panel2);border:1px solid var(--line);border-radius:7px;padding:8px" placeholder="Để trống để sử dụng VfxTl trong Sheet Move">'+esc(LAB.tlCode)+'</textarea>'+
+   '<div class="labbar" style="margin-top:8px"><button class="btn pri sm" id="vfx-tl-run">▶ Chạy Timeline</button><button class="btn sm" id="vfx-tl-default">Dùng VfxTl trong Sheet</button><button class="btn sm" id="vfx-tl-clear">Xóa cấu hình thử</button></div>'+
+   '<div class="labstatus" id="vfx-tl-status"></div></div>'+
+   '<div class="hint" style="margin-top:8px">Trang này hiện cung cấp bộ chọn cast / target / Move và đọc cấu hình Timeline. Phần preview chạy timeline được tích hợp riêng bằng bộ giải mã VFX và nhịp tick; không mô phỏng sát thương hoặc trạng thái chiến đấu.</div>'+
+ '</div>';
+ function paintMon(cv,m,meta){
+  if(!m){return;}
+  var key=labKey(m);if(!key){var c=cv.getContext('2d');c.clearRect(0,0,cv.width,cv.height);c.fillStyle='var(--mute)';c.textAlign='center';c.fillText('Chưa có SpriteSheetId',cv.width/2,cv.height/2);return;}
+  getImage(key,function(img){if(!img)return;var c=cv.getContext('2d');labDraw(cv,img,meta,0);});
+ }
+ paintMon($('#vfx-tl-cast-cv'),cm,castMeta);paintMon($('#vfx-tl-target-cv'),tm,targetMeta);
+ function refreshStatus(){
+  var code=LAB.tlCode.trim()?LAB.tlCode:(moves[LAB.tlMove]&&moves[LAB.tlMove].vfxTl)||'';
+  var dMatch=code.match(/(?:^|;)Dame=\(?([\d.]+)\)?/i),eMatch=code.match(/(?:^|;)Effect=\(?([\d.]+)\)?/i);
+  var st=$('#vfx-tl-status');if(!st)return;
+  st.textContent=(LAB.tlCode.trim()?'Dùng cấu hình nhập tay.':'Đang dùng VfxTl từ Sheet Move. ')+
+   'Dame: '+(dMatch?dMatch[1]:'mặc định tick 10')+' · Effect: '+(eMatch?eMatch[1]:'không đặt')+
+   ' · '+(code?'Có VfxTl.':'Chưa có VfxTl.');
+ }
+ $('#vfx-tl-cast').onchange=function(){LAB.tlCast=this.value;render();};
+ $('#vfx-tl-target').onchange=function(){LAB.tlTarget=this.value;render();};
+ $('#vfx-tl-move').onchange=function(){LAB.tlMove=this.value;LAB.tlCode='';render();};
+ $('#vfx-tl-run').onclick=function(){LAB.tlCode=$('#vfx-tl-code').value;refreshStatus();};
+ $('#vfx-tl-default').onclick=function(){LAB.tlCode='';$('#vfx-tl-code').value='';refreshStatus();};
+ $('#vfx-tl-clear').onclick=function(){LAB.tlCode='';$('#vfx-tl-code').value='';refreshStatus();};
+ refreshStatus();
 }
-
 /* ---------------- KHỞI TẠO ---------------- */
 function init(data) {
   S.data = data; S.M = E.buildModel(data, S.ov);
