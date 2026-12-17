@@ -147,7 +147,7 @@ function startBattleNow(idx,mods,lvAdd,arenaLv,ecfg,wavePlan){
   var stg=Object.assign({},STAGES[idx],{lvAdd:lvAdd,arenaLv:al,bossLv:al.boss,eCfg:ecfg||null,wavePlan:wavePlan||null,waves:STAGES[idx].waves.map(function(w,k){return Object.assign({},w,{lv:arenaWaveLv(al,STAGES[idx],k)})})});
   B={fok:1,bg:null,pt:[],sfx:[],idx:idx,stage:stg,t:0,portrait:false,units:team.map(function(it){return mkUnit('p',instToBase(it,mods&&mods[it.iid]),it.level,{})}),
      creeps:[],proj:[],fl:[],fx:[],wave:0,phase:'rest',restT:1.2,spawnQ:[],pend:0,spawnT:0,mark:null,over:false,endT:0,result:null,banner:'WAVE 1',bannerT:1.2};
-  AUTO.on=true;try{localStorage.setItem('mm_auto','1')}catch(e){}
+  AUTO.on=true;try{localStorage.setItem('mm_auto','1')}catch(e){}autoBtn();
   $$('.view').forEach(function(v){v.hidden=true});$('#tabs').hidden=true;$('#v-arena').hidden=false;$('#result').hidden=true;$('#prep').hidden=true;
   document.body.style.overflow='hidden';
   $('#h-stage').textContent=B.stage.name;
