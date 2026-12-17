@@ -119,7 +119,7 @@ function readAll_() {
     var id = str_(r.id); if (!id || moves[id]) return;
     moves[id] = {
       id: id, ten: str_(r.ten), he: str_(r.he), power: num_(r.power, 0), acc: num_(r.accuracy, 100), cat: str_(r.category) || 'Physical',
-      range: num_(r.range, 0), cd: num_(r.cooldown, 8), effect: str_(r.effect), target: str_(r.target).toLowerCase() || 'single', castT: num_(r.casttime, 0), vfxMode: str_(r.vfxmode).toLowerCase(), vfxTl: str_(r.vfxtl)
+      range: num_(r.range, 0), cd: num_(r.cooldown, 8), effect: str_(r.effect), target: str_(r.target).toLowerCase() || 'single', castT: num_(r.casttime, 0), vfxMode: str_(r.vfxmode).toLowerCase(), vfxTl: str_(r.vfxtl), icon: str_(r.iconid)
     };
   });
 
@@ -203,7 +203,9 @@ function getAssetImage(assetKey) {
   var cfg = {};
   table_(ss, 'Config').forEach(function (r) { var k = str_(r.key); if (k && cfg[k] === undefined) cfg[k] = r.value; });
   var mons = table_(ss, 'Minimon');
-  var allowed = mons.some(function (r) { return str_(r.iconid).split(/[:#@~]/)[0] === assetKey || str_(r.spritesheetid) === assetKey; });
+  var moves = table_(ss, 'Move');
+  var allowed = mons.some(function (r) { return str_(r.iconid).split(/[:#@~]/)[0] === assetKey || str_(r.spritesheetid) === assetKey; }) ||
+    moves.some(function (r) { return str_(r.iconid).split(/[:#@~]/)[0] === assetKey; });
   var ar = table_(ss, 'Asset').filter(function (r) { return str_(r.assetid) === assetKey; })[0];
   var dr = table_(ss, 'AssetDuo').filter(function (r) { return str_(r.assetname) === assetKey; })[0];
   if (!allowed && !ar && !dr) return { ok: false, message: 'Mã ảnh không nằm trong danh sách asset được phép.' };
