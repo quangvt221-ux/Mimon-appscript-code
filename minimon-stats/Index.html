@@ -1016,7 +1016,7 @@ function showCfg() {
 }
 
 
-var LAB={animId:'',animFps:12,animPlay:true,animImg:null,vfxId:'',vfxFps:12,vfxPlay:true,vfxImg:null,frame:0,tlCast:'',tlTarget:'',tlMove:'',tlCode:''};
+var LAB={animId:'',animFps:12,animPlay:true,animImg:null,vfxId:'',vfxFps:12,vfxPlay:true,vfxImg:null,frame:0,tlCast:'',tlTarget:'',tlMove:'',tlCode:'',tlMode:'arena',tlFps:30};
 var LAB_STATES=[['Front Idle',0],['Move Right',1],['Back Idle',2],['Attack Right',3],['Hurt Right',4],['Die',5]];
 function labKey(m){return String(m.spriteSheetId||m.icon||'').split(/[:#@~]/)[0];}
 function labMeta(k,m){var a=(S.data.assets||{})[k]||{};return {cols:+a.cols||+(m&&m.sheetCols)||1,rows:+a.rows||+(m&&m.sheetRows)||1,fw:+a.fw||0,fh:+a.fh||0,has:!!a.has};}
@@ -1047,61 +1047,90 @@ function viewAnim(root){
  function tick(ts){if(S.U.tab!=='anim')return;if(LAB.animPlay&&LAB.animImg){if(!last)last=ts;acc+=Math.min(100,ts-last);last=ts;var dt=1000/Math.max(1,LAB.animFps);if(acc>=dt){var n=Math.floor(acc/dt);acc-=n*dt;LAB.frame=(LAB.frame+n)%meta.cols;labPaintAnim(meta);}}else last=ts;window.MBL_LAB_RAF=requestAnimationFrame(tick);}
  window.MBL_LAB_RAF=requestAnimationFrame(tick);
 }
+function labTlAsset(code){
+ var m=String(code||'').match(/([A-Za-z]\w*):(\d+)-(\d+)\.(\d+)/);if(!m)return null;
+ var id=m[1],a=+m[2],b=+m[3],row=+m[4],meta=labMeta(id);
+ return {id:id,first:a,last:b,row:row,meta:meta,loop:/\/loop/i.test(code),reverse:/\/rev/i.test(code)};
+}
+function labTlCode(code){
+ var out={layers:[],dame:null,effect:null,bad:[]};
+ String(code||'').replace(/\s+/g,'').split(';').forEach(function(part){
+  if(!part)return;var i=part.indexOf('=');if(i<1){out.bad.push(part);return}
+  var role=part.slice(0,i).toUpperCase(),body=part.slice(i+1),m;
+  if(role==='DAME'||role==='EFFECT'){m=body.match(/^\(?([\d.]+)\)?$/);if(m)out[role.toLowerCase()]=Math.min(10,+m[1]);else out.bad.push(part);return}
+  m=body.match(/^(.*?)\(([\d.]+)-([\d.]+)\)$/);
+  if(!m||'CPTGR'.indexOf(role)<0){out.bad.push(part);return}
+  var assets=m[1].split('&').map(labTlAsset).filter(Boolean);
+  if(!assets.length){out.bad.push(part);return}
+  out.layers.push({role:role,assets:assets,start:+m[2],end:+m[3]});
+ });
+ return out;
+}
 function viewVfx(root){
  var mons=S.data.mons.slice().sort(function(a,b){return a.ten.localeCompare(b.ten,'vi');});
  var moves=S.data.moves||{},moveIds=Object.keys(moves).sort();
  if(!LAB.tlCast&&mons.length)LAB.tlCast=mons[0].id;
  if(!LAB.tlTarget&&mons.length)LAB.tlTarget=(mons[1]||mons[0]).id;
  if(!LAB.tlMove&&moveIds.length)LAB.tlMove=moveIds[0];
- var cm=mons.filter(function(x){return x.id===LAB.tlCast})[0]||mons[0];
- var tm=mons.filter(function(x){return x.id===LAB.tlTarget})[0]||mons[0];
- var mv=moves[LAB.tlMove]||moves[moveIds[0]]||{};
- var castKey=labKey(cm||{}),targetKey=labKey(tm||{});
- var castMeta=labMeta(castKey,cm),targetMeta=labMeta(targetKey,tm);
+ if(!LAB.tlMode)LAB.tlMode='arena';
+ var cm=mons.filter(function(x){return x.id===LAB.tlCast})[0]||mons[0],tm=mons.filter(function(x){return x.id===LAB.tlTarget})[0]||mons[0];
+ var mv=moves[LAB.tlMove]||moves[moveIds[0]]||{},code=LAB.tlCode.trim()?LAB.tlCode:(mv.vfxTl||'');
  var moveOpts=moveIds.map(function(id){var m=moves[id];return '<option value="'+esc(id)+'"'+(id===LAB.tlMove?' selected':'')+'>'+esc(id+' · '+(m.ten||id)+' · '+(m.he||'')+' · '+(m.power>0?m.power:'Status'))+'</option>';}).join('');
  var monOpts=function(sel){return mons.map(function(m){return '<option value="'+esc(m.id)+'"'+(m.id===sel?' selected':'')+'>'+esc(m.id+' · '+m.ten)+'</option>';}).join('');};
- var effective=LAB.tlCode.trim()?LAB.tlCode: (mv.vfxTl||'');
- var dameMatch=effective.match(/(?:^|;)Dame=\(?([\d.]+)\)?/i),effectMatch=effective.match(/(?:^|;)Effect=\(?([\d.]+)\)?/i);
- var dame=dameMatch?dameMatch[1]:'(không đặt; mặc định tick 10)',effect=effectMatch?effectMatch[1]:'(không đặt)';
- root.innerHTML='<div class="panel"><h4>VFX Lab — Timeline</h4>'+
-  '<div class="labbar"><label>Minimon cast <select id="vfx-tl-cast">'+monOpts(LAB.tlCast)+'</select></label>'+
-  '<label>Minimon target <select id="vfx-tl-target">'+monOpts(LAB.tlTarget)+'</select></label></div>'+
-  '<div class="labbar"><label>Move <select id="vfx-tl-move">'+moveOpts+'</select></label>'+
-  '<span class="hint">Power: <b>'+esc(mv.power||0)+'</b> · Accuracy: <b>'+esc(mv.acc==null?100:mv.acc)+'%</b> · Type: <b>'+esc(mv.he||'—')+'</b> · Target: <b>'+esc(mv.target||'single')+'</b></span></div>'+
-  '<div class="labgrid" style="grid-template-columns:repeat(2,minmax(0,1fr))">'+
-   '<div class="labcard"><h4>Người tung</h4><div class="labstage"><canvas id="vfx-tl-cast-cv" width="220" height="220"></canvas></div><div class="labmeta"><span>'+esc(cm?cm.id+' · '+cm.ten:'—')+'</span><span>'+esc(castKey||'No sprite')+'</span></div></div>'+
-   '<div class="labcard"><h4>Mục tiêu</h4><div class="labstage"><canvas id="vfx-tl-target-cv" width="220" height="220"></canvas></div><div class="labmeta"><span>'+esc(tm?tm.id+' · '+tm.ten:'—')+'</span><span>'+esc(targetKey||'No sprite')+'</span></div></div>'+
-  '</div>'+
-  '<div class="labcard" style="margin-top:12px"><h4>Dữ liệu Move <span>đọc từ Sheet Move</span></h4>'+
-   '<div class="kv"><div><small>Dame</small><b>'+esc(dame)+'</b></div><div><small>Effect</small><b>'+esc(effect)+'</b></div><div><small>CastTime</small><b>'+esc(mv.castT||'Mặc định')+'</b></div><div><small>VfxMode trong Sheet</small><b>'+esc(mv.vfxMode||'—')+'</b></div></div>'+
-   '<div class="hint" style="margin-top:8px">Dame / Effect trong bảng trên được lấy từ mã Timeline hiệu lực. Dữ liệu Move gốc không bị thay đổi.</div></div>'+
-  '<div class="labcard" style="margin-top:12px"><h4>VfxTl — cấu hình thử</h4>'+
-   '<textarea id="vfx-tl-code" rows="4" style="width:100%;font:12px/1.5 var(--mono);background:var(--panel2);border:1px solid var(--line);border-radius:7px;padding:8px" placeholder="Để trống để sử dụng VfxTl trong Sheet Move">'+esc(LAB.tlCode)+'</textarea>'+
-   '<div class="labbar" style="margin-top:8px"><button class="btn pri sm" id="vfx-tl-run">▶ Chạy Timeline</button><button class="btn sm" id="vfx-tl-default">Dùng VfxTl trong Sheet</button><button class="btn sm" id="vfx-tl-clear">Xóa cấu hình thử</button></div>'+
-   '<div class="labstatus" id="vfx-tl-status"></div></div>'+
-   '<div class="hint" style="margin-top:8px">Trang này hiện cung cấp bộ chọn cast / target / Move và đọc cấu hình Timeline. Phần preview chạy timeline được tích hợp riêng bằng bộ giải mã VFX và nhịp tick; không mô phỏng sát thương hoặc trạng thái chiến đấu.</div>'+
- '</div>';
- function paintMon(cv,m,meta){
-  if(!m){return;}
-  var key=labKey(m);if(!key){var c=cv.getContext('2d');c.clearRect(0,0,cv.width,cv.height);c.fillStyle='var(--mute)';c.textAlign='center';c.fillText('Chưa có SpriteSheetId',cv.width/2,cv.height/2);return;}
-  getImage(key,function(img){if(!img)return;var c=cv.getContext('2d');labDraw(cv,img,meta,0);});
+ root.innerHTML='<div class="panel"><h4>VFX Lab — Battle Timeline Preview</h4>'+
+ '<div class="labbar"><label>Chế độ <select id="vfx-tl-mode"><option value="arena"'+(LAB.tlMode==='arena'?' selected':'')+'>Arena</option><option value="rpg"'+(LAB.tlMode==='rpg'?' selected':'')+'>RPG</option><option value="static"'+(LAB.tlMode==='static'?' selected':'')+'>Static</option></select></label>'+
+ '<label>Minimon cast <select id="vfx-tl-cast">'+monOpts(LAB.tlCast)+'</select></label><label>Target <select id="vfx-tl-target">'+monOpts(LAB.tlTarget)+'</select></label></div>'+
+ '<div class="labbar"><label>Move <select id="vfx-tl-move">'+moveOpts+'</select></label><span class="hint">Power <b>'+esc(mv.power||0)+'</b> · Accuracy <b>'+esc(mv.acc==null?100:mv.acc)+'%</b> · '+esc(mv.he||'')+'</span></div>'+
+ '<div class="labstage" style="height:auto;min-height:260px;padding:0;background:#101827"><canvas id="vfx-tl-stage" width="900" height="420" style="display:block;width:100%;height:auto;max-height:52vh;object-fit:contain"></canvas></div>'+
+ '<div class="labbar"><button class="btn pri sm" id="vfx-tl-play">▶ Chạy Timeline</button><button class="btn sm" id="vfx-tl-pause">Ⅱ Tạm dừng</button><button class="btn sm" id="vfx-tl-reset">↺ Về đầu</button><label>FPS <input id="vfx-tl-fps" type="range" min="12" max="60" value="'+(LAB.tlFps||30)+'"><b id="vfx-tl-fps-v">'+(LAB.tlFps||30)+'</b></label><span class="hint" id="vfx-tl-clock">Tick 0.0 / 10</span></div>'+
+ '<div class="labcard" style="margin-top:10px"><h4>Move data</h4><div class="kv"><div><small>Dame</small><b>'+esc(mv.power||0)+'</b></div><div><small>Effect</small><b>'+esc(mv.effect||'—')+'</b></div><div><small>CastTime</small><b>'+esc(mv.castT||'1s')+'</b></div><div><small>VfxMode</small><b>'+esc(mv.vfxMode||'—')+'</b></div></div></div>'+
+ '<div class="labcard" style="margin-top:10px"><h4>VfxTl</h4><textarea id="vfx-tl-code" rows="3" style="width:100%;font:12px/1.5 var(--mono);background:var(--panel2);border:1px solid var(--line);border-radius:7px;padding:8px" placeholder="Để trống để lấy VfxTl trong Sheet Move">'+esc(LAB.tlCode)+'</textarea><div class="labbar"><button class="btn sm" id="vfx-tl-default">Dùng cấu hình Sheet</button><span class="hint" id="vfx-tl-status"></span></div></div>'+
+ '<div class="hint" style="margin-top:8px">Preview hình ảnh Timeline độc lập, không chạy sát thương hoặc trạng thái chiến đấu. Hỗ trợ các lớp C/P/T/G/R và các asset dạng ID:first-last.row; các tùy chọn nâng cao của mã VFX sẽ tiếp tục được đồng bộ theo parser game.</div></div>';
+ var cv=$('#vfx-tl-stage'),ctx=cv.getContext('2d'),playing=false,raf=0,started=0,elapsed=0,last=0,parsed=labTlCode(code),ct=Math.max(.2,parseFloat(mv.castT)||1),duration=ct*1000;
+ var castImg=null,targetImg=null,assetImgs={};
+ function loadMon(m,cb){var k=labKey(m||{});if(!k)return cb(null);getImage(k,cb)}
+ function preload(){loadMon(cm,function(im){castImg=im;paint()});loadMon(tm,function(im){targetImg=im;paint()});parsed.layers.forEach(function(l){l.assets.forEach(function(a){if(assetImgs[a.id]!==undefined)return;assetImgs[a.id]=null;getImage(a.id,function(im){assetImgs[a.id]=im;paint()})})})}
+ function frameRect(img,meta,idx,row){var fw=meta.fw||img.naturalWidth/meta.cols,fh=meta.fh||img.naturalHeight/meta.rows;return {sx:(idx%meta.cols)*fw,sy:row*fh,sw:fw,sh:fh}}
+ function drawMon(img,m,x,y,flip,row){if(!img)return;var meta=labMeta(labKey(m||{}),m),col=0,rr=Math.max(0,Math.min(meta.rows-1,row)),r=frameRect(img,meta,col,rr),w=118,h=118,xx=x-w/2;ctx.save();if(flip){ctx.translate(x*2,0);xx=-xx-w}ctx.globalAlpha=1;ctx.drawImage(img,r.sx,r.sy,r.sw,r.sh,xx,y-h,w,h);ctx.restore()}
+ function drawAsset(a,progress,t,x,y,size,alpha,angle){
+  var img=assetImgs[a.id];if(!img)return;var mt=a.meta,first=a.first-1,lastf=a.last-1,count=Math.max(1,a.last-a.first+1),idx=a.loop?Math.floor(t*(mt.fps||12))%count:Math.min(count-1,Math.floor(progress*count));if(a.reverse)idx=count-1-idx;idx+=first;
+  var r=frameRect(img,mt,idx,a.row-1),fw=r.sw,fh=r.sh,scale=size/Math.max(fw,fh);ctx.save();ctx.translate(x,y);ctx.rotate(angle||0);ctx.globalAlpha=Math.max(0,Math.min(1,alpha));ctx.drawImage(img,r.sx,r.sy,r.sw,r.sh,-fw*scale/2,-fh*scale/2,fw*scale,fh*scale);ctx.restore()
  }
- paintMon($('#vfx-tl-cast-cv'),cm,castMeta);paintMon($('#vfx-tl-target-cv'),tm,targetMeta);
- function refreshStatus(){
-  var code=LAB.tlCode.trim()?LAB.tlCode:(moves[LAB.tlMove]&&moves[LAB.tlMove].vfxTl)||'';
-  var dMatch=code.match(/(?:^|;)Dame=\(?([\d.]+)\)?/i),eMatch=code.match(/(?:^|;)Effect=\(?([\d.]+)\)?/i);
-  var st=$('#vfx-tl-status');if(!st)return;
-  st.textContent=(LAB.tlCode.trim()?'Dùng cấu hình nhập tay.':'Đang dùng VfxTl từ Sheet Move. ')+
-   'Dame: '+(dMatch?dMatch[1]:'mặc định tick 10')+' · Effect: '+(eMatch?eMatch[1]:'không đặt')+
-   ' · '+(code?'Có VfxTl.':'Chưa có VfxTl.');
+ function paint(){
+  if(!cv)return;var W=cv.width,H=cv.height,mode=LAB.tlMode;ctx.clearRect(0,0,W,H);
+  var grad=ctx.createLinearGradient(0,0,0,H);grad.addColorStop(0,mode==='static'?'#252b38':mode==='rpg'?'#263c35':'#24334c');grad.addColorStop(1,'#111827');ctx.fillStyle=grad;ctx.fillRect(0,0,W,H);
+  ctx.fillStyle='rgba(255,255,255,.05)';for(var i=0;i<12;i++){ctx.beginPath();ctx.ellipse(70+i*72,315+(i%2)*10,40,8,0,0,Math.PI*2);ctx.fill()}
+  ctx.fillStyle='#34445a';ctx.fillRect(0,335,W,85);ctx.strokeStyle='rgba(210,225,255,.14)';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(0,335);ctx.lineTo(W,335);ctx.stroke();
+  var ax=mode==='rpg'?260:245,tx=mode==='rpg'?640:655,ay=300,ty=300;if(mode==='static'){ax=450;tx=450;ay=295;ty=295}
+  ctx.fillStyle='rgba(0,0,0,.28)';[[ax,ay],[tx,ty]].forEach(function(p){ctx.beginPath();ctx.ellipse(p[0],p[1],65,15,0,0,Math.PI*2);ctx.fill()});
+  drawMon(castImg,cm,ax,ay-20,false,0);drawMon(targetImg,tm,tx,ty-20,true,2);
+  var tick=elapsed/duration*10;ctx.fillStyle='#dce8ff';ctx.font='bold 15px sans-serif';ctx.textAlign='left';ctx.fillText(mode.toUpperCase()+' · '+(cm?cm.ten:'Cast')+'  →  '+(tm?tm.ten:'Target'),22,28);
+  parsed.layers.forEach(function(l){
+   var t0=l.start/10*duration,t1=l.end/10*duration;if(elapsed<t0||elapsed>t1)return;
+   var p=(elapsed-t0)/Math.max(1,t1-t0),alpha=Math.min(1,(t1-elapsed)/Math.max(45,(t1-t0)*.18)),x=tx,y=ty-85,ang=0;
+   if(l.role==='C'){x=ax;y=ay-90}else if(l.role==='G'){x=ax;y=ay-18}
+   else if(l.role==='P'||l.role==='R'){x=ax+(tx-ax)*p;y=(ay-90)+(ty-90)*p;ang=Math.atan2(ty-ay,tx-ax)}
+   if(l.role==='G'){ctx.save();ctx.globalAlpha=.22;ctx.fillStyle='#83baff';ctx.beginPath();ctx.ellipse(ax,ay,190,52,0,0,Math.PI*2);ctx.fill();ctx.restore()}
+   l.assets.forEach(function(a){if(l.role==='R'){for(var j=0;j<4;j++){var q=p-j*.1;if(q>0)drawAsset(a,q,elapsed/1000,ax+(tx-ax)*q,(ay-90)+(ty-90)*q,68,alpha*(1-j*.18),ang)}}else drawAsset(a,p,elapsed/1000,x,y,l.role==='G'?280:150,alpha,ang)})
+  });
+  ctx.fillStyle='rgba(255,255,255,.85)';ctx.font='12px monospace';ctx.textAlign='right';ctx.fillText('Tick '+tick.toFixed(1)+' / 10',W-20,28);
+  var clock=$('#vfx-tl-clock');if(clock)clock.textContent='Tick '+tick.toFixed(1)+' / 10';
  }
- $('#vfx-tl-cast').onchange=function(){LAB.tlCast=this.value;render();};
- $('#vfx-tl-target').onchange=function(){LAB.tlTarget=this.value;render();};
- $('#vfx-tl-move').onchange=function(){LAB.tlMove=this.value;LAB.tlCode='';render();};
- $('#vfx-tl-run').onclick=function(){LAB.tlCode=$('#vfx-tl-code').value;refreshStatus();};
- $('#vfx-tl-default').onclick=function(){LAB.tlCode='';$('#vfx-tl-code').value='';refreshStatus();};
- $('#vfx-tl-clear').onclick=function(){LAB.tlCode='';$('#vfx-tl-code').value='';refreshStatus();};
- refreshStatus();
+ function stop(){playing=false;if(raf)cancelAnimationFrame(raf);raf=0}
+ function loop(ts){if(!playing)return;if(!last)last=ts;elapsed+=Math.min(80,ts-last);last=ts;if(elapsed>=duration){elapsed=duration;stop()}paint();if(playing)raf=requestAnimationFrame(loop)}
+ function run(){stop();LAB.tlCode=$('#vfx-tl-code').value;code=LAB.tlCode.trim()?LAB.tlCode:(moves[LAB.tlMove]&&moves[LAB.tlMove].vfxTl)||'';parsed=labTlCode(code);ct=Math.max(.2,parseFloat(mv.castT)||1);duration=ct*1000;elapsed=0;last=0;preload();playing=true;raf=requestAnimationFrame(loop);status()}
+ function status(){var el=$('#vfx-tl-status');if(el)el.textContent=code?(parsed.layers.length+' lớp · '+parsed.bad.length+' mục lỗi'+(LAB.tlCode.trim()?' · cấu hình thử':' · lấy từ Sheet')):'Move chưa có VfxTl.'}
+ $('#vfx-tl-mode').onchange=function(){LAB.tlMode=this.value;paint()};
+ $('#vfx-tl-cast').onchange=function(){LAB.tlCast=this.value;render()};
+ $('#vfx-tl-target').onchange=function(){LAB.tlTarget=this.value;render()};
+ $('#vfx-tl-move').onchange=function(){LAB.tlMove=this.value;LAB.tlCode='';render()};
+ $('#vfx-tl-code').oninput=function(){LAB.tlCode=this.value;code=this.value.trim()?this.value:(mv.vfxTl||'');parsed=labTlCode(code);status()};
+ $('#vfx-tl-play').onclick=run;
+ $('#vfx-tl-pause').onclick=function(){if(playing)stop();else{last=0;playing=true;raf=requestAnimationFrame(loop)}};
+ $('#vfx-tl-reset').onclick=function(){stop();elapsed=0;paint()};
+ $('#vfx-tl-default').onclick=function(){LAB.tlCode='';$('#vfx-tl-code').value='';code=mv.vfxTl||'';parsed=labTlCode(code);elapsed=0;preload();status();paint()};
+ $('#vfx-tl-fps').oninput=function(){LAB.tlFps=+this.value;$('#vfx-tl-fps-v').textContent=this.value};
+ preload();paint();status();
 }
 /* ---------------- KHỞI TẠO ---------------- */
 function init(data) {
