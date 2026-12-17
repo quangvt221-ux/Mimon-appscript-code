@@ -3,7 +3,7 @@ import * as Engine from './game-engines.generated.js';
 import { loadGameCatalog } from './google-sheets';
 
 const MODE_RUN_TTL_MS = 6 * 60 * 60 * 1000;
-const { setRpgGrowConfig, rpgScaled, rpgRegen, rpgRegenPP, rpgKillReward_, rpgNew, rpgStep, rpgSig,
+const { setRpgGrowConfig, rpgScaled, rpgRegen, rpgKillReward_, rpgNew, rpgStep, rpgSig,
   TS_ENG, TS_N, tsNew, tsStep, TD_ENG, TD_DT, tdParseMap, tdLineage, tdShownSid, tdWaveSpec } = Engine;
 
 function clone(value: any) { return JSON.parse(JSON.stringify(value)); }
@@ -24,7 +24,7 @@ function ownedView(row: any, catalog: any) {
     restUntil: num(state.restUntil), restSev: num(state.restSev, 1),
     curHp: state.curHp == null ? null : num(state.curHp), curHpAt: num(state.curHpAt),
     curPp1: state.curPp1 == null ? null : num(state.curPp1), curPp2: state.curPp2 == null ? null : num(state.curPp2),
-    curPpAt: num(state.curPpAt), trainBuff: state.trainBuff || '', state, species: sp };
+    trainBuff: state.trainBuff || '', state, species: sp };
 }
 async function loadOwned(db: any, playerId: string, catalog: any) {
   const { data, error } = await db.from('player_minimon').select('*').eq('player_id', playerId);
@@ -306,7 +306,7 @@ function rpgInitialState(st: any, trainBuff: any) {
   const pp: any[] = [null, null];
   (st.me.mv || []).forEach((move: any) => { if (move.slot >= 0) pp[move.slot] = move.pp; });
   const state: any = { curHp: Math.min(st.me.hp, st.hpCap || st.me.maxhp), curHpAt: Date.now(),
-    curPp1: pp[0], curPp2: pp[1], curPpAt: Date.now() };
+    curPp1: pp[0], curPp2: pp[1] };
   if (trainBuff !== undefined) state.trainBuff = trainBuff;
   return state;
 }
@@ -482,8 +482,7 @@ async function rpgStart(db: any, playerId: string, args: any[], catalog: any) {
     const wait = Math.ceil((needHp - hpRegen.v) * num(cfg.hpMin, 1));
     throw new Error('HP quá thấp (' + hpRegen.v + '/' + stats.hp + '). Cần ít nhất ' + needHp + ' HP, còn khoảng ' + wait + ' phút nữa.');
   }
-  const maxPp = [move1, move2].map((id) => { const move = data.moves[id]; return move && move.pp > 0 ? move.pp : 20; });
-  const ppRegen = rpgRegenPP([owned.curPp1, owned.curPp2], maxPp, owned.curPpAt || now, num(cfg.ppMin, 15) * 60000, now);
+  const currentPp = [owned.curPp1, owned.curPp2];
   const multipliers: any = {};
   picked.forEach((item) => { multipliers[item.chiSo] = (multipliers[item.chiSo] || 1) * num(item.giaTri, 1); });
   let trainBuff: any = owned.trainBuff;
@@ -506,7 +505,7 @@ async function rpgStart(db: any, playerId: string, args: any[], catalog: any) {
   Object.keys(multipliers).forEach((key) => { if (key === 'hp') stats.hp = Math.round(stats.hp * multipliers[key]); else if (stats[key] !== undefined) stats[key] *= multipliers[key]; });
   if (critBonus) stats.crit = Math.max(0, stats.crit + critBonus);
   const st = rpgNew(data, { sid: species.id, lv: owned.level, stats, curHp: hpRegen.v * num(multipliers.hp, 1),
-    move1, move2, pps: ppRegen.pp }, Math.floor(Math.random() * 4294967296));
+    move1, move2, pps: currentPp }, Math.floor(Math.random() * 4294967296));
   st.me.hd = heldDamage(owned.holdItem, catalog);
   st.me.ab = abilityUnit(owned, 'rpg', catalog);
   st.hpCap = hpCap; st.buffs = picked.map((item) => item.ten).concat(trainNames);

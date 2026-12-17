@@ -76,7 +76,9 @@ function duoFailed(s){if(!s)return;DUO.fail[s]=(DUO.fail[s]||0)+1;if(DUO.fail[s]
 function duoOk(s){if(!s)return;DUO.fail[s]=0;DUO.stat[s]=(DUO.stat[s]||0)+1;delete DUO.bad[s]}
 /* Danh sách URL thử lần lượt cho 1 tham chiếu (AssetName hoặc ID/link Drive), sắp theo server ưu tiên. sized chỉ áp dụng cho lh3/drive. */
 function assetUrls(key,sized){
-  var raw=String(key==null?'':key).trim(),o=duoFind(raw),g={github:[],lh3:[],drive:[]};
+  var raw=String(key==null?'':key).trim();
+  if(/^https:\/\//i.test(raw)&&!/(drive\.google\.com|googleusercontent\.com)/i.test(raw))return [ghNorm(raw)||raw];
+  var o=duoFind(raw),g={github:[],lh3:[],drive:[]};
   var did=o?o.drive:(driveIdOf(raw)||raw),lid=o?o.lh3id:did;
   if(o&&o.gh&&DUO.on)g.github.push(o.gh);
   if(o&&o.lh3url)g.lh3.push(o.lh3url);

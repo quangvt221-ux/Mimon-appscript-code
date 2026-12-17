@@ -504,30 +504,95 @@ function typeChartRead_() {
   return chart;
 }
 
-function stageRead_() {
-  var rows = table_(SH.STAGE), list = [];
-  for (var i = 0; i < rows.length; i++) {
-    var r = rows[i];
-    if (!str_(r[0])) continue;
-    list.push({
-      id: str_(r[0]),
-      ten: str_(r[1]),
-      doKho: num_(r[2], 1),
-      vangThuong: num_(r[3], 50),
-      w1_count: num_(r[4], 4), w1_lv: num_(r[5], 2),
-      w2_count: num_(r[6], 5), w2_lv: num_(r[7], 3),
-      w3_count: num_(r[8], 3), w3_lv: num_(r[9], 4),
-      enemyPool: str_(r[10]).split(',').map(function (s) { return s.trim(); }).filter(Boolean),
-      moTa: str_(r[11]),
-      imageId: safeDriveId_(r[12]),
-      imageIdMobile: safeDriveId_(r[13]),
-      tsMap: str_(r[14]),
-      tsSpeed: num_(r[15], 0),
-      weather: str_(r[16]),
-      weatherOn: num_(r[17], 10),
-      weatherOff: num_(r[18], 10)
-    });
+function stageTypePoolParse_(value, stageId) {
+  if (value == null || value === '') return [];
+  var raw = value, parsed = null;
+  if (typeof raw === 'string') {
+    var s = raw.trim();
+    if (!s) return [];
+    try { parsed = JSON.parse(s); } catch (e) {
+      parsed = s.split(/[;,|\n]+/).map(function (part) {
+        var m = part.trim().match(/^([^:=]+?)(?:\\s*[:=]\\s*([0-9]+(?:[.,][0-9]+)?))?$/);
+        return m ? { type: m[1].trim(), weight: m[2] == null ? 1 : Number(m[2].replace(',', '.')) } : null;
+      }).filter(Boolean);
+    }
+  } else parsed = raw;
+  if (parsed && !Array.isArray(parsed) && typeof parsed === 'object') {
+    parsed = Object.keys(parsed).map(function (type) { return { type: type, weight: parsed[type] }; });
   }
+  if (!Array.isArray(parsed)) throw new Error('TypePool không đúng định dạng tại Stage ' + stageId + '.');
+  var seen = {};
+  var pool = parsed.map(function (p) {
+    var type = String(p && (p.type || p.Type) || '').trim();
+    var weight = Number(p && (p.weight != null ? p.weight : (p.Weight != null ? p.Weight : 1)));
+    if (TYPES.indexOf(type) < 0 || seen[type] || !(weight > 0) || !isFinite(weight)) {
+      throw new Error('TypePool không hợp lệ tại Stage ' + stageId + ': ' + type + '.');
+    }
+    seen[type] = true;
+    return { type: type, weight: weight };
+  });
+  if (pool.length !== 5) throw new Error('Stage ' + stageId + ': TypePool phải có đúng 5 hệ (hiện có ' + pool.length + ').');
+  return pool;
+}
+function stageSheetTypePools_() {
+  var result = {}, sh;
+  try { sh = sheet_(SH.STAGE); } catch (e) { return result; }
+  var data = sh.getDataRange().getValues();
+  if (!data || data.length < 2) return result;
+  var headers = data[0].map(function (v) { return str_(v).toLowerCase().replace(/[\\s_]/g, ''); });
+  var idCol = headers.indexOf('stageid'); if (idCol < 0) idCol = headers.indexOf('id');
+  var poolCol = headers.indexOf('typepool');
+  if (idCol < 0 || poolCol < 0) return result;
+  for (var i = 1; i < data.length; i++) {
+    var id = str_(data[i][idCol]), raw = data[i][poolCol];
+    if (!id || raw == null || String(raw).trim() === '') continue;
+    result[id] = stageTypePoolParse_(raw, id);
+  }
+  return result;
+}
+
+function stageRead_() {
+  var url = 'https://raw.githubusercontent.com/quangvt221-ux/Mimon-appscript-code/feature/game-engine-static-data/game_engine/stage/stages.json';
+  var cache = CacheService.getScriptCache(), cacheKey = 'stage_github_json_v1', raw = cache.get(cacheKey), data;
+  if (raw) {
+    try { data = JSON.parse(raw); } catch (e0) { raw = null; }
+  }
+  if (!raw) {
+    var response = UrlFetchApp.fetch(url, { muteHttpExceptions: true, followRedirects: true });
+    var status = response.getResponseCode();
+    if (status !== 200) throw new Error('Không tải được Stage JSON từ GitHub (HTTP ' + status + '). Không dùng dữ liệu Stage cũ từ Sheet.');
+    raw = response.getContentText('UTF-8');
+    try { data = JSON.parse(raw); } catch (e1) { throw new Error('Stage JSON trên GitHub không hợp lệ: ' + e1.message); }
+    if (!data || data.schemaVersion !== 1 || !Array.isArray(data.stages) || data.stages.length !== 6) {
+      throw new Error('Stage JSON trên GitHub không đúng schemaVersion hoặc số lượng Stage.');
+    }
+    cache.put(cacheKey, raw, 300);
+  }
+  var allowed = TYPES, ids = {}, coverage = {}, sheetPools = stageSheetTypePools_();
+  var list = data.stages.map(function (s) {
+    if (!s || !s.id || !Array.isArray(s.waves) || s.waves.length !== 3 || !Array.isArray(s.typePool) || s.typePool.length !== 5) {
+      throw new Error('Stage JSON có bản ghi thiếu trường hoặc sai cấu trúc.');
+    }
+    var seen = {};
+    var configuredPool = sheetPools[String(s.id)] || stageTypePoolParse_(s.typePool, s.id);
+    configuredPool.forEach(function (p) {
+      if (!p || allowed.indexOf(p.type) < 0 || seen[p.type] || !(Number(p.weight) > 0)) throw new Error('Type Pool không hợp lệ tại Stage ' + s.id + '.');
+      seen[p.type] = true; coverage[p.type] = true;
+    });
+    if (ids[s.id]) throw new Error('Stage ID bị trùng: ' + s.id);
+    ids[s.id] = true;
+    return {
+      id: String(s.id), ten: String(s.name || s.id), doKho: num_(s.difficulty, 1), vangThuong: num_(s.goldReward, 50),
+      w1_count: 3, w1_lv: num_(s.waves[0].level, 1),
+      w2_count: 4, w2_lv: num_(s.waves[1].level, 2),
+      w3_count: 3, w3_lv: num_(s.waves[2].level, 3),
+      typePool: configuredPool.map(function (p) { return { type: p.type, weight: Number(p.weight) }; }),
+      moTa: String(s.description || ''), imageId: safeDriveId_(s.imageId), imageIdMobile: safeDriveId_(s.imageIdMobile),
+      tsMap: String(s.tsMap || ''), tsSpeed: num_(s.tsSpeed, 0), weather: String(s.weather || ''),
+      weatherOn: num_(s.weatherOn, 10), weatherOff: num_(s.weatherOff, 10), dataVersion: String(data.dataVersion || '')
+    };
+  });
+  if (TYPES.some(function (t) { return !coverage[t]; })) throw new Error('Stage Type Pool chưa phủ đủ 18 hệ.');
   return list;
 }
 
@@ -563,7 +628,7 @@ function listSheets() {
 function minimonList_() { return memo_('mini', CACHE_TTL, minimonRead_); }
 function moveList_() { return memo_('move', CACHE_TTL, moveRead_); }
 function typeChart_() { return memo_('type', CACHE_TTL, typeChartRead_); }
-function stageList_() { return memo_('stage', CACHE_TTL, stageRead_); }
+function stageList_() { return memo_('stage_github_v1', CACHE_TTL, stageRead_); }
 function itemList_() { return memo_('item', CACHE_TTL, itemRead_); }
 function evoTable_() { return memo_('evot', CACHE_TTL, evoTableRead_); }
 function movePoolMap_() { return memo_('mpool', CACHE_TTL, movePoolRead_); }

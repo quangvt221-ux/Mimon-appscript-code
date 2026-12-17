@@ -81,22 +81,21 @@ function rgCss(){
 }
 rgCss();
 /* ---------- Danh sách chọn Minimon ---------- */
-function rgCfg(){var c=S.rpgCfg||{};return {minHpPct:c.minHpPct==null?30:c.minHpPct,hpMin:c.hpMin||1,ppMin:c.ppMin||15}}
+function rgCfg(){var c=S.rpgCfg||{};return {minHpPct:c.minHpPct==null?30:c.minHpPct,hpMin:c.hpMin||1}}
 function rgNow(){return Date.now()+S.off}
 function rgInfo(it){
   var c=rgCfg(),now=rgNow(),sp=getSp(it.sid)||{},st=scaled(it,it.level),mh=st.hp,r=it.rpg||{};
   var hg=rpgRegen(r.hp==null?null:r.hp,r.hpAt||now,mh,c.hpMin*60000,now),need=Math.ceil(mh*c.minHpPct/100);
   var ids=[it.move1||sp.move1,it.move2||sp.move2],mx=ids.map(function(id){var m=S.rawMoves&&S.rawMoves[id];return m&&m.pp>0?m.pp:20});
-  var pg=rpgRegen2(r.pp||[null,null],mx,r.ppAt||now,c.ppMin*60000,now);
-  return {hp:hg.v,max:mh,need:need,ok:hg.v>=need,wait:Math.ceil((need-hg.v)*c.hpMin),ids:ids,pp:pg.pp,mx:mx};
+  var saved=r.pp||[null,null],pp=ids.map(function(id,i){var v=saved[i];return v==null?mx[i]:Math.max(0,Math.min(mx[i],Math.floor(Number(v)||0)))});
+  return {hp:hg.v,max:mh,need:need,ok:hg.v>=need,wait:Math.ceil((need-hg.v)*c.hpMin),ids:ids,pp:pp,mx:mx};
 }
-function rpgRegen2(cur,max,at,unit,now){return rpgRegenPP(cur,max,at,unit,now)}
 function renderRpg(){
   if(RPG.tok!==S.token){RPG.st=null;RPG.q=[];RPG.runId='';RPG.tok=S.token;RPG.busy=false;RPG.sending=false;clearTimeout(RPG.rt);RPG.rt=0}
   var v=rgEl('v-rpg');if(!v)return;
   if(RPG.st){drawArena();if(CUR==='rpg')modeArrivalDone('rpg');return}
   var live=S.inv.filter(function(i){return i.status==='Live'}).sort(function(a,b){return b.level-a.level}),c=rgCfg();
-  var h='<div class="panel"><h2>Phiêu lưu <span class="muted small">chế độ theo lượt</span></h2><p class="hint">Đưa 1 Minimon đi một mình, đánh vô hạn tầng. Mỗi lượt chọn 1 trong 4 chiêu (Tackle không giới hạn; 2 chiêu của Minimon tốn PP; 1 chiêu “mượn” cùng hệ, chỉ 5 lần mỗi trận). Bên nào SPE cao hơn ra đòn trước. Hạ quái nhận xu, quái càng lên tầng càng mạnh. HP và PP không tự đầy: hồi 1 HP mỗi '+c.hpMin+' phút, 1 PP mỗi '+c.ppMin+' phút. Cần HP từ '+c.minHpPct+'% trở lên mới được vào. Có thể rút lui bất cứ lúc nào và giữ xu đã kiếm.</p></div>';
+  var h='<div class="panel"><h2>Phiêu lưu <span class="muted small">chế độ theo lượt</span></h2><p class="hint">Đưa 1 Minimon đi một mình, đánh vô hạn tầng. Mỗi lượt chọn 1 trong 4 chiêu (Tackle không giới hạn; 2 chiêu của Minimon tốn PP; 1 chiêu “mượn” cùng hệ, chỉ 5 lần mỗi trận). Bên nào SPE cao hơn ra đòn trước. Hạ quái nhận xu, quái càng lên tầng càng mạnh. HP hồi 1 điểm mỗi '+c.hpMin+' phút; PP chỉ hồi khi qua tầng. Cần HP từ '+c.minHpPct+'% trở lên mới được vào. Có thể rút lui bất cứ lúc nào và giữ xu đã kiếm.</p></div>';
   if(!live.length)h+='<div class="panel muted" style="margin-top:10px">Kho trống. Ghé Cửa hàng Minimon để mua Minimon.</div>';
   else{
     var rb=rpgBuffItems().filter(function(x){return (S.myItems[x.id]||0)>0});RPG.buffSel=RPG.buffSel.filter(function(id){return (S.myItems[id]||0)>0});
@@ -592,7 +591,7 @@ function rgRetire(){
 function rgSaveLocal(){
   var st=RPG.st,it=S.inv.filter(function(i){return i.iid===RPG.iid})[0];if(!st||!it)return;
   var pp=[null,null];st.me.mv.forEach(function(m){if(m.slot>=0)pp[m.slot]=m.pp});var now=rgNow();
-  it.rpg={hp:st.me.hp,hpAt:now,pp:pp,ppAt:now};
+  it.rpg={hp:st.me.hp,hpAt:now,pp:pp};
 }
 function rgShowCandy(){var b=rgEl('rg-candy');if(!b)return;var lv=itemById(S.cfg.levelItem);b.innerHTML=RPG.candy?'+<b>'+RPG.candy+'</b> '+esc(lv?lv.ten:'kẹo lên cấp')+' <span class="muted">(đổi '+RPG.xpCharge+' XP/kẹo)</span>':''}
 function rgShowDrops(){

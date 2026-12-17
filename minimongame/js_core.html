@@ -185,13 +185,10 @@ function isGcLocked(iid){return lockHasIid(S.gcIids,iid)||(typeof gcInPool==='fu
 function isRaidLocked(iid){return lockHasIid(S.raidIids,iid)||(typeof RAID!=='undefined'&&RAID&&RAID.act&&(RAID.act.squad||[]).some(function(u){return String(u.id)===String(iid)}))}
 function isHubLocked(iid){return lockHasIid(S.hubIids,iid)||(typeof hubLocked==='function'&&hubLocked(iid))}
 function minimonBusyReasons(iid,flags){
-  flags=flags||{training:true,raid:true,hub:true,rpg:true};
+  flags=flags||{training:true,hub:true};
   var reasons=[];
   if(flags.training&&isTrainingRoom(iid))reasons.push('Đang ở Phòng huấn luyện hoặc đang vận chuyển về.');
-  if(flags.raid&&isRaidLocked(iid))reasons.push('Đang tham gia Raid; hãy gọi đội về và nhận thưởng trước.');
-  if(flags.gc&&isGcLocked(iid))reasons.push('Đang ở trong pool Global Champion; hãy gỡ khỏi pool trước.');
   if(flags.hub&&isHubLocked(iid))reasons.push('Còn thưởng chờ nhận tại Trung tâm vận chuyển.');
-  if(flags.rpg&&S.rpgActive&&String(S.rpgActive)===String(iid))reasons.push('Đang trong lượt Phiêu lưu.');
   return reasons;
 }
 function minimonBusyReason(iid,flags){return minimonBusyReasons(iid,flags).join(' · ')}
@@ -202,9 +199,10 @@ function applyBoot(r){
   CHART=r.typeChart||{};
   S.rawMoves={};r.moves.forEach(function(m){S.rawMoves[m.id]=m});S.rpgCfg=r.rpgCfg||{};S.rpgActive=r.rpgActive||null;
   STAGES=r.stages.map(function(st,i){
-    var pool=st.enemyPool.map(function(id){return SPMAP[id]}).filter(Boolean).map(function(sp){return {id:sp.id,n:sp.ten,t:sp.he,t2:sp.he2||'',hp:sp.hp_base,atk:sp.atk_base,def:sp.def_base,satk:sp.satk_base,sdef:sp.sdef_base,spe:sp.spe_base}});
-    if(!pool.length&&S.minimon.length){var f=S.minimon[0];pool=[{n:f.ten,t:f.he,hp:f.hp_base,atk:f.atk_base,def:f.def_base,satk:f.satk_base,sdef:f.sdef_base,spe:f.spe_base}]}
-    return {id:st.id,img:st.imageId||'',imgM:st.imageIdMobile||'',name:st.ten,tint:TINTS[i%TINTS.length],reward:st.vangThuong,pool:pool,
+    var typePool=st.typePool||[], pool=S.minimon.filter(function(sp){
+      return typePool.some(function(tp){return sp.he===tp.type||sp.he2===tp.type});
+    }).map(function(sp){return {id:sp.id,n:sp.ten,t:sp.he,t2:sp.he2||'',hp:sp.hp_base,atk:sp.atk_base,def:sp.def_base,satk:sp.satk_base,sdef:sp.sdef_base,spe:sp.spe_base}});
+    return {id:st.id,img:st.imageId||'',imgM:st.imageIdMobile||'',name:st.ten,tint:TINTS[i%TINTS.length],reward:st.vangThuong,pool:pool,typePool:typePool,
       waves:[{n:st.w1_count,lv:st.w1_lv},{n:st.w2_count,lv:st.w2_lv},{n:st.w3_count,lv:st.w3_lv}],
       wx:st.weather||'',wxOn:st.weatherOn>0?st.weatherOn:10,wxOff:st.weatherOff>=0?st.weatherOff:10};
   });

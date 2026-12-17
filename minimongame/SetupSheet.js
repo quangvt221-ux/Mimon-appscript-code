@@ -19,7 +19,7 @@ var HEADERS = {
   Move: ['ID', 'Ten', 'He', 'Power', 'Accuracy', 'Category', 'Range', 'Cooldown', 'PP', 'Priority', 'Effect', 'Target', 'MoTa', 'FxSheetId', 'FxFrames', 'FxFrameW', 'FxFrameH', 'CastFxId', 'ProjFxId', 'CastTime', 'LvR', 'VfxCast', 'VfxProj', 'VfxHit', 'StaticRange', 'VfxFlow', 'VfxMode', 'VfxTl', 'ActionType', 'ActionSpeed', 'ActionRadius'],
   TypeChart: null,   // tạo động: cột đầu là hệ tấn công, hàng đầu là hệ phòng thủ
   Stage: ['ID', 'Ten', 'DoKho', 'VangThuong',
-    'W1_Count', 'W1_Lv', 'W2_Count', 'W2_Lv', 'W3_Count', 'W3_Lv', 'EnemyPool', 'MoTa', 'ImageId', 'ImageIdMobile', 'TsMap', 'TsSpeed', 'Weather', 'WeatherOn', 'WeatherOff'],
+    'W1_Count', 'W1_Lv', 'W2_Count', 'W2_Lv', 'W3_Count', 'W3_Lv', 'TypePool', 'MoTa', 'ImageId', 'ImageIdMobile', 'TsMap', 'TsSpeed', 'Weather', 'WeatherOn', 'WeatherOff'],
   KhoNguoiChoi: ['PlayerID', 'InstanceID', 'MinimonID', 'Level', 'Exp', 'HP', 'ATK', 'DEF', 'SPE', 'CRIT',
     'Move1', 'Move2', 'HoldItem', 'Nickname', 'Status', 'NgayNhan', 'Grow', 'EvoLev', 'IV', 'RestUntil', 'RestSev', 'CurHP', 'CurHPAt', 'CurPP1', 'CurPP2', 'CurPPAt', 'SATK', 'SDEF', 'Learned', 'TrainBuff', 'Dan'],
   Item: ['ID', 'Ten', 'Loai', 'Gia', 'GiaTri', 'ChiSo', 'MoTa', 'TyLeRoi', 'IconId', 'IconPos'],

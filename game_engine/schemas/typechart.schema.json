@@ -1,0 +1,1822 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Minimon Type Chart",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "dataVersion",
+    "types",
+    "effectiveness"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "dataVersion": {
+      "type": "string"
+    },
+    "source": {
+      "type": "object"
+    },
+    "types": {
+      "type": "array",
+      "minItems": 18,
+      "maxItems": 18,
+      "uniqueItems": true,
+      "items": {
+        "type": "string"
+      }
+    },
+    "effectiveness": {
+      "type": "object",
+      "required": [
+        "Normal",
+        "Fire",
+        "Water",
+        "Electric",
+        "Grass",
+        "Ice",
+        "Fighting",
+        "Poison",
+        "Ground",
+        "Flying",
+        "Psychic",
+        "Bug",
+        "Rock",
+        "Ghost",
+        "Dragon",
+        "Dark",
+        "Steel",
+        "Fairy"
+      ],
+      "properties": {
+        "Normal": {
+          "type": "object",
+          "required": [
+            "Normal",
+            "Fire",
+            "Water",
+            "Electric",
+            "Grass",
+            "Ice",
+            "Fighting",
+            "Poison",
+            "Ground",
+            "Flying",
+            "Psychic",
+            "Bug",
+            "Rock",
+            "Ghost",
+            "Dragon",
+            "Dark",
+            "Steel",
+            "Fairy"
+          ],
+          "properties": {
+            "Normal": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Fire": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Water": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Electric": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Grass": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Ice": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Fighting": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Poison": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Ground": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Flying": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Psychic": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Bug": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Rock": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Ghost": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Dragon": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Dark": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Steel": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Fairy": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          "additionalProperties": false
+        },
+        "Fire": {
+          "type": "object",
+          "required": [
+            "Normal",
+            "Fire",
+            "Water",
+            "Electric",
+            "Grass",
+            "Ice",
+            "Fighting",
+            "Poison",
+            "Ground",
+            "Flying",
+            "Psychic",
+            "Bug",
+            "Rock",
+            "Ghost",
+            "Dragon",
+            "Dark",
+            "Steel",
+            "Fairy"
+          ],
+          "properties": {
+            "Normal": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Fire": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Water": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Electric": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Grass": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Ice": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Fighting": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Poison": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Ground": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Flying": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Psychic": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Bug": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Rock": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Ghost": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Dragon": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Dark": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Steel": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Fairy": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          "additionalProperties": false
+        },
+        "Water": {
+          "type": "object",
+          "required": [
+            "Normal",
+            "Fire",
+            "Water",
+            "Electric",
+            "Grass",
+            "Ice",
+            "Fighting",
+            "Poison",
+            "Ground",
+            "Flying",
+            "Psychic",
+            "Bug",
+            "Rock",
+            "Ghost",
+            "Dragon",
+            "Dark",
+            "Steel",
+            "Fairy"
+          ],
+          "properties": {
+            "Normal": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Fire": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Water": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Electric": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Grass": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Ice": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Fighting": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Poison": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Ground": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Flying": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Psychic": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Bug": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Rock": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Ghost": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Dragon": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Dark": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Steel": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Fairy": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          "additionalProperties": false
+        },
+        "Electric": {
+          "type": "object",
+          "required": [
+            "Normal",
+            "Fire",
+            "Water",
+            "Electric",
+            "Grass",
+            "Ice",
+            "Fighting",
+            "Poison",
+            "Ground",
+            "Flying",
+            "Psychic",
+            "Bug",
+            "Rock",
+            "Ghost",
+            "Dragon",
+            "Dark",
+            "Steel",
+            "Fairy"
+          ],
+          "properties": {
+            "Normal": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Fire": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Water": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Electric": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Grass": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Ice": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Fighting": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Poison": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Ground": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Flying": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Psychic": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Bug": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Rock": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Ghost": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Dragon": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Dark": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Steel": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Fairy": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          "additionalProperties": false
+        },
+        "Grass": {
+          "type": "object",
+          "required": [
+            "Normal",
+            "Fire",
+            "Water",
+            "Electric",
+            "Grass",
+            "Ice",
+            "Fighting",
+            "Poison",
+            "Ground",
+            "Flying",
+            "Psychic",
+            "Bug",
+            "Rock",
+            "Ghost",
+            "Dragon",
+            "Dark",
+            "Steel",
+            "Fairy"
+          ],
+          "properties": {
+            "Normal": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Fire": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Water": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Electric": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Grass": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Ice": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Fighting": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Poison": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Ground": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Flying": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Psychic": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Bug": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Rock": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Ghost": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Dragon": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Dark": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Steel": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Fairy": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          "additionalProperties": false
+        },
+        "Ice": {
+          "type": "object",
+          "required": [
+            "Normal",
+            "Fire",
+            "Water",
+            "Electric",
+            "Grass",
+            "Ice",
+            "Fighting",
+            "Poison",
+            "Ground",
+            "Flying",
+            "Psychic",
+            "Bug",
+            "Rock",
+            "Ghost",
+            "Dragon",
+            "Dark",
+            "Steel",
+            "Fairy"
+          ],
+          "properties": {
+            "Normal": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Fire": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Water": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Electric": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Grass": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Ice": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Fighting": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Poison": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Ground": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Flying": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Psychic": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Bug": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Rock": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Ghost": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Dragon": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Dark": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Steel": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Fairy": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          "additionalProperties": false
+        },
+        "Fighting": {
+          "type": "object",
+          "required": [
+            "Normal",
+            "Fire",
+            "Water",
+            "Electric",
+            "Grass",
+            "Ice",
+            "Fighting",
+            "Poison",
+            "Ground",
+            "Flying",
+            "Psychic",
+            "Bug",
+            "Rock",
+            "Ghost",
+            "Dragon",
+            "Dark",
+            "Steel",
+            "Fairy"
+          ],
+          "properties": {
+            "Normal": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Fire": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Water": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Electric": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Grass": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Ice": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Fighting": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Poison": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Ground": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Flying": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Psychic": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Bug": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Rock": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Ghost": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Dragon": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Dark": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Steel": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Fairy": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          "additionalProperties": false
+        },
+        "Poison": {
+          "type": "object",
+          "required": [
+            "Normal",
+            "Fire",
+            "Water",
+            "Electric",
+            "Grass",
+            "Ice",
+            "Fighting",
+            "Poison",
+            "Ground",
+            "Flying",
+            "Psychic",
+            "Bug",
+            "Rock",
+            "Ghost",
+            "Dragon",
+            "Dark",
+            "Steel",
+            "Fairy"
+          ],
+          "properties": {
+            "Normal": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Fire": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Water": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Electric": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Grass": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Ice": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Fighting": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Poison": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Ground": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Flying": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Psychic": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Bug": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Rock": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Ghost": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Dragon": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Dark": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Steel": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Fairy": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          "additionalProperties": false
+        },
+        "Ground": {
+          "type": "object",
+          "required": [
+            "Normal",
+            "Fire",
+            "Water",
+            "Electric",
+            "Grass",
+            "Ice",
+            "Fighting",
+            "Poison",
+            "Ground",
+            "Flying",
+            "Psychic",
+            "Bug",
+            "Rock",
+            "Ghost",
+            "Dragon",
+            "Dark",
+            "Steel",
+            "Fairy"
+          ],
+          "properties": {
+            "Normal": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Fire": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Water": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Electric": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Grass": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Ice": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Fighting": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Poison": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Ground": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Flying": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Psychic": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Bug": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Rock": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Ghost": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Dragon": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Dark": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Steel": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Fairy": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          "additionalProperties": false
+        },
+        "Flying": {
+          "type": "object",
+          "required": [
+            "Normal",
+            "Fire",
+            "Water",
+            "Electric",
+            "Grass",
+            "Ice",
+            "Fighting",
+            "Poison",
+            "Ground",
+            "Flying",
+            "Psychic",
+            "Bug",
+            "Rock",
+            "Ghost",
+            "Dragon",
+            "Dark",
+            "Steel",
+            "Fairy"
+          ],
+          "properties": {
+            "Normal": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Fire": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Water": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Electric": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Grass": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Ice": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Fighting": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Poison": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Ground": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Flying": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Psychic": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Bug": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Rock": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Ghost": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Dragon": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Dark": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Steel": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Fairy": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          "additionalProperties": false
+        },
+        "Psychic": {
+          "type": "object",
+          "required": [
+            "Normal",
+            "Fire",
+            "Water",
+            "Electric",
+            "Grass",
+            "Ice",
+            "Fighting",
+            "Poison",
+            "Ground",
+            "Flying",
+            "Psychic",
+            "Bug",
+            "Rock",
+            "Ghost",
+            "Dragon",
+            "Dark",
+            "Steel",
+            "Fairy"
+          ],
+          "properties": {
+            "Normal": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Fire": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Water": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Electric": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Grass": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Ice": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Fighting": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Poison": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Ground": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Flying": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Psychic": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Bug": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Rock": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Ghost": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Dragon": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Dark": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Steel": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Fairy": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          "additionalProperties": false
+        },
+        "Bug": {
+          "type": "object",
+          "required": [
+            "Normal",
+            "Fire",
+            "Water",
+            "Electric",
+            "Grass",
+            "Ice",
+            "Fighting",
+            "Poison",
+            "Ground",
+            "Flying",
+            "Psychic",
+            "Bug",
+            "Rock",
+            "Ghost",
+            "Dragon",
+            "Dark",
+            "Steel",
+            "Fairy"
+          ],
+          "properties": {
+            "Normal": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Fire": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Water": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Electric": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Grass": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Ice": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Fighting": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Poison": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Ground": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Flying": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Psychic": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Bug": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Rock": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Ghost": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Dragon": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Dark": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Steel": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Fairy": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          "additionalProperties": false
+        },
+        "Rock": {
+          "type": "object",
+          "required": [
+            "Normal",
+            "Fire",
+            "Water",
+            "Electric",
+            "Grass",
+            "Ice",
+            "Fighting",
+            "Poison",
+            "Ground",
+            "Flying",
+            "Psychic",
+            "Bug",
+            "Rock",
+            "Ghost",
+            "Dragon",
+            "Dark",
+            "Steel",
+            "Fairy"
+          ],
+          "properties": {
+            "Normal": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Fire": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Water": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Electric": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Grass": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Ice": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Fighting": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Poison": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Ground": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Flying": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Psychic": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Bug": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Rock": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Ghost": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Dragon": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Dark": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Steel": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Fairy": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          "additionalProperties": false
+        },
+        "Ghost": {
+          "type": "object",
+          "required": [
+            "Normal",
+            "Fire",
+            "Water",
+            "Electric",
+            "Grass",
+            "Ice",
+            "Fighting",
+            "Poison",
+            "Ground",
+            "Flying",
+            "Psychic",
+            "Bug",
+            "Rock",
+            "Ghost",
+            "Dragon",
+            "Dark",
+            "Steel",
+            "Fairy"
+          ],
+          "properties": {
+            "Normal": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Fire": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Water": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Electric": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Grass": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Ice": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Fighting": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Poison": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Ground": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Flying": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Psychic": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Bug": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Rock": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Ghost": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Dragon": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Dark": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Steel": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Fairy": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          "additionalProperties": false
+        },
+        "Dragon": {
+          "type": "object",
+          "required": [
+            "Normal",
+            "Fire",
+            "Water",
+            "Electric",
+            "Grass",
+            "Ice",
+            "Fighting",
+            "Poison",
+            "Ground",
+            "Flying",
+            "Psychic",
+            "Bug",
+            "Rock",
+            "Ghost",
+            "Dragon",
+            "Dark",
+            "Steel",
+            "Fairy"
+          ],
+          "properties": {
+            "Normal": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Fire": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Water": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Electric": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Grass": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Ice": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Fighting": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Poison": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Ground": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Flying": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Psychic": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Bug": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Rock": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Ghost": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Dragon": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Dark": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Steel": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Fairy": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          "additionalProperties": false
+        },
+        "Dark": {
+          "type": "object",
+          "required": [
+            "Normal",
+            "Fire",
+            "Water",
+            "Electric",
+            "Grass",
+            "Ice",
+            "Fighting",
+            "Poison",
+            "Ground",
+            "Flying",
+            "Psychic",
+            "Bug",
+            "Rock",
+            "Ghost",
+            "Dragon",
+            "Dark",
+            "Steel",
+            "Fairy"
+          ],
+          "properties": {
+            "Normal": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Fire": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Water": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Electric": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Grass": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Ice": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Fighting": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Poison": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Ground": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Flying": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Psychic": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Bug": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Rock": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Ghost": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Dragon": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Dark": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Steel": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Fairy": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          "additionalProperties": false
+        },
+        "Steel": {
+          "type": "object",
+          "required": [
+            "Normal",
+            "Fire",
+            "Water",
+            "Electric",
+            "Grass",
+            "Ice",
+            "Fighting",
+            "Poison",
+            "Ground",
+            "Flying",
+            "Psychic",
+            "Bug",
+            "Rock",
+            "Ghost",
+            "Dragon",
+            "Dark",
+            "Steel",
+            "Fairy"
+          ],
+          "properties": {
+            "Normal": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Fire": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Water": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Electric": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Grass": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Ice": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Fighting": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Poison": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Ground": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Flying": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Psychic": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Bug": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Rock": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Ghost": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Dragon": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Dark": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Steel": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Fairy": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          "additionalProperties": false
+        },
+        "Fairy": {
+          "type": "object",
+          "required": [
+            "Normal",
+            "Fire",
+            "Water",
+            "Electric",
+            "Grass",
+            "Ice",
+            "Fighting",
+            "Poison",
+            "Ground",
+            "Flying",
+            "Psychic",
+            "Bug",
+            "Rock",
+            "Ghost",
+            "Dragon",
+            "Dark",
+            "Steel",
+            "Fairy"
+          ],
+          "properties": {
+            "Normal": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Fire": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Water": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Electric": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Grass": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Ice": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Fighting": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Poison": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Ground": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Flying": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Psychic": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Bug": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Rock": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Ghost": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Dragon": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Dark": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Steel": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Fairy": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

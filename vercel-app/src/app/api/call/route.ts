@@ -71,13 +71,8 @@ function dungeonCoins(cfg: Record<string, number>, cleared: number, kills: numbe
 }
 
 async function assertNotBusyInRoom(db: ReturnType<typeof supabaseAdmin>, playerId: string, instanceIds: string[]) {
-  const [{ data: raid, error: raidError }, { data: rooms, error: roomError }] = await Promise.all([
-    db.from('raid_runs').select('squad').eq('player_id', playerId).eq('status', 'Active').maybeSingle(),
-    db.from('training_rooms').select('slots,transport').eq('player_id', playerId),
-  ]);
-  if (raidError || roomError) throw new Error(raidError?.message || roomError?.message);
-  const raidIds = new Set<string>((raid?.squad || []).map((unit: Record<string, any>) => String(unit.id)));
-  if (instanceIds.some((id) => raidIds.has(id))) throw new Error('Minimon này đang đi Raid. Hãy gọi đội về và nhận thưởng trước.');
+  const { data: rooms, error: roomError } = await db.from('training_rooms').select('slots,transport').eq('player_id', playerId);
+  if (roomError) throw new Error(roomError.message);
   const inRoom = new Set<string>(), inTransit = new Set<string>();
   (rooms || []).forEach((room: Record<string, any>) => {
     (Array.isArray(room.slots) ? room.slots : []).forEach((slot: any) => { if (slot?.iid) inRoom.add(String(slot.iid)); });
@@ -424,16 +419,18 @@ export async function POST(request: NextRequest) {
     if (fn === 'dungeonStart') {
       const instanceId = String(args[1] || '');
       if (instanceId) {
-        await assertRpgUnlocked(db, session.player_id, instanceId);
         await assertHubUnlocked(db, session.player_id, instanceId);
-        await assertGcUnlocked(db, session.player_id, instanceId);
       }
     }
     if (fn === 'gcJoin') {
       const instanceId = String(args[1] || '');
       if (instanceId) await assertHubUnlocked(db, session.player_id, instanceId);
     }
-    if (fn === 'saveTeam' && Array.isArray(args[1])) await assertNotBusyInRoom(db, session.player_id, args[1].map(String));
+    if (fn === 'saveTeam' && Array.isArray(args[1])) {
+      const teamIds = args[1].map(String);
+      await assertNotBusyInRoom(db, session.player_id, teamIds);
+      await Promise.all(teamIds.map((id) => assertHubUnlocked(db, session.player_id, id)));
+    }
     if (fn === 'hubList') {
       const [catalog, { data: pendingRows, error: pendingError }, { data: claimedRows, error: claimedError }] = await Promise.all([
         loadGameCatalog(),
@@ -504,9 +501,7 @@ export async function POST(request: NextRequest) {
       const roomNo = Math.floor(Number(args[1])), instanceId = String(args[2] || ''), catalog = await loadGameCatalog(), robotSync = await syncTrainingRobots(db, session.player_id, catalog);
       if (instanceId) {
         await assertNotBusyInRoom(db, session.player_id, [instanceId]);
-        await assertRpgUnlocked(db, session.player_id, instanceId);
         await assertHubUnlocked(db, session.player_id, instanceId);
-        await assertGcUnlocked(db, session.player_id, instanceId);
       }
       const cfg = catalog.trainingRoomCfg || {};
       const [{ data: mon, error: monError }, { data: room, error: roomError }] = await Promise.all([
@@ -1678,9 +1673,7 @@ export async function POST(request: NextRequest) {
         if (!cfg.on) throw new Error('Dungeon đang tắt.');
         if (todayRuns.length >= cfg.dailyRunLimit) throw new Error(`Bạn đã dùng hết ${cfg.dailyRunLimit} lượt Dungeon hôm nay.`);
         const instanceId = String(args[1] || '');
-        await assertRpgUnlocked(db, session.player_id, instanceId);
         await assertHubUnlocked(db, session.player_id, instanceId);
-        await assertGcUnlocked(db, session.player_id, instanceId);
         if (usedIids.includes(instanceId)) throw new Error('Minimon này đã tham gia Dungeon hôm nay.');
         const [{ data: mon, error: monError }, { data: catalogRows, error: catalogError }] = await Promise.all([
           db.from('player_minimon').select('*').eq('player_id', session.player_id).eq('instance_id', instanceId).maybeSingle(),

@@ -91,6 +91,35 @@ function types(value: unknown) {
   return found.length ? found : ['Normal'];
 }
 
+function parseStageTypePool(value: unknown, stageId: string) {
+  if (value == null || value === '') return [] as Array<{ type: string; weight: number }>;
+  let parsed: any = value;
+  if (typeof value === 'string') {
+    const raw = value.trim();
+    if (!raw) return [] as Array<{ type: string; weight: number }>;
+    try { parsed = JSON.parse(raw); } catch {
+      parsed = raw.split(/[;,|\n]+/).map((part) => {
+        const match = part.trim().match(/^([^:=]+?)(?:\\s*[:=]\\s*([0-9]+(?:[.,][0-9]+)?))?$/);
+        return match ? { type: match[1].trim(), weight: match[2] == null ? 1 : Number(match[2].replace(',', '.')) } : null;
+      }).filter(Boolean);
+    }
+  }
+  if (parsed && !Array.isArray(parsed) && typeof parsed === 'object') {
+    parsed = Object.entries(parsed).map(([type, weight]) => ({ type, weight }));
+  }
+  if (!Array.isArray(parsed)) throw new Error(`Stage ${stageId}: TypePool không đúng định dạng.`);
+  const seen = new Set<string>();
+  const pool = parsed.map((entry: any) => {
+    const type = text(entry?.type ?? entry?.Type);
+    const weight = number(entry?.weight ?? entry?.Weight, 1);
+    if (!TYPES.includes(type) || seen.has(type) || !(weight > 0)) throw new Error(`Stage ${stageId}: TypePool không hợp lệ tại hệ ${type || '(trống)'}.`);
+    seen.add(type);
+    return { type, weight };
+  });
+  if (pool.length !== 5) throw new Error(`Stage ${stageId}: TypePool phải có đúng 5 hệ (hiện có ${pool.length}).`);
+  return pool;
+}
+
 function fxRef(value: unknown, names: Set<string>) {
   let raw = text(value), frames = 6;
   const match = raw.match(/:(\d{1,3})$/);
@@ -194,11 +223,18 @@ function buildCatalog(sheets: Record<string, unknown[][]>) {
   });
   moves.forEach((move: Record<string, any>) => { move.tags = [...new Set(specialTags[move.id] || [])]; });
 
-  const stages = records(sheets.Stage).filter((row) => text(field(row, 'StageID'))).map((row) => ({
-    id: text(field(row, 'StageID')), ten: text(field(row, 'Ten')), doKho: number(field(row, 'DoKho'), 1), vangThuong: number(field(row, 'VangThuong'), 50),
+  const stageAssetRef = (value: unknown) => {
+    const raw = text(value);
+    if (!raw) return '';
+    const registered = assets[raw] as any;
+    return registered && text(registered.src) ? text(registered.src) : assetRef(raw, assetNames);
+  };
+
+  const stages = records(sheets.Stage).filter((row) => text(field(row, 'StageID') || field(row, 'ID'))).map((row) => ({
+    id: text(field(row, 'StageID') || field(row, 'ID')), ten: text(field(row, 'Ten')), doKho: number(field(row, 'DoKho'), 1), vangThuong: number(field(row, 'VangThuong'), 50),
     w1_count: number(field(row, 'W1_count'), 4), w1_lv: number(field(row, 'W1_lv'), 2), w2_count: number(field(row, 'W2_count'), 5), w2_lv: number(field(row, 'W2_lv'), 3),
-    w3_count: number(field(row, 'W3_count'), 3), w3_lv: number(field(row, 'W3_lv'), 4), enemyPool: text(field(row, 'EnemyPool')).split(',').map((id) => id.trim()).filter(Boolean),
-    moTa: text(field(row, 'MoTa')), imageId: assetRef(field(row, 'ImageId'), assetNames), imageIdMobile: assetRef(field(row, 'ImageIdMobile'), assetNames),
+    w3_count: number(field(row, 'W3_count'), 3), w3_lv: number(field(row, 'W3_lv'), 4), typePool: parseStageTypePool(field(row, 'TypePool'), text(field(row, 'StageID') || field(row, 'ID'))),
+    moTa: text(field(row, 'MoTa')), imageId: stageAssetRef(field(row, 'ImageId')), imageIdMobile: stageAssetRef(field(row, 'ImageIdMobile')),
     tsMap: text(field(row, 'TsMap')), tsSpeed: number(field(row, 'TsSpeed')), weather: text(field(row, 'Weather')),
     weatherOn: number(field(row, 'WeatherOn'), 10), weatherOff: number(field(row, 'WeatherOff'), 10),
   }));
@@ -313,7 +349,7 @@ function buildCatalog(sheets: Record<string, unknown[][]>) {
       imageId: text(field(row, 'ImageId')), biaId: text(field(row, 'BiaId')), moTa: text(field(row, 'MoTa')) })) };
 
   const rpgCfg = {
-    minHpPct: cfgNum('RpgMinHp', 30), hpMin: cfgNum('RpgHpMin', 1, 0.01), ppMin: cfgNum('RpgPpMin', 15, 0.01),
+    minHpPct: cfgNum('RpgMinHp', 30), hpMin: cfgNum('RpgHpMin', 1, 0.01),
     goldBase: cfgNum('RpgGoldBase', 10), goldStep: cfgNum('RpgGoldStep', 4), foeLvOffset: number(config.RpgFoeLvOffset, -2),
     fleeMax: cfgNum('RpgFleeMax', 20), fleeSafe: cfgNum('RpgFleeSafe', 0), stab: cfgNum('StabPct', 20),
     summonStatRate: cfgNum('SummonStatRate', 0.5, 0.000000001), dmgMul: cfgNum('RpgDmgMul', 2, 0.1), healMul: cfgNum('RpgHealMul', 2, 0.1),
