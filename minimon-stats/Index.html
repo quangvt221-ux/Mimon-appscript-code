@@ -1049,15 +1049,15 @@ function viewAnim(root){
 }
 /* VFX Lab parser: giữ cùng giới hạn tick, vai trò và quy tắc mã asset của js_timeline/js_movefx. */
 function labTlAsset(code){
- var raw=String(code||'').trim(),sp=raw.match(/^(.*?)(?:\\{(red|blue|yellow|cyan|brown|green|white|purple)\\})?((?:\\/[A-Za-z]+-?[\\d.]*)*)$/i);
+ var raw=String(code||'').trim(),sp=raw.match(/^(.*?)(?:\{(red|blue|yellow|cyan|brown|green|white|purple)\})?((?:\/[A-Za-z]+-?[\d.]*)*)$/i);
  if(!sp)return null;
- var base=sp[1],mods=sp[3]||'',m=base.match(/^([A-Za-z]\\w*):(\\d+)(?:-(\\d+))?\\.(\\d+)$/);
+ var base=sp[1],mods=sp[3]||'',m=base.match(/^([A-Za-z]\w*):(\d+)(?:-(\d+))?\.(\d+)$/);
  if(!m)return null;
  var id=m[1],first=+m[2],last=+(m[3]||m[2]),row=+m[4],meta=labMeta(id);
  if(!meta||!meta.cols||!meta.rows||row<1||row>meta.rows||first<1||last<1||first>meta.cols||last>meta.cols)return null;
  var out={id:id,first:first,last:last,row:row,meta:meta,loop:false,reverse:last<first,tint:(sp[2]||'').toLowerCase(),scale:1,fps:meta.fps||12,rot:false,spin:false,angle:0,opacity:1,ox:0,oy:0};
  mods.split('/').filter(Boolean).forEach(function(v){
-  var q=v.match(/^([A-Za-z]+)(-?[\\d.]+)?$/);if(!q)return;
+  var q=v.match(/^([A-Za-z]+)(-?[\d.]+)?$/);if(!q)return;
   var k=q[1].toLowerCase(),n=q[2]==null?NaN:parseFloat(q[2]);
   if(k==='s'&&n>0)out.scale=n;
   else if(k==='f'&&n>0)out.fps=n;
@@ -1074,15 +1074,15 @@ function labTlAsset(code){
 }
 function labTlCode(code){
  var out={layers:[],dame:null,effect:null,bad:[]};
- String(code||'').replace(/\\s+/g,'').split(';').forEach(function(part){
+ String(code||'').replace(/\s+/g,'').split(';').forEach(function(part){
   if(!part)return;var i=part.indexOf('=');if(i<=0){out.bad.push(part);return}
   var role=part.slice(0,i).toUpperCase(),body=part.slice(i+1),m;
   if(role==='DAME'||role==='EFFECT'){
-   m=body.match(/^\\(?(\\d+(?:\\.\\d+)?)\\)?$/);
+   m=body.match(/^\(?(\d+(?:\.\d+)?)\)?$/);
    if(m)out[role.toLowerCase()]=Math.min(10,+m[1]);else out.bad.push(part);return;
   }
   if(role.length!==1||'CPTGR'.indexOf(role)<0){out.bad.push(part);return}
-  m=body.match(/^(.*?)\\((\\d+(?:\\.\\d+)?)-(\\d+(?:\\.\\d+)?)\\)$/);
+  m=body.match(/^(.*?)\((\d+(?:\.\d+)?)-(\d+(?:\.\d+)?)\)$/);
   if(!m){out.bad.push(part);return}
   var start=+m[2],end=+m[3],assetCodes=m[1].split('&'),assets=assetCodes.map(labTlAsset);
   if(!(end>start)||end>30||!assets.length||assets.some(function(a){return !a})){out.bad.push(part);return}
