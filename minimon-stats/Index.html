@@ -1016,7 +1016,7 @@ function showCfg() {
 }
 
 
-var LAB={animId:'',animFps:12,animPlay:true,animImg:null,vfxId:'',vfxFps:12,vfxPlay:true,vfxImg:null,frame:0,tlCast:'',tlTarget:'',tlMove:'',tlCode:'',tlMode:'arena',tlFps:30};
+var LAB={animId:'',animFps:12,animPlay:true,animImg:null,vfxId:'',vfxFps:12,vfxPlay:true,vfxImg:null,frame:0,tlCast:'',tlTarget:'',tlMove:'',tlCode:'',tlMode:'arena',tlFps:30};\nvar LAB_TINT_CACHE={};\nfunction labTintFrame(img,sx,sy,sw,sh,color){var key=[img.src,sx,sy,sw,sh,color].join('|');if(LAB_TINT_CACHE[key])return LAB_TINT_CACHE[key];var cv=document.createElement('canvas');cv.width=Math.max(1,Math.ceil(sw));cv.height=Math.max(1,Math.ceil(sh));var x=cv.getContext('2d');x.drawImage(img,sx,sy,sw,sh,0,0,cv.width,cv.height);x.globalCompositeOperation='source-atop';x.fillStyle=({red:'#ff4545',blue:'#398cff',yellow:'#ffe04a',cyan:'#46e9ed',brown:'#9b633c',green:'#50d878',white:'#ffffff',purple:'#b76cff'})[color]||'#ffffff';x.fillRect(0,0,cv.width,cv.height);LAB_TINT_CACHE[key]=cv;return cv;}
 var LAB_STATES=[['Front Idle',0],['Move Right',1],['Back Idle',2],['Attack Right',3],['Hurt Right',4],['Die',5]];
 function labKey(m){return String(m.spriteSheetId||m.icon||'').split(/[:#@~]/)[0];}
 function labMeta(k,m){var a=(S.data.assets||{})[k]||{};return {cols:+a.cols||+(m&&m.sheetCols)||1,rows:+a.rows||+(m&&m.sheetRows)||1,fw:+a.fw||0,fh:+a.fh||0,has:!!a.has};}
@@ -1119,9 +1119,10 @@ function viewVfx(root){
  function drawAsset(a,progress,t,x,y,size,alpha,angle){
   var img=assetImgs[a.id];if(!img)return;var mt=a.meta,step=a.last>=a.first?1:-1,count=Math.abs(a.last-a.first)+1;
   var idx=a.loop?Math.floor(t*a.fps)%count:Math.min(count-1,Math.floor(progress*count));idx=a.first-1+idx*step;
-  var r=frameRect(img,mt,idx,a.row-1),fw=r.sw,fh=r.sh,scale=size/Math.max(fw,fh)*a.scale;
+  var r=frameRect(img,mt,idx,a.row-1),fw=r.sw,fh=r.sh,scale=size/Math.max(fw,fh)*a.scale,src=img,sx=r.sx,sy=r.sy,sw=r.sw,sh=r.sh;
+  if(a.tint){src=labTintFrame(img,sx,sy,sw,sh,a.tint);sx=0;sy=0;sw=src.width;sh=src.height}
   ctx.save();ctx.translate(x,y);ctx.rotate((angle||0)+(a.angle||0)+(a.spin?t*8:0));ctx.globalAlpha=Math.max(0,Math.min(1,alpha))*a.opacity;
-  ctx.drawImage(img,r.sx,r.sy,r.sw,r.sh,-fw*scale/2+(a.ox||0),-fh*scale/2+(a.oy||0),fw*scale,fh*scale);ctx.restore()
+  ctx.drawImage(src,sx,sy,sw,sh,-fw*scale/2+(a.ox||0),-fh*scale/2+(a.oy||0),fw*scale,fh*scale);ctx.restore()
  }
  function paint(){
   if(!cv)return;var W=cv.width,H=cv.height,mode=LAB.tlMode;ctx.clearRect(0,0,W,H);
@@ -1151,7 +1152,7 @@ function viewVfx(root){
  function stop(){playing=false;if(raf)cancelAnimationFrame(raf);raf=0}
  function loop(ts){if(!playing)return;if(!last)last=ts;elapsed+=Math.min(80,ts-last);last=ts;if(elapsed>=duration){elapsed=duration;stop()}paint();if(playing)raf=requestAnimationFrame(loop)}
  function run(){stop();LAB.tlCode=$('#vfx-tl-code').value;code=LAB.tlCode.trim()?LAB.tlCode:(moves[LAB.tlMove]&&moves[LAB.tlMove].vfxTl)||'';parsed=labTlCode(code);ct=Math.max(.2,parseFloat(mv.castT)||1);var maxTick=10;parsed.layers.forEach(function(l){maxTick=Math.max(maxTick,l.end)});duration=maxTick*ct*100;elapsed=0;last=0;preload();playing=true;raf=requestAnimationFrame(loop);status()}
- function status(){var el=$('#vfx-tl-status');if(el)el.textContent=code?(parsed.layers.length+' lớp · '+parsed.bad.length+' mục lỗi'+(LAB.tlCode.trim()?' · cấu hình thử':' · lấy từ Sheet')):'Move chưa có VfxTl.'}
+ function status(){var el=$('#vfx-tl-status');if(!el)return;if(!code){el.textContent='Move chưa có VfxTl.';return}var max=10;parsed.layers.forEach(function(l){max=Math.max(max,l.end)});el.textContent=parsed.layers.length+' lớp · '+parsed.bad.length+' mục lỗi · '+(parsed.dame!=null?'Dame tick '+parsed.dame:'Dame mặc định')+' · '+(parsed.effect!=null?'Effect tick '+parsed.effect:'không có Effect')+' · '+max+' tick · '+(LAB.tlCode.trim()?'cấu hình thử':'lấy từ Sheet')}
  $('#vfx-tl-mode').onchange=function(){LAB.tlMode=this.value;paint()};
  $('#vfx-tl-cast').onchange=function(){LAB.tlCast=this.value;render()};
  $('#vfx-tl-target').onchange=function(){LAB.tlTarget=this.value;render()};
