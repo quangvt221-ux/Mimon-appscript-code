@@ -55,3 +55,12 @@
 - **Specification:** `GAME_MECHANICS/ARENA_TYPE_POOL_SPEC.md`; linked from `GAME_MECHANICS/ARENA_GAMEPLAY_SPEC.md`.
 - **Unresolved implementation details:** exact EnemyPool serialization, actual Type keys and weights per Stage, source fields for Boss eligibility, multi-Type representation and GAS/Vercel parity must be audited from live data/code before implementation.
 - **Status:** APPROVED DESIGN. Documentation only; no code change, merge or deployment authorized.
+
+## D-009 — Approve merge and production release of 17 December hotfix
+- **Date:** 2026-12-17
+- **Decision:** Owner explicitly authorized merging the current consolidated game-engine branch to `main`.
+- **Scope:** Arena pool/formation fixes; Minimon availability rules; RPG rarity progression; arrival animation; Training Room loading text; Dungeon availability, range indicators and reward presentation.
+- **Evidence:** PR [#55](https://github.com/quangvt221-ux/Mimon-appscript-code/pull/55), squash merge commit `c72e0cc007c2eecf99c4a451cbdcaaf5881a5ea8`.
+- **Deployment evidence:** Vercel Production deployment `dpl_AivwBvgGKsCLiqvRMh7213YpbfqJ` reached READY for the same commit; production alias https://myminimon.vercel.app.
+- **Qualification:** Production deployment readiness is confirmed; gameplay acceptance is not. Arena, RPG, formation editor, lock behavior, Training Room loading, and Dungeon visual/reward flows require actual in-game verification. No GAS deployment is claimed.
+- **Status:** APPROVED / MERGED / VERCEL PRODUCTION READY; GAMEPLAY QA PENDING.
