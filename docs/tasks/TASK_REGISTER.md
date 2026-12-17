@@ -46,6 +46,7 @@
 | [TASK-0022](TASK-0022.md) | Hoàn thiện Tower Defense (TD) | READY — khảo sát mode | Chưa giao | #51 |
 | [TASK-0023](TASK-0023.md) | Hoàn thiện Dungeon | READY — khảo sát mode | Chưa giao | #52 |
 | [TASK-0024](TASK-0024.md) | Hoàn thiện Raid | READY — khảo sát mode | Chưa giao | #53 |
+| [TASK-0025](TASK-0025.md) | Weather System | IN PROGRESS — discovery/read-only | Chưa giao | #56 |
 
 ## Quy tắc AI được giao lần cuối
 
@@ -54,11 +55,10 @@
 - Nếu Issue không có assignee và không có báo cáo giao việc rõ ràng: ghi **Chưa xác minh**.
 - Mỗi lần giao mới phải cập nhật tên AI, ngày giao, người giao, phạm vi và link bằng chứng trong file task.
 
-## Damage System — trạng thái 16/12/2026
+## Completed task archive
 
-- Task Damage System tổng được Owner xác nhận khép lại sau khi PR #45 merge vào `main`; xem `GAME_MECHANICS/DAMAGE_SYSTEM_COMPLETION.md`.
-- Việc khép task tổng không đồng nghĩa mọi mode đã tích hợp hoặc gameplay QA đã PASS. Các phần việc theo runtime/mode được theo dõi trong TASK-0017–TASK-0024.
-- Critical Hit rebuild vẫn là Issue #44 riêng; không gộp trạng thái của issue này vào Damage Core.
+Task đã nghiệm thu được chuyển sang DONE/; danh sách tên chính thức ở DONE/DONE_LIST.md. Không đưa các task đã lưu trữ vào bảng theo dõi đang hoạt động. Các task mode vẫn chịu trách nhiệm kiểm tra adapter/gameplay của mode, không mở lại task nền tảng đã hoàn thành.
+
 
 ## Quy tắc cập nhật kết quả
 
