@@ -1,6 +1,6 @@
 # Nhật ký dự án Vercel
 
-Cập nhật lần cuối: 2026-12-12
+Cập nhật lần cuối: 2026-12-17
 
 ## Mục tiêu / kiến trúc
 
@@ -75,6 +75,12 @@ Cập nhật lần cuối: 2026-12-12
 | 2026-12-10 | Tạo nền Vercel, Supabase Auth/DB và Google Sheets reader trực tiếp | `src/`, `supabase/`, `scripts/` | Đăng nhập/build đã được khởi tạo ở các lượt trước; theo dõi lỗi production riêng |
 | 2026-12-11 | Catalog Move Vercel đọc metadata thi triển 1vs1 và bootstrap nhận cooldown riêng từ Config sheet | `src/lib/google-sheets.ts`, `src/app/api/call/route.ts`, frontend dùng chung trong `minimongame/` | Chưa chạy build hoặc kiểm tra preview/deploy |
 | 2026-12-12 | [TASK-02, Claude1] Giao diện tiến hóa dùng frame hàng 1 của sprite sheet thay Icon (frontend dùng chung `minimongame/`; không đổi API `evolve`, Supabase hay catalog) | `minimongame/js_evo.html` (qua `scripts/build-client.mjs`) | Test trình duyệt giả lập 21/21 PASS; chưa chạy `npm run build`, chưa kiểm tra preview/production Vercel; chưa deploy |
+
+## Nhật ký bổ sung 2026-12-17
+
+| Ngày | Thay đổi | File / khu vực | Kiểm tra / trạng thái |
+|---|---|---|---|
+| 2026-12-17 | Hotfix Arena/RPG/Dungeon và UI: Arena fallback pool rarity + lưu/gợi ý đội; lock availability chỉ theo Training Room/Reward Hub; RPG pool Common→Rare→Ultra→Legend theo floor; khôi phục hướng xe, khói trailing phía sau; bỏ caption tải Phòng huấn luyện trùng; Dungeon bỏ khóa chéo RPG/Global Champion, phân biệt 3 kiểu attack range và animation reveal thưởng | `minimongame/js_battle.html`, `Stages.js`, `Rpgengine.js`, `js_manage.html`, `js_core.html`, `js_ui.html`, `js_room.html`, `js_dungeon.html`, `vercel-app/src/app/api/call/route.ts` | PR #55 squash-merged vào `main` (`c72e0cc`); Vercel Production deployment `dpl_AivwBvgGKsCLiqvRMh7213YpbfqJ` READY tại https://myminimon.vercel.app. Build/deploy PASS; gameplay QA NOT RUN, chờ Owner xác minh. Không có GAS deployment evidence. |
 
 ## Quy trình trước mỗi mode mới
 
