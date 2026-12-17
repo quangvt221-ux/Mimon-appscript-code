@@ -63,3 +63,12 @@ Start each mode with source/lifecycle discovery and feature matrix. Owner approv
 - **QA evidence:** Vercel Production deployment READY for exact main commit. No claim of end-to-end gameplay acceptance. Actual Arena wave composition, formation save/suggestion, lock behavior across modes, RPG floor rarity progression, Training Room loading display, Dungeon availability/range colors/reward animation remain **NOT RUN / awaiting Owner gameplay verification**.
 - **GAS:** no GAS deployment is evidenced by this GitHub/Vercel release.
 - **Next:** Owner verifies gameplay in production; log any reproducible issue with mode, steps, expected/actual and screenshot/video. Do not mark affected mode tasks fully DONE until acceptance.
+
+
+## Tracking reset — 17 December 2026
+
+- Completed task reports are archived under DONE/; the canonical completed-name index is DONE/DONE_LIST.md. Do not repeat completed tasks in active progress summaries.
+- Minimon Balance/VFX Lab is a separate parallel side project. Its history is in PROJECT_LOGS/MINIMON_BALANCE_VFX_LOG.md and is excluded from main-game task tracking.
+- New active focus: TASK-0025 Weather System, GitHub Issue #56.
+- Weather discovery starts read-only on main. Existing commits: fd32351 (separate Weather from Move multipliers), 69da010 (route Arena status/weather damage through Shield adapter), a61709b (route Arena DoT/Weather and Clone explosion through typed Fixed Damage Core). These are source history, not independent Weather acceptance.
+- First inspect minimongame/js_status.html, minimongame/Code.js, minimongame/Stages.js, Move parser/engine call sites and any Vercel counterpart. Do not change rules, Sheet/Config, merge or deploy before Owner approval.
