@@ -1090,9 +1090,10 @@ function labTlCode(code){
   if(role.length!==1||'CPTGR'.indexOf(role)<0){out.bad.push(part);return}
   m=body.match(/^(.*?)\((\d+(?:\.\d+)?)-(\d+(?:\.\d+)?)\)$/);
   if(!m){out.bad.push(part);return}
-  var start=+m[2],end=+m[3],assetCodes=m[1].split('&'),assets=assetCodes.map(labTlAsset);
-  if(!(end>start)||end>30||!assets.length||assets.some(function(a){return !a})){out.bad.push(part);return}
-  out.layers.push({role:role,assets:assets,start:start,end:end});
+  var start=+m[2],end=+m[3],assetCodes=m[1].split('&'),parsedAssets=assetCodes.map(function(c,i){return {asset:labTlAsset(c),order:i}});
+  if(!(end>start)||end>30||!parsedAssets.length||parsedAssets.some(function(x){return !x.asset})){out.bad.push(part);return}
+  parsedAssets.sort(function(x,y){return (x.asset.z-y.asset.z)||(x.order-y.order)});
+  out.layers.push({role:role,assets:parsedAssets.map(function(x){return x.asset}),start:start,end:end});
  });
  return out;
 }
@@ -1115,7 +1116,7 @@ function viewVfx(root){
  '<div class="labbar"><button class="btn pri sm" id="vfx-tl-play">▶ Chạy Timeline</button><button class="btn sm" id="vfx-tl-pause">Ⅱ Tạm dừng</button><button class="btn sm" id="vfx-tl-reset">↺ Về đầu</button><label>FPS <input id="vfx-tl-fps" type="range" min="12" max="60" value="'+(LAB.tlFps||30)+'"><b id="vfx-tl-fps-v">'+(LAB.tlFps||30)+'</b></label><span class="hint" id="vfx-tl-clock">Tick 0.0 / 10</span></div>'+
  '<div class="labcard" style="margin-top:10px"><h4>Move data</h4><div class="kv"><div><small>Dame</small><b>'+esc(mv.power||0)+'</b></div><div><small>Effect</small><b>'+esc(mv.effect||'—')+'</b></div><div><small>CastTime</small><b>'+esc(mv.castT||'1s')+'</b></div><div><small>VfxMode</small><b>'+esc(mv.vfxMode||'—')+'</b></div></div></div>'+
  '<div class="labcard" style="margin-top:10px"><h4>VfxTl</h4><textarea id="vfx-tl-code" rows="3" style="width:100%;font:12px/1.5 var(--mono);background:var(--panel2);border:1px solid var(--line);border-radius:7px;padding:8px" placeholder="Để trống để lấy VfxTl trong Sheet Move">'+esc(LAB.tlCode)+'</textarea><div class="labbar"><button class="btn sm" id="vfx-tl-default">Dùng cấu hình Sheet</button><span class="hint" id="vfx-tl-status"></span></div></div>'+
- '<div class="hint" style="margin-top:8px">Preview hình ảnh Timeline độc lập, không chạy sát thương hoặc trạng thái chiến đấu. Hỗ trợ các lớp C/P/T/G/R và các asset dạng ID:first-last.row; các tùy chọn nâng cao của mã VFX sẽ tiếp tục được đồng bộ theo parser game.</div></div>';
+ '<div class="hint" style="margin-top:8px">Preview Timeline độc lập, không chạy sát thương hoặc trạng thái chiến đấu. Hỗ trợ C/P/T/G/R, nhiều lớp bằng &, asset ID:first-last.row và modifier màu, scale, FPS asset, xoay, spin, opacity, offset, z, loop/once. FPS thanh trượt điều chỉnh tần suất vẽ preview.</div></div>';
  var cv=$('#vfx-tl-stage'),ctx=cv.getContext('2d'),playing=false,raf=0,elapsed=0,last=0,lastPaint=0,parsed=labTlCode(code),ct=Math.max(.2,parseFloat(mv.castT)||1),duration=ct*1000;parsed.layers.forEach(function(l){duration=Math.max(duration,l.end*ct*100)});
  var castImg=null,targetImg=null,assetImgs={};
  function loadMon(m,cb){var k=labKey(m||{});if(!k)return cb(null);getImage(k,cb)}
