@@ -147,6 +147,7 @@ function startBattleNow(idx,mods,lvAdd,arenaLv,ecfg,wavePlan){
   var stg=Object.assign({},STAGES[idx],{lvAdd:lvAdd,arenaLv:al,bossLv:al.boss,eCfg:ecfg||null,wavePlan:wavePlan||null,waves:STAGES[idx].waves.map(function(w,k){return Object.assign({},w,{lv:arenaWaveLv(al,STAGES[idx],k)})})});
   B={fok:1,bg:null,pt:[],sfx:[],idx:idx,stage:stg,t:0,portrait:false,units:team.map(function(it){return mkUnit('p',instToBase(it,mods&&mods[it.iid]),it.level,{})}),
      creeps:[],proj:[],fl:[],fx:[],wave:0,phase:'rest',restT:1.2,spawnQ:[],pend:0,spawnT:0,mark:null,over:false,endT:0,result:null,banner:'WAVE 1',bannerT:1.2};
+  AUTO.on=true;try{localStorage.setItem('mm_auto','1')}catch(e){}
   $$('.view').forEach(function(v){v.hidden=true});$('#tabs').hidden=true;$('#v-arena').hidden=false;$('#result').hidden=true;$('#prep').hidden=true;
   document.body.style.overflow='hidden';
   $('#h-stage').textContent=B.stage.name;
@@ -1228,7 +1229,13 @@ function spawnTick(dt){
   (B.later=B.later||[]).push({at:B.t+.9,fn:function(){if(B!==BB)return;B.pend=Math.max(0,B.pend-1);if(B.over)return;spawnCreep(q.lv,q.boss,p,q.p)}});
 }
 function spawnCreep(lv,boss,pos,pp){
-  var p=pp||(B.stage.pool&&B.stage.pool[Math.floor(Math.random()*B.stage.pool.length)]);
+  var pool=B&&B.stage&&Array.isArray(B.stage.pool)?B.stage.pool:[],p=pp;
+  if(!p&&pool.length)p=pool[Math.floor(Math.random()*pool.length)];
+  if(!p||!p.id||!(Number(p.hp)>0)){
+    if(B){B.spawnQ=[];B.pend=0;B.phase='rest';B.restT=1.2;B.banner='Thiếu dữ liệu Minimon';B.bannerT=2;
+      if(!B._poolErrorShown){B._poolErrorShown=true;toast('Stage '+(B.stage&&B.stage.name||'')+' không có Minimon hợp lệ trong Type Pool. Hãy kiểm tra dữ liệu Stage và Minimon.');}}
+    return null;
+  }
   var m=boss?2:1;
   var sp=getSp(p.id)||null;
   var b={name:(boss?'BOSS ':'')+p.n,type:p.t,type2:p.t2,hp:p.hp*CREEP_HP*m,atk:p.atk*CREEP_ATK*m,def:p.def*m,satk:(p.satk!=null?p.satk:p.atk)*CREEP_ATK*m,sdef:(p.sdef!=null?p.sdef:p.def)*m,spe:p.spe*m*((S.cfg&&S.cfg.foeSpeMul>0)?S.cfg.foeSpeMul:.85),crit:sp?sp.crit_base:5,grow:sp?sp.grow:6,range:boss?70:(sp?sp.range_basic:45),moves:sp?[sp.move1,sp.move2]:['',''],sp:sp};
