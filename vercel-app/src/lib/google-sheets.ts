@@ -230,8 +230,8 @@ function buildCatalog(sheets: Record<string, unknown[][]>) {
     return registered && text(registered.src) ? text(registered.src) : assetRef(raw, assetNames);
   };
 
-  const stages = records(sheets.Stage).filter((row) => text(field(row, 'StageID'))).map((row) => ({
-    id: text(field(row, 'StageID')), ten: text(field(row, 'Ten')), doKho: number(field(row, 'DoKho'), 1), vangThuong: number(field(row, 'VangThuong'), 50),
+  const stages = records(sheets.Stage).filter((row) => text(field(row, 'StageID') || field(row, 'ID'))).map((row) => ({
+    id: text(field(row, 'StageID') || field(row, 'ID')), ten: text(field(row, 'Ten')), doKho: number(field(row, 'DoKho'), 1), vangThuong: number(field(row, 'VangThuong'), 50),
     w1_count: number(field(row, 'W1_count'), 4), w1_lv: number(field(row, 'W1_lv'), 2), w2_count: number(field(row, 'W2_count'), 5), w2_lv: number(field(row, 'W2_lv'), 3),
     w3_count: number(field(row, 'W3_count'), 3), w3_lv: number(field(row, 'W3_lv'), 4), typePool: parseStageTypePool(field(row, 'TypePool'), text(field(row, 'StageID') || field(row, 'ID'))),
     moTa: text(field(row, 'MoTa')), imageId: stageAssetRef(field(row, 'ImageId')), imageIdMobile: stageAssetRef(field(row, 'ImageIdMobile')),
