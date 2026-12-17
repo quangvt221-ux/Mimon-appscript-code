@@ -368,18 +368,33 @@ function rpgNew(D, inst, seed) {
 }
 /* Mỗi tầng có 2 cánh cửa, mỗi cửa lộ ~cfg.doorMons (4) loài; qua cửa nào thì gặp NGẪU NHIÊN 1 trong số đó.
    Có cfg.treasurePct % cơ hội cửa là kho báu (không đánh): cfg.treasureGold xu + cfg.treasureXp XP, nhân (số tầng đã vượt + 1). */
+function rpgPoolIds_(st, D) {
+  var maxTier = Math.min(4, Math.max(1, Math.floor(Number(st && st.floor) || 1)));
+  var allowed = { common: 1, rare: 2, ultra: 3, legend: 4, legendary: 4 };
+  return (D.ids || []).filter(function (id) {
+    var mon = D.mons && D.mons[id], rarity = String(mon && mon.doHiem || '').trim().toLowerCase();
+    return !!mon && (allowed[rarity] || 99) <= maxTier;
+  });
+}
 function rpgDoors_(st, D) {
-  var n = Math.max(1, Math.min(D.ids.length, Math.round(D.cfg.doorMons > 0 ? D.cfg.doorMons : 4))), doors = [];
+  var available = rpgPoolIds_(st, D);
+  if (!available.length) throw new Error('Không có Minimon phù hợp pool RPG ở lượt ' + st.floor + '. Kiểm tra cột Độ hiếm.');
+  var n = Math.max(1, Math.min(available.length, Math.round(D.cfg.doorMons > 0 ? D.cfg.doorMons : 4))), doors = [];
   for (var d = 0; d < 2; d++) {
-    var pool = D.ids.slice(), arr = [];
-    for (var k = 0; k < n; k++) arr.push(pool.splice(Math.floor(rpgRand(st) * pool.length), 1)[0]);
+    var pool = available.slice(), arr = [];
+    for (var k = 0; k < n; k++) {
+      if (!pool.length) pool = available.slice();
+      arr.push(pool.splice(Math.floor(rpgRand(st) * pool.length), 1)[0]);
+    }
     doors.push(arr);
   }
   st.doors = doors; st.phase = 'door';
   return { t: 'doors', doors: doors, floor: st.floor, lv: Math.max(1, Math.round(st.baseLv + st.floor)) };
 }
 function rpgSpawn(st, D, forceId) {
-  var id = forceId || D.ids[Math.floor(rpgRand(st) * D.ids.length)], sp = D.mons[id], lv = Math.max(1, Math.round(st.baseLv + st.floor));
+  var available = rpgPoolIds_(st, D);
+  if (!available.length) throw new Error('Không có Minimon phù hợp pool RPG ở lượt ' + st.floor + '.');
+  var id = forceId || available[Math.floor(rpgRand(st) * available.length)], sp = D.mons[id], lv = Math.max(1, Math.round(st.baseLv + st.floor));
   var s = rpgScaled({ hp: sp.hp_base, atk: sp.atk_base, def: sp.def_base, satk: sp.satk_base, sdef: sp.sdef_base, spe: sp.spe_base, crit: sp.crit_base, grow: sp.grow }, lv);
   st.foe = rpgMakeUnit(sp, lv, s, [sp.move1, sp.move2], null, D);
   return { t: 'newfoe', foe: rpgView(st.foe) };
