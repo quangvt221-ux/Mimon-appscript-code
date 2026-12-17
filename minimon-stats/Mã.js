@@ -162,7 +162,7 @@ function readAll_() {
       fw: Math.max(0, Math.floor(num_(r.framew, 0))),
       fh: Math.max(0, Math.floor(num_(r.frameh, 0))),
       type: str_(r.type) || str_(r.category) || '',
-      src: str_(r.src), has: !!(driveId_(r.src) || /^https?:\/\//i.test(str_(r.src)))
+      src: str_(r.src), has: !!(githubRaw_(r.src, base) || driveId_(r.src))
     };
   });
   table_(ss, 'AssetDuo').forEach(function (r) {
@@ -211,7 +211,7 @@ function getAssetImage(assetKey) {
   var cands = [];                                 // thứ tự thử: GitHub (nhanh) -> Drive -> lh3
   function add(v) { v = str_(v); if (v && cands.indexOf(v) < 0) cands.push(v); }
   if (dr) { add(githubRaw_(dr.githuburl, cfg.AssetGithubBase)); add(dr.driveid); add(dr.lh3); }
-  if (ar) add(ar.src);
+  if (ar) add(githubRaw_(ar.src, cfg.AssetGithubBase) || ar.src);
   if (!cands.length && /^[A-Za-z0-9_-]{15,}$/.test(assetKey)) add(assetKey);
 
   var blob = null, lastError = '';
