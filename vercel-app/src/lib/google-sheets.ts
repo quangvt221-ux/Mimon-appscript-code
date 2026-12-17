@@ -194,11 +194,18 @@ function buildCatalog(sheets: Record<string, unknown[][]>) {
   });
   moves.forEach((move: Record<string, any>) => { move.tags = [...new Set(specialTags[move.id] || [])]; });
 
+  const stageAssetRef = (value: unknown) => {
+    const raw = text(value);
+    if (!raw) return '';
+    const registered = assets[raw] as any;
+    return registered && text(registered.src) ? text(registered.src) : assetRef(raw, assetNames);
+  };
+
   const stages = records(sheets.Stage).filter((row) => text(field(row, 'StageID'))).map((row) => ({
     id: text(field(row, 'StageID')), ten: text(field(row, 'Ten')), doKho: number(field(row, 'DoKho'), 1), vangThuong: number(field(row, 'VangThuong'), 50),
     w1_count: number(field(row, 'W1_count'), 4), w1_lv: number(field(row, 'W1_lv'), 2), w2_count: number(field(row, 'W2_count'), 5), w2_lv: number(field(row, 'W2_lv'), 3),
     w3_count: number(field(row, 'W3_count'), 3), w3_lv: number(field(row, 'W3_lv'), 4), enemyPool: text(field(row, 'EnemyPool')).split(',').map((id) => id.trim()).filter(Boolean),
-    moTa: text(field(row, 'MoTa')), imageId: assetRef(field(row, 'ImageId'), assetNames), imageIdMobile: assetRef(field(row, 'ImageIdMobile'), assetNames),
+    moTa: text(field(row, 'MoTa')), imageId: stageAssetRef(field(row, 'ImageId')), imageIdMobile: stageAssetRef(field(row, 'ImageIdMobile')),
     tsMap: text(field(row, 'TsMap')), tsSpeed: number(field(row, 'TsSpeed')), weather: text(field(row, 'Weather')),
     weatherOn: number(field(row, 'WeatherOn'), 10), weatherOff: number(field(row, 'WeatherOff'), 10),
   }));
