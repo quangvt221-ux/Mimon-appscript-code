@@ -14,7 +14,7 @@
 
 var RPG_FX = {
   aoeMul: 1.2, doubleHit2: 0.5,   // chiêu AoE: +20% sát thương; chiêu Double: đánh 2 lần, lần 2 còn 50%
-  stageMax: 6, stageTurns: 4, secPerTurn: 2.5,   // bậc kiểu Pokémon: xem rpgStgMult / rpgAccMul / rpgCritPct
+  stageMax: 6, stageTurns: 4, secPerTurn: 3,   // bậc kiểu Pokémon: xem rpgStgMult / rpgAccMul / rpgCritPct
   critTab: [0, 10, 20, 30, 40, 50, 60], critRef: 0,   // % chí mạng theo bậc crit 0..+6 (mỗi bậc 10%, tối đa 60%); critRef = chỉ số crit của Minimon coi là "chuẩn" (chênh so với critRef được cộng/trừ thẳng vào %)
   burnDot: 0.03, poisonDot: 0.035, burnAtkMul: 0.5,   // Burn: ATK x0,5 (tính trong rpgEff)
   slowMul: 0.5, paraSkip: 0.3, paraAccMul: 0.5,
@@ -126,7 +126,7 @@ function rpgWxStart_(st, a, aside, f, ev) {
   var rule = rpgWxRules_(RPG_CURD)[f.wx]; if (!rule) return;
   var nh = rpgWxNullHolder_(st);
   if (nh) { ev.push({ t: 'abil', who: 'me', id: nh.ab.id }); ev.push({ t: 'wxblock', code: f.wx, name: rule.name }); return; }      // Nice Weather: không có thời tiết nào
-  var turns = f.time === 0 ? RPG_FX.PERM : Math.max(1, Math.ceil((f.time === null ? RPG_WXL_DUR : f.time) / RPG_FX.secPerTurn));
+  var turns = f.time === 0 ? RPG_FX.PERM : Math.max(1, Math.floor((f.time === null ? RPG_WXL_DUR : f.time) / RPG_FX.secPerTurn));
   var mult = Math.max(1, (a && a.ab && a.ab.wxMaster) || 1);
   st.wx = { code: rule.code, left: turns, mult: mult, src: aside };
   ev.push({ t: 'wx', code: rule.code, name: rule.name, vfx: rule.vfx, turns: turns, mult: mult, who: aside });
@@ -550,7 +550,7 @@ function rpgApplyStat(u, stat, n, pts, turns) {
 /* Thời gian hiệu lực ở Phiêu lưu: hidden/shield luôn 1 lượt; &0 = hết lượt chơi; trạng thái có thời gian riêng (RPG_TIMED, gồm taunt) đổi &giây ra số vòng, không ghi thì dùng mặc định; còn lại (&giây bị bỏ qua) = hết trận với Minimon đó */
 function rpgTurns(f) {
   if (f.k === 'status' && (f.code === 'hidden' || f.code === 'shield')) return 1;
-  if (f.k === 'status' && RPG_TIMED[f.code]) return f.time === 0 ? RPG_FX.PERM : (f.time > 0 ? Math.max(1, Math.ceil(f.time / RPG_FX.secPerTurn)) : RPG_FX.turns[f.code]);
+  if (f.k === 'status' && RPG_TIMED[f.code]) return f.time === 0 ? RPG_FX.PERM : (f.time > 0 ? Math.max(1, Math.floor(f.time / RPG_FX.secPerTurn)) : RPG_FX.turns[f.code]);
   return f.time === 0 ? RPG_FX.PERM : RPG_FX.FIGHT;
 }
 /* Sang tầng sau: xóa mọi hiệu ứng, chỉ giữ cái &0 (PERM) */
@@ -587,7 +587,7 @@ function rpgSummonApply_(st, a, aside, t, tside, f, ev) {
     if (!m || !(m.power > 0) || rpgBansSummon_(m)) return;
     ms.push({ p: m.power, he: m.he, sp: m.category === 'Special', aoe: String(m.target || '').toLowerCase() === 'aoe' });
   });
-  var sec = f.time === null ? RPG_SUMMON.sec : f.time, tn = sec === 0 ? RPG_FX.PERM : Math.max(1, Math.ceil(sec / RPG_FX.secPerTurn)), ahp = Math.max(1, Math.round(s.hp * ((D.cfg && D.cfg.hpMul > 0) ? D.cfg.hpMul : 1) * R));      // hpMul: Chiến thuật nhân HP mọi Minimon (TsHpMul); Phiêu lưu không có (=1)
+  var sec = f.time === null ? RPG_SUMMON.sec : f.time, tn = sec === 0 ? RPG_FX.PERM : Math.max(1, Math.floor(sec / RPG_FX.secPerTurn)), ahp = Math.max(1, Math.round(s.hp * ((D.cfg && D.cfg.hpMul > 0) ? D.cfg.hpMul : 1) * R));      // hpMul: Chiến thuật nhân HP mọi Minimon (TsHpMul); Phiêu lưu không có (=1)
   t.s.armor = tn; t.armorHp = ahp;
   t.sm = { sid: f.sid, lv: lv, R: R, atk: s.atk, satk: s.satk, he: sp.he, he2: sp.he2 || '', ms: ms };
   if (st.act && st.act[tside === 'me' ? 'foe' : 'me']) { t.late = t.late || {}; t.late.armor = 1; }
@@ -610,7 +610,7 @@ function rpgSzHitBonus(u) { var s = rpgSzScale(u); return s === 1 ? 0 : rpgClamp
 function rpgSizeShift_(st, t, tside, f, ev) {
   if (st.noSize || t.boss) return;
   if (f.n === 0) { delete t.s.size; t.szS = 1; ev.push({ t: 'size', who: tside, scale: 1, turns: 0 }); return; }
-  var sc = rpgClamp(1 + f.n / 100, RPG_FX.sizeMin, RPG_FX.sizeMax), tn = f.time === 0 ? (st.units ? RPG_FX.PERM : RPG_FX.FIGHT) : (f.time === null ? RPG_FX.sizeTurns : Math.max(1, Math.ceil(f.time / RPG_FX.secPerTurn)));
+  var sc = rpgClamp(1 + f.n / 100, RPG_FX.sizeMin, RPG_FX.sizeMax), tn = f.time === 0 ? (st.units ? RPG_FX.PERM : RPG_FX.FIGHT) : (f.time === null ? RPG_FX.sizeTurns : Math.max(1, Math.floor(f.time / RPG_FX.secPerTurn)));
   t.szS = sc; t.s.size = tn;      // thay thế hiệu ứng cũ, tính lại thời hạn (&0 = hết trận: FIGHT ở Phiêu lưu; trên lưới Static là PERM = hết wave vì tsNorm_ đổi FIGHT thành số lượt; không đếm ngược)
   ev.push({ t: 'size', who: tside, scale: sc, turns: tn });
 }
