@@ -46,8 +46,10 @@ Stage IDs, names, difficulty, gold reward, all three Wave counts/levels, descrip
 
 ## Integration status
 
-- GAS Stage loader now reads `game_engine/stage/stages.json` from the `feature/game-engine-static-data` branch on GitHub as the primary source. It does not silently fall back to the Stage Sheet if GitHub fetch/JSON validation fails.
+- GAS Stage loader reads `game_engine/stage/stages.json` from GitHub as the canonical fallback, and overlays a populated `TypePool` column from the Google Sheets Stage tab when present. A missing/empty sheet TypePool uses the GitHub JSON pool; a malformed populated TypePool is reported as a data error.
+- Vercel reads the Stage tab directly from Google Sheets and parses the same weighted `TypePool` schema. It accepts `StageID` or `ID` as the Stage key. The GitHub JSON retains the same `typePool` array format.
+- TypePool accepts a JSON array of `{type, weight}` objects, a JSON object keyed by Type, or a delimited list such as `Grass:1;Bug:1` (weight defaults to 1). Exactly five distinct canonical Types with positive weights are required.
 - GAS server builds the three Stage Wave plans from the Type Pool and current Minimon catalog. Boss candidates use `Ultra` or `Legend` Rarity and the same Stage Type Pool.
 - Client battle flow consumes the server-issued Wave plan and preloads the selected Minimon sprites.
-- Google Sheets Stage tab is not required for Stage catalog reads. The Minimon tab remains the source of the current Minimon roster, Types and Rarity.
+- The Minimon tab remains the source of the current Minimon roster, Types and Rarity.
 - Runtime smoke tests against a deployed GAS instance and cross-mode regression tests are still pending. This branch is not merged or deployed.
