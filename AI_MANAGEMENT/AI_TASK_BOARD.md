@@ -19,6 +19,7 @@ Cập nhật file này hoặc dùng GitHub Issues/Projects làm bảng chính th
 | MIN-001 | Code | GAS | Chưa phân công | — | — | BACKLOG | — |
 | MIN-002 | Code | Vercel | Chưa phân công | — | — | BACKLOG | — |
 | MIN-003 | Assets | Shared | Chưa phân công | — | — | BACKLOG | — |
+| HOTFIX-2026-12-17 | Code | Vercel / shared frontend | Arena pool fallback, Arena formation save/suggestions, Minimon availability locks, RPG rarity progression, arrival car/smoke, Training Room loading text, Dungeon lock/range/reward UI | ChatGPT | `main` / `c72e0cc` | **MERGED + Vercel Production READY; gameplay QA pending** | Owner |
 | ROOM-01 | Code | Shared / Vercel Production | Khóa nút Nâng cấp Phòng tập khi không đủ xu; đồng bộ trạng thái theo số dư | ChatGPT + coder1 | `main` / `a211417` | DONE — Vercel Production READY | ChatGPT |
 | UI-01 | Code | Shared UI (GAS + Vercel) | Parent: chuẩn trạng thái nút và Minimon không khả dụng; theo dõi UI-01A–G và audit | ChatGPT | `main` / `a2e32f9` | **REVIEW — source + syntax/harness đã có báo cáo PASS; chờ chủ dự án nghiệm thu runtime; chưa DONE** | Owner |
 | UI-01A | Code | Shared UI / RPG | Khóa Minimon đang ở Phòng huấn luyện tại màn Phiêu lưu; tooltip lý do | ChatGPT | `main` / `191e138` | REVIEW — syntax PASS; gameplay NOT RUN | Owner |
@@ -55,6 +56,7 @@ Owner đã khép task Damage System tổng sau PR #45 merge vào `main`. Đây l
 - Ghi rõ các file dự kiến sửa.
 - Cập nhật trạng thái khi bắt đầu, bàn giao, bị chặn và nghiệm thu.
 - `DONE` chỉ dùng sau khi test và tích hợp được xác nhận.
+- HOTFIX-2026-12-17 đã merge và Vercel Production READY; không đánh dấu gameplay nghiệm thu. Các bước chơi thực tế/cross-mode vẫn chờ Owner test.
 - Deployment READY, syntax PASS hoặc harness PASS không thay thế browser gameplay acceptance.
 - Merge/deploy/publish cần phê duyệt riêng của chủ dự án.
 
