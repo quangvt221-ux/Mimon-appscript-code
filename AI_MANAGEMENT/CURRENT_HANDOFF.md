@@ -72,3 +72,14 @@ Start each mode with source/lifecycle discovery and feature matrix. Owner approv
 - New active focus: TASK-0025 Weather System, GitHub Issue #56.
 - Weather discovery starts read-only on main. Existing commits: fd32351 (separate Weather from Move multipliers), 69da010 (route Arena status/weather damage through Shield adapter), a61709b (route Arena DoT/Weather and Clone explosion through typed Fixed Damage Core). These are source history, not independent Weather acceptance.
 - First inspect minimongame/js_status.html, minimongame/Code.js, minimongame/Stages.js, Move parser/engine call sites and any Vercel counterpart. Do not change rules, Sheet/Config, merge or deploy before Owner approval.
+
+
+## Weather discovery update — 17 December 2026
+
+- TASK-0025 / Issue #56 is the active focus. First source pass is read-only.
+- Arena GAS has Weather rule handling in minimongame/js_status.html and Stage map weather cycle via stageWxPick/stageWxTick; js_battle.html calls weatherTick and stageWxTick.
+- Weather sheet loading/validation is in minimongame/Ability.js; Player bootstrap returns weatherList_(); Stage schema carries Weather/WeatherOn/WeatherOff.
+- Vercel has Weather sheet mapping in google-sheets.ts and a turn-based Weather engine in game-engines.generated.js for RPG. Do not infer other mode support or parity.
+- Candidate gap: wxUnitTick is defined in js_status.html but was not seen called in inspected js_battle/js_action tick blocks. Keep as TO VERIFY, not a confirmed bug.
+- No live Sheet read, automated Weather test, gameplay test, GAS deploy or Vercel deploy was performed in this discovery pass.
+- Full details and source blob SHAs: docs/tasks/TASK-0025.md.
