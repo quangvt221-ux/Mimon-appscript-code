@@ -1199,7 +1199,7 @@ function spawnWave(){
     B.nextQ=endRoll(st,wn+1);endPre(B.nextQ);return}      /* chọn và tải trước quái wave kế ngay lúc wave này bắt đầu */
   B.wave++;
   if(st.wavePlan&&st.wavePlan[B.wave-1]){
-    q=st.wavePlan[B.wave-1].map(function(e){return {lv:e.lv,boss:!!e.boss,p:getSp(e.id)}});
+    q=st.wavePlan[B.wave-1].map(function(e){var sp=getSp(e.id),p=(st.pool||[]).filter(function(x){return x.id===e.id})[0];if(!p&&sp)p={id:sp.id,n:sp.ten,t:sp.he,t2:sp.he2||'',hp:sp.hp_base,atk:sp.atk_base,def:sp.def_base,satk:sp.satk_base,sdef:sp.sdef_base,spe:sp.spe_base};return {lv:e.lv,boss:!!e.boss,p:p||null}});
     if(q.some(function(e){return !e.p}))throw new Error('Thiếu Minimon trong Stage wave plan.');
   }else{
     if(B.wave===3)q.push({lv:st.bossLv!=null?st.bossLv:w.lv+1,boss:true});
