@@ -36,7 +36,7 @@ function gcNow(){return Date.now()+(S.off||0)}
 function gcInPool(iid){return (GCP.st&&GCP.st.mine||[]).some(function(m){return m.iid===iid})}
 function gcJoinUnavailableReason(it){if(!it)return'Không tìm thấy Minimon.';if(it.pending||it.busy)return'Minimon đang được xử lý.';var reason=minimonBusyReason(it.iid,{training:true,raid:true,hub:true});if(reason)return reason;if(gcInPool(it.iid))return'Đã có trong pool Global Champion.';return''}
 function gcStyleName(k){return (GCP.st&&GCP.st.styles&&GCP.st.styles[k])||k}
-function gcLoad(cb){return api('gcStatus',[S.token]).then(function(r){if(r&&r.success){GCP.st=r;S.gcIids=(r.mine||[]).map(function(m){return String(m.iid)});if(typeof syncMinimonBusyIds==='function')syncMinimonBusyIds();S.off=r.serverNow-Date.now();if(cb)cb(r)}else toast((r&&r.message)||'Không tải được Global Champion.')}).catch(function(e){netErr(e)})}
+function gcLoad(cb){return api('gcStatus',[S.token]).then(function(r){if(r&&r.success){GCP.st=r;S.gcIids=(r.mine||[]).map(function(m){return String(m.iid)});if(typeof syncMinimonBusyIds==='function')syncMinimonBusyIds();S.off=r.serverNow-Date.now();if(cb)cb(r)}else{toast((r&&r.message)||'Không tải được Global Champion.');modeArrivalFail('gc',(r&&r.message)||'Không tải được Global Champion.')}}).catch(function(e){modeArrivalFail('gc','Mất kết nối khi tải Global Champion.');netErr(e)})}
 function renderGc(){
   var el=document.getElementById('v-gc');
   if(!GCP.st)el.innerHTML='<div class="card">'+loadingHtml('Đang tải Global Champion',3)+'</div>';
