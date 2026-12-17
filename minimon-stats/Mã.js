@@ -109,7 +109,8 @@ function readAll_() {
       grow: num_(r.grow, 0), evoLev: Math.max(0, Math.floor(num_(r.evolev, 0))),
       move1: str_(r.move1), move2: str_(r.move2), range: num_(r.rangebasic, 0),
       price: num_(r.giamua, 0), rarity: str_(r.dohiem) || 'Common', size: str_(r.sizescale),
-      icon: str_(r.iconid) || (sheetId ? sheetId + '#' + Math.max(1, Math.floor(num_(r.sheetcols, 4))) + 'x' + Math.max(1, Math.floor(num_(r.sheetrows, 6))) + ':1.1' : '')
+      icon: str_(r.iconid) || (sheetId ? sheetId + '#' + Math.max(1, Math.floor(num_(r.sheetcols, 4))) + 'x' + Math.max(1, Math.floor(num_(r.sheetrows, 6))) + ':1.1' : ''),
+      spriteSheetId: sheetId, sheetCols: Math.max(1, Math.floor(num_(r.sheetcols, 0))), sheetRows: Math.max(1, Math.floor(num_(r.sheetrows, 0)))
     };
   }).filter(function (m) { return m.id; });
 
@@ -118,7 +119,7 @@ function readAll_() {
     var id = str_(r.id); if (!id || moves[id]) return;
     moves[id] = {
       id: id, ten: str_(r.ten), he: str_(r.he), power: num_(r.power, 0), acc: num_(r.accuracy, 100), cat: str_(r.category) || 'Physical',
-      range: num_(r.range, 0), cd: num_(r.cooldown, 8), effect: str_(r.effect), target: str_(r.target).toLowerCase() || 'single', castT: num_(r.casttime, 0)
+      range: num_(r.range, 0), cd: num_(r.cooldown, 8), effect: str_(r.effect), target: str_(r.target).toLowerCase() || 'single', castT: num_(r.casttime, 0), vfxMode: str_(r.vfxmode).toLowerCase(), vfxTl: str_(r.vfxtl)
     };
   });
 
@@ -150,21 +151,26 @@ function readAll_() {
     if (hold) items[id] = { ten: str_(r.ten) || id, hold: hold };
   });
 
-  // ---- Asset: cột/hàng từ sheet Asset, địa chỉ ảnh từ AssetDuo (GitHub/Drive/lh3) ----
-  var base = str_(cfg.AssetGithubBase);
-  var need = {};
-  mons.forEach(function (m) { var q = String(m.icon || '').split(/[:#@~]/)[0]; if (q) need[q] = true; });
+  // ---- Asset registry: nạp toàn bộ asset để LAB có thể duyệt và preview ----
   var assets = {};
   table_(ss, 'Asset').forEach(function (r) {
-    var id = str_(r.assetid); if (!id || assets[id] || !need[id]) return;
-    assets[id] = { cols: Math.max(0, Math.floor(num_(r.cols, 0))), rows: Math.max(0, Math.floor(num_(r.rows, 0))), fw: Math.max(0, Math.floor(num_(r.framew, 0))), fh: Math.max(0, Math.floor(num_(r.frameh, 0))), src: str_(r.src) };
+    var id = str_(r.assetid); if (!id || assets[id]) return;
+    assets[id] = {
+      id: id, name: str_(r.assetname) || str_(r.ten) || id,
+      cols: Math.max(0, Math.floor(num_(r.cols, 0))),
+      rows: Math.max(0, Math.floor(num_(r.rows, 0))),
+      fw: Math.max(0, Math.floor(num_(r.framew, 0))),
+      fh: Math.max(0, Math.floor(num_(r.frameh, 0))),
+      type: str_(r.type) || str_(r.category) || ''
+    };
   });
   table_(ss, 'AssetDuo').forEach(function (r) {
-    var id = str_(r.assetname); if (!id || !need[id]) return;
-    var a = assets[id] || (assets[id] = { cols: 0, rows: 0, fw: 0, fh: 0, src: '' });
+    var id = str_(r.assetname); if (!id) return;
+    var a = assets[id] || (assets[id] = { id: id, name: id, cols: 0, rows: 0, fw: 0, fh: 0, type: '' });
     a.has = !!(githubRaw_(r.githuburl, base) || driveId_(r.driveid) || driveId_(r.lh3));
   });
-  Object.keys(assets).forEach(function (k) { if (assets[k].has === undefined) assets[k].has = !!driveId_(assets[k].src); delete assets[k].src; });
+  Object.keys(assets).forEach(function (k) { if (assets[k].has === undefined) assets[k].has = false; });
+
 
   return {
     cfg: cfg, startLevel: START_LEVEL, maxLevel: MAX_LEVEL,
