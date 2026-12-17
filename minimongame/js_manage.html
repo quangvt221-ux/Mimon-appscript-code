@@ -44,15 +44,15 @@ function mgBase(it){return mgPow(it,true)}
 
 /* ---------- Gợi ý đội hình ---------- */
 function mgSuggest(){
-  /* Thứ tự ưu tiên giảm dần: (1) không ở phòng tập, (2) không dưỡng sức (hết thì lấy con mạnh nhất đang dưỡng sức), (3) chỉ số tổng thể cao nhất */
-  var live=S.inv.filter(function(i){return i.status==='Live'&&!i.pending&&getSp(i.sid)});
-  if(!live.length){toast('Chưa có Minimon nào để gợi ý.');return}
-  var rank=live.map(function(i){return {it:i,p:mgPow(i),room:inRoom(i.iid)?1:0,rest:restLeft(i)>0?1:0}})
-    .sort(function(a,b){return (a.room-b.room)||(a.rest-b.rest)||(b.p-a.p)}).slice(0,3);
+  /* Gợi ý đội Arena: loại Minimon đang ở Phòng tập hoặc còn thưởng chờ nhận; mỗi chế độ giữ lựa chọn riêng. */
+  var live=S.inv.filter(function(i){return i.status==='Live'&&!i.pending&&getSp(i.sid)&&!minimonBusyReason(i.iid,{training:true,hub:true})});
+  if(!live.length){toast('Không có Minimon khả dụng để gợi ý (kiểm tra Phòng tập và Trung tâm nhận thưởng).');return}
+  var rank=live.map(function(i){return {it:i,p:mgPow(i),rest:restLeft(i)>0?1:0}})
+    .sort(function(a,b){return (a.rest-b.rest)||(b.p-a.p)}).slice(0,3);
   ensureDraft();S.draft=[rank[0]&&rank[0].it.iid||null,rank[1]&&rank[1].it.iid||null,rank[2]&&rank[2].it.iid||null];
   renderTeamEd();playSfx('select');
-  var warn=rank.filter(function(r){return r.room}).length,rst=rank.filter(function(r){return r.rest}).length;
-  toast('Gợi ý: '+rank.map(function(r){var sp=getSp(r.it.sid);return monName(r.it,sp)+' ('+r.p+(r.room?', đang ở phòng tập':'')+(r.rest?', đang dưỡng sức':'')+')'}).join(' · ')+'.'+(warn?' Có Minimon đang ở phòng tập.':'')+(rst?' Minimon dưỡng sức bị giảm chỉ số.':'')+' Bấm Lưu đội hình để áp dụng.');
+  var rst=rank.filter(function(r){return r.rest}).length;
+  toast('Gợi ý đội Arena: '+rank.map(function(r){var sp=getSp(r.it.sid);return monName(r.it,sp)+' ('+r.p+(r.rest?', đang dưỡng sức':'')+')'}).join(' · ')+'.'+(rst?' Minimon dưỡng sức bị giảm chỉ số.':'')+' Bấm Lưu đội hình để áp dụng.');
 }
 
 /* ---------- Danh sách ---------- */
