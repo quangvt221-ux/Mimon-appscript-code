@@ -71,13 +71,8 @@ function dungeonCoins(cfg: Record<string, number>, cleared: number, kills: numbe
 }
 
 async function assertNotBusyInRoom(db: ReturnType<typeof supabaseAdmin>, playerId: string, instanceIds: string[]) {
-  const [{ data: raid, error: raidError }, { data: rooms, error: roomError }] = await Promise.all([
-    db.from('raid_runs').select('squad').eq('player_id', playerId).eq('status', 'Active').maybeSingle(),
-    db.from('training_rooms').select('slots,transport').eq('player_id', playerId),
-  ]);
-  if (raidError || roomError) throw new Error(raidError?.message || roomError?.message);
-  const raidIds = new Set<string>((raid?.squad || []).map((unit: Record<string, any>) => String(unit.id)));
-  if (instanceIds.some((id) => raidIds.has(id))) throw new Error('Minimon này đang đi Raid. Hãy gọi đội về và nhận thưởng trước.');
+  const { data: rooms, error: roomError } = await db.from('training_rooms').select('slots,transport').eq('player_id', playerId);
+  if (roomError) throw new Error(roomError.message);
   const inRoom = new Set<string>(), inTransit = new Set<string>();
   (rooms || []).forEach((room: Record<string, any>) => {
     (Array.isArray(room.slots) ? room.slots : []).forEach((slot: any) => { if (slot?.iid) inRoom.add(String(slot.iid)); });
@@ -433,7 +428,11 @@ export async function POST(request: NextRequest) {
       const instanceId = String(args[1] || '');
       if (instanceId) await assertHubUnlocked(db, session.player_id, instanceId);
     }
-    if (fn === 'saveTeam' && Array.isArray(args[1])) await assertNotBusyInRoom(db, session.player_id, args[1].map(String));
+    if (fn === 'saveTeam' && Array.isArray(args[1])) {
+      const teamIds = args[1].map(String);
+      await assertNotBusyInRoom(db, session.player_id, teamIds);
+      await Promise.all(teamIds.map((id) => assertHubUnlocked(db, session.player_id, id)));
+    }
     if (fn === 'hubList') {
       const [catalog, { data: pendingRows, error: pendingError }, { data: claimedRows, error: claimedError }] = await Promise.all([
         loadGameCatalog(),
