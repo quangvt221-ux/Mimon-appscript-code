@@ -162,13 +162,13 @@ function readAll_() {
       fw: Math.max(0, Math.floor(num_(r.framew, 0))),
       fh: Math.max(0, Math.floor(num_(r.frameh, 0))),
       type: str_(r.type) || str_(r.category) || '',
-      src: str_(r.src), has: !!(githubRaw_(r.src, base) || driveId_(r.src))
+      src: str_(r.src), has: !!(githubRaw_(r.src, cfg.AssetGithubBase) || driveId_(r.src))
     };
   });
   table_(ss, 'AssetDuo').forEach(function (r) {
     var id = str_(r.assetname); if (!id) return;
     var a = assets[id] || (assets[id] = { id: id, name: id, cols: 0, rows: 0, fw: 0, fh: 0, type: '' });
-    a.has = a.has || !!(githubRaw_(r.githuburl, base) || driveId_(r.driveid) || driveId_(r.lh3));
+    a.has = a.has || !!(githubRaw_(r.githuburl, cfg.AssetGithubBase) || driveId_(r.driveid) || driveId_(r.lh3));
   });
   Object.keys(assets).forEach(function (k) { if (assets[k].has === undefined) assets[k].has = false; });
 
