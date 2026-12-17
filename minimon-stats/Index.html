@@ -752,6 +752,7 @@ function showMoveModal(mvId) {
   var md = $('#modal'); md.innerHTML = h; md.classList.add('on'); paintIcons(md);
 }
 function showMonMovesModal(f) {
+  if (!f || !f.mon) return;
   var M = S.M, m = f.mon, basic = [], evo = [];
   [m.move1, m.move2].forEach(function (id) { if (id && M.moves[id] && basic.indexOf(M.moves[id]) < 0) basic.push(M.moves[id]); });
   (f.chain || []).forEach(function (cm) {
@@ -914,7 +915,7 @@ function drawer(key) {
   var P = S.P, R = S.R, m = f.mon, grp = S.R.forms.filter(function (x) { return x.gKey === f.gKey; }), rank = grp.slice().sort(function (a, b) { return b.idx - a.idx; }).indexOf(f) + 1;
   var me = METRICS[S.U.metric] || METRICS.idx;
   var need = f.gMed && me.g(f) > 0 ? f.gMed / me.g(f) : 1, scaleP = need;
-  var html = '<div class="hd">' + iconHTML(m, 'lg') + '<div><h2>' + esc(fname(f)) + ' <small style="font-weight:400;color:var(--faint)">' + esc(m.id) + '</small> <button class="btn sm" style="margin-left:8px" onclick="showMonMovesModal(S.R.forms.filter(function(x){return x.key===S.sel;})[0])">Xem Move học được</button></h2><div>' + tpChips(m.types) + ' <span class="chip static">' + esc(m.rarity) + '</span> <span class="chip static" title="Số lần tiến hóa tối thiểu + 1">Cấp ' + f.tier + '</span> ' + flagChip(f.flag) + '</div><div class="hint" style="margin-top:4px">' + lineName(M, f) + '</div></div><button class="x" id="dx">×</button></div><div class="bdy">';
+  var html = '<div class="hd">' + iconHTML(m, 'lg') + '<div><h2>' + esc(fname(f)) + ' <small style="font-weight:400;color:var(--faint)">' + esc(m.id) + '</small> <button class="btn sm" style="margin-left:8px" onclick="window.MBL.showMonMovesModal(window.MBL.S.R.forms.filter(function(x){return x.key===window.MBL.S.sel;})[0])">Xem Move học được</button></h2><div>' + tpChips(m.types) + ' <span class="chip static">' + esc(m.rarity) + '</span> <span class="chip static" title="Số lần tiến hóa tối thiểu + 1">Cấp ' + f.tier + '</span> ' + flagChip(f.flag) + '</div><div class="hint" style="margin-top:4px">' + lineName(M, f) + '</div></div><button class="x" id="dx">×</button></div><div class="bdy">';
   html += '<div class="kv"><div><small>Sức mạnh</small><b>' + nf(f.idx, 0) + '</b></div><div><small>Thắng vòng tròn</small><b>' + nf(f.win, 0) + '%</b></div><div><small>OFF</small><b>' + nf(f.offI, 0) + '</b></div><div><small>EHP</small><b>' + nf(f.ehpI, 0) + '</b></div><div><small>Hỗ trợ (Status)</small><b>+' + nf(f.R.statusOffDps || 0, 1) + '</b></div><div><small>Hạng trong nhóm</small><b>' + rank + '/' + grp.length + '</b></div><div><small>Lệch vs nhóm</small><b style="color:' + FCOL[f.flag] + '">' + dlTxt(f) + '</b></div><div><small>Cấp</small><b>' + f.tier + '</b></div><div><small>Điểm hệ</small><b style="color:' + (f.ts > 0 ? 'var(--ok)' : f.ts < 0 ? 'var(--op)' : 'inherit') + '">' + sg(f.ts, 0) + '</b></div></div>';
   // đề xuất
   var g = (f.dl > S.U.t1 || f.dl < -S.U.t1) && !me.abs;
@@ -1192,7 +1193,7 @@ function boot() {
   if (typeof google !== 'undefined' && google.script) google.script.run.withSuccessHandler(ok).withFailureHandler(fail).getData(false);
   else if (window.__DATA__) ok(window.__DATA__); else fail('Không có google.script (đang chạy ngoài Apps Script).');
 }
-window.MBL = { S: S, analyze: analyze, applyFlags: applyFlags, init: init, boot: boot, render: render, drawer: drawer };
+window.MBL = { S: S, analyze: analyze, applyFlags: applyFlags, init: init, boot: boot, render: render, drawer: drawer, showMonMovesModal: showMonMovesModal };
 document.addEventListener('DOMContentLoaded', function () {
   load();
   $('#reload').onclick = function () {
