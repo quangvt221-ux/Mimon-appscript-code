@@ -98,7 +98,7 @@ function parseStageTypePool(value: unknown, stageId: string) {
     const raw = value.trim();
     if (!raw) return [] as Array<{ type: string; weight: number }>;
     try { parsed = JSON.parse(raw); } catch {
-      parsed = raw.split(/[;,|\\n]+/).map((part) => {
+      parsed = raw.split(/[;,|\n]+/).map((part) => {
         const match = part.trim().match(/^([^:=]+?)(?:\\s*[:=]\\s*([0-9]+(?:[.,][0-9]+)?))?$/);
         return match ? { type: match[1].trim(), weight: match[2] == null ? 1 : Number(match[2].replace(',', '.')) } : null;
       }).filter(Boolean);
