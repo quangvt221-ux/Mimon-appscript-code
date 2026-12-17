@@ -320,7 +320,7 @@ function buildCatalog(sheets: Record<string, unknown[][]>) {
       imageId: text(field(row, 'ImageId')), biaId: text(field(row, 'BiaId')), moTa: text(field(row, 'MoTa')) })) };
 
   const rpgCfg = {
-    minHpPct: cfgNum('RpgMinHp', 30), hpMin: cfgNum('RpgHpMin', 1, 0.01), ppMin: cfgNum('RpgPpMin', 15, 0.01),
+    minHpPct: cfgNum('RpgMinHp', 30), hpMin: cfgNum('RpgHpMin', 1, 0.01),
     goldBase: cfgNum('RpgGoldBase', 10), goldStep: cfgNum('RpgGoldStep', 4), foeLvOffset: number(config.RpgFoeLvOffset, -2),
     fleeMax: cfgNum('RpgFleeMax', 20), fleeSafe: cfgNum('RpgFleeSafe', 0), stab: cfgNum('StabPct', 20),
     summonStatRate: cfgNum('SummonStatRate', 0.5, 0.000000001), dmgMul: cfgNum('RpgDmgMul', 2, 0.1), healMul: cfgNum('RpgHealMul', 2, 0.1),
