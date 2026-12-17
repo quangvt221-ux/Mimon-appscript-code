@@ -504,6 +504,51 @@ function typeChartRead_() {
   return chart;
 }
 
+function stageTypePoolParse_(value, stageId) {
+  if (value == null || value === '') return [];
+  var raw = value, parsed = null;
+  if (typeof raw === 'string') {
+    var s = raw.trim();
+    if (!s) return [];
+    try { parsed = JSON.parse(s); } catch (e) {
+      parsed = s.split(/[;,|\\n]+/).map(function (part) {
+        var m = part.trim().match(/^([^:=]+?)(?:\\s*[:=]\\s*([0-9]+(?:[.,][0-9]+)?))?$/);
+        return m ? { type: m[1].trim(), weight: m[2] == null ? 1 : Number(m[2].replace(',', '.')) } : null;
+      }).filter(Boolean);
+    }
+  } else parsed = raw;
+  if (parsed && !Array.isArray(parsed) && typeof parsed === 'object') {
+    parsed = Object.keys(parsed).map(function (type) { return { type: type, weight: parsed[type] }; });
+  }
+  if (!Array.isArray(parsed)) throw new Error('TypePool không đúng định dạng tại Stage ' + stageId + '.');
+  var seen = {};
+  var pool = parsed.map(function (p) {
+    var type = String(p && (p.type || p.Type) || '').trim();
+    var weight = Number(p && (p.weight != null ? p.weight : (p.Weight != null ? p.Weight : 1)));
+    if (TYPES.indexOf(type) < 0 || seen[type] || !(weight > 0) || !isFinite(weight)) {
+      throw new Error('TypePool không hợp lệ tại Stage ' + stageId + ': ' + type + '.');
+    }
+    seen[type] = true;
+    return { type: type, weight: weight };
+  });
+  if (pool.length !== 5) throw new Error('Stage ' + stageId + ': TypePool phải có đúng 5 hệ (hiện có ' + pool.length + ').');
+  return pool;
+}
+function stageSheetTypePools_() {
+  var sh = sheet_(SH.STAGE), data = sh.getDataRange().getValues(), result = {};
+  if (!data || data.length < 2) return result;
+  var headers = data[0].map(function (v) { return str_(v).toLowerCase().replace(/[\\s_]/g, ''); });
+  var idCol = headers.indexOf('stageid'); if (idCol < 0) idCol = headers.indexOf('id');
+  var poolCol = headers.indexOf('typepool');
+  if (idCol < 0 || poolCol < 0) return result;
+  for (var i = 1; i < data.length; i++) {
+    var id = str_(data[i][idCol]), raw = data[i][poolCol];
+    if (!id || raw == null || String(raw).trim() === '') continue;
+    result[id] = stageTypePoolParse_(raw, id);
+  }
+  return result;
+}
+
 function stageRead_() {
   var url = 'https://raw.githubusercontent.com/quangvt221-ux/Mimon-appscript-code/feature/game-engine-static-data/game_engine/stage/stages.json';
   var cache = CacheService.getScriptCache(), cacheKey = 'stage_github_json_v1', raw = cache.get(cacheKey), data;
@@ -521,13 +566,14 @@ function stageRead_() {
     }
     cache.put(cacheKey, raw, 300);
   }
-  var allowed = TYPES, ids = {}, coverage = {};
+  var allowed = TYPES, ids = {}, coverage = {}, sheetPools = stageSheetTypePools_();
   var list = data.stages.map(function (s) {
     if (!s || !s.id || !Array.isArray(s.waves) || s.waves.length !== 3 || !Array.isArray(s.typePool) || s.typePool.length !== 5) {
       throw new Error('Stage JSON có bản ghi thiếu trường hoặc sai cấu trúc.');
     }
     var seen = {};
-    s.typePool.forEach(function (p) {
+    var configuredPool = sheetPools[String(s.id)] || stageTypePoolParse_(s.typePool, s.id);
+    configuredPool.forEach(function (p) {
       if (!p || allowed.indexOf(p.type) < 0 || seen[p.type] || !(Number(p.weight) > 0)) throw new Error('Type Pool không hợp lệ tại Stage ' + s.id + '.');
       seen[p.type] = true; coverage[p.type] = true;
     });
@@ -538,7 +584,7 @@ function stageRead_() {
       w1_count: 3, w1_lv: num_(s.waves[0].level, 1),
       w2_count: 4, w2_lv: num_(s.waves[1].level, 2),
       w3_count: 3, w3_lv: num_(s.waves[2].level, 3),
-      typePool: s.typePool.map(function (p) { return { type: p.type, weight: Number(p.weight) }; }),
+      typePool: configuredPool.map(function (p) { return { type: p.type, weight: Number(p.weight) }; }),
       moTa: String(s.description || ''), imageId: safeDriveId_(s.imageId), imageIdMobile: safeDriveId_(s.imageIdMobile),
       tsMap: String(s.tsMap || ''), tsSpeed: num_(s.tsSpeed, 0), weather: String(s.weather || ''),
       weatherOn: num_(s.weatherOn, 10), weatherOff: num_(s.weatherOff, 10), dataVersion: String(data.dataVersion || '')
