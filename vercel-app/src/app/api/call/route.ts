@@ -1673,9 +1673,7 @@ export async function POST(request: NextRequest) {
         if (!cfg.on) throw new Error('Dungeon đang tắt.');
         if (todayRuns.length >= cfg.dailyRunLimit) throw new Error(`Bạn đã dùng hết ${cfg.dailyRunLimit} lượt Dungeon hôm nay.`);
         const instanceId = String(args[1] || '');
-        await assertRpgUnlocked(db, session.player_id, instanceId);
         await assertHubUnlocked(db, session.player_id, instanceId);
-        await assertGcUnlocked(db, session.player_id, instanceId);
         if (usedIids.includes(instanceId)) throw new Error('Minimon này đã tham gia Dungeon hôm nay.');
         const [{ data: mon, error: monError }, { data: catalogRows, error: catalogError }] = await Promise.all([
           db.from('player_minimon').select('*').eq('player_id', session.player_id).eq('instance_id', instanceId).maybeSingle(),
