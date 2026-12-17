@@ -502,7 +502,7 @@ function renderBattle(){
 /* Ảnh Stage (cột ImageId): tải lười, dùng cho banner thẻ màn và nền trận */
 var STG_IMG={};
 function stageImg(st,portrait){
-  var src=(portrait&&st.imgM)?st.imgM:st.img,key=st.id+((portrait&&st.imgM)?'|m':'');   /* ảnh riêng cho màn dọc (ImageIdMobile), thiếu thì dùng ImageId */
+  var ref=(portrait&&st.imgM)?st.imgM:st.img,asset=(typeof ASSETS!=='undefined'&&ASSETS)?ASSETS[String(ref||'')]:null,src=asset&&asset.src?asset.src:ref,key=st.id+'|'+String(ref||'')+((portrait&&st.imgM)?'|m':'');   /* ImageId/ImageIdMobile nhận AssetID, AssetName hoặc File ID */
   var e=STG_IMG[key];
   if(!e){e=STG_IMG[key]={ok:false,done:false,img:new Image(),n:0,cbs:[]};
     if(!src){e.done=true}else loadChain(e,driveUrls(src,0),function(ok){e.cbs.splice(0).forEach(function(f){f()})})}
