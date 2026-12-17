@@ -135,6 +135,8 @@ svg .gl{stroke:var(--line2);stroke-width:1}
   .drawer{width:100vw}
 }
 .draw{width:min(880px,96vw)!important}.draw .bdy{overflow-x:hidden}
+
+.labbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}.labbar label{font-size:12px;color:var(--mute);display:flex;align-items:center;gap:7px}.labbar select{min-width:220px}.labbar input[type=range]{width:150px}.labgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.labcard{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px;min-width:0}.labcard h4{margin:0 0 8px;font-size:12px;color:var(--mute);display:flex;justify-content:space-between}.labstage{height:190px;display:flex;align-items:center;justify-content:center;border:1px dashed var(--line);border-radius:8px;background:var(--panel2)}.labstage canvas{max-width:100%;max-height:100%}.labmeta{display:flex;justify-content:space-between;gap:8px;color:var(--faint);font:11px var(--mono);margin-top:7px}.labpreview{display:grid;grid-template-columns:minmax(240px,360px) minmax(0,1fr);gap:14px}.labpreview .labstage{height:320px}.labstatus{font-size:12px;color:var(--mute);margin:8px 0}@media(max-width:850px){.labgrid{grid-template-columns:repeat(2,minmax(0,1fr))}.labpreview{grid-template-columns:1fr}}@media(max-width:560px){.labgrid{grid-template-columns:1fr}.labstage{height:220px}}
 </style>
 </head>
 <body>
@@ -409,7 +411,7 @@ function bindCtl() {
 }
 
 /* ---------------- KHUNG & ĐIỀU HƯỚNG ---------------- */
-var TABS = [['bal', 'Cân bằng'], ['sc', 'Biểu đồ phân tán'], ['lv', 'Theo level'], ['evo', 'Tiến hóa'], ['grp', 'Theo hệ & nhóm'], ['mv', 'Thống kê Move'], ['duel', 'Đối đầu'], ['chg', 'Chỉnh thử & công thức']];
+var TABS = [['bal', 'Cân bằng'], ['sc', 'Biểu đồ phân tán'], ['lv', 'Theo level'], ['evo', 'Tiến hóa'], ['grp', 'Theo hệ & nhóm'], ['mv', 'Thống kê Move'], ['duel', 'Đối đầu'], ['chg', 'Chỉnh thử & công thức'], ['anim', 'Animation Lab'], ['vfx', 'VFX Lab']];
 function changed(rebuildCtl) { S.LC = null; save(); recompute(); if (rebuildCtl) { $('#side').innerHTML = ctlHTML(); bindCtl(); } }
 function recompute() {
   if (!S.M) return;
@@ -427,7 +429,8 @@ function render() {
   $$('#tabs button').forEach(function (b) { b.onclick = function () { S.U.tab = b.dataset.t; save(); render(); }; });
   var v = $('#view');
   if (!S.R) { v.innerHTML = ''; return; }
-  var fn = { bal: viewBal, sc: viewScatter, lv: viewLevels, evo: viewEvo, grp: viewGroups, mv: viewMoves, duel: viewDuel, chg: viewChg }[S.U.tab] || viewBal;
+  if (window.MBL_LAB_RAF) { cancelAnimationFrame(window.MBL_LAB_RAF); window.MBL_LAB_RAF = 0; }
+  var fn = { bal: viewBal, sc: viewScatter, lv: viewLevels, evo: viewEvo, grp: viewGroups, mv: viewMoves, duel: viewDuel, chg: viewChg, anim: viewAnim, vfx: viewVfx }[S.U.tab] || viewBal;
   v.innerHTML = ''; fn(v);
   paintIcons(v);
   $('#stat').textContent = S.R.forms.length + ' dạng · ' + Object.keys(S.M.mons).length + ' Minimon · ' + S.R.ms + ' ms';
