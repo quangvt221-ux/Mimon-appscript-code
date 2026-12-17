@@ -419,9 +419,7 @@ export async function POST(request: NextRequest) {
     if (fn === 'dungeonStart') {
       const instanceId = String(args[1] || '');
       if (instanceId) {
-        await assertRpgUnlocked(db, session.player_id, instanceId);
         await assertHubUnlocked(db, session.player_id, instanceId);
-        await assertGcUnlocked(db, session.player_id, instanceId);
       }
     }
     if (fn === 'gcJoin') {
@@ -503,9 +501,7 @@ export async function POST(request: NextRequest) {
       const roomNo = Math.floor(Number(args[1])), instanceId = String(args[2] || ''), catalog = await loadGameCatalog(), robotSync = await syncTrainingRobots(db, session.player_id, catalog);
       if (instanceId) {
         await assertNotBusyInRoom(db, session.player_id, [instanceId]);
-        await assertRpgUnlocked(db, session.player_id, instanceId);
         await assertHubUnlocked(db, session.player_id, instanceId);
-        await assertGcUnlocked(db, session.player_id, instanceId);
       }
       const cfg = catalog.trainingRoomCfg || {};
       const [{ data: mon, error: monError }, { data: room, error: roomError }] = await Promise.all([
