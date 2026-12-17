@@ -25,7 +25,7 @@ const generatedEngine = [
   'function setRpgGrowConfig(value) { RPG_GROW_CONFIG = Object.assign({ hp: 0, off: 0, spe: 0 }, value || {}); }',
   damageCoreSource,
   engineSource,
-  'export { setRpgGrowConfig, rpgScaled, rpgRegen, rpgRegenPP, rpgKillReward_, rpgNew, rpgStep, rpgSig, TS_ENG, TS_N, tsNew, tsStep, TD_ENG, TD_DT, tdParseMap, tdLineage, tdShownSid, tdWaveSpec, tdSimNew, tdSimResult, tdSimReplay };',
+  'export { setRpgGrowConfig, rpgScaled, rpgRegen, rpgKillReward_, rpgNew, rpgStep, rpgSig, TS_ENG, TS_N, tsNew, tsStep, TD_ENG, TD_DT, tdParseMap, tdLineage, tdShownSid, tdWaveSpec, tdSimNew, tdSimResult, tdSimReplay };',
 ].join('\n\n');
 const libDir = resolve(scriptDir, '../src/lib');
 mkdirSync(libDir, { recursive: true });
