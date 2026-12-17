@@ -50,3 +50,16 @@ Start each mode with source/lifecycle discovery and feature matrix. Owner approv
 - Never infer runtime PASS from syntax, unit tests, Gallery or build.
 - Mark unrun tests NOT RUN.
 - No unapproved merge/deploy/publish.
+
+## Release update — 17 December 2026 (PR #55)
+
+- **Status:** merged to `main`; Vercel Production deployment is **READY**.
+- **PR:** [#55](https://github.com/quangvt221-ux/Mimon-appscript-code/pull/55), squash merge.
+- **Main commit:** `c72e0cc007c2eecf99c4a451cbdcaaf5881a5ea8`.
+- **Production URL:** https://myminimon.vercel.app
+- **Deployment:** `dpl_AivwBvgGKsCLiqvRMh7213YpbfqJ`, target production, state READY, commit matches main.
+- **Code scope:** Arena Stage pool fallback rarity selection; Arena team save lock validation and team suggestions; Minimon cross-mode availability guards; RPG pickup pool rarity unlock by floor; arrival car orientation/smoke placement; duplicate Training Room loading caption removal; Dungeon independent selection from RPG/Global Champion pool locks; Dungeon attack-range line styles; animated Dungeon reward reveal.
+- **Important separation:** Arena Stage pool and RPG pickup pool are separate systems. RPG floors unlock Common (floor 1), Rare (floor 2), Ultra (floor 3), Legend (floor 4). Arena wave pool fix does not change RPG pool logic.
+- **QA evidence:** Vercel Production deployment READY for exact main commit. No claim of end-to-end gameplay acceptance. Actual Arena wave composition, formation save/suggestion, lock behavior across modes, RPG floor rarity progression, Training Room loading display, Dungeon availability/range colors/reward animation remain **NOT RUN / awaiting Owner gameplay verification**.
+- **GAS:** no GAS deployment is evidenced by this GitHub/Vercel release.
+- **Next:** Owner verifies gameplay in production; log any reproducible issue with mode, steps, expected/actual and screenshot/video. Do not mark affected mode tasks fully DONE until acceptance.
