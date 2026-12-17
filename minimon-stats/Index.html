@@ -1115,7 +1115,7 @@ function viewVfx(root){
  function loadMon(m,cb){var k=labKey(m||{});if(!k)return cb(null);getImage(k,cb)}
  function preload(){loadMon(cm,function(im){castImg=im;paint()});loadMon(tm,function(im){targetImg=im;paint()});parsed.layers.forEach(function(l){l.assets.forEach(function(a){if(assetImgs[a.id]!==undefined)return;assetImgs[a.id]=null;getImage(a.id,function(im){assetImgs[a.id]=im;paint()})})})}
  function frameRect(img,meta,idx,row){var fw=meta.fw||img.naturalWidth/meta.cols,fh=meta.fh||img.naturalHeight/meta.rows;return {sx:(idx%meta.cols)*fw,sy:row*fh,sw:fw,sh:fh}}
- function drawMon(img,m,x,y,flip,row){if(!img)return;var meta=labMeta(labKey(m||{}),m),col=0,rr=Math.max(0,Math.min(meta.rows-1,row)),r=frameRect(img,meta,col,rr),w=118,h=118,xx=x-w/2;ctx.save();if(flip){ctx.translate(x*2,0);xx=-xx-w}ctx.globalAlpha=1;ctx.drawImage(img,r.sx,r.sy,r.sw,r.sh,xx,y-h,w,h);ctx.restore()}
+ function drawMon(img,m,x,y,flip,row,frame){if(!img)return;var meta=labMeta(labKey(m||{}),m),col=Math.max(0,(frame||0)%Math.max(1,meta.cols)),rr=Math.max(0,Math.min(meta.rows-1,row)),r=frameRect(img,meta,col,rr),w=118,h=118,xx=x-w/2;ctx.save();if(flip){ctx.translate(x*2,0);xx=-xx-w}ctx.globalAlpha=1;ctx.imageSmoothingEnabled=true;ctx.drawImage(img,r.sx,r.sy,r.sw,r.sh,xx,y-h,w,h);ctx.restore()}
  function drawAsset(a,progress,t,x,y,size,alpha,angle){
   var img=assetImgs[a.id];if(!img)return;var mt=a.meta,step=a.last>=a.first?1:-1,count=Math.abs(a.last-a.first)+1;
   var idx=a.loop?Math.floor(t*a.fps)%count:Math.min(count-1,Math.floor(progress*count));idx=a.first-1+idx*step;
@@ -1131,8 +1131,9 @@ function viewVfx(root){
   ctx.fillStyle='#34445a';ctx.fillRect(0,335,W,85);ctx.strokeStyle='rgba(210,225,255,.14)';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(0,335);ctx.lineTo(W,335);ctx.stroke();
   var ax=mode==='rpg'?260:245,tx=mode==='rpg'?640:655,ay=300,ty=300;if(mode==='static'){ax=450;tx=450;ay=295;ty=295}
   ctx.fillStyle='rgba(0,0,0,.28)';[[ax,ay],[tx,ty]].forEach(function(p){ctx.beginPath();ctx.ellipse(p[0],p[1],65,15,0,0,Math.PI*2);ctx.fill()});
-  drawMon(castImg,cm,ax,ay-20,false,0);drawMon(targetImg,tm,tx,ty-20,true,2);
-  var tick=elapsed/Math.max(1,ct*100)*10;ctx.fillStyle='#dce8ff';ctx.font='bold 15px sans-serif';ctx.textAlign='left';ctx.fillText(mode.toUpperCase()+' · '+(cm?cm.ten:'Cast')+'  →  '+(tm?tm.ten:'Target'),22,28);
+  var tick=elapsed/Math.max(1,ct*100)*10,animFrame=Math.floor(elapsed/1000*8);
+  var castRow=3,hitTick=parsed.dame!=null?parsed.dame:(parsed.effect!=null?parsed.effect:10),targetRow=(Math.abs(tick-hitTick)<.65?4:2);
+  drawMon(castImg,cm,ax,ay-20,false,castRow,animFrame);drawMon(targetImg,tm,tx,ty-20,true,targetRow,animFrame);ctx.fillStyle='#dce8ff';ctx.font='bold 15px sans-serif';ctx.textAlign='left';ctx.fillText(mode.toUpperCase()+' · '+(cm?cm.ten:'Cast')+'  →  '+(tm?tm.ten:'Target'),22,28);
   parsed.layers.forEach(function(l){
    var t0=l.start*ct*100,t1=l.end*ct*100;if(elapsed<t0||elapsed>=t1)return;
    var p=(elapsed-t0)/Math.max(1,t1-t0),alpha=Math.max(0,Math.min(1,(t1-elapsed)/Math.min(120,(t1-t0)*.3))),x=tx,y=ty-85,ang=0;
