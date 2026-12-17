@@ -1012,6 +1012,56 @@ function showCfg() {
   $('#mx').onclick = function () { m.classList.remove('on'); }; m.onclick = function (e) { if (e.target === m) m.classList.remove('on'); };
 }
 
+
+var LAB={animId:'',animFps:12,animPlay:true,animImg:null,vfxId:'',vfxFps:12,vfxPlay:true,vfxImg:null,frame:0};
+var LAB_STATES=[['Front Idle',0],['Move Right',1],['Back Idle',2],['Attack Right',3],['Hurt Right',4],['Die',5]];
+function labKey(m){return String(m.spriteSheetId||m.icon||'').split(/[:#@~]/)[0];}
+function labMeta(k){var a=(S.data.assets||{})[k]||{};return {cols:+a.cols||1,rows:+a.rows||1,fw:+a.fw||0,fh:+a.fh||0,has:!!a.has};}
+function labDraw(cv,img,meta,idx){
+ if(!cv||!img)return;
+ var ctx=cv.getContext('2d'),fw=meta.fw||img.naturalWidth/meta.cols,fh=meta.fh||img.naturalHeight/meta.rows;
+ var col=idx%meta.cols,row=Math.floor(idx/meta.cols),sx=col*fw,sy=row*fh;
+ ctx.clearRect(0,0,cv.width,cv.height);
+ if(row>=meta.rows||sx+fw>img.naturalWidth+1||sy+fh>img.naturalHeight+1){ctx.fillStyle='#b33';ctx.font='14px sans-serif';ctx.textAlign='center';ctx.fillText('Frame ngoài lưới',cv.width/2,cv.height/2);return;}
+ var scale=Math.min((cv.width-20)/fw,(cv.height-20)/fh),w=fw*scale,h=fh*scale;
+ ctx.imageSmoothingEnabled=true;ctx.drawImage(img,sx,sy,fw,fh,(cv.width-w)/2,(cv.height-h)/2,w,h);
+}
+function viewAnim(root){
+ var mons=S.data.mons.slice().sort(function(a,b){return a.ten.localeCompare(b.ten,'vi');});
+ if(!LAB.animId&&mons.length)LAB.animId=mons[0].id;
+ var m=mons.filter(function(x){return x.id===LAB.animId;})[0]||mons[0],key=m?labKey(m):'',meta=labMeta(key);
+ var opts=mons.map(function(x){return '<option value="'+esc(x.id)+'"'+(m&&x.id===m.id?' selected':'')+'>'+esc(x.ten)+' · '+esc(x.id)+'</option>';}).join('');
+ root.innerHTML='<div class="panel"><h4>Animation Lab — kiểm tra 6 trạng thái Minimon</h4><div class="labbar"><label>Minimon <select id="anim-mon">'+opts+'</select></label><label>FPS <input id="anim-fps" type="range" min="1" max="30" value="'+LAB.animFps+'"><b id="anim-fps-v">'+LAB.animFps+'</b></label><button class="btn pri sm" id="anim-toggle">'+(LAB.animPlay?'Tạm dừng':'Phát')+'</button><button class="btn sm" id="anim-step">Tiến 1 frame</button><button class="btn sm" id="anim-reset">Về đầu</button></div><div class="labstatus" id="anim-status">Asset: '+esc(key||'—')+' · Grid: '+meta.cols+' × '+meta.rows+'</div><div class="labgrid">'+LAB_STATES.map(function(st,i){return '<div class="labcard"><h4><span>'+st[0]+'</span><span>Row '+(i+1)+'</span></h4><div class="labstage"><canvas id="anim-cv-'+i+'" width="240" height="240"></canvas></div><div class="labmeta"><span id="anim-meta-'+i+'">Đang tải…</span></div></div>';}).join('')+'</div><div class="hint">Mapping hàng 1–6: Front Idle, Move Right, Back Idle, Attack Right, Hurt Right, Die. Đối chiếu lại thứ tự hàng của từng spritesheet nếu metadata asset quy định khác.</div></div>';
+ $('#anim-mon').onchange=function(){LAB.animId=this.value;LAB.animImg=null;LAB.frame=0;render();};
+ $('#anim-fps').oninput=function(){LAB.animFps=+this.value;$('#anim-fps-v').textContent=LAB.animFps;};
+ $('#anim-toggle').onclick=function(){LAB.animPlay=!LAB.animPlay;this.textContent=LAB.animPlay?'Tạm dừng':'Phát';};
+ $('#anim-step').onclick=function(){LAB.animPlay=false;LAB.frame++;labPaintAnim(meta);$('#anim-toggle').textContent='Phát';};
+ $('#anim-reset').onclick=function(){LAB.frame=0;labPaintAnim(meta);};
+ function labPaintAnim(mt){LAB_STATES.forEach(function(st,i){var cv=$('#anim-cv-'+i);labDraw(cv,LAB.animImg,mt,LAB.frame%mt.cols+st[1]*mt.cols);var el=$('#anim-meta-'+i);if(el)el.textContent='Frame '+(LAB.frame%mt.cols+1)+'/'+mt.cols;});}
+ if(!m||!key){$('#anim-status').textContent='Minimon chưa khai báo SpriteSheetId/IconId.';return;}
+ getImage(key,function(img){if(!img){var el=$('#anim-status');if(el)el.textContent='Không tải được spritesheet: '+key;return;}LAB.animImg=img;labPaintAnim(meta);var st=$('#anim-status');if(st)st.textContent='Asset '+key+' · '+img.naturalWidth+'×'+img.naturalHeight+' px · '+meta.cols+' cột × '+meta.rows+' hàng · frame '+Math.round(img.naturalWidth/meta.cols)+'×'+Math.round(img.naturalHeight/meta.rows)+' px';});
+ var last=0,acc=0;
+ function tick(ts){if(S.U.tab!=='anim')return;if(LAB.animPlay&&LAB.animImg){if(!last)last=ts;acc+=Math.min(100,ts-last);last=ts;var dt=1000/Math.max(1,LAB.animFps);if(acc>=dt){var n=Math.floor(acc/dt);acc-=n*dt;LAB.frame=(LAB.frame+n)%meta.cols;labPaintAnim(meta);}}else last=ts;window.MBL_LAB_RAF=requestAnimationFrame(tick);}
+ window.MBL_LAB_RAF=requestAnimationFrame(tick);
+}
+function viewVfx(root){
+ var assets=S.data.assets||{},keys=Object.keys(assets).filter(function(k){return assets[k].has;}).sort();
+ if(!LAB.vfxId&&keys.length)LAB.vfxId=keys[0];
+ var meta=labMeta(LAB.vfxId),opts=keys.map(function(k){return '<option value="'+esc(k)+'"'+(k===LAB.vfxId?' selected':'')+'>'+esc(k)+'</option>';}).join('');
+ root.innerHTML='<div class="panel"><h4>VFX Lab — Asset Explorer & Sprite Preview</h4><div class="labbar"><label>Asset <select id="vfx-asset">'+(opts||'<option value="">Không có asset khả dụng</option>')+'</select></label><label>FPS <input id="vfx-fps" type="range" min="1" max="30" value="'+LAB.vfxFps+'"><b id="vfx-fps-v">'+LAB.vfxFps+'</b></label><button class="btn pri sm" id="vfx-toggle">'+(LAB.vfxPlay?'Tạm dừng':'Phát')+'</button><button class="btn sm" id="vfx-step">Tiến 1 frame</button><button class="btn sm" id="vfx-reset">Về đầu</button></div><div class="labpreview"><div><div class="labstage"><canvas id="vfx-cv" width="360" height="300"></canvas></div><div class="labmeta"><span id="vfx-frame">Frame 1</span><span>'+meta.cols*meta.rows+' frames</span></div></div><div class="kv"><div><small>Asset ID</small><b>'+esc(LAB.vfxId||'—')+'</b></div><div><small>Grid</small><b>'+meta.cols+' × '+meta.rows+'</b></div><div><small>Frame size</small><b>'+(meta.fw||'auto')+' × '+(meta.fh||'auto')+'</b></div></div><div class="labstatus" id="vfx-status">Đang tải asset…</div><div class="hint">Preview tuần tự toàn bộ frame trái sang phải, trên xuống dưới. Chỉ đọc asset, không thay đổi gameplay.</div></div></div></div>';
+ $('#vfx-asset').onchange=function(){LAB.vfxId=this.value;LAB.vfxImg=null;LAB.frame=0;render();};
+ $('#vfx-fps').oninput=function(){LAB.vfxFps=+this.value;$('#vfx-fps-v').textContent=LAB.vfxFps;};
+ $('#vfx-toggle').onclick=function(){LAB.vfxPlay=!LAB.vfxPlay;this.textContent=LAB.vfxPlay?'Tạm dừng':'Phát';};
+ $('#vfx-step').onclick=function(){LAB.vfxPlay=false;LAB.frame++;paint();$('#vfx-toggle').textContent='Phát';};
+ $('#vfx-reset').onclick=function(){LAB.frame=0;paint();};
+ function paint(){var cv=$('#vfx-cv');if(!cv||!LAB.vfxImg)return;var total=Math.max(1,meta.cols*meta.rows),n=LAB.frame%total;labDraw(cv,LAB.vfxImg,meta,n);$('#vfx-frame').textContent='Frame '+(n+1)+' / '+total;}
+ if(!LAB.vfxId){$('#vfx-status').textContent='Không có asset có nguồn ảnh trong registry.';return;}
+ getImage(LAB.vfxId,function(img){if(!img){var st=$('#vfx-status');if(st)st.textContent='Không tải được asset. Kiểm tra AssetDuo/GitHub/Drive.';return;}LAB.vfxImg=img;paint();var st=$('#vfx-status');if(st)st.textContent='Đã tải '+img.naturalWidth+'×'+img.naturalHeight+' px · '+meta.cols+'×'+meta.rows+' frame';});
+ var last=0,acc=0;
+ function tick(ts){if(S.U.tab!=='vfx')return;if(LAB.vfxPlay&&LAB.vfxImg){if(!last)last=ts;acc+=Math.min(100,ts-last);last=ts;var dt=1000/Math.max(1,LAB.vfxFps);if(acc>=dt){var n=Math.floor(acc/dt);acc-=n*dt;LAB.frame+=n;paint();}}else last=ts;window.MBL_LAB_RAF=requestAnimationFrame(tick);}
+ window.MBL_LAB_RAF=requestAnimationFrame(tick);
+}
+
 /* ---------------- KHỞI TẠO ---------------- */
 function init(data) {
   S.data = data; S.M = E.buildModel(data, S.ov);
