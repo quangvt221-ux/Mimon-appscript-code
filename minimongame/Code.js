@@ -511,7 +511,7 @@ function stageTypePoolParse_(value, stageId) {
     var s = raw.trim();
     if (!s) return [];
     try { parsed = JSON.parse(s); } catch (e) {
-      parsed = s.split(/[;,|\\n]+/).map(function (part) {
+      parsed = s.split(/[;,|\n]+/).map(function (part) {
         var m = part.trim().match(/^([^:=]+?)(?:\\s*[:=]\\s*([0-9]+(?:[.,][0-9]+)?))?$/);
         return m ? { type: m[1].trim(), weight: m[2] == null ? 1 : Number(m[2].replace(',', '.')) } : null;
       }).filter(Boolean);
