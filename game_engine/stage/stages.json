@@ -15,7 +15,7 @@
       "W2_lv",
       "W3_count",
       "W3_lv",
-      "EnemyPool",
+      "TypePool",
       "MoTa",
       "ImageId",
       "ImageIdMobile",
@@ -25,7 +25,7 @@
       "WeatherOn",
       "WeatherOff"
     ],
-    "migration": "Stage snapshot retained; legacy Minimon-ID EnemyPool replaced by curated weighted canonical Type Pool."
+    "migration": "Stage uses the weighted canonical TypePool in both Google Sheets and this GitHub JSON file; legacy fixed Minimon-ID EnemyPool is no longer used."
   },
   "typePoolRules": {
     "typeField": "canonical Minimon type key",
