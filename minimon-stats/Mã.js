@@ -18,7 +18,7 @@ var SHEET_ID = '1Ql9KiPPXTg1Fq5542O3d7vOiSieX_od49AWSRY99mr0';
 var START_LEVEL = 5;      // level Minimon lúc nhận (CFG.START_LEVEL của game)
 var MAX_LEVEL = 50;       // level tối đa (CFG.MAX_LEVEL của game)
 var CACHE_SEC = 300;
-var CACHE_KEY = 'mbl_data_v1';
+var CACHE_KEY = 'mbl_data_v2';
 
 function include(name) { return HtmlService.createHtmlOutputFromFile(name).getContent(); }
 
@@ -161,13 +161,14 @@ function readAll_() {
       rows: Math.max(0, Math.floor(num_(r.rows, 0))),
       fw: Math.max(0, Math.floor(num_(r.framew, 0))),
       fh: Math.max(0, Math.floor(num_(r.frameh, 0))),
-      type: str_(r.type) || str_(r.category) || ''
+      type: str_(r.type) || str_(r.category) || '',
+      src: str_(r.src), has: !!(driveId_(r.src) || /^https?:\/\//i.test(str_(r.src)))
     };
   });
   table_(ss, 'AssetDuo').forEach(function (r) {
     var id = str_(r.assetname); if (!id) return;
     var a = assets[id] || (assets[id] = { id: id, name: id, cols: 0, rows: 0, fw: 0, fh: 0, type: '' });
-    a.has = !!(githubRaw_(r.githuburl, base) || driveId_(r.driveid) || driveId_(r.lh3));
+    a.has = a.has || !!(githubRaw_(r.githuburl, base) || driveId_(r.driveid) || driveId_(r.lh3));
   });
   Object.keys(assets).forEach(function (k) { if (assets[k].has === undefined) assets[k].has = false; });
 
