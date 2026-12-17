@@ -1192,8 +1192,16 @@ function creepAI(c,dt){
   if(e<=c.range){setFace(c,t.x-c.x,t.y-c.y);if(c.cd<=0)tackle(c,t);}
   else moveToward(c,t.x,t.y,dt,chaseMul(c));
 }
+function arenaPickStageMon_(st, rarities, used) {
+  var pool=(st.pool||[]).filter(function(p){
+    var sp=getSp(p.id),rarity=String(sp&&sp.doHiem||'').trim().toLowerCase();
+    return !!sp&&!used[p.id]&&rarities.indexOf(rarity)>=0;
+  });
+  if(!pool.length)throw new Error('Stage '+(st.name||st.id)+': không có Minimon '+rarities.join('/')+' phù hợp Type Pool cho Wave '+B.wave+'.');
+  var pick=pool[Math.floor(Math.random()*pool.length)];used[pick.id]=true;return pick;
+}
 function spawnWave(){
-  var st=B.stage,w=st.waves[B.wave],i,q=[];
+  var st=B.stage,w=st.waves[B.wave],i,q=[],used={};
   if(st.endless){var wn=B.wave+1,nx=(B.nextQ&&B.nextQ.wn===wn)?B.nextQ:endRoll(st,wn);B.wave=wn;
     B.spawnQ=nx.q.slice();B.spawnT=0;B.side0=Math.floor(Math.random()*4);B.sideN=0;B.phase='wave';B.holdT=0;
     B.nextQ=endRoll(st,wn+1);endPre(B.nextQ);return}      /* chọn và tải trước quái wave kế ngay lúc wave này bắt đầu */
@@ -1202,8 +1210,11 @@ function spawnWave(){
     q=st.wavePlan[B.wave-1].map(function(e){var sp=getSp(e.id),p=(st.pool||[]).filter(function(x){return x.id===e.id})[0];if(!p&&sp)p={id:sp.id,n:sp.ten,t:sp.he,t2:sp.he2||'',hp:sp.hp_base,atk:sp.atk_base,def:sp.def_base,satk:sp.satk_base,sdef:sp.sdef_base,spe:sp.spe_base};return {lv:e.lv,boss:!!e.boss,p:p||null}});
     if(q.some(function(e){return !e.p}))throw new Error('Thiếu Minimon trong Stage wave plan.');
   }else{
-    if(B.wave===3)q.push({lv:st.bossLv!=null?st.bossLv:w.lv+1,boss:true});
-    for(i=0;i<w.n;i++)q.push({lv:w.lv+Math.floor(rnd(-1,1.99)),boss:false});
+    /* Vercel không gửi wavePlan như GAS: tái tạo đúng quy tắc rarity của Arena, tuyệt đối không rút Ultra vào Wave 1. */
+    var commonCount=B.wave===3?Math.max(0,w.n-1):w.n,rareCount=B.wave===1?0:1;
+    if(B.wave===3)q.push({lv:st.bossLv!=null?st.bossLv:w.lv+1,boss:true,p:arenaPickStageMon_(st,['ultra','legend','legendary'],used)});
+    for(i=0;i<commonCount;i++)q.push({lv:w.lv+Math.floor(rnd(-1,1.99)),boss:false,p:arenaPickStageMon_(st,['common'],used)});
+    for(i=0;i<rareCount;i++)q.push({lv:w.lv+Math.floor(rnd(-1,1.99)),boss:false,p:arenaPickStageMon_(st,['rare'],used)});
   }
   B.spawnQ=q;B.spawnT=0;B.side0=Math.floor(Math.random()*4);B.sideN=0;
   B.phase='wave';
