@@ -184,16 +184,6 @@ function rpgRegen(cur, at, max, unit, now) {
   var g = Math.max(0, Math.floor((now - (at || now)) / unit)), v = Math.min(max, cur + g);
   return { v: v, at: v >= max ? now : (at || now) + g * unit };
 }
-/* PP: 2 chiêu dùng chung 1 mốc thời gian, mỗi lần hồi +1 PP cho mỗi chiêu chưa đầy */
-function rpgRegenPP(cur, max, at, unit, now) {
-  var out = [], g = Math.max(0, Math.floor((now - (at || now)) / unit)), full = true, i;
-  for (i = 0; i < max.length; i++) {
-    var c = cur[i];
-    if (c === null || c === undefined || c === '' || c >= max[i]) { out.push(max[i]); continue; }
-    var v = Math.min(max[i], c + g); out.push(v); if (v < max[i]) full = false;
-  }
-  return { pp: out, at: full ? now : (at || now) + g * unit };
-}
 
 /* ---- Đọc cú pháp hiệu ứng (giống js_status.html) ---- */
 function rpgLegacy(t) {
@@ -932,17 +922,18 @@ function rpgStep(st, D, act) {
     rpgKeepPerm_(st.me);
     if (st.wx && st.wx.left < RPG_FX.PERM) rpgWxEnd_(st, 'floor', ev);      // sang tầng mới: thời tiết tan (trừ &0)
     st.phase = 'cont';
-    if (st.me.hp > 0) {      // thưởng thắng tầng: hồi 10..20% máu tối đa, mỗi chiêu (kể cả chiêu mượn) hồi riêng 1..5 PP
+    if (st.me.hp > 0) {      // thưởng thắng tầng: hồi 10..20% máu tối đa; PP mỗi chiêu hồi ngẫu nhiên 1..20% PP tối đa
       var hpct = 10 + Math.floor(rpgRand(st) * 11), hn = Math.min(Math.round(st.me.maxhp * hpct / 100), st.me.maxhp - st.me.hp);
       st.me.hp += hn;
-      var ppg = [];
+      var ppg = [], ppPct = [];
       for (var q = 0; q < st.me.mv.length; q++) {
         var mq = st.me.mv[q];
-        if (mq.max <= 0) { ppg.push(0); continue; }
-        var add = Math.min(1 + Math.floor(rpgRand(st) * 5), mq.max - mq.pp);
-        mq.pp += add; ppg.push(add);
+        if (mq.max <= 0) { ppg.push(0); ppPct.push(0); continue; }
+        var rate = 1 + Math.floor(rpgRand(st) * 20);
+        var add = Math.min(Math.floor(mq.max * rate / 100), mq.max - mq.pp);
+        mq.pp += add; ppg.push(add); ppPct.push(rate);
       }
-      ev.push({ t: 'reward', pct: hpct, heal: hn, hp: st.me.hp, pp: ppg });
+      ev.push({ t: 'reward', pct: hpct, heal: hn, hp: st.me.hp, pp: ppg, ppPct: ppPct });
       rpgAbTrig_(st, 'clear', st.me, 'me', st.foe, 'foe', { mult: 1, power: 0 }, ev);      // Ability: qua tầng
     }
   }
