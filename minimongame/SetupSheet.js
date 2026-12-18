@@ -197,7 +197,7 @@ function setupAllSheets() {
   seedRows_(ensureSheet_(ss, 'Config', HEADERS.Config, log), [['DungeonDayCap', 6000], ['DungeonDailyRunLimit', 10], ['DungeonDailyMinimonLimit', 1]], log, 'Dungeon Config', null, false);
   ensureSheet_(ss, 'Evolution', HEADERS.Evolution, log);
   ensureSheet_(ps, 'KhoNguoiChoi', HEADERS.KhoNguoiChoi, log);
-  migrateInventorySheet_(ps.getSheetByName('KhoNguoiChoi'));
+  migrateInventorySheet_(invWrap_(ps.getSheetByName('KhoNguoiChoi')));
   migrateSpecialStats_(ss, log);
 
   var tc = ss.getSheetByName('TypeChart');
@@ -354,7 +354,7 @@ function migrateSpecialStats_(ss, log) {
     }
     if (ch) rng.setValues(v);
   }
-  var ish = getPS_().getSheetByName('KhoNguoiChoi');
+  var ish = getPS_().getSheetByName('KhoNguoiChoi'); if (ish) ish = invWrap_(ish);
   if (ish && ish.getMaxColumns() < 28) ish.insertColumnsAfter(ish.getMaxColumns(), 28 - ish.getMaxColumns());
   if (ish && ish.getLastRow() > 1) {
     var m = ish.getLastRow() - 1, r2 = ish.getRange(2, 1, m, 28), w = r2.getValues(), c2 = false;

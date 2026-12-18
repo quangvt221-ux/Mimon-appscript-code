@@ -4,8 +4,117 @@
  *                K Move1 | L Move2 | M HoldItem | N Nickname | O Status | P NgayNhan | Q Grow | R EvoLev | S IV
  *                T RestUntil (ms, giờ máy chủ) | U RestSev (1 = nghỉ 1h / giảm 50%, 2 = nghỉ 2h / giảm 75%)
  *                V CurHP | W CurHPAt | X CurPP1 | Y CurPP2 | Z CurPPAt | AA SATK | AB SDEF
+ *  (Bố cục trên là cột chuẩn; sheet thật được đọc theo TÊN tiêu đề, xem invWrap_ bên dưới.)
  *  Chỉ số lưu là chỉ số BASE đã cộng IV (+20% vào 2 trong 7 chỉ số); client tự nhân theo Level + Grow.
  * ===================================================================== */
+
+/* =====================================================================
+ *  ĐỌC / GHI KhoNguoiChoi THEO TÊN TIÊU ĐỀ
+ *  Toàn bộ code dùng "cột chuẩn" (thứ tự INV_CANON_, số cột 1-based như tài liệu cũ). Lớp bọc dưới đây dịch cột chuẩn sang cột THẬT
+ *  của sheet theo tên ở dòng 1, nên bạn chèn / đổi thứ tự cột trong sheet (ví dụ đưa SATK, SDEF ra cạnh ATK, DEF) vẫn đúng.
+ *  Tiêu đề so khớp không phân biệt hoa thường, bỏ khoảng trắng và dấu gạch dưới. Thiếu tiêu đề nào thì dùng ô tiêu đề trống
+ *  đúng vị trí cũ, không có thì thêm cột mới ở cuối sheet.
+ * ===================================================================== */
+var INV_CANON_ = ['PlayerID', 'InstanceID', 'MinimonID', 'Level', 'Exp', 'HP', 'ATK', 'DEF', 'SPE', 'CRIT', 'Move1', 'Move2', 'HoldItem', 'Nickname', 'Status', 'NgayNhan',
+  'Grow', 'EvoLev', 'IV', 'RestUntil', 'RestSev', 'CurHP', 'CurHPAt', 'CurPP1', 'CurPP2', 'CurPPAt', 'SATK', 'SDEF', 'Learned', 'TrainBuff', 'Dan', 'Ability', 'GrowAdj'];
+function invKey_(s) { return String(s === null || s === undefined ? '' : s).toLowerCase().replace(/[\s_]/g, ''); }
+
+/** Trả mảng map[i] = số cột THẬT (1-based) của cột chuẩn i+1. */
+function invMap_(raw) {
+  var W = INV_CANON_.length, lc = Math.max(raw.getLastColumn(), 1);
+  var head = raw.getRange(1, 1, 1, lc).getValues()[0], pos = {}, used = {}, map = [], i;
+  for (i = 0; i < head.length; i++) { var k = invKey_(head[i]); if (k && pos[k] === undefined) pos[k] = i + 1; }
+  var pending = [];
+  for (i = 0; i < W; i++) {
+    var c = pos[invKey_(INV_CANON_[i])];
+    if (c !== undefined) { map[i] = c; used[c] = true; } else pending.push(i);
+  }
+  var next = lc;
+  pending.forEach(function (idx) {
+    var c = idx + 1, cellEmpty = c > head.length || head[c - 1] === '' || head[c - 1] === null;
+    if (!(cellEmpty && !used[c])) { next++; while (used[next]) next++; c = next; }
+    if (raw.getMaxColumns() < c) raw.insertColumnsAfter(raw.getMaxColumns(), c - raw.getMaxColumns());
+    raw.getRange(1, c).setValue(INV_CANON_[idx]);
+    map[idx] = c; used[c] = true;
+  });
+  return map;
+}
+
+function invWrap_(raw) {
+  var map = invMap_(raw), W = INV_CANON_.length;
+  function actual(c) { return c >= 1 && c <= W ? map[c - 1] : c; }
+  function Rng(r, c, nr, nc) {
+    nr = nr || 1; nc = nc || 1;
+    var ac = []; for (var i = 0; i < nc; i++) ac.push(actual(c + i));
+    var lo = Math.min.apply(null, ac), hi = Math.max.apply(null, ac);
+    function runs() {
+      var out = [], s = 0;
+      for (var j = 1; j <= ac.length; j++) if (j === ac.length || ac[j] !== ac[j - 1] + 1) { out.push({ s: s, n: j - s }); s = j; }
+      return out;
+    }
+    return {
+      getValues: function () {
+        var block = raw.getRange(r, lo, nr, hi - lo + 1).getValues();
+        return block.map(function (row) { return ac.map(function (a) { return row[a - lo]; }); });
+      },
+      getValue: function () { return raw.getRange(r, ac[0]).getValue(); },
+      setValues: function (vals) {
+        runs().forEach(function (u) {
+          raw.getRange(r, ac[u.s], nr, u.n).setValues(vals.map(function (row) { return row.slice(u.s, u.s + u.n); }));
+        });
+        return this;
+      },
+      setValue: function (v) { ac.forEach(function (a) { raw.getRange(r, a, nr, 1).setValue(v); }); return this; },
+      setNumberFormat: function (f) { ac.forEach(function (a) { raw.getRange(r, a, nr, 1).setNumberFormat(f); }); return this; },
+      clearContent: function () { runs().forEach(function (u) { raw.getRange(r, ac[u.s], nr, u.n).clearContent(); }); return this; }
+    };
+  }
+  function letters(s) { var n = 0; for (var i = 0; i < s.length; i++) n = n * 26 + s.charCodeAt(i) - 64; return n; }
+  return {
+    isInvWrap_: true, raw_: raw, map_: map,
+    getRange: function (r, c, nr, nc) { return Rng(r, c === undefined ? 1 : c, nr, nc); },
+    getRangeList: function (list) {
+      return { getRanges: function () {
+        return list.map(function (a1) {
+          var m = /^([A-Z]+)(\d+):([A-Z]+)(\d+)$/.exec(a1);
+          if (!m) throw new Error('Địa chỉ ô không hợp lệ: ' + a1);
+          return Rng(+m[2], letters(m[1]), +m[4] - +m[2] + 1, letters(m[3]) - letters(m[1]) + 1);
+        });
+      } };
+    },
+    getDataRange: function () { return Rng(1, 1, Math.max(1, raw.getLastRow()), W); },
+    getLastRow: function () { return raw.getLastRow(); },
+    getLastColumn: function () { return W; },
+    getMaxColumns: function () { return W; },
+    insertColumnsAfter: function () { },      // cột được tạo tự động theo tên ở invMap_
+    appendRow: function (arr) { var r = raw.getLastRow() + 1; Rng(r, 1, 1, arr.length).setValues([arr]); },
+    setFrozenRows: function (n) { return raw.setFrozenRows(n); },
+    getName: function () { return raw.getName(); }
+  };
+}
+
+/** Chạy 1 lần sau khi chuyển sang đọc theo tên cột: dọn các ô bị ghi lệch cột trước đây (PP, HP phiêu lưu, giờ nghỉ).
+ *  previewInventoryRepair() chỉ đếm, không sửa. repairInventoryColumns() sửa thật (nên sao lưu sheet trước). */
+function previewInventoryRepair() { return repairInventoryColumns(true); }
+function repairInventoryColumns(dryRun) {
+  var sh = sheet_(SH.INV), last = sh.getLastRow();
+  if (last < 2) return 'Kho trống.';
+  var W = INV_CANON_.length, rng = sh.getRange(2, 1, last - 1, W), v = rng.getValues();
+  var I = {}; INV_CANON_.forEach(function (k, i) { I[k] = i; });
+  var n = { pp: 0, hp: 0, rest: 0 }, ts = 1e12;
+  v.forEach(function (r) {
+    if (!String(r[I.InstanceID]).trim()) return;
+    ['CurPP1', 'CurPP2', 'CurPPAt'].forEach(function (k) { if (r[I[k]] !== '') { r[I[k]] = ''; n.pp++; } });      // PP không còn lưu
+    if (r[I.CurHP] !== '' && !(Number(r[I.CurHPAt]) >= ts)) { r[I.CurHP] = ''; r[I.CurHPAt] = ''; n.hp++; }
+    var ru = r[I.RestUntil], rs = r[I.RestSev];
+    if (ru !== '' && !(Number(ru) === 0 || Number(ru) >= ts)) { r[I.RestUntil] = 0; r[I.RestSev] = 1; n.rest++; }
+    else if (rs !== '' && !(Number(rs) >= 1 && Number(rs) <= 3)) { r[I.RestSev] = 1; n.rest++; }
+  });
+  if (!dryRun) rng.setValues(v);
+  var msg = (dryRun ? 'Xem trước: ' : 'Đã sửa: ') + n.pp + ' ô PP, ' + n.hp + ' dòng HP phiêu lưu, ' + n.rest + ' dòng giờ nghỉ.';
+  Logger.log(msg);
+  return msg;
+}
 
 function inventoryList_(pid, mons) {
   var monMap = {};

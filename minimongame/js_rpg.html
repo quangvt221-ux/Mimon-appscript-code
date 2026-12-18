@@ -87,7 +87,7 @@ function rgInfo(it){
   var c=rgCfg(),now=rgNow(),sp=getSp(it.sid)||{},st=scaled(it,it.level),mh=st.hp,r=it.rpg||{};
   var hg=rpgRegen(r.hp==null?null:r.hp,r.hpAt||now,mh,c.hpMin*60000,now),need=Math.ceil(mh*c.minHpPct/100);
   var ids=[it.move1||sp.move1,it.move2||sp.move2],mx=ids.map(function(id){var m=S.rawMoves&&S.rawMoves[id];return m&&m.pp>0?m.pp:20});
-  var saved=r.pp||[null,null],pp=ids.map(function(id,i){var v=saved[i];return v==null?mx[i]:Math.max(0,Math.min(mx[i],Math.floor(Number(v)||0)))});
+  var pp=mx.slice();      /* PP luôn đầy khi vào lượt mới */
   return {hp:hg.v,max:mh,need:need,ok:hg.v>=need,wait:Math.ceil((need-hg.v)*c.hpMin),ids:ids,pp:pp,mx:mx};
 }
 function renderRpg(){
@@ -590,8 +590,8 @@ function rgRetire(){
 /* ---------- Kết thúc ---------- */
 function rgSaveLocal(){
   var st=RPG.st,it=S.inv.filter(function(i){return i.iid===RPG.iid})[0];if(!st||!it)return;
-  var pp=[null,null];st.me.mv.forEach(function(m){if(m.slot>=0)pp[m.slot]=m.pp});var now=rgNow();
-  it.rpg={hp:st.me.hp,hpAt:now,pp:pp};
+  var now=rgNow();
+  it.rpg={hp:st.me.hp,hpAt:now,pp:[null,null]};
 }
 function rgShowCandy(){var b=rgEl('rg-candy');if(!b)return;var lv=itemById(S.cfg.levelItem);b.innerHTML=RPG.candy?'+<b>'+RPG.candy+'</b> '+esc(lv?lv.ten:'kẹo lên cấp')+' <span class="muted">(đổi '+RPG.xpCharge+' XP/kẹo)</span>':''}
 function rgShowDrops(){

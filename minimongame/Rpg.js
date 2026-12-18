@@ -85,9 +85,8 @@ function rpgBusy_(pid, iid) {
 }
 
 function rpgPersist_(row, st, now) {
-  var pp = [null, null];
-  st.me.mv.forEach(function (m) { if (m.slot >= 0) pp[m.slot] = m.pp; });
-  sheet_(SH.INV).getRange(row, RPG_COL, 1, 5).setValues([[Math.min(st.me.hp, st.hpCap || st.me.maxhp), now, pp[0] === null ? '' : pp[0], pp[1] === null ? '' : pp[1], now]]);
+  // PP chỉ tính trong ván (mỗi lượt Phiêu lưu bắt đầu với PP đầy): chỉ lưu HP hiện tại và mốc hồi HP.
+  sheet_(SH.INV).getRange(row, RPG_COL, 1, 2).setValues([[Math.min(st.me.hp, st.hpCap || st.me.maxhp), now]]);
 }
 
 function rpgStart(token, instanceId, buffs) {
@@ -122,7 +121,7 @@ function rpgStart(token, instanceId, buffs) {
         throw new Error('HP quá thấp (' + hg.v + '/' + stats.hp + '). Cần ít nhất ' + need + ' HP, còn khoảng ' + wait + ' phút nữa.');
       }
       var mx = [m1, m2].map(function (id) { var mv = D.moves[id]; return mv && mv.pp > 0 ? mv.pp : 20; });
-      var pg = rpgRegenPP([v[RPG_COL + 1] === '' ? null : num_(v[RPG_COL + 1], 0), v[RPG_COL + 2] === '' ? null : num_(v[RPG_COL + 2], 0)], mx, num_(v[RPG_COL + 3], now), cfg.ppMin * 60000, now);
+      var pg = { pp: mx.slice(), at: now };      // PP luôn đầy khi vào lượt mới, không đọc/ghi PP trong sheet
       // Buff vật phẩm: nhân chỉ số trong suốt lượt này (HP: nhân máu tối đa và máu hiện tại cùng tỉ lệ, khi lưu bị chặn lại ở máu tối đa thật)
       var hpCap = stats.hp, bs = {}, hpMul = 1;
       picked.forEach(function (bi) { bs[bi.chiSo] = (bs[bi.chiSo] || 1) * bi.giaTri; });

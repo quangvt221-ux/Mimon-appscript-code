@@ -136,6 +136,7 @@ var shMemo_ = {};
 function sheet_(name) {
   if (shMemo_[name]) return shMemo_[name];
   var sh = ssOf_(name).getSheetByName(name);
+  if (sh && name === SH.INV && !sh.isInvWrap_) sh = invWrap_(sh);      // KhoNguoiChoi: đọc/ghi theo tên tiêu đề
   if (sh) shMemo_[name] = sh;
   if (!sh) throw new Error('Thiếu sheet "' + name + '". Hãy chạy setupAllSheets() một lần trong trình soạn thảo Apps Script.' + (PLAYER_SHEETS[name] ? ' (tab người chơi nằm ở file PlayerInfo)' : ''));
   return sh;

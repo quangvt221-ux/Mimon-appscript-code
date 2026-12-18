@@ -392,15 +392,7 @@ function roomHarvest_(pid, room, rec, cfg0) {
             sh.getRange(irow, RPG_COL, 1, 2).setValues([[h1.v, h1.at]]);
             sum.hpGain = h1.v - h0.v; sum.hp = h1.v; sum.hpMax = stats.hp;
           }
-          var ids = [str_(v[10], sp.move1), str_(v[11], sp.move2)];
-          var mx = ids.map(function (id) { var m = D.moves[id]; return m && m.pp > 0 ? m.pp : 20; });
-          var pcur = [v[RPG_COL + 1] === '' ? null : num_(v[RPG_COL + 1], 0), v[RPG_COL + 2] === '' ? null : num_(v[RPG_COL + 2], 0)];
-          if (pcur.some(function (x) { return x !== null; })) {
-            var pat = num_(v[RPG_COL + 3], now), u = rc.ppMin * 60000;
-            var p0 = rpgRegenPP(pcur, mx, pat, u, now), p1 = rpgRegenPP(pcur, mx, pat - extra, u, now);
-            sh.getRange(irow, RPG_COL + 2, 1, 3).setValues([[p1.pp[0], p1.pp[1], p1.at]]);
-            sum.ppGain = (p1.pp[0] - p0.pp[0]) + (p1.pp[1] - p0.pp[1]);
-          }
+          // PP không còn lưu theo thời gian: không hồi PP ở Phòng tập.
         }
         // thời gian nghỉ: rút ngắn thêm `extra`
         var until = num_(v[19], 0);
