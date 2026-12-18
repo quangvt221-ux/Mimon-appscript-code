@@ -49,7 +49,8 @@ function tdStagesRead_() {
   var rows = sh.getRange(2, 1, sh.getLastRow() - 1, last).getValues(), out = [];
   function idx(names, def) { for (var i = 0; i < names.length; i++) { var k = head.indexOf(names[i]); if (k >= 0) return k; } return def; }
   var cL = idx(['lives', 'mang', 'soMang'], 2), cS = idx(['starttd', 'tddau', 'td'], 3), cC = idx(['creepmul', 'hesocreep', 'creep'], 4), cV = idx(['lvmul', 'levelmul', 'hesolevel'], 5),
-      cH = idx(['hpmul', 'hesomau'], 6), cT = idx(['tdmul', 'hesotd'], 7), cR = idx(['rewardmul', 'hesothuong', 'thuong'], 8), cP = idx(['pool', 'creeppool'], 9), cK = idx(['speedmul', 'hesotocdo'], 10), cN = idx(['ghichu', 'note'], 11);
+      cH = idx(['hpmul', 'hesomau'], 6), cT = idx(['tdmul', 'hesotd'], 7), cR = idx(['rewardmul', 'hesothuong', 'thuong'], 8), cP = idx(['pool', 'creeppool'], 9), cK = idx(['speedmul', 'hesotocdo'], 10), cN = idx(['ghichu', 'note'], 11),
+      cW = idx(['weather', 'tho tiet'], -1), cWO = idx(['weatheron', 'tho tiet bat'], -1), cWF = idx(['weatheroff', 'tho tiet tat'], -1);
   function f(r, c, d, mn) { var v = c >= 0 && c < r.length ? parseFloat(String(r[c]).replace(',', '.')) : NaN; return isFinite(v) && v >= mn ? v : d; }
   rows.forEach(function (r, i) {
     var ten = str_(r[0]), mc = str_(r[1]); if (!ten || !mc) return;
@@ -57,7 +58,8 @@ function tdStagesRead_() {
     if (m.err) { out.push({ id: id, ten: ten, err: m.err }); return; }
     out.push({ id: id, ten: ten, rows: m.rows, cols: m.cols, cells: m.cells, path: m.path, slots: m.slots,
       lives: Math.round(f(r, cL, 10, 1)), startTd: Math.round(f(r, cS, -1, 0)), creepMul: f(r, cC, 1, 0.1), lvMul: f(r, cV, 1, 0.1), hpMul: f(r, cH, 1, 0.1), tdMul: f(r, cT, 1, 0.1),
-      rewardMul: f(r, cR, 1, 0), speedMul: f(r, cK, 1, 0.2), pool: str_(cP < r.length ? r[cP] : '').split(/[,;\s]+/).filter(Boolean), note: cN < r.length ? str_(r[cN]) : '' });
+      rewardMul: f(r, cR, 1, 0), speedMul: f(r, cK, 1, 0.2), pool: str_(cP < r.length ? r[cP] : '').split(/[,;\s]+/).filter(Boolean), note: cN < r.length ? str_(r[cN]) : '',
+      weather: str_(cW >= 0 && cW < r.length ? r[cW] : ''), weatherOn: f(r, cWO, 10, 1), weatherOff: f(r, cWF, 10, 1) });
   });
   return out;
 }
@@ -69,7 +71,7 @@ function tdStageFind_(id) {
 function tdStageInfo_(s) {
   if (s.err) return { id: s.id, ten: s.ten, err: s.err };
   return { id: s.id, ten: s.ten, rows: s.rows, cols: s.cols, cells: s.cells, path: s.path, slots: s.slots.length, lives: s.lives, startTd: s.startTd, creepMul: s.creepMul, lvMul: s.lvMul, hpMul: s.hpMul,
-    tdMul: s.tdMul, rewardMul: s.rewardMul, note: s.note };
+    tdMul: s.tdMul, rewardMul: s.rewardMul, note: s.note, weather: s.weather, weatherOn: s.weatherOn, weatherOff: s.weatherOff };
 }
 
 /* ---------------- Cooldown / vé ---------------- */
