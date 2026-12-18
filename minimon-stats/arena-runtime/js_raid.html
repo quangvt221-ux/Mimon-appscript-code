@@ -1,0 +1,389 @@
+<script>
+/* ---------- Sân khấu hoạt cảnh Raid: chỉ là lớp hiển thị, đọc RAID.log, KHÔNG đổi luật/engine ----------
+   Dùng lại asset Phiêu lưu (Adv*) qua loader của game (duoFind/assetUrls/loadChain) và sprite Minimon thật (getSp/spriteFor).
+   Dựng 1 lần, giữ canvas trong biến để raidDraw() (gán lại innerHTML mỗi lần poll) chỉ cần gắn lại. */
+var RS=(function(){
+  var RM=false;try{RM=matchMedia('(prefers-reduced-motion: reduce)').matches}catch(e){}
+  var H=260,W=600,GH=92,dpr=1,GY=H-56;                /* GY = mặt đường nơi chân Minimon đứng */
+  var BX={"AdvAmbush":[3,1,[[4,72,720,605],[724,61,723,615],[1450,37,721,639]]],"AdvBrTree":[3,1,[[7,14,579,868],[594,5,586,877],[1187,7,584,877]]],"AdvBrCliff":[2,1,[[96,5,606,878],[983,5,695,878]]],"AdvFoTree":[3,1,[[0,8,591,860],[591,7,592,861],[1183,8,591,860]]],"AdvBrPost":[2,1,[[52,49,527,1173],[635,49,571,1173]]],"AdvBrVine":[3,1,[[62,5,327,604],[438,4,365,1144],[865,5,340,748]]],"AdvFoVine":[3,1,[[27,5,394,637],[421,2,404,1184],[882,6,373,787]]],"AdvSign":[1,1,[[11,15,1063,1424]]],"AdvCvCrystal":[3,1,[[16,45,480,467],[528,33,480,479],[1084,32,392,480]]],"AdvCvRock":[2,1,[[47,8,417,248],[557,8,422,247]]],"AdvCvStalac":[3,1,[[19,49,224,212],[267,49,235,328],[526,49,225,181]]],"AdvCvStalag":[3,1,[[12,314,215,198],[264,95,244,417],[538,242,218,270]]],"AdvFoBush":[3,1,[[18,46,475,326],[540,71,466,311],[1084,37,395,342]]],"AdvFoFern":[2,1,[[86,101,342,238],[595,92,345,248]]],"AdvFxBurst":[4,2,[[96,108,77,72],[311,80,144,108],[546,56,180,139],[778,30,236,190],[9,278,243,206],[275,286,221,195],[526,296,219,174],[784,311,214,146]]],"AdvFxLeaf":[4,1,[[9,16,110,96],[137,40,110,48],[291,8,58,112],[393,18,108,94]]]};
+  var BI={
+    forest:{name:'🌲 Rừng rậm',sky:['#6fb7a4','#cfe8c8'],far:'AdvBgForestFar',mid:'AdvBgForestMid',gnd:'AdvTexGrass',path:'AdvTexDirt',gc:'#3f7a3c',
+      lanes:[{n:'AdvFoTree',gap:200,par:.75,z:0,bot:80,h:210},{n:'AdvFoBush',gap:150,par:1.25,z:1,bot:-14,h:62},{n:'AdvFoFern',gap:210,par:1.15,z:1,bot:-8,h:56},{n:'AdvFoVine',gap:290,par:1.1,z:1,top:-6,h:150}]},
+    bridge:{name:'🌉 Cầu dây',sky:['#7fc3d6','#d6eef0'],far:'AdvBgBridgeFar',mid:'AdvBgBridgeMid',gnd:'AdvTexPlank',gc:'#7a5a36',
+      lanes:[{n:'AdvBrTree',gap:280,par:.75,z:0,bot:84,h:190},{n:'AdvBrPost',gap:330,par:1,z:0,bot:58,h:120},{n:'AdvBrVine',gap:330,par:1.1,z:1,top:-6,h:140}]},
+    cave:{name:'🕳️ Hang tinh thể',sky:['#06142b','#1d2e4d'],far:'AdvBgCaveFar',mid:'AdvBgCaveMid',gnd:'AdvTexStone',gc:'#3b4258',
+      lanes:[{n:'AdvCvStalag',gap:200,par:.85,z:0,bot:80,h:95},{n:'AdvCvCrystal',gap:250,par:1,z:0,bot:62,h:72,glow:1},{n:'AdvCvRock',gap:230,par:1.25,z:1,bot:-6,h:46},{n:'AdvCvStalac',gap:200,par:1.1,z:1,top:-4,h:105}]}
+  };
+  var AREAS=['forest','bridge','cave'];
+  var PRE={forest:['AdvBgForestFar','AdvBgForestMid','AdvTexGrass','AdvTexDirt','AdvFoTree','AdvFoBush','AdvFoFern','AdvFoVine','AdvFxShaft','AdvFxLeaf'],
+           bridge:['AdvBgBridgeFar','AdvBgBridgeMid','AdvTexPlank','AdvBrCliff','AdvBrTree','AdvBrPost','AdvBrVine','AdvFxMist'],
+           cave:['AdvBgCaveFar','AdvBgCaveMid','AdvTexStone','AdvCvStalag','AdvCvCrystal','AdvCvRock','AdvCvStalac','AdvFxMist'],
+           all:['AdvSign','AdvAmbush','AdvFxBurst','AdvFxGlow']};
+  var FOE=[[/sói/i,'🐺'],[/nấm/i,'🍄'],[/dơi/i,'🦇'],[/rắn/i,'🐍'],[/golem/i,'🗿'],[/hổ/i,'🐯'],[/bóng|\bma\b/i,'👻'],[/rồng/i,'🐲'],[/thủy|thuỷ/i,'🐙']];
+  var cv=null,ctx=null,wrap=null,hudEl=null,banEl=null,fadeEl=null,raf=0,last=0,tok=0,tmr=[],ST=null,IM={},TC={},wired=false;
+
+  (function(){var st=document.createElement('style');
+    st.textContent='.rd-stage{position:relative;height:'+H+'px;border-radius:14px;overflow:hidden;border:2px solid var(--line);margin:10px 0;user-select:none;-webkit-user-select:none;isolation:isolate;background:#223}.rd-stage canvas{display:block;width:100%;height:100%}'+
+      '.rd-hud{position:absolute;left:10px;top:10px;z-index:3;font-weight:800;font-size:12px;background:rgba(0,0,0,.6);color:#fff;padding:3px 9px;border-radius:20px;max-width:60%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'+
+      '.rd-ban{position:absolute;left:50%;top:10px;transform:translateX(-50%);z-index:4;background:rgba(0,0,0,.72);color:#fff;font-weight:800;font-size:13px;padding:4px 12px;border-radius:20px;max-width:92%;text-align:center;opacity:0;transition:opacity .3s;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}.rd-ban.on{opacity:1}'+
+      '.rd-hud+.rd-ban{top:40px}.rd-fade{position:absolute;inset:0;z-index:5;background:#000;opacity:0;pointer-events:none;transition:opacity .4s;display:grid;place-items:center;color:#fff;font-weight:900;font-size:18px}.rd-fade.on{opacity:1}';
+    document.head.appendChild(st)})();
+
+  /* ---------- ảnh: dùng loader của game; thiếu thì vẽ màu thay ---------- */
+  function ai(n){var e=IM[n];
+    if(!e){e=IM[n]={ok:false,done:false,img:new Image(),n:0};
+      try{if(typeof duoFind==='function'&&typeof assetUrls==='function'&&typeof loadChain==='function'&&duoFind(n))loadChain(e,assetUrls(n,0));else e.done=true}catch(x){e.done=true}}
+    return e.ok?e.img:null}
+  function tile(n,sz){var k=n+sz,c=TC[k];if(c)return c;var im=ai(n);if(!im)return null;
+    c=document.createElement('canvas');c.width=c.height=sz;var g=c.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(im,0,0,sz,sz);return TC[k]=c}
+  function prefetch(b){(PRE[b]||[]).forEach(ai)}
+  function hs(i,s){var x=Math.sin(i*127.1+s*311.7)*43758.5453;return x-Math.floor(x)}
+  function ease(p){return p<.5?2*p*p:1-Math.pow(-2*p+2,2)/2}
+
+  /* ---------- vẽ ---------- */
+  function layer(n,par,top,h){var im=ai(n);if(!im)return false;var dw=h*im.naturalWidth/im.naturalHeight,o=(((ST.wx*par)%(2*dw))+2*dw)%(2*dw),x=-o,i=0;
+    while(x<W){if(i&1){ctx.save();ctx.translate(x+dw,0);ctx.scale(-1,1);ctx.drawImage(im,0,top,dw,h);ctx.restore()}else ctx.drawImage(im,0,0,im.naturalWidth,im.naturalHeight,x,top,dw,h);x+=dw;i++}return true}
+  function cell(n,v,x,y,h,anc,flip,alpha){var im=ai(n),B=BX[n];if(!im||!B)return 0;var b=B[2][v%B[2].length],dw=h*b[2]/b[3],yy=anc==='t'?y:y-h;
+    if(x>W||x+dw<0)return dw;ctx.save();if(alpha!=null)ctx.globalAlpha=alpha;
+    if(flip){ctx.translate(x+dw,0);ctx.scale(-1,1);x=0}
+    ctx.drawImage(im,b[0],b[1],b[2],b[3],x,yy,dw,h);ctx.restore();return dw}
+  function props(z){var c=BI[ST.bio];
+    c.lanes.forEach(function(L,li){if(L.z!==z)return;var a=Math.floor((ST.wx*L.par-220)/L.gap),b=Math.ceil((ST.wx*L.par+W+220)/L.gap);
+      for(var i=a;i<=b;i++){var x=i*L.gap+hs(i,li)*L.gap*.7;if(x<190||hs(i,li+9)<.18)continue;
+        var v=Math.floor(hs(i,li+5)*(BX[L.n]?BX[L.n][2].length:1)),sx=Math.round(x-ST.wx*L.par),top=L.top!==undefined;
+        if(L.glow){var gl=ai('AdvFxGlow');if(gl){ctx.save();ctx.globalCompositeOperation='screen';ctx.globalAlpha=.55+.25*Math.sin(ST.t*2+i);var gw=L.h*1.8;ctx.drawImage(gl,sx-gw*.1,H-L.bot-L.h*1.15,gw,gw);ctx.restore()}}
+        cell(L.n,v,sx,top?L.top:H-L.bot,L.h,top?'t':'b')}})}
+  function ground(c){
+    var gt=tile(c.gnd,128),y0=H-GH,off=-(((ST.wx)%GH)+GH)%GH;
+    if(gt){for(var x=off;x<W;x+=GH)ctx.drawImage(gt,x,y0,GH+1,GH)}else{ctx.fillStyle=c.gc;ctx.fillRect(0,y0,W,GH)}
+    if(c.path){var pt=tile(c.path,128);if(pt){for(var j=0;j<6;j++){ctx.globalAlpha=Math.min(1,(j<3?j+1:6-j)/3)*.9;var py=H-82+j*6;for(var px=off;px<W;px+=80)ctx.drawImage(pt,0,j*(pt.height/6),pt.width,pt.height/6+1,px,py,81,6.5)}ctx.globalAlpha=1}}
+    var g=ctx.createLinearGradient(0,y0,0,y0+18);g.addColorStop(0,'rgba(0,0,0,.45)');g.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=g;ctx.fillRect(0,y0,W,18)}
+  function mon(u,i,t){
+    var sp=u.sp,img=null;try{img=sp?spriteFor(sp):null}catch(e){}
+    var size=78,x=u.x,y=GY+(u.dy||0),dir=ST.dir,bob=(ST.walk&&u.st!=='die'&&!RM)?Math.abs(Math.sin(t*9+i*1.3))*4:0;
+    ctx.save();ctx.globalAlpha=u.a;
+    ctx.fillStyle='rgba(0,0,0,.28)';ctx.beginPath();ctx.ellipse(x,y+2,size*.3,6,0,0,6.3);ctx.fill();
+    var dead=u.hp<=0,row=0,fr=0,nc=4,nr=6,flip=dir<0;
+    if(img&&img.naturalWidth){
+      nc=Math.max(1,sp.sheetCols||4);nr=Math.max(1,sp.sheetRows||6);var kk=img.naturalWidth/(nc*(sp.frameW||256))||1,fw=(sp.frameW||256)*kk,fh=(sp.frameH||256)*kk,fps=Math.max(1,sp.animFps||8);   /* cùng cách cắt khung như Tháp thủ / Chiến đấu */
+      if(dead){row=5;fr=nc-1}else if(u.st==='atk'){row=3;fr=Math.min(nc-1,Math.floor((t-u.t0)/.4*nc))}else if(u.st==='hit'){row=4;fr=Math.min(nc-1,Math.floor((t-u.t0)/.34*nc))}
+      else if(ST.walk){row=1;fr=Math.floor(t*fps)%nc}else{row=0;fr=RM?0:Math.floor(t*fps*.6)%nc}
+      var ox=u.st==='atk'?Math.sin(Math.min(1,(t-u.t0)/.35)*Math.PI)*22*dir:u.st==='hit'?Math.sin((t-u.t0)*40)*4:0;
+      ctx.translate(x+ox,y-bob);if(row!==0&&flip)ctx.scale(-1,1);
+      if(u.st==='hit')ctx.filter='brightness(1.8)';
+      ctx.drawImage(img,fr*fw,Math.min(nr-1,row)*fh,fw,fh,-size/2,-size,size,size);ctx.filter='none';
+    }else{ /* chưa có ảnh: chấm tròn theo màu hệ */
+      var col='#999';try{col=tcol((sp||{}).he||'Normal')}catch(e){}
+      ctx.translate(x,y-bob);if(dead)ctx.rotate(1.57);ctx.fillStyle=col;ctx.strokeStyle='#10131a';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(0,-size*.35,size*.3,size*.28,0,0,6.3);ctx.fill();ctx.stroke();
+      ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(-8,-size*.4,5,0,6.3);ctx.arc(8,-size*.4,5,0,6.3);ctx.fill();
+    }
+    ctx.restore();
+    if(u.a>.05){var p=Math.max(0,u.hp/u.max),bw=44;ctx.save();ctx.globalAlpha=u.a;ctx.fillStyle='rgba(0,0,0,.55)';ctx.fillRect(x-bw/2,y+8,bw,5);
+      ctx.fillStyle=p>.5?'#4fd67b':p>.25?'#ffd34e':'#e0524c';ctx.fillRect(x-bw/2,y+8,bw*p,5);ctx.restore()}
+  }
+  function draw(t){
+    var c=BI[ST.bio];
+    var sk=ctx.createLinearGradient(0,0,0,H-GH);sk.addColorStop(0,c.sky[0]);sk.addColorStop(1,c.sky[1]);ctx.fillStyle=sk;ctx.fillRect(0,0,W,H);
+    layer(c.far,.12,0,H-60);layer(c.mid,.35,H-84-130,130);
+    ground(c);
+    props(0);
+    var sx=12-ST.wx;var sg=ai('AdvSign');if(sg&&sx>-200&&sx<W){var B=BX.AdvSign[2][0],sh=130,sw=sh*B[2]/B[3];ctx.drawImage(sg,B[0],B[1],B[2],B[3],sx,H-62-sh,sw,sh);
+      ctx.fillStyle='#3b1f08';ctx.font='800 11px system-ui,sans-serif';ctx.textAlign='center';ctx.fillText('TRẠM',sx+sw/2,H-62-sh*.8);ctx.fillText('RAID',sx+sw/2,H-62-sh*.8+13)}
+    /* phục kích + vật đạo cụ */
+    if(ST.amb){var am=ST.amb,sh2=am.shake?Math.sin(t*70)*4:0;ctx.save();ctx.globalAlpha=am.a;cell('AdvAmbush',am.v,am.x-42+sh2,GY+6,84);ctx.restore()}
+    if(ST.prop){var p=ST.prop;ctx.save();ctx.globalAlpha=p.a;
+      if(p.glow){var gl=ai('AdvFxGlow');if(gl){ctx.globalCompositeOperation='screen';ctx.globalAlpha=p.a*(.6+.3*Math.sin(t*5));ctx.drawImage(gl,p.x-70,GY-95,140,140);ctx.globalCompositeOperation='source-over';ctx.globalAlpha=p.a}}
+      ctx.font=(p.sz||44)+'px system-ui,"Apple Color Emoji","Segoe UI Emoji",sans-serif';ctx.textAlign='center';ctx.fillText(p.e,p.x,GY-(p.up||0));ctx.restore()}
+    ST.foes.forEach(function(f,k){var s=Math.min(1,(t-f.t0)/.4),sc=f.die?Math.max(0,1-(t-f.td)/.5):1+(1-s)*-.8;if(sc<=0)return;
+      ctx.save();ctx.globalAlpha=f.die?sc:Math.min(1,s*1.5);ctx.translate(f.x+(f.hit&&t-f.hit<.25?Math.sin(t*60)*5:0),GY-6);ctx.scale(sc,sc);
+      ctx.fillStyle='rgba(0,0,0,.28)';ctx.beginPath();ctx.ellipse(0,6,28,6,0,0,6.3);ctx.fill();
+      ctx.font='60px system-ui,"Apple Color Emoji","Segoe UI Emoji",sans-serif';ctx.textAlign='center';ctx.fillText(f.e,0,-4);
+      if(k===0&&!f.die){ctx.fillStyle='rgba(0,0,0,.6)';ctx.fillRect(-28,10,56,6);ctx.fillStyle='#e0524c';ctx.fillRect(-28,10,56*ST.foeHp,6);ctx.fillStyle='#fff';ctx.font='800 11px system-ui,sans-serif';ctx.fillText('Lv'+(ST.foeLv||'?'),0,-66)}
+      ctx.restore()});
+    for(var i=ST.us.length-1;i>=0;i--)mon(ST.us[i],i,t);
+    props(1);
+    /* hiệu ứng nền: tia nắng / lá / sương */
+    if(!RM){
+      if(ST.bio==='forest'){var shf=ai('AdvFxShaft');if(shf){ctx.save();ctx.globalCompositeOperation='screen';[.18,.62].forEach(function(px,k){ctx.globalAlpha=.3+.18*Math.sin(t*1.1+k*2.5);var sw2=W*.28;ctx.drawImage(shf,W*px-sw2/2,0,sw2,H-GH+30)});ctx.restore()}
+        var lf=ai('AdvFxLeaf');if(lf)for(var q=0;q<6;q++){var ph=(t/7+q/6)%1,lx=((hs(q,3)*W+ -ph*120)%W+W)%W,ly=-30+ph*300,B2=BX.AdvFxLeaf[2][q%4],lh=22;ctx.save();ctx.translate(lx,ly);ctx.rotate(ph*5);ctx.drawImage(lf,B2[0],B2[1],B2[2],B2[3],0,0,lh*B2[2]/B2[3],lh);ctx.restore()}}
+      else{var ms=ai('AdvFxMist');if(ms)for(var m=0;m<2;m++){var mx=((t*20+m*W*.55)%(W*1.4))-W*.3,mw=W*.7;ctx.save();ctx.globalAlpha=.4;ctx.drawImage(ms,mx,H-GH-95,mw,mw*ms.naturalHeight/ms.naturalWidth);ctx.restore()}}
+    }
+    if(ST.bio==='cave'){var vg=ctx.createRadialGradient(W/2,H*.62,H*.3,W/2,H*.62,W*.65);vg.addColorStop(0,'rgba(5,10,30,0)');vg.addColorStop(1,'rgba(5,10,30,.65)');ctx.fillStyle=vg;ctx.fillRect(0,0,W,H)}
+    /* nổ + số */
+    ST.fx=ST.fx.filter(function(e){return t-e.t0<e.life});
+    ST.fx.forEach(function(e){var p=(t-e.t0)/e.life;
+      if(e.k==='burst'){var b=ai('AdvFxBurst');if(b){var B3=BX.AdvFxBurst[2][e.v%4],bh=70*(.5+p*.9);ctx.save();ctx.globalAlpha=1-p;ctx.drawImage(b,B3[0],B3[1],B3[2],B3[3],e.x-bh*B3[2]/B3[3]/2,e.y-bh/2,bh*B3[2]/B3[3],bh);ctx.restore()}}
+      else if(e.k==='pillar'){ctx.save();ctx.globalCompositeOperation='screen';ctx.globalAlpha=(1-p)*.8;var pg=ctx.createLinearGradient(e.x-24,0,e.x+24,0);pg.addColorStop(0,'rgba(255,240,150,0)');pg.addColorStop(.5,'rgba(255,250,200,1)');pg.addColorStop(1,'rgba(255,240,150,0)');ctx.fillStyle=pg;ctx.fillRect(e.x-24,e.y-170,48,170);ctx.restore()}
+      else{ctx.save();ctx.globalAlpha=Math.min(1,2-2*p);ctx.font='900 20px system-ui,sans-serif';ctx.textAlign='center';ctx.lineWidth=4;ctx.strokeStyle='#000';ctx.fillStyle=e.col||'#fff';
+        var yy=e.y-46*p,sc=.6+Math.min(1,p*4)*.55;ctx.translate(e.x,yy);ctx.scale(sc,sc);ctx.strokeText(e.txt,0,0);ctx.fillText(e.txt,0,0);ctx.restore()}});
+    if(ST.flash>0){ctx.fillStyle='rgba(224,82,76,'+Math.min(.4,ST.flash)+')';ctx.fillRect(0,0,W,H)}
+  }
+
+  /* ---------- logic ---------- */
+  function resize(){var w=wrap.clientWidth||600;if(w===W&&cv.width)return;W=w;dpr=Math.min(2,window.devicePixelRatio||1);cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr)}
+  function frame(now){
+    raf=0;
+    if(!ST||!wrap||!wrap.isConnected||CUR!=='raid'||document.hidden){halt();return}
+    var dt=Math.min(.05,(now-last)/1000||0),t=now/1000;last=now;resize();ctx.setTransform(dpr,0,0,dpr,0,0);ST.t=t;
+    if(ST.walk)ST.wx+=ST.dir*ST.spd*dt;
+    ST.flash=Math.max(0,ST.flash-dt*1.4);
+    var lead=ST.lx;
+    ST.us.forEach(function(u,i){u.tx=lead-i*58*ST.dir;u.x+=(u.tx-u.x)*Math.min(1,dt*5);if(u.st&&u.st!=='die'&&u.st!=='idle'&&t-u.t0>(u.st==='atk'?.4:.34))u.st='idle'});
+    draw(t);raf=requestAnimationFrame(frame)}
+  function start(){if(!raf&&ST){last=performance.now();raf=requestAnimationFrame(frame)}}
+  function clearTm(){tmr.forEach(clearTimeout);tmr=[]}
+  /* dừng mọi cảnh/timer, trả sân khấu về trạng thái yên (máu = giá trị thật mới nhất). Gọi khi rời tab / ẩn tab / đóng */
+  function halt(){
+    tok++;clearTm();if(raf){cancelAnimationFrame(raf);raf=0}
+    if(!ST)return;ST.busy=false;ST.q=null;ST.fx=[];ST.foes=[];ST.amb=null;ST.prop=null;ST.flash=0;
+    ST.us.forEach(function(u,i){u.hp=ST.fin[i]!=null?ST.fin[i]:u.hp;u.st='idle';u.a=ST.mode==='home'?(ST.homeDone?1:u.a):1;u.dy=0});
+    if(ST.mode==='going'){ST.homeDone=true;ST.mode='home'}
+    ST.walk=ST.mode==='run';
+    if(ST.homeDone){ST.dir=1;ST.walk=false;ST.wx=0;ST.lx=Math.min(W*.4,200);ST.us.forEach(function(u,i){u.x=ST.lx-i*58;u.a=1})}
+    ban('');setFade(false)}
+  function wt(ms){var my=tok;return new Promise(function(res){var id=setTimeout(function(){if(my===tok)res()},ms);tmr.push(id)})}
+  function ban(s){if(!banEl)return;banEl.textContent=s||'';banEl.classList.toggle('on',!!s)}
+  function hud(s){if(hudEl)hudEl.textContent=s}
+  function setFade(on,txt){if(!fadeEl)return;if(txt!=null)fadeEl.textContent=txt;fadeEl.classList.toggle('on',!!on)}
+  function pop(txt,x,col,y){ST.fx.push({k:'pop',txt:txt,x:x,y:y||GY-70,col:col,t0:ST.t,life:1.1})}
+  function burst(x,y){ST.fx.push({k:'burst',x:x,y:y||GY-40,v:Math.floor(Math.random()*4),t0:ST.t,life:.5})}
+  function play(job){
+    if(!ST)return;if(ST.busy){ST.q=job;return}
+    ST.busy=true;var my=tok;
+    var done=function(){if(my!==tok)return;ST.busy=false;var q=ST.q;ST.q=null;if(q)play(q);else{ST.walk=ST.mode==='run';hudBase()}};
+    job().then(done,done)}
+  function hudBase(){if(!ST||!ST.a||ST.mode!=='run')return;hud(BI[ST.bio].name+' · '+ST.seen+' sự kiện')}
+  function areaOf(a,e){var p=e&&a.durationSec?e.t/a.durationSec:0;return AREAS[p<1/3?0:p<2/3?1:2]}
+  function fogFoe(name){for(var i=0;i<FOE.length;i++)if(FOE[i][0].test(name))return FOE[i][1];return '👹'}
+  function parseEnemy(e){var d=e.details||[],m=/^(.*?)(?: ×(\d+))? Lv(\d+)/.exec(d[0]||''),o={name:m?m[1]:'Quái hoang',count:m&&m[2]?+m[2]:1,lv:m?+m[3]:0,dealt:0,flee:false,win:false,gold:0},g=/Gây (\d+)/.exec(d[1]||'');
+    if(g)o.dealt=+g[1];d.forEach(function(s){if(/bỏ chạy/.test(s))o.flee=true;var x=/^\+(\d+) xu/.exec(s);if(x){o.win=true;o.gold=+x[1]}});return o}
+  function setHp(hp){ST.us.forEach(function(u,i){if(hp[i]!=null)u.hp=hp[i]})}
+  function uHit(u,t){u.st='hit';u.t0=t}
+  function uAtk(u,t){u.st='atk';u.t0=t}
+  function fx(){return Math.min(W-90,Math.max(W*.62,240))}
+
+  /* --- các cảnh --- */
+  async function sEnemy(e,pv,nv){
+    var o=parseEnemy(e),x=fx(),n=Math.min(3,o.count);
+    ST.walk=false;hud('⚠️ Có phục kích!');ban('Có thứ gì đó trong bụi...');
+    ST.amb={x:x,v:ST.bio==='cave'?2:Math.floor(Math.random()*2),a:1,shake:false};await wt(500);ST.amb.shake=true;await wt(600);ST.amb.shake=false;
+    ST.foes=[];for(var k=0;k<n;k++)ST.foes.push({x:x+k*34-(n-1)*17,e:fogFoe(o.name),t0:ST.t});ST.foeHp=1;ST.foeLv=o.lv;burst(x,GY-40);if(ST.amb)ST.amb.a=.3;ban(o.name+(o.count>1?' ×'+o.count:'')+' Lv'+o.lv+' lao ra!');await wt(700);
+    var team=ST.us.filter(function(u,i){return pv[i]>0}),fin=o.win?0:o.flee?.35:.7,per=Math.max(1,Math.round(o.dealt/Math.max(1,team.length*2)));
+    for(var r=0;r<2;r++){for(var i=0;i<team.length;i++){var u=team[i];uAtk(u,ST.t);await wt(300);ST.foeHp=Math.max(fin,ST.foeHp-(1-fin)/(team.length*2));ST.foes[0].hit=ST.t;burst(x,GY-45);pop('-'+per,x-8+i*14,'#ffd34e',GY-80-i*10);await wt(180)}}
+    var any=false;for(var j=0;j<ST.us.length;j++){var d=Math.round(pv[j]-nv[j]);if(d>0){any=true;var tu=ST.us[j];uHit(tu,ST.t);ST.flash=.9;pop('-'+d,tu.x,'#ff6b6b',GY-85);tu.hp=nv[j];await wt(380)}}
+    setHp(nv);
+    if(o.win){ST.foes.forEach(function(f){f.die=1;f.td=ST.t});ST.foeHp=0;pop('+'+o.gold+' 🪙',x,'#ffd34e',GY-90);ban('Hạ gục! +'+o.gold+' xu')}
+    else if(o.flee){ban(o.name+' bỏ chạy!');ST.foes.forEach(function(f){f.die=1;f.td=ST.t})}
+    else ban('Cả đội bị đánh gục!');
+    await wt(1000);ST.foes=[];if(ST.amb)ST.amb.a=0;await wt(300);ST.amb=null}
+  async function sItem(e){var x=fx()-20;ST.walk=false;hud('🎁 Phát hiện rương');ST.prop={e:'📦',x:x,a:1,glow:1};await wt(900);ST.prop.e='🎁';ban(e.text);pop('✨',x,'#fff',GY-90);await wt(1300);ST.prop=null}
+  async function sDamage(e,pv,nv){hud('💥 Bẫy!');ST.walk=false;ST.prop={e:'🪤',x:fx()-20,a:1};await wt(700);ST.flash=.9;ban(e.text);
+    for(var j=0;j<ST.us.length;j++){var d=Math.round(pv[j]-nv[j]);if(d>0){var u=ST.us[j];uHit(u,ST.t);burst(u.x,GY-40);pop('-'+d,u.x,'#ff6b6b',GY-85);u.hp=nv[j]}}
+    await wt(1100);ST.prop=null}
+  async function sHeal(e,pv,nv){hud('💚 Hồi máu');ST.walk=false;ST.prop={e:'♨️',x:fx()-20,a:1,glow:1};await wt(700);ban(e.text);
+    for(var j=0;j<ST.us.length;j++){var d=Math.round(nv[j]-pv[j]);if(d>0){var u=ST.us[j];pop('+'+d,u.x,'#4fd67b',GY-85);u.hp=nv[j]}}
+    await wt(1300);ST.prop=null}
+  async function sBuff(e){hud('✨ Thương nhân');ST.walk=false;ST.prop={e:'🧙',x:fx()-20,a:1};await wt(800);ban(e.text);pop('✨',fx()-20,'#c9a6ff',GY-90);await wt(1400);ST.prop=null}
+  async function sLose(e){hud('📉 Bị cướp!');ST.walk=false;var p=ST.prop={e:'🦹',x:W+30,a:1,sz:52};var tx=ST.us[0].x+60,t0=ST.t;
+    while(p.x>tx){p.x-=14;await wt(16)}ST.flash=.9;ban(e.text);pop('📉',ST.us[0].x,'#ff6b6b',GY-90);
+    while(p.x>-60){p.x-=18;await wt(16)}ST.prop=null;await wt(500)}
+  async function sRevive(e,pv,nv){hud('🌟 Hồi sinh');ST.walk=false;
+    for(var j=0;j<ST.us.length;j++)if(pv[j]<=0&&nv[j]>0){var u=ST.us[j];ST.fx.push({k:'pillar',x:u.x,y:GY,t0:ST.t,life:1.4});u.hp=nv[j];pop('🌟',u.x,'#fff3a0',GY-90)}
+    ban(e.text);await wt(1500)}
+  async function sNothing(e){if(e.text){ban(e.text);await wt(1500)}}
+  var SC={enemy:sEnemy,item:sItem,damage:sDamage,heal:sHeal,buff:sBuff,lose_loot:sLose,revive:sRevive,nothing:sNothing};
+
+  async function changeBiome(to){ST.walk=false;setFade(true,BI[to].name);await wt(500);ST.bio=to;prefetch(to);await wt(500);setFade(false);await wt(450);ban(BI[to].name);await wt(700);ban('');ST.walk=true}
+  async function goHome(wipe){
+    ST.walk=false;ST.us.forEach(function(u){u.st='idle'});setHp(ST.fin);
+    if(wipe){hud('💀 Cả đội gục');ban('Cả đội đã gục...');await wt(1800);ban('')}
+    setFade(true,'Trên đường về...');await wt(600);
+    ST.bio='forest';prefetch('forest');ST.wx=820;ST.dir=-1;ST.lx=Math.min(W*.5,260);ST.us.forEach(function(u,i){u.x=ST.lx+i*58;if(wipe)u.hp=Math.max(0,u.hp)});await wt(500);setFade(false);await wt(500);
+    hud('🏠 Đang về trạm');ST.walk=true;ST.spd=170;
+    var my=tok;while(ST.wx>0&&my===tok){await wt(40)}
+    ST.wx=0;ST.walk=false;ST.spd=90;ST.lx=40;await wt(1100);
+    for(var i=0;i<ST.us.length;i++){ST.us[i].a=0;await wt(250)}
+    ST.dir=1;ST.homeDone=true;ST.mode='home';ST.wx=0;ST.lx=Math.min(W*.4,200);ST.us.forEach(function(u,i){u.x=ST.lx-i*58;u.a=1});hud('✅ Đã về trạm');ban('Đã về trạm')}
+
+  /* ---------- API ---------- */
+  function build(a,log){
+    var mem=a.members||[],sq=a.squad||[],lastE=log.length?log[log.length-1]:null;
+    var us=sq.map(function(s,i){var m=mem[i]||{},sp=null;try{sp=getSp(m.sid)}catch(e){}
+      var hp=lastE&&lastE.hp&&lastE.hp[i]!=null?lastE.hp[i]:s.maxHp;
+      return {sid:m.sid,sp:sp,max:Math.max(1,s.maxHp||m.maxHp||1),hp:hp,x:60-i*58,tx:0,st:'idle',t0:0,a:1,dy:0}});
+    var bio=areaOf(a,lastE);
+    ST={id:a.id,a:a,us:us,bio:bio,wx:log.length*380,dir:1,walk:false,spd:90,lx:Math.min(W*.38,170),t:0,fx:[],foes:[],foeHp:1,foeLv:0,amb:null,prop:null,flash:0,busy:false,q:null,seen:log.length,
+        fin:lastE&&lastE.hp?lastE.hp.slice():us.map(function(u){return u.max}),mode:'run',homeDone:false,runSeen:a.status==='running',started:false};
+    us.forEach(function(u,i){u.x=ST.lx-i*58});
+    prefetch(bio);prefetch('all')}
+  function attach(host){
+    if(!cv){cv=document.createElement('canvas');ctx=cv.getContext('2d');wrap=document.createElement('div');wrap.className='rd-stage';
+      hudEl=document.createElement('div');hudEl.className='rd-hud';banEl=document.createElement('div');banEl.className='rd-ban';fadeEl=document.createElement('div');fadeEl.className='rd-fade';
+      wrap.appendChild(cv);wrap.appendChild(hudEl);wrap.appendChild(banEl);wrap.appendChild(fadeEl)}
+    if(host&&wrap.parentNode!==host)host.appendChild(wrap);
+    if(!wired){wired=true;document.addEventListener('visibilitychange',function(){if(document.hidden)halt();else if(typeof CUR!=='undefined'&&CUR==='raid'&&ST){start();if(typeof raidLoad==='function')raidLoad(false)}})}}
+  /* gọi mỗi lần raidDraw(): chỉ phát cảnh cho sự kiện MỚI nhất, không phát lại hàng đợi */
+  function sync(a,log){
+    if(!wrap)return;
+    if(!ST||ST.id!==a.id){tok++;clearTm();build(a,log);resize();var started=a.status==='running';
+      if(a.status==='ended'){ST.mode='home';ST.homeDone=true;ST.dir=1;ST.wx=0;ST.lx=Math.min(W*.4,200);ST.us.forEach(function(u,i){u.x=ST.lx-i*58;if(a.endReason==='wipe')u.hp=0;});
+        hud(a.endReason==='wipe'?'💀 Cả đội đã gục':'✅ Đã về trạm')}
+      else{ST.walk=true;ST.us.forEach(function(u,i){u.x=ST.lx-i*58});hudBase()}
+      /* chuyến vừa mới xuất phát (chưa có sự kiện): bước ra khỏi trạm */
+      if(started&&!log.length){ST.wx=0;ST.us.forEach(function(u,i){u.x=60-i*58})}
+      start();return}
+    ST.a=a;
+    var jobs=[];
+    if(log.length>ST.seen&&ST.mode==='run'){
+      var e=log[log.length-1],pv=ST.us.map(function(u){return u.hp}),nv=e.hp||pv,area=areaOf(a,e),f=SC[e.type]||sNothing;ST.seen=log.length;ST.fin=nv.slice();
+      jobs.push(async function(){if(area!==ST.bio)await changeBiome(area);await f(e,pv,nv);setHp(nv)});
+    }else if(log.length>ST.seen){ST.seen=log.length;if(log[log.length-1].hp)ST.fin=log[log.length-1].hp.slice()}
+    if(a.status==='ended'&&ST.mode==='run'){ST.mode='going';var wipe=a.endReason==='wipe';jobs.push(function(){return goHome(wipe)})}
+    if(jobs.length)play(async function(){for(var i=0;i<jobs.length;i++)await jobs[i]()});
+    start()}
+  function destroy(){halt();ST=null;if(wrap&&wrap.parentNode)wrap.parentNode.removeChild(wrap)}
+  return {attach:attach,sync:sync,halt:halt,destroy:destroy,_st:function(){return ST}}
+})();
+</script>
+<script>
+/* ---------- Auto Raid: gửi đội đi thám hiểm chạy ngầm, xem log, gọi về, nhận thưởng ---------- */
+var RAID={info:null,act:null,log:[],sel:[],dur:0,auto:30,tick:null,poll:null,busy:false,open:{}};
+var RAID_IC={enemy:'⚔️',item:'🎁',heal:'💚',damage:'💥',buff:'✨',lose_loot:'📉',revive:'🌟',nothing:'💤'};
+var RAID_WHY={time:'Hết thời lượng',recall:'Đã gọi về',auto_recall:'Tự về do máu thấp',wipe:'Cả đội gục'};
+(function(){
+  var st=document.createElement('style');
+  st.textContent='#v-raid .rd-hero{display:flex;gap:14px;align-items:center;flex-wrap:wrap;justify-content:space-between}#v-raid .rd-sel{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:10px 0}'+
+  '#v-raid .rd-mon{display:flex;gap:8px;align-items:center;padding:8px;border:2px solid var(--line);border-radius:12px;background:var(--panel2);cursor:pointer;min-width:0;text-align:left;color:inherit;font:inherit}#v-raid .rd-mon.on{border-color:var(--gold,#ffd34e);background:rgba(255,211,78,.12)}#v-raid .rd-mon[disabled],#v-raid .rd-mon.unavailable{opacity:.38;filter:grayscale(1);cursor:not-allowed}#v-raid .rd-mon.unavailable.on{opacity:.55}'+
+  '#v-raid .rd-mon b{display:block;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#v-raid .rd-opts{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 12px}#v-raid .rd-opts .btn.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}'+
+  '#v-raid .rd-sq{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin:10px 0}#v-raid .rd-u{padding:8px 10px;border:1px solid var(--line);border-radius:12px;background:var(--panel2)}#v-raid .rd-u.dead{opacity:.5}'+
+  '#v-raid .rd-bar{height:8px;border-radius:6px;background:rgba(255,255,255,.1);overflow:hidden;margin-top:6px}#v-raid .rd-bar i{display:block;height:100%;background:linear-gradient(90deg,#e0524c,#ffd34e,#4fd67b)}'+
+  '#v-raid .rd-loot{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}#v-raid .rd-log{display:flex;flex-direction:column;gap:4px;max-height:52vh;overflow-y:auto;padding-right:4px}'+
+  '#v-raid .rd-row{padding:7px 10px;border-radius:10px;background:var(--panel2);border:1px solid var(--line);cursor:pointer;font-size:13.5px}#v-raid .rd-row .t{color:var(--mute);font-size:12px;margin-right:6px}#v-raid .rd-row .dt{margin:6px 0 0 22px;color:var(--mute);font-size:12.5px;display:flex;flex-direction:column;gap:2px}'+
+  '#v-raid .rd-row.enemy{border-left:3px solid #ff8a5b}#v-raid .rd-row.item{border-left:3px solid #ffd34e}#v-raid .rd-row.heal{border-left:3px solid #4fd67b}#v-raid .rd-row.damage,#v-raid .rd-row.lose_loot{border-left:3px solid #e0524c}#v-raid .rd-row.buff{border-left:3px solid #8f6fe0}'+
+  '#v-raid .rd-go{min-height:56px;font-size:18px;font-weight:900;width:100%;border-radius:14px}';
+  document.head.appendChild(st);
+})();
+function raidNow(){return Date.now()+(S.off||0)}
+function raidLeftTxt(a){
+  var end=a.startAt+(a.returnAtSec!=null?a.returnAtSec:a.plannedEndSec)*1000,l=end-raidNow();
+  if(a.status==='ended')return RAID_WHY[a.endReason]||'Đã kết thúc';
+  return l>0?'Còn '+raidDur(l):'Sắp về...';
+}
+function raidDur(ms){var s=Math.max(0,Math.ceil(ms/1000)),h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return h?h+'g '+(m<10?'0':'')+m+'p':m+'p '+(x<10?'0':'')+x+'s'}
+function raidClock(t){var m=Math.floor(t/60),h=Math.floor(m/60);return (h?h+':'+(m%60<10?'0':''):'')+(h?m%60:m)+':'+(t%60<10?'0':'')+(t%60)}
+function renderRaid(){
+  var v=$('#v-raid');if(!v)return;
+  if(!RAID.info){v.innerHTML='<div class="panel"><h2>🧭 Raid</h2>'+loadingHtml('Đang tải Raid thám hiểm',3)+'</div>';raidLoad(true);return}
+  raidDraw();raidLoad(false);
+}
+function raidLoad(full){
+  if(RAID.busy)return;
+  var since=(RAID.act&&!full)?RAID.log.length:0;
+  api('raidInfo',[S.token,since]).then(function(r){
+    if(!r||!r.success){modeArrivalFail('raid',(r&&r.message)||'Không tải được Raid.');if(r&&r.code!=='SESSION')toast((r&&r.message)||'Không tải được Raid.');return}
+    S.off=r.serverNow-Date.now();RAID.info=r;
+    var a=r.active;S.raidIids=a?(a.squad||[]).map(function(u){return String(u.id)}):[];if(typeof syncMinimonBusyIds==='function')syncMinimonBusyIds();
+    if(a){if(!RAID.act||RAID.act.id!==a.id||a.logFrom===0){RAID.log=a.log.slice()}else{RAID.log=RAID.log.slice(0,a.logFrom).concat(a.log)}RAID.act=a}else{RAID.act=null;RAID.log=[]}
+    if(CUR==='raid'){raidDraw();modeArrivalDone('raid')}
+  }).catch(function(e){modeArrivalFail('raid','Mất kết nối khi tải Raid.');netErr(e)});
+}
+function raidStartTimers(){
+  clearInterval(RAID.tick);clearInterval(RAID.poll);
+  RAID.tick=setInterval(function(){
+    if(CUR!=='raid'||document.hidden){return}
+    var e=document.getElementById('rd-left');if(e&&RAID.act)e.textContent=raidLeftTxt(RAID.act);
+  },1000);
+  clearTimeout(RAID.nx);
+  if(RAID.act&&RAID.act.status==='running'&&RAID.info&&RAID.info.cfg){var iv=RAID.info.cfg.intervalSec,d=RAID.act.startAt+(RAID.log.length+1)*iv*1000-raidNow()+1200;
+    if(d>0&&d<3600000)RAID.nx=setTimeout(function(){if(CUR==='raid'&&!document.hidden)raidLoad(false)},d)}      /* cảnh bắt đầu sát lúc sự kiện thật xảy ra */
+  RAID.poll=setInterval(function(){if(CUR==='raid'&&!document.hidden&&RAID.act&&RAID.act.status==='running')raidLoad(false)},20000);
+}
+function raidMonReason(it){
+  if(!it)return 'Không tìm thấy Minimon.';
+  if(it.status&&it.status!=='Live')return 'Minimon không còn khả dụng trong kho.';
+  if(it.pending||it.busy)return 'Minimon đang được xử lý.';
+  return minimonBusyReason(it.iid,{training:true,hub:true,raid:true})||'';
+}
+function raidMonCards(){
+  var cfg=RAID.info.cfg,list=S.inv.slice().sort(function(a,b){return b.level-a.level});
+  return list.map(function(t){
+    var sp=getSp(t.sid),why=raidMonReason(t),on=RAID.sel.indexOf(t.iid)>=0;
+    return '<button type="button" class="rd-mon'+(on?' on':'')+(why?' unavailable':'')+'" data-rsel="'+esc(t.iid)+'"'+(why&&!on?' disabled':'')+(why?' title="'+esc(why)+'" aria-label="'+esc(monName(t,sp)+'. '+why+(on?' Đang được chọn; bấm để bỏ chọn.':''))+'"':'')+'>'+avatar(sp)+'<span style="min-width:0"><b>'+esc(monName(t,sp))+'</b><span class="muted small">Lv'+t.level+(restLeft(t)>0?' · 💤 ×'+restMult(t):'')+(why?' · '+esc(why):'')+'</span></span></button>';
+  }).join('');
+}
+function raidDraw(){
+  var v=$('#v-raid');if(!v||!RAID.info)return;
+  var c=RAID.info.cfg,a=RAID.act,h='';
+  if(!RAID.info.on){v.innerHTML='<div class="panel"><h2>🧭 Raid</h2><p class="muted">Chế độ Raid đang tắt.</p></div>';return}
+  if(!a){
+    if(!RAID.dur){RAID.dur=Math.min(c.maxSec,Math.max(c.minSec,3600))}
+    var need=Math.min(c.squad,S.inv.length),selectedWhy=RAID.sel.map(function(id){var it=S.inv.filter(function(x){return String(x.iid)===String(id)})[0];return raidMonReason(it)}).filter(Boolean)[0]||'',canStart=RAID.sel.length===need&&!selectedWhy;
+    var presets=[1800,3600,7200,14400,28800].filter(function(x){return x>=c.minSec&&x<=c.maxSec});if(presets.indexOf(c.maxSec)<0)presets.push(c.maxSec);
+    h='<div class="panel"><div class="rd-hero"><div><h2 style="margin:0">🧭 Raid thám hiểm</h2><div class="muted small">Gửi '+need+' Minimon đi thám hiểm chạy ngầm. Cứ '+Math.round(c.intervalSec/60*10)/10+' phút xảy ra 1 sự kiện: đánh quái, nhặt đồ, bẫy, suối hồi máu... Đóng game vẫn chạy, quay lại xem nhật ký và nhận thưởng.</div></div></div>'+
+      '<h3 style="margin:14px 0 4px">1. Chọn đội ('+RAID.sel.length+'/'+need+')</h3><div class="rd-sel">'+raidMonCards()+'</div>'+
+      '<h3 style="margin:10px 0 4px">2. Thời lượng</h3><div class="rd-opts">'+presets.map(function(x){return '<button class="btn small'+(RAID.dur===x?' on':'')+'" data-rdur="'+x+'">'+raidDur(x*1000)+'</button>'}).join('')+'</div>'+
+      '<h3 style="margin:10px 0 4px">3. Tự về khi tổng máu còn dưới</h3><div class="rd-opts">'+[0,20,30,40,50].map(function(x){return '<button class="btn small'+(RAID.auto===x?' on':'')+'" data-rauto="'+x+'">'+(x?x+'%':'Tắt')+'</button>'}).join('')+'</div>'+
+      '<p class="muted small">Đi lâu mà không đặt ngưỡng tự về thì rất dễ cả đội gục. Gục hết thì chỉ giữ '+Math.round(c.keepOnWipe*100)+'% chiến lợi phẩm. Con đã gục không đánh tiếp trong chuyến. Về nhà, đội phải dưỡng sức 1–2 giờ.</p>'+
+      '<button class="btn pri rd-go" data-rstart="1"'+(canStart?'':' disabled')+(selectedWhy?' title="'+esc(selectedWhy)+'"':'')+'>Bắt đầu thám hiểm</button></div>';
+  }else{
+    var run=a.status==='running',lootChips=a.lootList.map(function(l){return l.id==='GOLD'?'<span class="pill" style="color:var(--gold)">🪙 '+l.qty+' xu</span>':itemChip(l.id,l.qty,l.name)}).join('');
+    h='<div class="panel"><div class="rd-hero"><div><h2 style="margin:0">🧭 Raid '+(run?'đang chạy':'đã kết thúc')+'</h2><div class="muted small">Đi '+raidDur(a.durationSec*1000)+' · tự về '+(a.autoPct?a.autoPct+'%':'tắt')+' · <b id="rd-left">'+esc(raidLeftTxt(a))+'</b></div></div>'+
+      '<div>'+(run?'<button class="btn" data-rrecall="1">↩ Gọi về</button>':'<button class="btn pri" data-rclaim="1" style="min-height:48px;font-size:16px;font-weight:900">🎁 Nhận thưởng</button>')+'</div></div>'+
+      '<div id="rd-stagehost"></div><div class="rd-sq">'+a.squad.map(function(u,i){var m=a.members[i]||{},it=S.inv.filter(function(x){return x.iid===u.id})[0],sp=it?getSp(it.sid):getSp(m.sid);return '<div class="rd-u'+(u.alive?'':' dead')+'"><div class="row" style="gap:8px">'+(sp?avatar(sp):'')+'<span><b>'+esc(u.name)+'</b> <span class="muted small">Lv'+(m.level||'')+'</span><br><span class="small">'+(u.alive?Math.round(u.hp)+'/'+u.maxHp+' HP':'💀 Gục')+'</span></span></div><div class="rd-bar"><i style="width:'+Math.round(100*u.hp/u.maxHp)+'%"></i></div></div>'}).join('')+'</div>'+
+      '<div class="rd-loot"><span class="muted small">Nhặt được'+(run?' (tạm tính)':'')+':</span>'+(lootChips||'<span class="muted small">chưa có gì</span>')+'<span class="pill">✨ '+a.exp+' EXP</span><span class="pill">⚔️ '+a.stats.kills+' quái hạ</span></div>'+
+      (a.status==='ended'&&a.lostOnWipe?'<p class="hint" style="color:var(--bad)">Cả đội đã gục, chỉ giữ '+Math.round(c.keepOnWipe*100)+'% chiến lợi phẩm.</p>':'')+
+      '<h3 style="margin:10px 0 6px">Nhật ký ('+RAID.log.length+' sự kiện)</h3><div class="rd-log" id="rd-log">'+raidLogHtml()+'</div></div>';
+  }
+  v.innerHTML=h;raidStartTimers();
+  try{if(a){var sh=document.getElementById('rd-stagehost');if(sh){RS.attach(sh);RS.sync(a,RAID.log)}}else RS.destroy()}catch(x){console.warn('RS',x)}   /* sân khấu lỗi thì vẫn còn thẻ + nhật ký bên dưới */
+}
+function raidLogHtml(){
+  if(!RAID.log.length)return '<div class="muted small">Chưa có sự kiện nào. Sự kiện đầu tiên sau '+Math.round(RAID.info.cfg.intervalSec/60*10)/10+' phút.</div>';
+  var out='',i;
+  for(i=RAID.log.length-1;i>=0;i--){
+    var l=RAID.log[i],open=RAID.open[l.step],hp=(l.hp||[]).join(' · ');
+    out+='<div class="rd-row '+esc(l.type)+'" data-rrow="'+l.step+'"><span class="t">'+raidClock(l.t)+'</span>'+(RAID_IC[l.type]||'•')+' '+esc(l.text)+
+      (open?'<div class="dt">'+(l.details||[]).map(function(d){return '<span>'+esc(d)+'</span>'}).join('')+'<span>❤ '+esc(hp)+'</span></div>':'')+'</div>';
+  }
+  return out;
+}
+document.addEventListener('click',function(e){
+  var t=e.target.closest&&e.target.closest('[data-rsel],[data-rdur],[data-rauto],[data-rstart],[data-rrecall],[data-rclaim],[data-rrow]');if(!t||CUR!=='raid')return;
+  var c=RAID.info&&RAID.info.cfg;
+  if(t.dataset.rsel){var id=t.dataset.rsel,k=RAID.sel.indexOf(id);if(k>=0)RAID.sel.splice(k,1);else{var pick=S.inv.filter(function(x){return String(x.iid)===String(id)})[0],why=raidMonReason(pick);if(why){toast(why);return}if(RAID.sel.length<Math.min(c.squad,S.inv.length))RAID.sel.push(id);else{toast('Đã đủ '+Math.min(c.squad,S.inv.length)+' Minimon.');return}}raidDraw();return}
+  if(t.dataset.rdur){RAID.dur=+t.dataset.rdur;raidDraw();return}
+  if(t.dataset.rauto!==undefined){RAID.auto=+t.dataset.rauto;raidDraw();return}
+  if(t.dataset.rrow){var s=+t.dataset.rrow;RAID.open[s]=!RAID.open[s];var l=$('#rd-log');if(l){var st=l.scrollTop;l.innerHTML=raidLogHtml();l.scrollTop=st}return}
+  if(t.dataset.rstart){
+    if(RAID.busy)return;var needNow=Math.min(c.squad,S.inv.length),whyNow=RAID.sel.map(function(id){var it=S.inv.filter(function(x){return String(x.iid)===String(id)})[0];return raidMonReason(it)}).filter(Boolean)[0];if(RAID.sel.length!==needNow||whyNow){toast(whyNow||('Hãy chọn đủ '+needNow+' Minimon khả dụng.'));raidDraw();return}RAID.busy=true;t.disabled=true;t.textContent='Đang xuất phát...';
+    api('raidStart',[S.token,RAID.sel,RAID.dur,RAID.auto]).then(function(r){RAID.busy=false;
+      if(!r.success){if(r.code!=='SESSION')toast(r.message);raidDraw();return}
+      S.off=r.serverNow-Date.now();RAID.act=r.active;RAID.log=r.active.log.slice();RAID.info.active=r.active;RAID.sel=[];RAID.open={};playSfx('wave');toast('Đội đã lên đường!');raidDraw();
+      refreshData();      /* cập nhật khóa Minimon đang đi Raid */
+    }).catch(function(x){RAID.busy=false;netErr(x);raidDraw()});return}
+  if(t.dataset.rrecall){
+    if(RAID.busy)return;RAID.busy=true;t.disabled=true;
+    api('raidRecall',[S.token]).then(function(r){RAID.busy=false;if(!r.success){toast(r.message);return}S.off=r.serverNow-Date.now();RAID.act=r.active;RAID.log=r.active.log.slice();raidDraw();toast('Đã gọi đội về.')}).catch(function(x){RAID.busy=false;netErr(x)});return}
+  if(t.dataset.rclaim){
+    if(RAID.busy)return;RAID.busy=true;t.disabled=true;t.textContent='Đang nhận...';
+    api('raidClaim',[S.token]).then(function(r){RAID.busy=false;
+      if(!r.success){toast(r.message);raidDraw();return}
+      S.coins=r.newGold;refreshCoins();S.off=r.serverNow-Date.now();if(r.myItems)S.myItems=r.myItems;
+      var q=(typeof xpApply==='function')?xpApply(r.units||[]):[];
+      RAID.act=null;RAID.log=[];RAID.open={};playSfx('levelup');raidResult(r,q);raidDraw();
+      refreshData();
+    }).catch(function(x){RAID.busy=false;netErr(x);raidDraw()});return}
+});
+function raidResult(r,q){
+  var old=document.getElementById('gcf');if(old)old.remove();
+  var o=document.createElement('div');o.className='gcf';o.id='gcf';
+  var items=(r.items||[]).map(function(i){return itemChip(i.id,i.qty,i.name)+(i.capped?' <small class="muted">(đạt trần ngày, mất '+i.lost+')</small>':'')}).join('<br>');
+  o.innerHTML='<div class="gcd" role="dialog" aria-modal="true" style="max-height:86vh;overflow:auto"><h3>🧭 Raid xong · '+esc(RAID_WHY[r.reason]||'')+'</h3>'+
+    (r.lostOnWipe?'<p style="color:var(--bad)">Cả đội gục nên chỉ giữ một phần chiến lợi phẩm.</p>':'')+
+    '<div class="rgain" style="justify-content:flex-start"><span>Xu <b style="color:var(--gold)">+'+r.gold+'</b></span><span>EXP <b>+'+r.exp+'</b> <small class="muted">(mỗi con '+r.expEach+')</small></span></div>'+
+    '<div style="margin:8px 0;display:grid;gap:6px">'+(items||'<span class="muted">Không có vật phẩm.</span>')+'</div>'+
+    '<div class="gcr"><button class="btn" data-g="no">Đóng</button>'+(q&&q.length?'<button class="btn pri" data-g="ok">⬆ Xem lên cấp ('+q.length+')</button>':'')+'</div></div>';
+  o.addEventListener('click',function(e){var b=e.target.closest('[data-g]');if(b){o.remove();if(b.dataset.g==='ok')showLevelUps(q);return}if(e.target===o)o.remove()});
+  document.body.appendChild(o);
+}
+</script>
