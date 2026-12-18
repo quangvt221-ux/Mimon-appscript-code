@@ -507,6 +507,7 @@ function arenaApplyFixedDamage(owner,target,amount,source,opts){
     var handlers={ARMOR:arenaArmorHandler(target)};
     if(opts.preventLethal)handlers.ENDURE_SURVIVAL=function(ctx){return {outputDamage:Math.min(ctx.damage,Math.max(0,target.hp-1)),metadata:{preventLethal:true}}};
     var result=damageCoreProcessRequest(req,{immunityActive:absorb>0,shieldActive:!!(target.shieldT>0)},handlers,arenaArmorState(target));
+    if(B&&B.sim&&typeof simDamageLogFixed==='function')simDamageLogFixed(owner,target,source,req,result,raw);
     if(result.status==='BLOCKED'){
       if(result.blockedBy==='SHIELD')arenaShieldGate(target);
       else if(result.blockedBy==='IMMUNITY_NEGATION'&&absorb>0&&alive(target))healUnit(target,Math.max(1,Math.round(target.maxhp*absorb/100)),'ABSORB');
@@ -526,10 +527,11 @@ function arenaApplyFixedDamage(owner,target,amount,source,opts){
     return dealt;
   }
 
-  if(arenaShieldGate(target))return 0;
+  if(arenaShieldGate(target)){if(B&&B.sim&&typeof simDamageLogBlockedFixed==='function')simDamageLogBlockedFixed(owner,target,source,raw,'SHIELD');return 0}
   var rawLegacy=Math.max(0,Math.round(raw));if(rawLegacy<=0)return 0;
-  var lost=armorTake(target,rawLegacy);
+  var hpBeforeLegacy=target.hp,lost=armorTake(target,rawLegacy);
   if(opts.preventLethal)lost=Math.min(lost,Math.max(0,target.hp-1));
+  if(B&&B.sim&&typeof simDamageLogLegacyFixed==='function')simDamageLogLegacyFixed(owner,target,source,rawLegacy,lost,hpBeforeLegacy,Math.max(0,hpBeforeLegacy-lost));
   if(lost<=0)return 0;
   target.hp-=lost;target.hurtT=.2;
   if(opts.track!==false){
@@ -562,7 +564,7 @@ function hitPrepare(a,d,power,type,fx,isTackle,acc,mv,fl){
   if(B.act&&AC.blocked(a,d,mv,fl)){if(FLW)flowMiss(mv,fl.cs,d);return}      /* Đấu trực tiếp (js_action): né / ra khỏi tầm */
   if(!alive(d)||(d.hiddenT>0&&!fx.some(function(f){return f.pierce}))){if(FLW)flowMiss(mv,fl.cs,d);return}
   var absorbPre=(a!==d)?abAbsorb_(d,type):0;
-  if(!absorbPre&&arenaShieldGate(d)){if(FLW)flowMiss(mv,fl.cs,d);return}
+  if(!absorbPre&&arenaShieldGate(d)){if(B&&B.sim&&typeof simDamageLogBlockedHit==='function')simDamageLogBlockedHit(a,d,power,type,mv,isTackle,'SHIELD');if(FLW)flowMiss(mv,fl.cs,d);return}
   if(!fl.noAcc&&!wxSure&&!(B.sim&&SIM.always)&&!rollAcc(a,acc,d)){playSfx('miss');a.miss=(a.miss||0)+1;floater(d.x,d.y-d.r-6,'MISS','#9aa5b8',16);if(FLW)flowMiss(mv,fl.cs,d);return}
   if(!fl.noConf&&a.confuseT>0&&Math.random()<FX_CFG.confuseSelf){
     var cr=calcDamage(a,a,Math.max(power,tkl().power),type,isTackle,0),cd=Math.max(0,(cr.rawDmg||0)*FX_CFG.confuseDmg);
@@ -619,7 +621,9 @@ function hitBuildDamageRequest(ctx){
 
 /** Immediate compatibility resolver. Batch adapter may instead process hitBuildDamageRequest() results together. */
 function hitResolveDamage(ctx){
-  return calcDamagePreparedRequest(hitBuildDamageRequest(ctx),ctx.d);
+  var prepared=hitBuildDamageRequest(ctx);
+  if(B&&B.sim)ctx._simDamageRequest=prepared.request;
+  return calcDamagePreparedRequest(prepared,ctx.d);
 }
 
 /** Resolves prepared Arena hits as one batch. Does not mutate units or dispatch effects. */
@@ -684,8 +688,9 @@ function arenaFlushPreTickFixedBatch(capture){
   B._damageBatchCaptureNested=true;
   try{
     for(var j=0;j<batch.results.length;j++){
-      var entry=batch.results[j],meta=capture.meta[entry.requestId],result=entry.result,target=meta.target;
+      var entry=batch.results[j],meta=capture.meta[entry.requestId],result=entry.result,target=meta.target,request=capture.requests[j];
       try{
+        if(B&&B.sim&&typeof simDamageLogFixed==='function')simDamageLogFixed(meta.owner,target,meta.source,request,result,meta.amount);
         if(result.status==='BLOCKED'){
           if(result.blockedBy==='SHIELD')arenaShieldGate(target);
           else if(result.blockedBy==='IMMUNITY_NEGATION'&&meta.absorb>0&&alive(target))healUnit(target,Math.max(1,Math.round(target.maxhp*meta.absorb/100)),'ABSORB');
@@ -815,6 +820,7 @@ function arenaResolvePreparedHitBatch(preparedHits,snapshotBundle){
     var ctx=preparedHits[i];
     if(!ctx||!ctx.d||!ctx.a)return {status:'INVALID',errors:[{code:'INVALID_PREPARED_HIT',index:i,message:'Hit context thiếu attacker hoặc target.'}]};
     var prepared=hitBuildDamageRequest(ctx),request=prepared.request;
+    if(B&&B.sim)ctx._simDamageRequest=request;
     if(!request||!request.requestId||!request.target||!request.target.id){
       return {status:'INVALID',errors:[{code:'INVALID_PREPARED_DAMAGE_REQUEST',index:i,message:'Không tạo được Damage Request hợp lệ.'}]};
     }
@@ -939,6 +945,7 @@ function arenaApplyPreparedHitBatch(batch,unitsById){
 
 function hitCommitOutcome(ctx,r,options){
   options=options||{};
+  if(B&&B.sim&&typeof simDamageLogPush==='function')simDamageLogPush(ctx,r);
   var a=ctx.a,d=ctx.d,power=ctx.power,type=ctx.type,fx=ctx.fx,isTackle=ctx.isTackle,mv=ctx.mv,fl=ctx.fl;
   var FLW=ctx.FLW,wxm=ctx.wxm,fixF=ctx.fixF,cb=ctx.cb,pow0=ctx.pow0,actionMul=ctx.actionMul,targetMul=ctx.targetMul,dcat=ctx.dcat,dby=ctx.dby;
   if(r.invalid||r.core&&r.core.status==='BLOCKED'&&r.core.blockedBy==='SHIELD'){if(r.core&&r.core.blockedBy==='SHIELD')arenaShieldGate(d);if(FLW)flowMiss(mv,fl.cs,d);return}
