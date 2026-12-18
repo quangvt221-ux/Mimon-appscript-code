@@ -527,7 +527,7 @@ function arenaApplyFixedDamage(owner,target,amount,source,opts){
     return dealt;
   }
 
-  if(arenaShieldGate(target))return 0;
+  if(arenaShieldGate(target)){if(B&&B.sim&&typeof simDamageLogBlockedFixed==='function')simDamageLogBlockedFixed(owner,target,source,raw,'SHIELD');return 0}
   var rawLegacy=Math.max(0,Math.round(raw));if(rawLegacy<=0)return 0;
   var hpBeforeLegacy=target.hp,lost=armorTake(target,rawLegacy);
   if(opts.preventLethal)lost=Math.min(lost,Math.max(0,target.hp-1));
