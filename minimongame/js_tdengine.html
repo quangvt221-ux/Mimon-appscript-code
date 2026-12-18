@@ -358,6 +358,9 @@ function tdWxTick_(sim, ev) {
       }
     }
   }
+  var activeWx = rpgWxAct_(st);
+  if (!activeWx) { st.wxEnvT = 0; st.wxEnvCode = ''; return; }
+  if (st.wxEnvCode !== activeWx.code) { st.wxEnvCode = activeWx.code; st.wxEnvT = 0; }
   st.wxEnvT = (st.wxEnvT || 0) + TD_DT;
   while (st.wxEnvT >= 1 - 1e-9) {
     st.wxEnvT -= 1;
