@@ -652,6 +652,10 @@ function tsWxPick_(str, st) {
   return choices.length ? choices[Math.floor(rpgRand(st) * choices.length)] : '';
 }
 function tsWxTurnEnd_(st, D, ev) {
+  if (st.tdMode) {
+    if (st.wx && !st.wx.stage && st.wx.left < RPG_FX.PERM) { st.wx.left--; if (st.wx.left <= 0) rpgWxEnd_(st, 'time', ev); }
+    return;
+  }
   var w = rpgWxAct_(st);
   if (w) st.units.forEach(function (u) {
     if (u.hp <= 0) return;
