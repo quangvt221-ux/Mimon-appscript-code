@@ -646,7 +646,7 @@ function stageGithubNormalize_(data, label) {
 }
 
 function stageRead_() {
-  var url = 'https://raw.githubusercontent.com/quangvt221-ux/Mimon-appscript-code/feature/game-engine-static-data/game_engine/stage/stages.json';
+  var url = 'https://raw.githubusercontent.com/quangvt221-ux/Mimon-appscript-code/main/game_engine/stage/stages.json';
   var cache = CacheService.getScriptCache(), cacheKey = 'stage_github_json_v1', raw = cache.get(cacheKey);
   var githubError = '', data = null;
   // Cache JSON chỉ được dùng sau khi parse và validate đầy đủ; cache hỏng sẽ được bỏ qua.
