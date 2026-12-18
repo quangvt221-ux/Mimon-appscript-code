@@ -555,7 +555,8 @@ function hitPrepare(a,d,power,type,fx,isTackle,acc,mv,fl){
 
   fx=fx||[];fl=fl||{};if(acc===undefined||acc===null)acc=100;
   if(fl.re&&fl.tl)tlRe(mv,a,d);      /* Timeline: mỗi lần Re phát lại lớp T tại mục tiêu */
-  var wxm=wxMoveFx(fx),wxSure=wxm.sure;fx=wxm.fx;if(wxm.mt)type=wxm.mt;      /* ?điều kiện thời tiết: lọc hiệu ứng, pow / sure / mtype */
+  var wxm=wxMoveFx(fx),wxSure=wxm.sure;fx=wxm.fx;if(wxm.mt)type=wxm.mt;
+  if((wxCur()==='rain'||wxCur()==='storm')&&String(type||'').toLowerCase()==='electric')wxSure=true;      /* ?điều kiện thời tiết: lọc hiệu ứng, pow / sure / mtype */
   var FLW=mv&&mv.vfxFlow&&B.fok&&fl.cs!=null&&!tlMode(mv);      /* VFX Flow: chỉ báo sự kiện cho lớp trình bày, không đổi logic */
   if(FLW)flowHitSeen(mv,fl.cs,d);
   if(B.act&&AC.blocked(a,d,mv,fl)){if(FLW)flowMiss(mv,fl.cs,d);return}      /* Đấu trực tiếp (js_action): né / ra khỏi tầm */
