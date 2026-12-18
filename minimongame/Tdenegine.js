@@ -249,7 +249,8 @@ function tdKillTd_(c, u, S) {
 function tdSimNew(D, run, pool, ps, wave) {
   var c = D.td, S = run.S, path = S.path;
   var st = { dm: c.dmgMul > 0 ? c.dmgMul : 1, hm: D.cfg.healMul > 0 ? D.cfg.healMul : 1, rng: (run.seed ^ Math.imul(wave, 2654435761)) | 0, turn: 1, wave: wave, phase: 'p', over: false, result: '',
-    noSize: 1, n: 0, terrain: '', starts: [], zone: [], units: [], queue: [], kills: [], tot: 0, nid: 1, cp: [], ch: 0 };      // noSize: Size Shift không chạy ở TD
+    noSize: 1, tdMode: 1, n: 0, terrain: '', starts: [], zone: [], units: [], queue: [], kills: [], tot: 0, nid: 1, cp: [], ch: 0, wx: null,
+    wxCycle: { phase: 'off', left: Math.max(TD_DT, Number(S.weatherOff) || 10) }, wxEnvT: 0 };      // noSize: Size Shift không chạy ở TD
   var terr = [], i; for (i = 0; i < TS_N * TS_N; i++) terr.push('M'); path.forEach(function (k) { terr[k] = '.'; }); st.terrain = terr.join('');
   var sim = { D: D, c: c, S: S, st: st, path: path, L: path.length - 1, wave: wave, n: 0, td: run.td, td0: run.td, lives: run.lives, lives0: run.lives, done: false, over: false,
     pm: {}, order: [], queue: tdWaveSpec(D, S, wave, st), nid: 0, creeps: [], live: [], kills: 0, killsN: 0, bossK: 0, leaked: 0, tdGain: 0, xp: 0, dd: {}, nCreeps: 0, boss: false, keep: 1 - c.bossCut,
@@ -322,15 +323,78 @@ function tdPrune_(sim) {
   sim.live = out;
   if (gone) sim.st.units = sim.st.units.filter(function (x) { return !(x.side === 'e' && x.tdDone); });
 }
+function tdWxCleanseUnit_(u, st, ev) {
+  if (!u || u.hp <= 0 || !st.wx) return;
+  if (st.wx.code === 'sun' && rpgWxHasType_(u, ['Grass', 'Fire']) && u.s.recharge > 0) {
+    delete u.s.recharge; ev.push({ t: 'cure', who: u.uid, code: 'recharge' });
+  }
+  if (st.wx.code === 'rain' && u.s.burn > 0) {
+    delete u.s.burn; ev.push({ t: 'cure', who: u.uid, code: 'burn' });
+  }
+}
+function tdWxTick_(sim, ev) {
+  var st = sim.st, S = sim.S, D = sim.D, cyc = st.wxCycle;
+  if (!cyc || st.over) return;
+  var weatherOn = Math.max(TD_DT, Number(S.weatherOn) || 10);
+  var weatherOff = Math.max(TD_DT, Number(S.weatherOff) || 10);
+  cyc.left -= TD_DT;
+  if (cyc.left <= 1e-9) {
+    if (cyc.phase === 'on') {
+      if (st.wx && st.wx.stage) rpgWxEnd_(st, 'time', ev);
+      cyc.phase = 'off'; cyc.left = weatherOff;
+    } else if (st.wx && !st.wx.stage) {
+      cyc.left = TD_DT;
+    } else {
+      var code = tsWxPick_(S.weather, st);
+      cyc.phase = 'on'; cyc.left = weatherOn;
+      if (code) {
+        var rule = rpgWxRules_(D)[code];
+        if (rule) {
+          st.wx = { code: code, left: RPG_FX.PERM, mult: 1, src: 'stage', stage: true };
+          ev.push({ t: 'wx', code: code, name: rule.name, vfx: rule.vfx, turns: Math.ceil(weatherOn / RPG_FX.secPerTurn), mult: 1, who: 'stage' });
+          st.units.forEach(function (u) { tdWxCleanseUnit_(u, st, ev); });
+        } else ev.push({ t: 'wxerror', code: code });
+      }
+    }
+  }
+  st.wxEnvT = (st.wxEnvT || 0) + TD_DT;
+  while (st.wxEnvT >= 1 - 1e-9) {
+    st.wxEnvT -= 1;
+    var w = rpgWxAct_(st); if (!w) continue;
+    st.units.slice().forEach(function (u) {
+      if (!u || u.hp <= 0 || !(u.type || u.type2)) return;
+      if (['sand', 'hail', 'snow'].indexOf(w.code) >= 0) {
+        var immune = w.code === 'sand' ? ['Ground', 'Rock'] : ['Ice'];
+        var extra = (w.code === 'hail' && rpgWxHasType_(u, ['Flying'])) || (w.code === 'snow' && rpgWxHasType_(u, ['Dragon']));
+        if (!rpgWxHasType_(u, immune)) {
+          var amount = u.maxhp * .02 * (extra ? 2 : 1);
+          u.wxEnvAcc = u.wxEnvCode === w.code ? (u.wxEnvAcc || 0) + amount : amount; u.wxEnvCode = w.code;
+          var loss = Math.min(u.hp, Math.floor(u.wxEnvAcc + 1e-9));
+          if (loss > 0) { u.wxEnvAcc -= loss; u.hp -= loss; ev.push({ t: 'wxhp', who: u.uid, code: w.code, n: loss, hp: u.hp }); }
+          if (u.hp <= 0 && u.side === 'e') { u.tdDone = 0; }
+          if (u.hp <= 0 && u.side === 'p') {
+            var pm = Object.keys(sim.pm).map(function (k) { return sim.pm[k]; }).filter(function (x) { return x.u === u; })[0];
+            if (pm) { pm.u = null; pm.cell = -1; ev.push({ t: 'faint', who: u.uid }); }
+          }
+        } else { u.wxEnvAcc = 0; u.wxEnvCode = w.code; }
+      } else { u.wxEnvAcc = 0; u.wxEnvCode = w.code; }
+      if (w.code === 'storm' && !rpgWxHasType_(u, ['Electric']) && rpgRand(st) < .05) {
+        rpgApplyOne(st, u, u.uid, u, u.uid, { k: 'status', code: 'para', rate: 100, time: 5, scopes: ['self'], scope: 'self' }, 0, ev);
+      }
+    });
+  }
+}
 /** Tiến 1 bước (0,25 giây). Trả danh sách sự kiện để vẽ. Gọi lại khi sim.done là vô nghĩa. */
 function tdSimStep(sim) {
   var D = sim.D, c = sim.c, st = sim.st, S = sim.S, path = sim.path, L = sim.L, ev = [], n = ++sim.n, i;
+  RPG_CURD = D; RPG_CURST = st;
   var tws = [];
   tdPrune_(sim);
   sim.order.forEach(function (id) { var pm = sim.pm[id]; if (pm.u && pm.cell >= 0) tws.push(pm); });
   function fix() { tws.forEach(function (pm) { pm.u.pos = pm.cell; }); sim.live.forEach(function (u) { if (!u.leaked) u.pos = path[u.pi]; }); }
   function norm() { sim.live.forEach(function (u) { if (u.hp > 0) tdNormCreep_(u, u.tdb ? sim.keep : 1); }); }
   tsAbEnterAll_(st, ev);      // Ability: tháp mới đặt vào trận
+  st.units.forEach(function (u) { tdWxCleanseUnit_(u, st, ev); });
   // 1. creep mới ra
   if (sim.queue.length && (n - 1) % sim.spawnSteps === 0) {
     var qi = 0;
@@ -340,7 +404,7 @@ function tdSimStep(sim) {
     }
     if (qi >= 0) {
       var e = sim.queue.splice(qi, 1)[0], cu = tdMakeCreep_(st, D, 'c' + (++sim.nid), e, path);
-      cu.pf = 0; sim.creeps.push(cu); sim.live.push(cu); st.units.push(cu); ev.push({ t: 'spawn', uid: cu.uid, sid: cu.sid, lv: cu.lv, hp: cu.hp, max: cu.maxhp, tier: cu.tier, type: cu.car ? cu.type : undefined });
+      cu.pf = 0; sim.creeps.push(cu); sim.live.push(cu); st.units.push(cu); tdWxCleanseUnit_(cu, st, ev); ev.push({ t: 'spawn', uid: cu.uid, sid: cu.sid, lv: cu.lv, hp: cu.hp, max: cu.maxhp, tier: cu.tier, type: cu.car ? cu.type : undefined });
     }
   }
   // 2. tháp đánh khi chiêu đã hồi (cooldown theo giây thật)
@@ -355,6 +419,8 @@ function tdSimStep(sim) {
     pm.cdT[act.mi] = n + Math.ceil(cdSec / TD_DT); a.mv[act.mi].cd = 0;
     fix(); norm();
   });
+  // Weather chạy theo thời gian thực 0,25 giây; damage tích lũy và RNG dùng seed của ván.
+  tdWxTick_(sim, ev);
   // 3. nhịp hiệu ứng (sát thương theo thời gian, trừ thời gian hiệu ứng)
   if (n % sim.statSteps === 0) {
     RPG_CURD = D; RPG_CURST = st;
