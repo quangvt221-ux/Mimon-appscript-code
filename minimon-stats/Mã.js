@@ -22,7 +22,13 @@ var CACHE_KEY = 'mbl_data_v2';
 
 function include(name) { return HtmlService.createHtmlOutputFromFile(name).getContent(); }
 
-function doGet() {
+function doGet(e) {
+  if (e && e.parameter && e.parameter.runtime === '1') {
+    return HtmlService.createTemplateFromFile('RuntimeLab').evaluate()
+      .setTitle('Minimon Arena Runtime Lab')
+      .addMetaTag('viewport', 'width=device-width, initial-scale=1')
+      .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+  }
   return HtmlService.createTemplateFromFile('Index').evaluate()
     .setTitle('Minimon Balance Lab')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1')
