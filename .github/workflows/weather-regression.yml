@@ -1,0 +1,23 @@
+name: Weather Regression
+
+on:
+  push:
+    branches:
+      - feature/weather-system-port
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  weather-regression:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Check Node.js
+        run: node --version
+      - name: Run Weather regression checks
+        run: node tests/WeatherRegression.selftest.cjs
