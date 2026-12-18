@@ -658,7 +658,7 @@ function tsWxTurnEnd_(st, D, ev) {
   var w = rpgWxAct_(st);
   if (w) st.units.forEach(function (u) {
     if (u.hp <= 0) return;
-    if (['sand', 'hail', 'snow'].indexOf(w.code) >= 0) {
+    if ((u.type || u.type2) && ['sand', 'hail', 'snow'].indexOf(w.code) >= 0) {
       var immune = w.code === 'sand' ? ['Ground', 'Rock'] : ['Ice'];
       var extra = (w.code === 'hail' && rpgWxHasType_(u, ['Flying'])) || (w.code === 'snow' && rpgWxHasType_(u, ['Dragon']));
       if (!rpgWxHasType_(u, immune)) { var loss = Math.min(u.hp, Math.max(1, Math.round(u.maxhp * .04 * (extra ? 2 : 1)))); u.hp -= loss; ev.push({ t: 'wxhp', who: u.uid, code: w.code, n: loss, hp: u.hp }); if (u.hp <= 0) tsKill_(st, u, ev); }
