@@ -149,6 +149,7 @@ window.MBL_RUNTIME_EXTERNAL_BOOT=true;
     SIM.mv=d.move&&MOVES[d.move]?d.move:(SPMAP[SIM.a]&&SPMAP[SIM.a].move1)||Object.keys(MOVES)[0];
     SIM.stage='LAB';SIM.auto=false;SIM.loop=false;SIM.nd=1;SIM.na=0;
     if(!SIM.mv||!SIM.a||!SIM.d){toast('Thiếu Minimon hoặc Move để mô phỏng.');return;}
+    var login=$('#login'),loader=$('#loader');if(login)login.hidden=true;if(loader)loader.hidden=true;
     simOpen();
   }
   window.addEventListener('message',function(e){if(e.data&&e.data.type==='MBL_RUNTIME_INIT')initRuntime(e.data);});
