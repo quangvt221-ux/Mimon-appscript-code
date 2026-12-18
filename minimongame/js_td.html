@@ -626,7 +626,7 @@ function tdEv(e) {
     case 'wxend': tdLog('☁ Hết ' + esc(e.code) + '.', ''); tdHud(true); break;
     case 'wxhp': { v = g.cr[e.who]; if (v) tdFloat(tdCreepXY(v), '🌦 -' + e.n, '#9bdcff'); break; }
     case 'kill': { v = g.cr[e.who]; if (v) tdFloat(tdCreepXY(v), '+' + e.td, '#ffd34e'); tdKillView(g, e.who, false); break; }
-    case 'faint': tdKillView(g, e.who, false); break;
+    case 'faint': { if (String(e.who).charAt(0) === 'T') { var tw = g.tw[String(e.who).slice(1)]; if (tw && tw.el) tw.el.remove(); delete g.tw[String(e.who).slice(1)]; } else tdKillView(g, e.who, false); break; }
     case 'leak': {
       tdKillView(g, e.who, true); var b = $('#tdb'); b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake');
       tdFloat(tdXY(g.sim.path[g.sim.L]), '❤ -' + e.n, '#ff6a6a'); tdLog('Creep lọt về đích! -' + e.n + ' ❤', 'bd'); break;
