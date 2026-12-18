@@ -348,6 +348,9 @@ function cbAll_(fx) { var c = 0; fx.forEach(function (f) { if (f.k === 'movecrit
 /* push: đẩy tgt ra xa src n ô theo trục chính (dọc nếu bằng nhau); dừng khi gặp tường M / ô có người / mép bản đồ */
 /* Minimon u vừa dừng ở ô mới: nếu ô đó (hoặc 1 ô của boss) có xác thì xác biến mất và u được hồi st.ch % máu tối đa (TsCorpseHeal, mặc định 10). */
 function tsEnter_(st, u, ev) {
+  var wx = rpgWxAct_(st);
+  if (wx && wx.code === 'sun' && rpgWxHasType_(u, ['Grass', 'Fire']) && u.s.recharge > 0) { delete u.s.recharge; ev.push({ t: 'cure', who: u.uid, code: 'recharge' }); }
+  if (wx && wx.code === 'rain' && u.s.burn > 0) { delete u.s.burn; ev.push({ t: 'cure', who: u.uid, code: 'burn' }); }
   tsPickItem_(st, u, ev);
   if (!st.cp || !st.cp.length || u.hp <= 0) return;
   var mine = tsCells(u), gone = [];
