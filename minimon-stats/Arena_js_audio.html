@@ -1,0 +1,212 @@
+<script>
+/* =====================================================================
+   ÂM THANH - TẤT CẢ BIẾN DỄ SỬA NẰM Ở ĐÂY (AUDIO_CONFIG)
+   - Mặc định không cần file: âm thanh được tổng hợp bằng WebAudio.
+   - Muốn dùng file nhạc riêng: điền link mp3/ogg vào music.<tên>.url
+     (link trực tiếp, ví dụ file trên host riêng; link Drive thường bị chặn).
+   - Mỗi hiệu ứng là danh sách "lớp" {w:dạng sóng, f0:tần số đầu, f1:tần số cuối,
+     d:thời lượng (giây), v:âm lượng 0-1, t:độ trễ (giây)}.
+     w = 'sine' | 'square' | 'sawtooth' | 'triangle' | 'noise'
+   - Nhạc nền tự sinh: tempo (BPM), wave, vol, melody/bass là số nốt MIDI (0 = nghỉ).
+     melody mỗi phần tử = 1/2 nhịp; bass mỗi phần tử = 2 nhịp.
+   ===================================================================== */
+/* Màn tải: thời gian hiển thị tối thiểu / tối đa chờ sprite (ms) và các dòng mẹo xoay vòng */
+var LOADER_CONFIG={minMs:900,timeoutMs:15000,tipEveryMs:2200,tips:['Chạm vào sân để cả đội chạy tới điểm đó.','Hạ creep nào cũng được xu, kể cả khi thua.','Hệ khắc chế gây sát thương gấp đôi!','Grow tăng ATK, Leer giảm DEF, Sand Attack làm quái đánh trượt.','Minimon phải dưỡng sức sau mỗi ván.']};
+/* Giao diện: font vẽ trên canvas, animation avatar, theme nền theo hệ quái của màn chơi.
+   Theme chọn theo hệ nhiều nhất trong EnemyPool của màn; sửa màu/trang trí tại đây. */
+var FONT_UI="Tahoma,'Segoe UI','Noto Sans',Verdana,sans-serif",FONT_NUM="'Lilita One','Baloo 2',Impact,sans-serif";
+/* Chiến đấu: hệ số sát thương cho chiêu nhiều mục tiêu và nhịp DoT (đốt/độc: % máu tối đa mỗi giây) */
+var COMBAT={doubleMult:1,aoeMult:1};   /* thời gian/sát thương trạng thái nằm ở FX_CFG (js_status.html) */
+var UI_CONFIG={
+  /* Số sát thương: fill = màu chữ, stroke = màu viền. strong = khắc hệ (>1), weak = bị kháng (<1). Crit: chữ to hơn + khung viền có gai. */
+  dmg:{neutral:{fill:'#000000',stroke:'#ffffff'},strong:{fill:'#ff3b3b',stroke:'#3dff7a'},weak:{fill:'#ff9f1c',stroke:'#ffe14d'},size:21,critScale:1.55,spikes:14},
+  frontAnim:true,          /* true = icon Minimon chạy animation front (hàng 0 của spritesheet) */
+  battleLoadMinMs:700,     /* thời gian tối thiểu của màn loading vào trận (ms) */
+  battleLoadMaxMs:6000,    /* chờ tối đa để tải sprite quái/đội trước khi vào trận (ms) */
+  themes:{
+    forest:{types:['Grass','Bug','Normal','Fighting','Flying','Fairy'],sky:'#16331f',ground:'#1f4a2c',deco:'#2f7a43',accent:'#9be37f',amb:'leaf'},
+    cave:  {types:['Rock','Ground','Steel','Dark'],sky:'#241d18',ground:'#3a2f25',deco:'#6b5846',accent:'#e2bf65',amb:'dust'},
+    ice:   {types:['Ice','Ghost','Psychic'],sky:'#17314a',ground:'#2a5578',deco:'#9fd8f2',accent:'#cdefff',amb:'snow'},
+    lava:  {types:['Fire','Dragon'],sky:'#3a1411',ground:'#5a2318',deco:'#ff6a2a',accent:'#ffb36b',amb:'ember'},
+    water: {types:['Water'],sky:'#0e2a4a',ground:'#17406b',deco:'#5aa9ff',accent:'#a8d4ff',amb:'bubble'},
+    storm: {types:['Electric','Poison'],sky:'#241a3a',ground:'#382a58',deco:'#f7d02c',accent:'#ffe87a',amb:'spark'}
+  }
+};
+var AUDIO_CONFIG={
+  /* Nhạc nền AudioHub: key = tên game (lưu âm lượng riêng), volume 0-1, duck = mức hạ nhạc khi mở bảng kết quả.
+     tags: tên cảnh trong game -> tag trong cột `tag` của Manifest. Tag sai chính tả = phát ngẫu nhiên mọi bài. */
+  hub:{key:'minimon',volume:.4,duck:.3,tags:{menu:'menu',battle:'battle',boss:'boss',end:'menu'}},
+  startMuted:false,       /* true = mặc định tắt tiếng */
+  masterVolume:0.8,       /* 0-1: tổng */
+  sfxVolume:0.8,          /* 0-1: hiệu ứng */
+  musicVolume:0.30,       /* 0-1: nhạc nền */
+  sfxMinGap:0.04,         /* giây: chống phát dồn cùng một hiệu ứng */
+  sfx:{
+    click:   [{w:'square',f0:520,f1:620,d:.05,v:.25}],
+    select:  [{w:'triangle',f0:600,f1:900,d:.08,v:.3}],
+    buy:     [{w:'square',f0:700,f1:700,d:.07,v:.3},{w:'square',f0:1050,f1:1050,d:.12,v:.3,t:.07}],
+    evolve:  [{w:'sine',f0:300,f1:1400,d:2.4,v:.3},{w:'triangle',f0:450,f1:2100,d:2.4,v:.2,t:.1},{w:'square',f0:880,f1:880,d:.12,v:.2,t:2.4},{w:'square',f0:1175,f1:1175,d:.3,v:.2,t:2.55}],
+    login:   [{w:'triangle',f0:523,f1:523,d:.1,v:.35},{w:'triangle',f0:659,f1:659,d:.1,v:.35,t:.09},{w:'triangle',f0:784,f1:784,d:.1,v:.35,t:.18},{w:'triangle',f0:1047,f1:1047,d:.22,v:.35,t:.27},{w:'sine',f0:2093,f1:2093,d:.3,v:.12,t:.3}],
+    welcome: [{w:'triangle',f0:784,f1:784,d:.12,v:.4},{w:'triangle',f0:988,f1:988,d:.12,v:.4,t:.11},{w:'triangle',f0:1319,f1:1319,d:.45,v:.4,t:.22},{w:'sine',f0:2637,f1:2637,d:.5,v:.12,t:.24},{w:'square',f0:392,f1:392,d:.5,v:.08,t:.22}],
+    levelup: [{w:'triangle',f0:520,f1:520,d:.1,v:.4},{w:'triangle',f0:660,f1:660,d:.1,v:.4,t:.1},{w:'triangle',f0:880,f1:880,d:.22,v:.4,t:.2}],
+    tackle:  [{w:'noise',f0:900,f1:300,d:.08,v:.35}],
+    cast:    [{w:'sawtooth',f0:300,f1:900,d:.18,v:.28}],
+    hit:     [{w:'square',f0:240,f1:90,d:.12,v:.4},{w:'noise',f0:1200,f1:300,d:.08,v:.3}],
+    crit:    [{w:'square',f0:420,f1:80,d:.18,v:.5},{w:'noise',f0:2000,f1:200,d:.14,v:.4},{w:'triangle',f0:900,f1:1500,d:.12,v:.3,t:.03}],
+    superhit:[{w:'square',f0:300,f1:100,d:.14,v:.45},{w:'triangle',f0:700,f1:1200,d:.14,v:.3,t:.04}],
+    miss:    [{w:'sine',f0:500,f1:250,d:.15,v:.25}],
+    buff:    [{w:'triangle',f0:400,f1:800,d:.25,v:.35}],
+    debuff:  [{w:'triangle',f0:600,f1:250,d:.25,v:.35}],
+    status:  [{w:'sine',f0:500,f1:700,d:.15,v:.3}],
+    kill:    [{w:'noise',f0:1500,f1:100,d:.25,v:.4},{w:'square',f0:300,f1:60,d:.25,v:.3}],
+    ko:      [{w:'sawtooth',f0:400,f1:70,d:.5,v:.4}],
+    wave:    [{w:'square',f0:330,f1:330,d:.12,v:.3},{w:'square',f0:440,f1:440,d:.12,v:.3,t:.13},{w:'square',f0:550,f1:550,d:.2,v:.3,t:.26}],
+    boss:    [{w:'sawtooth',f0:110,f1:80,d:.7,v:.5},{w:'square',f0:165,f1:120,d:.7,v:.3}],
+    win:     [{w:'triangle',f0:523,f1:523,d:.15,v:.45},{w:'triangle',f0:659,f1:659,d:.15,v:.45,t:.15},{w:'triangle',f0:784,f1:784,d:.15,v:.45,t:.3},{w:'triangle',f0:1047,f1:1047,d:.5,v:.45,t:.45}],
+    lose:    [{w:'triangle',f0:392,f1:392,d:.2,v:.4},{w:'triangle',f0:330,f1:330,d:.2,v:.4,t:.2},{w:'triangle',f0:262,f1:262,d:.5,v:.4,t:.4}]
+  },
+  music:{
+    menu:  {url:'',tempo:84, wave:'triangle',vol:.5,
+            melody:[72,0,76,0,79,0,76,0, 74,0,77,0,81,0,77,0, 72,0,76,0,79,0,84,0, 83,0,79,0,76,0,0,0],
+            bass:[48,48,53,55, 48,48,55,53]},
+    battle:{url:'',tempo:132,wave:'square',  vol:.35,
+            melody:[69,0,72,69,76,0,72,0, 71,0,74,71,77,0,74,0, 69,72,76,72,81,0,76,0, 80,0,76,0,71,0,0,0],
+            bass:[45,45,45,45, 47,47,43,43]},
+    boss:  {url:'',tempo:150,wave:'sawtooth',vol:.30,
+            melody:[64,64,0,67,64,0,71,0, 63,63,0,66,63,0,70,0, 64,67,71,76,71,67,64,0, 62,65,69,74,69,65,62,0],
+            bass:[40,40,40,43, 39,39,39,42]}
+  }
+};
+var AU={ctx:null,master:null,sfx:null,mus:null,muted:false,want:'',cur:'',timer:0,step:0,next:0,el:null,last:{},nbuf:null};
+AU.vm=1;AU.vs=1;   /* hệ số người chơi chỉnh: 0..2 (thanh trượt 0-100%, mặc định 50% = như cấu hình) */
+try{AU.muted=localStorage.getItem('minimon.muted')==='1';var vv=JSON.parse(localStorage.getItem('minimon.vol')||'null');if(vv){AU.vm=Math.max(0,Math.min(2,+vv.m));AU.vs=Math.max(0,Math.min(2,+vv.s))}}catch(e){}
+function setVol(kind,f){   /* kind 'm' nhạc | 's' hiệu ứng, f 0..2 */
+  f=Math.max(0,Math.min(2,+f||0));AU['v'+kind]=f;
+  try{localStorage.setItem('minimon.vol',JSON.stringify({m:AU.vm,s:AU.vs}))}catch(e){}
+  if(AU.sfx)AU.sfx.gain.value=AUDIO_CONFIG.sfxVolume*AU.vs;
+  if(AU.mus)AU.mus.gain.value=AUDIO_CONFIG.musicVolume*AU.vm;
+  if(AU.el)AU.el.volume=clamp(AUDIO_CONFIG.musicVolume*AU.vm*2*((AUDIO_CONFIG.music[AU.cur]||{}).vol||1),0,1);
+  var h=hubBgm();if(h&&kind==='m'){var hv=Math.max(0,Math.min(1,AUDIO_CONFIG.hub.volume*AU.vm));try{if(h.setVolume)h.setVolume(hv)}catch(e){}}
+}
+if(AUDIO_CONFIG.startMuted&&localStorage.getItem('minimon.muted')===null)AU.muted=true;
+function auCtx(){
+  if(AU.ctx)return AU.ctx;
+  var C=window.AudioContext||window.webkitAudioContext;if(!C)return null;
+  try{
+    AU.ctx=new C();AU.master=AU.ctx.createGain();AU.sfx=AU.ctx.createGain();AU.mus=AU.ctx.createGain();
+    AU.sfx.connect(AU.master);AU.mus.connect(AU.master);AU.master.connect(AU.ctx.destination);
+    AU.sfx.gain.value=AUDIO_CONFIG.sfxVolume*AU.vs;AU.mus.gain.value=AUDIO_CONFIG.musicVolume*AU.vm;
+    AU.master.gain.value=AU.muted?0:AUDIO_CONFIG.masterVolume;
+    var n=AU.ctx.sampleRate,b=AU.ctx.createBuffer(1,n,n),d=b.getChannelData(0);for(var i=0;i<n;i++)d[i]=Math.random()*2-1;AU.nbuf=b;
+  }catch(e){AU.ctx=null}
+  return AU.ctx;
+}
+function auUnlock(){
+  var c=auCtx();if(!c)return;
+  if(c.state==='suspended')try{c.resume()}catch(e){}
+  if(AU.want&&AU.cur!==AU.want)playMusic(AU.want);
+}
+function playSfx(name){
+  if(AU.muted)return;var c=auCtx(),L=AUDIO_CONFIG.sfx[name];if(!c||!L||c.state!=='running')return;
+  var now=c.currentTime;if(AU.last[name]&&now-AU.last[name]<AUDIO_CONFIG.sfxMinGap)return;AU.last[name]=now;
+  L.forEach(function(l){
+    var t0=now+(l.t||0),g=c.createGain(),src;
+    if(l.w==='noise'){src=c.createBufferSource();src.buffer=AU.nbuf;src.loop=true;
+      var f=c.createBiquadFilter();f.type='lowpass';f.frequency.setValueAtTime(l.f0,t0);f.frequency.exponentialRampToValueAtTime(Math.max(30,l.f1),t0+l.d);src.connect(f);f.connect(g)}
+    else{src=c.createOscillator();src.type=l.w;src.frequency.setValueAtTime(l.f0,t0);src.frequency.exponentialRampToValueAtTime(Math.max(20,l.f1),t0+l.d);src.connect(g)}
+    g.gain.setValueAtTime(0.0001,t0);g.gain.exponentialRampToValueAtTime(Math.max(.001,l.v),t0+.01);g.gain.exponentialRampToValueAtTime(.0001,t0+l.d);
+    g.connect(AU.sfx);src.start(t0);src.stop(t0+l.d+.02);
+  });
+}
+function mtof(m){return 440*Math.pow(2,(m-69)/12)}
+function auNote(tr,m,t0,dur,vol){
+  var c=AU.ctx,o=c.createOscillator(),g=c.createGain();
+  o.type=tr.wave;o.frequency.value=mtof(m);
+  g.gain.setValueAtTime(0.0001,t0);g.gain.exponentialRampToValueAtTime(Math.max(.001,vol*tr.vol),t0+.02);g.gain.exponentialRampToValueAtTime(.0001,t0+dur);
+  o.connect(g);g.connect(AU.mus);o.start(t0);o.stop(t0+dur+.02);
+}
+/* ---- Nhạc nền từ AudioHub (kho nhạc chung). Có AUDIO thì dùng AudioHub, không có (demo) thì dùng nhạc tạo bằng code bên dưới ----
+   Tên cảnh trong game (menu/battle/boss/end) đổi sang tag trong cột `tag` của Manifest qua AUDIO_CONFIG.hub.tags */
+function hubBgm(){return (typeof AUDIO!=='undefined'&&AUDIO&&typeof AUDIO.playBgm==='function')?AUDIO:null}
+function updateBgmTrack(info){
+  var el=document.getElementById('bgm-track');if(!el)return;
+  var t=info&&info.track?info.track:(hubBgm()&&hubBgm().nowPlaying?hubBgm().nowPlaying():null);
+  if(!t){el.textContent='🎵 Chưa có bài đang phát';el.title='Chưa có bài đang phát';return;}
+  var name=String(t.name||t.id||'Không rõ tên'),id=String(t.id||'');
+  el.innerHTML='🎵 <b>'+escAudioText(name)+'</b>'+(id?' <span>· '+escAudioText(id)+'</span>':'');
+  el.title='Tên: '+name+' | Mã: '+id+' | Tag: '+(t.tag||'');
+}
+function escAudioText(v){return String(v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function hubInit(){
+  var h=hubBgm();if(!h||hubInit.done)return;hubInit.done=true;
+  try{
+    h.onChange(function(info){updateBgmTrack(info)});
+    h.init({key:AUDIO_CONFIG.hub.key,volume:Math.min(1,AUDIO_CONFIG.hub.volume*AU.vm)});
+    h.setMuted(AU.muted);updateBgmTrack(null);
+  }catch(e){}
+}
+function nextBgmTrack(){
+  var h=hubBgm();if(!h)return;
+  hubInit();
+  try{h.next();playSfx('click')}catch(e){}
+}
+(function bindBgmControls(){
+  function bind(){
+    var b=document.getElementById('b-next-track');
+    if(b&&!b._audioBound){b._audioBound=true;b.addEventListener('click',nextBgmTrack)}
+    updateBgmTrack(null);
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bind);else bind();
+})();
+function hubDuck(on){var h=hubBgm();if(!h)return;try{on?h.duck(AUDIO_CONFIG.hub.duck):h.unduck()}catch(e){}}
+function stopMusic(){
+  clearInterval(AU.timer);AU.timer=0;AU.cur='';
+  if(AU.el){try{AU.el.pause()}catch(e){}AU.el=null}
+}
+function playMusic(name){
+  var h=hubBgm();
+  if(h){hubInit();AU.want=name;try{h.unduck();h.playBgm(AUDIO_CONFIG.hub.tags[name]||name)}catch(e){}return}
+  AU.want=name;
+  var c=auCtx(),tr=AUDIO_CONFIG.music[name];if(!c||!tr||c.state!=='running')return;
+  if(AU.cur===name)return;
+  stopMusic();AU.cur=name;
+  if(tr.url){
+    try{var a=new Audio(tr.url);a.loop=true;a.volume=clamp(AUDIO_CONFIG.musicVolume*AU.vm*tr.vol*2,0,1);a.muted=AU.muted;a.play().catch(function(){});AU.el=a}catch(e){}
+    return;
+  }
+  AU.step=0;AU.next=c.currentTime+.1;
+  var half=60/tr.tempo/2;
+  AU.timer=setInterval(function(){
+    while(AU.next<c.currentTime+.3){
+      var i=AU.step%tr.melody.length,m=tr.melody[i];
+      if(m)auNote(tr,m,AU.next,half*1.8,.5);
+      if(AU.step%4===0){var b=tr.bass[(AU.step/4)%tr.bass.length|0];if(b)auNote({wave:'triangle',vol:tr.vol},b,AU.next,half*3.6,.6)}
+      AU.next+=half;AU.step++;
+    }
+  },60);
+}
+function setMuted(m){
+  AU.muted=!!m;try{localStorage.setItem('minimon.muted',m?'1':'0')}catch(e){}
+  if(AU.master)AU.master.gain.value=m?0:AUDIO_CONFIG.masterVolume;
+  if(AU.el)AU.el.muted=m;
+  var hb=hubBgm();if(hb)try{hb.setMuted(!!m)}catch(e){}
+  var t=m?'🔇':'🔊';$$('.b-mute').forEach(function(b){b.textContent=t;b.title=m?'Bật âm thanh':'Tắt âm thanh'});
+}
+/* Bảng chỉnh âm lượng: 2 thanh (nhạc nền, hiệu ứng), 0-100%, 50% = mức cấu hình */
+function volPop(btn){
+  var old=document.getElementById('volpop');
+  if(old){var same=old._for===btn;old.remove();if(same||!btn)return}
+  if(!btn)return;
+  var p=document.createElement('div');p.id='volpop';p._for=btn;
+  p.innerHTML='<label>🎵 Nhạc nền <b id="vp-m">'+Math.round(AU.vm*50)+'%</b><input type="range" min="0" max="100" value="'+Math.round(AU.vm*50)+'" data-vol="m"></label>'+
+    '<label>🔔 Hiệu ứng <b id="vp-s">'+Math.round(AU.vs*50)+'%</b><input type="range" min="0" max="100" value="'+Math.round(AU.vs*50)+'" data-vol="s"></label>'+
+    '<button class="btn small" data-volmute="1">'+(AU.muted?'🔇 Bật tiếng':'🔊 Tắt tiếng')+'</button>';
+  document.body.appendChild(p);
+  var r=btn.getBoundingClientRect(),w=p.offsetWidth;p.style.top=Math.min(window.innerHeight-p.offsetHeight-8,r.bottom+6)+'px';p.style.left=Math.max(8,Math.min(window.innerWidth-w-8,r.right-w))+'px';
+  p.addEventListener('input',function(e){var k=e.target.dataset.vol;if(!k)return;var v=+e.target.value;setVol(k,v/50);var b=document.getElementById('vp-'+k);if(b)b.textContent=v+'%';if(k==='s')playSfx('select');auUnlock()});
+  p.addEventListener('click',function(e){if(e.target.dataset.volmute){setMuted(!AU.muted);auUnlock();e.target.textContent=AU.muted?'🔇 Bật tiếng':'🔊 Tắt tiếng'}});
+}
+document.addEventListener('pointerdown',auUnlock,true);
+document.addEventListener('keydown',auUnlock,true);
+document.addEventListener('visibilitychange',function(){var c=AU.ctx;if(!c)return;if(document.hidden)c.suspend().catch(function(){});else if(!AU.muted)c.resume().catch(function(){})});
+</script>
