@@ -690,7 +690,7 @@ function stageWxPick(str){
 function stageWxTick(dt){
   var st=B&&B.stage;if(!st||!st.wx||B.over)return;
   var on=Math.max(.25,Number(st.weatherOn!=null?st.weatherOn:st.wxOn)||10);
-  var off=Math.max(.25,Number(st.weatherOff!=null?st.weatherOff:st.wxOff)||10);
+  var offRaw=Number(st.weatherOff!=null?st.weatherOff:st.wxOff),off=isFinite(offRaw)&&offRaw>=0?Math.max(.25,offRaw):10;
   var sw=B.sw;if(!sw)sw=B.sw={ph:'off',t:off};
   sw.t-=dt;if(sw.t>0)return;
   if(sw.ph==='on'){
