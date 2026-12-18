@@ -49,7 +49,7 @@ var RPG_WXL_DEF = [
   { code: 'sand', name: 'Bão cát', effect: 'dame30~Rock~Ground; acc-1', vfx: 'sand' },
   { code: 'hail', name: 'Mưa đá', effect: 'dame30~Ice; dame-30~Grass', vfx: 'hail' },
   { code: 'snow', name: 'Tuyết rơi', effect: 'dame30~Ice; spe-1', vfx: 'snow' },
-  { code: 'fog', name: 'Sương mù', effect: 'dame30~Fairy~Ghost; eva+1', vfx: 'fog' }
+  { code: 'fog', name: 'Sương mù', effect: 'dame20~Psychic~Fairy~Ghost; eva+1', vfx: 'fog' }
 ];
 var RPG_CURD = null, RPG_CURST = null, RPG_SUMD = null;      // ngữ cảnh đang tính (đặt ở rpgNew / rpgStep): các hàm chỉ số không có tham số st / D
 var RPG_WXR = { d: null, src: null, map: null }, RPG_WXFXC = {};
@@ -71,6 +71,13 @@ function rpgWxCondParse(t) {
 }
 function rpgWxNullHolder_(st) { var u = st && st.me; return (u && u.hp > 0 && u.ab && u.ab.wxNull) ? u : null; }      // chỉ con của người chơi có ability (kẻ địch không có)
 function rpgWxAct_(st) { return (st && st.wx && !rpgWxNullHolder_(st)) ? st.wx : null; }
+function rpgWxHasType_(u, types) { return !!u && (types.indexOf(u.type) >= 0 || types.indexOf(u.type2) >= 0); }
+function rpgWxStatusBlocked_(st, u, code) { var w = rpgWxAct_(st); if (!w) return false;
+  if (w.code === 'sun' && code === 'recharge' && rpgWxHasType_(u, ['Grass', 'Fire'])) return true;
+  if (w.code === 'rain' && code === 'burn') return true;
+  return w.code === 'fog' && ['confuse', 'taunt', 'sleep'].indexOf(code) >= 0;
+}
+function rpgWxSnow_(st) { var w = rpgWxAct_(st); return !!w && w.code === 'snow'; }
 function rpgWxCondOk(st, c) {
   if (!c) return true;
   if (typeof c === 'string') c = rpgWxCondParse(c); if (!c) return true;
@@ -91,6 +98,7 @@ function rpgWxStep(u, k) {
   var w0 = rpgWxAct_(RPG_CURST); if (!w0) return 0;
   var rule = rpgWxRules_(RPG_CURD)[w0.code], n = 0, imm = !!(u.ab && u.ab.wxImmune);
   if (rule && !imm) rule.fx.forEach(function (f) { if (f.k === 'stat' && f.code === k) n += f.n * w0.mult; });
+  if (w0.code === 'storm' && k === 'spe' && !rpgWxHasType_(u, ['Water'])) n -= 1;
   rpgWxOwn_(u, w0.code).forEach(function (f) { if (f.k === 'stat' && f.code === k) n += f.n; });
   return n;
 }
@@ -128,6 +136,13 @@ function rpgWxStart_(st, a, aside, f, ev) {
   var turns = f.time === 0 ? RPG_FX.PERM : Math.max(1, Math.floor((f.time === null ? RPG_WXL_DUR : f.time) / RPG_FX.secPerTurn));
   var mult = Math.max(1, (a && a.ab && a.ab.wxMaster) || 1);
   st.wx = { code: rule.code, left: turns, mult: mult, src: aside };
+  if (rule.code === 'sun' || rule.code === 'rain') {
+    var units = st.units ? st.units.slice() : [st.me, st.foe];
+    units.forEach(function (u) { if (!u || u.hp <= 0) return; var side = u.uid || (u === st.me ? 'me' : 'foe');
+    if (rule.code === 'sun' && rpgWxHasType_(u, ['Grass', 'Fire'])) { if (u.s.recharge > 0) { delete u.s.recharge; ev.push({ t: 'cure', who: side, code: 'recharge' }); } }
+    if (rule.code === 'rain' && u.s.burn > 0) { delete u.s.burn; ev.push({ t: 'cure', who: side, code: 'burn' }); }
+    });
+  }
   ev.push({ t: 'wx', code: rule.code, name: rule.name, vfx: rule.vfx, turns: turns, mult: mult, who: aside });
 }
 function rpgWxEnd_(st, why, ev) {
@@ -142,6 +157,14 @@ function rpgWxTurnEnd_(st, ev) {
   if (nh) { ev.push({ t: 'abil', who: 'me', id: nh.ab.id }); rpgWxEnd_(st, 'null', ev); return; }
   ['me', 'foe'].forEach(function (side) {
     var u = st[side]; if (u.hp <= 0) return;
+    if (['sand', 'hail', 'snow'].indexOf(st.wx.code) >= 0) {
+      var immune = st.wx.code === 'sand' ? ['Ground', 'Rock'] : ['Ice'];
+      var extra = (st.wx.code === 'hail' && rpgWxHasType_(u, ['Flying'])) || (st.wx.code === 'snow' && rpgWxHasType_(u, ['Dragon']));
+      if (!rpgWxHasType_(u, immune)) { var loss = Math.min(u.hp, Math.max(1, Math.round(u.maxhp * .08 * (extra ? 2 : 1)))); u.hp -= loss; ev.push({ t: 'wxhp', who: side, code: st.wx.code, n: loss, hp: u.hp }); }
+    }
+    if (st.wx.code === 'storm' && !rpgWxHasType_(u, ['Electric']) && rpgRand(st) < Math.min(1, .05 * RPG_FX.secPerTurn)) {
+      rpgApplyOne(st, u, side, u, side, { k: 'status', code: 'para', rate: 100, time: 5, scopes: ['self'], scope: 'self' }, 0, ev);
+    }
     var l = (u.ab && u.ab.wxhp) || [], p = 0;
     l.forEach(function (e) { if (e.w.indexOf(st.wx.code) >= 0 || e.w.indexOf('*') >= 0) p += e.pct; });
     if (!p) return;
@@ -631,7 +654,8 @@ function rpgApplyOne(st, a, aside, t, tside, f, dmg, ev) {
     // Taunt trong Phiêu lưu: khi Minimon tự khiêu khích, đối thủ chỉ được chọn chiêu gây sát thương trong 5 lượt.
     if (rpgImmune(f.code, t)) { ev.push({ t: 'immune', who: tside, code: f.code, type: RPG_IMMUNE[f.code] }); return; }
     if (RPG_DEBUFF.indexOf(f.code) >= 0) {
-      if (f.code === 'burn' && t.s.freeze > 0) { delete t.s.freeze; ev.push({ t: 'cure', who: tside, code: 'freeze' }); }      // lửa làm tan băng
+    if (rpgWxStatusBlocked_(st, t, f.code)) return;
+      if (f.code === 'burn' && t.s.freeze > 0 && !rpgWxSnow_(st)) { delete t.s.freeze; ev.push({ t: 'cure', who: tside, code: 'freeze' }); }
       var oth = RPG_DEBUFF.filter(function (c) { return c !== f.code && t.s[c] > 0; })[0];
       if (oth) { ev.push({ t: 'immune', who: tside, code: f.code, busy: oth }); return; }      // đang dính hiệu ứng bất lợi khác
     }
@@ -721,7 +745,7 @@ function rpgAct_(st, D, side, mi, ev) {
   }
   if (a.s.freeze > 0) {
     var thaw = false;
-    if (a.s.freeze < F.PERM) {
+    if (!rpgWxSnow_(st) && a.s.freeze < F.PERM) {
       var pf = F.freezeThaw0 + F.recoverStep * (a.rolls.freeze || 0); a.rolls.freeze = (a.rolls.freeze || 0) + 1;
       if (rpgRand(st) < pf) { delete a.s.freeze; ev.push({ t: 'cure', who: side, code: 'freeze' }); thaw = true; }
     }
@@ -851,6 +875,7 @@ function rpgEndRound_(st, ev) {
     var u = st[side]; if (u.hp <= 0) return;
     // Chỉ hidden/shield (1 lượt) còn bị trừ lượt; hiệu ứng khác (>= FIGHT) giữ đến hết trận / hết lượt chơi. Cờ late: bảo vệ mới áp sau khi đối thủ đã ra đòn nên chưa trừ vòng này.
     Object.keys(u.s).forEach(function (c) {
+      if (c === 'freeze' && rpgWxSnow_(st)) return;
       if (u.s[c] > 0 && u.s[c] < F.FIGHT) {
         if (u.late && u.late[c]) { delete u.late[c]; return; }
         u.s[c]--; if (u.s[c] <= 0) { delete u.s[c]; ev.push({ t: 'cure', who: side, code: c }); }
