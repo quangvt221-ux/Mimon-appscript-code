@@ -710,8 +710,9 @@ function rpgReCount(st, fx) {
   return n;
 }
 function rpgClearFx_(u, side, onlyStatus, ev) {
-  Object.keys(u.s).forEach(function (c) { if (u.s[c] > 0) ev.push({ t: 'cure', who: side, code: c }); });
-  u.s = {}; u.szS = 1; u.armorHp = 0; delete u.sm; u.sleepRolls = 0; u.rolls = {}; u.charge = null; u.late = {};
+  var frozen = u.s.freeze > 0 && rpgWxSnow_(RPG_CURST);
+  Object.keys(u.s).forEach(function (c) { if (u.s[c] > 0 && !(c === 'freeze' && frozen)) ev.push({ t: 'cure', who: side, code: c }); });
+  u.s = frozen ? { freeze: u.s.freeze } : {}; u.szS = 1; u.armorHp = 0; delete u.sm; u.sleepRolls = 0; u.rolls = {}; u.charge = null; u.late = {};
   if (!onlyStatus) {
     RPG_STG.forEach(function (k) { var g = u.stg[k]; g.n = 0; g.p = 0; g.t = 0; });
     u.mods = []; u.protN = 0;
