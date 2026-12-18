@@ -38,6 +38,24 @@
 .sc-btn{display:flex;gap:4px}
 .sc-btn button{flex:1;border:1px solid #2c3a58;background:#0f1522;color:#cfe0ff;border-radius:8px;font-size:11px;padding:3px 0;cursor:pointer}
 .sc-btn button:hover{background:#1b2740}
+/* Damage Log: chỉ hiển thị trong Arena Simulator */
+.simdmg-pane{display:none;flex-direction:column;gap:8px;min-width:0;width:100%}
+#v-arena.simmode .simbar[data-tab="log"] .simpane[data-pane="log"]{display:flex;flex-direction:column;gap:8px}
+.simdmg-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;color:#dbe6fb;font-size:12px}
+.simdmg-head small{color:#8fa2c4}
+.simdmg-table{display:flex;flex-direction:column;gap:4px;max-height:220px;overflow:auto;min-width:0;padding-right:3px}
+.simdmg-row{display:grid;grid-template-columns:42px minmax(110px,1fr) minmax(105px,1fr) 76px 76px 76px;gap:8px;align-items:center;width:100%;text-align:left;border:1px solid #293650;border-radius:8px;padding:7px 9px;background:#111a29;color:#dbe6fb;font:12px var(--f-body,inherit);cursor:pointer}
+.simdmg-row:hover,.simdmg-row.on{border-color:#ffc857;background:#1b2639}
+.simdmg-row.head{position:sticky;top:0;z-index:1;background:#202c42;color:#9fb0c8;font-weight:800;cursor:default}
+.simdmg-row span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.simdmg-row b{color:#fff;text-align:right;font-variant-numeric:tabular-nums}
+.simdmg-row .simdmg-muted{color:#7f90ad}
+.simdmg-detail{border:1px solid #354765;border-radius:9px;padding:9px 11px;background:#0c1421;color:#cbd7eb;font-size:11px;line-height:1.5;overflow-wrap:anywhere}
+.simdmg-detail b{color:#ffd86b}
+.simdmg-detail code{color:#9fc6ff;white-space:normal}
+.simdmg-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:3px 14px}
+.simdmg-empty{padding:18px;text-align:center;color:#7f90ad;border:1px dashed #34415a;border-radius:9px;font-size:12px}
+@media(max-width:700px){.simdmg-row{grid-template-columns:30px minmax(90px,1fr) 60px 60px;gap:5px;padding:6px}.simdmg-row .simdmg-hide-mobile{display:none}}
 /* thanh lựa chọn ngang */
 #v-arena.simmode .simbar{display:flex;flex-direction:column;align-items:stretch;flex-wrap:nowrap;gap:10px;padding:10px 12px 12px;border-radius:14px;border:1px solid var(--line);background:linear-gradient(180deg,rgba(255,255,255,.04),rgba(255,255,255,.01)),#10151f;box-shadow:0 -6px 22px rgba(0,0,0,.25);min-height:0}
 #v-arena.simmode .simtop{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between}
@@ -90,6 +108,7 @@
 var SIM={a:'',d:'',mv:'',em:'',n:1,ally:false,loop:true,always:true,lvl:30,q:'',auto:false,pos:{},drag:null,hp:1000,
   nd:1,na:0,bm:'both',ba:'both',be:'both',mode:'immortal',tab:'me',stage:'S1',amb:true,
   al:'',abA:'',abAl:'',abD:'',hpA:100,hpAl:100,hpD:100};
+var SIM_DMG={rows:[],seq:0,expanded:0,max:250};
 var SIM_BE=[['none','Không làm gì'],['tackle','Chỉ Tackle'],['skill','Chỉ Skill'],['both','Cả hai']];
 var SIM_MODE=[['immortal','Bất tử (hết máu lại đầy)'],['respawn','Respawn (chết là có con khác thay)'],['die','Die (chết là mất)']];
 function simSpList(){return S.minimon.slice().sort(function(x,y){return x.id<y.id?-1:1})}
@@ -174,6 +193,7 @@ function simOpen(){
 }
 function simClose(){
   simV2Restore();      /* trả lại dữ liệu Move gốc */
+  simDamageLogClear();
   cancelAnimationFrame(raf);SIM.drag=null;if(cv){cv.style.touchAction='';cv.style.cursor=''}B=null;$('#v-arena').hidden=true;$('#v-arena').classList.remove('simmode');$('#tabs').hidden=false;document.body.style.overflow='';
   var d=$('#dock');if(d){d.hidden=false;d.innerHTML=''}
   ['sim-left','sim-right'].forEach(function(id){var e=$('#'+id);if(e&&e.parentNode)e.parentNode.removeChild(e)});SIM_PL.key={};
@@ -195,7 +215,7 @@ function simSetStage(id){
   SIM.stage=id;if(!B||!B.sim)return;
   B.stage=simStageObj();B.bg=null;B.bgImg=0;B.amb2=null;
 }
-var SIM_TABS=[['me','Phe mình','#4aa3ff'],['al','Đồng minh','#46d17a'],['en','Phe địch','#ff6b6b'],['co','Chung','#ffc857'],['c','🎬 VFX V2','#b58cff'],['d','🧪 Trạng thái','#5ad1d1'],['e','🖼 Nền','#9fb0c8']];
+var SIM_TABS=[['me','Phe mình','#4aa3ff'],['al','Đồng minh','#46d17a'],['en','Phe địch','#ff6b6b'],['co','Chung','#ffc857'],['c','🎬 VFX V2','#b58cff'],['d','🧪 Trạng thái','#5ad1d1'],['e','🖼 Nền','#9fb0c8'],['log','📊 Damage Log','#ffc857']];
 function simAbOpts(sel){
   return '<option value="">(Không có Ability)</option>'+simAbList().map(function(a){return '<option value="'+esc(a.id)+'"'+(a.id===sel?' selected':'')+'>'+esc(a.id+' · '+a.ten)+'</option>'}).join('');
 }
@@ -262,9 +282,10 @@ function simBuildDock(){
       simFld('Hiệu ứng','<label class="simchk"><input type="checkbox" id="sim-amb"'+(SIM.amb?' checked':'')+'> Nền sống động (mây, bướm, cỏ đung đưa, phấn hoa)</label>')+
       simFld('Ảnh','<button class="btn pri" id="sim-reload2">🔄 Tải lại ảnh &amp; thông số Asset</button>')+
       simFld('','<div id="sim-rl-msg">Dùng sau khi sửa link ảnh / Cols-Rows-FPS trong sheet Asset, AssetDuo hoặc Stage. Game đọc lại sheet (bỏ bộ nhớ đệm máy chủ), xóa ảnh đã tải rồi tải lại.</div>','wide')+
-    '</div></div>';
-  $$('#dock details').forEach(function(x){x.open=true});
-  simLabels();simInfo();simV2Info();simTlInfo();simStInfo();simAbInfos();
+    '</div>'+
+    '<div class="simpane simdmg-pane" data-pane="log">'+simDamageLogHtml()+'</div></div>';
+  $('#dock details').forEach(function(x){x.open=true});
+  simLabels();simInfo();simV2Info();simTlInfo();simStInfo();simAbInfos();simDamageLogRender();
 }
 function simAbInfos(){[['a','abA'],['al','abAl'],['d','abD']].forEach(function(p){var e=$('#sim-abi-'+p[0]);if(e)e.innerHTML=simAbInfoHtml(SIM[p[1]])})}
 /* ---- 2 khung bên: danh sách Minimon từng phe (máu, trạng thái, ability), cập nhật trực tiếp ---- */
@@ -340,9 +361,142 @@ function simInfo(){
   h+=codes.map(function(c,i){var auto=(i===1&&!c[1]&&tp.p&&!(m.projId))?'<i>theo hệ '+esc(tp.p)+'</i>':(i===2&&!c[1]&&tp.h&&!m.fxId)?'<i>theo hệ '+esc(tp.h)+'</i>':'—';return c[0]+': '+(c[1]?'<code>'+esc(c[1])+'</code>':auto)}).join(' · ');
   el.innerHTML=h;
 }
+/* ===== Damage Log: chỉ thu thập khi B.sim; không ghi dữ liệu ngoài Simulator ===== */
+function simDamageFmt(v){
+  if(v===null||v===undefined||v===''||!isFinite(Number(v)))return '—';
+  var n=Number(v);return Math.abs(n-Math.round(n))<1e-9?String(Math.round(n)):n.toFixed(3).replace(/0+$/,'').replace(/\\.$/,'');
+}
+function simDamageClone(v){try{return v==null?null:JSON.parse(JSON.stringify(v))}catch(e){return null}}
+function simDamageAdd(row){
+  if(!B||!B.sim)return;
+  row.seq=++SIM_DMG.seq;SIM_DMG.rows.unshift(row);
+  if(SIM_DMG.rows.length>SIM_DMG.max)SIM_DMG.rows.length=SIM_DMG.max;
+  if(SIM.tab==='log')simDamageLogRender();
+}
+function simDamageLogPush(ctx,r){
+  if(!B||!B.sim||!ctx||!r)return;
+  var a=ctx.a,d=ctx.d,req=ctx._simDamageRequest||null,core=r.core||{};
+  simDamageAdd({
+    kind:'MOVE',attacker:a&&a.name||'—',target:d&&d.name||'—',
+    action:ctx.isTackle?'Đòn thường':(ctx.mv&&ctx.mv.name||'Kỹ năng'),
+    request:simDamageClone(req),core:simDamageClone(core),
+    base:req&&req.base?core.baseDamage:null,
+    fixed:req&&req.fixed?req.fixed.amount:null,
+    finalDamage:r.dmg==null?(core.finalDamage||0):r.dmg,
+    hpLost:r.hpLost==null?(core.hpLost||0):r.hpLost,
+    hpBefore:core.hpBefore, hpAfter:core.hpAfter,
+    status:core.status|| (r.invalid?'INVALID':'APPLIED'),
+    blockedBy:core.blockedBy||'',crit:!!r.crit,mult:r.mult
+  });
+}
+function simDamageLogFixed(owner,target,source,request,result,amount){
+  if(!B||!B.sim)return;
+  result=result||{};
+  simDamageAdd({
+    kind:'FIXED',attacker:owner&&owner.name||'Hệ thống',target:target&&target.name||'—',
+    action:source||request&&request.attribution&&request.attribution.source||'Damage cố định',
+    request:simDamageClone(request),core:simDamageClone(result),
+    base:amount==null?(request&&request.fixed&&request.fixed.amount):amount,
+    fixed:request&&request.fixed?request.fixed.amount:amount,
+    finalDamage:result.finalDamage||0,hpLost:result.hpLost||0,
+    hpBefore:result.hpBefore,hpAfter:result.hpAfter,
+    status:result.status||'UNKNOWN',blockedBy:result.blockedBy||'',crit:false,mult:1
+  });
+}
+function simDamageLogLegacyFixed(owner,target,source,amount,lost,hpBefore,hpAfter){
+  if(!B||!B.sim)return;
+  simDamageAdd({
+    kind:'LEGACY',attacker:owner&&owner.name||'Hệ thống',target:target&&target.name||'—',
+    action:source||'Damage cố định (legacy)',request:null,core:null,
+    legacy:{amount:amount,lost:lost,hpBefore:hpBefore,hpAfter:hpAfter},
+    base:amount,fixed:amount,finalDamage:lost||0,hpLost:lost||0,
+    hpBefore:hpBefore,hpAfter:hpAfter,status:lost>0?'APPLIED':'NO_DAMAGE',
+    blockedBy:'',crit:false,mult:1
+  });
+}
+function simDamageLogBlockedHit(a,d,power,type,mv,isTackle,reason){
+  if(!B||!B.sim)return;
+  simDamageAdd({
+    kind:'BLOCKED',attacker:a&&a.name||'—',target:d&&d.name||'—',
+    action:isTackle?'Đòn thường':(mv&&mv.name||'Kỹ năng'),
+    request:null,core:{status:'BLOCKED',blockedBy:reason||'BLOCKED'},
+    base:null,fixed:null,finalDamage:0,hpLost:0,
+    hpBefore:d&&d.hp,hpAfter:d&&d.hp,status:'BLOCKED',
+    blockedBy:reason||'BLOCKED',crit:false,mult:1,power:power,type:type
+  });
+}
+function simDamageLogHtml(){
+  return '<div class="simdmg-pane"><div class="simdmg-head"><span><b>Damage Log</b> · <small id="sim-dmg-count">0 hit</small><br><small>Chỉ ghi trong lần mô phỏng hiện tại · tối đa '+SIM_DMG.max+' bản ghi</small></span><button type="button" class="btn small" id="sim-dmg-clear">Xóa log</button></div><div id="sim-dmg-content"></div></div>';
+}
+function simDamageDetailHtml(row){
+  var q=row.request||{},r=row.core||{},h='<div class="simdmg-detail">';
+  if(row.legacy){
+    h+='<b>Damage legacy / không có breakdown Damage Core</b><div class="simdmg-grid"><span>Giá trị trước giáp: '+simDamageFmt(row.legacy.amount)+'</span><span>HP mất: '+simDamageFmt(row.legacy.lost)+'</span><span>HP: '+simDamageFmt(row.legacy.hpBefore)+' → '+simDamageFmt(row.legacy.hpAfter)+'</span></div>';
+    return h+'</div>';
+  }
+  if(q.base){
+    var z=q.base,fc=z.formulaConfig||{};
+    h+='<b>Base Damage Formula</b><div class="simdmg-grid">'+
+      '<span>Level: '+simDamageFmt(z.level)+'</span><span>Power: '+simDamageFmt(z.power)+'</span>'+
+      '<span>Attack hiệu lực: '+simDamageFmt(z.attack)+'</span><span>Defense hiệu lực: '+simDamageFmt(z.defense)+'</span>'+
+      '<span>Level coefficient: '+simDamageFmt(fc.levelCoefficient)+'</span><span>Divisor: '+simDamageFmt(fc.divisor)+'</span>'+
+      '<span>Base Damage: <b>'+simDamageFmt(r.baseDamage)+'</b></span>'+
+      '<span>Normal component: '+simDamageFmt(r.normalDamage)+'</span><span>True component: '+simDamageFmt(r.trueDamage)+'</span>'+
+      '<span>True ratio: '+simDamageFmt(q.trueRatio)+'%</span></div>';
+  }else if(q.fixed){
+    h+='<b>Fixed Damage</b><div class="simdmg-grid"><span>Damage gốc: '+simDamageFmt(q.fixed.amount)+'</span><span>Damage mode: '+esc(q.mode||'FIXED')+'</span></div>';
+  }else if(row.power!=null){
+    h+='<b>Thông tin hit bị chặn trước khi tính</b><div class="simdmg-grid"><span>Power: '+simDamageFmt(row.power)+'</span><span>Hệ: '+esc(row.type||'—')+'</span></div>';
+  }
+  if(q.modifiers){
+    var names={typeEffectiveness:'Hiệu quả hệ',stab:'STAB',criticalMultiplier:'Critical',randomMultiplier:'Random',weatherMultiplier:'Thời tiết',abilityMultiplier:'Ability',itemMultiplier:'Item',moveMultiplier:'Move / bonus',gameMechanicMultiplier:'Cơ chế game (Effect 9)'};
+    h+='<b>Hệ số áp dụng</b><div class="simdmg-grid">';
+    Object.keys(names).forEach(function(k){var v=q.modifiers[k];if(v==null)return;h+='<span>'+names[k]+': <code>×'+simDamageFmt(v)+'</code></span>'});
+    h+='</div>';
+  }
+  if(r.defenseResults&&r.defenseResults.length){
+    h+='<b>Phòng thủ / giáp theo thứ tự pipeline</b><div class="simdmg-grid">';
+    r.defenseResults.forEach(function(x){h+='<span>'+esc(x.step||'Defense')+': '+simDamageFmt(x.inputDamage)+' → '+simDamageFmt(x.outputDamage)+(x.blocked?' · BLOCKED':'')+(x.absorbedDamage!=null?' · hấp thụ '+simDamageFmt(x.absorbedDamage):'')+'</span>'});
+    h+='</div>';
+  }
+  h+='<b>Kết quả tính damage</b><div class="simdmg-grid">'+
+    '<span>Combined / trước phòng thủ: '+simDamageFmt(r.combinedDamage)+'</span>'+
+    '<span>Damage trước Armor: '+simDamageFmt(r.damageBeforeArmor)+'</span>'+
+    '<span>Sau phòng thủ: '+simDamageFmt(r.postDefenseDamage)+'</span>'+
+    '<span>Final Damage (đã làm tròn): '+simDamageFmt(r.finalDamage==null?row.finalDamage:r.finalDamage)+'</span>'+
+    '<span>HP thực mất: '+simDamageFmt(r.hpLost==null?row.hpLost:r.hpLost)+'</span>'+
+    '<span>HP: '+simDamageFmt(r.hpBefore==null?row.hpBefore:r.hpBefore)+' → '+simDamageFmt(r.hpAfter==null?row.hpAfter:r.hpAfter)+'</span>'+
+    '<span>Trạng thái: '+esc(r.status||row.status||'—')+(r.blockedBy?' · '+esc(r.blockedBy):'')+'</span>'+
+    (r.overkill!=null?'<span>Overkill: '+simDamageFmt(r.overkill)+'</span>':'')+
+    '</div></div>';
+  return h;
+}
+function simDamageLogRender(){
+  if(!B||!B.sim)return;
+  var box=$('#sim-dmg-content'),count=$('#sim-dmg-count');if(count)count.textContent=SIM_DMG.rows.length+' hit';
+  if(!box)return;
+  if(!SIM_DMG.rows.length){box.innerHTML='<div class="simdmg-empty">Chưa có damage. Bấm Phát lại hoặc bật Auto để bắt đầu kiểm thử.</div>';return}
+  var h='<div class="simdmg-table"><div class="simdmg-row head"><span>#</span><span>Nguồn → mục tiêu</span><span class="simdmg-hide-mobile">Chiêu / nguồn</span><span>Base</span><span>Final</span><span>HP mất</span></div>';
+  SIM_DMG.rows.forEach(function(row){
+    var open=SIM_DMG.expanded===row.seq;
+    h+='<button type="button" class="simdmg-row'+(open?' on':'')+'" data-sim-dmg-row="'+row.seq+'">'+
+      '<span class="simdmg-muted">#'+row.seq+'</span>'+
+      '<span title="'+esc(row.attacker+' → '+row.target)+'">'+esc(row.attacker)+' → '+esc(row.target)+'</span>'+
+      '<span class="simdmg-hide-mobile">'+esc(row.action)+(row.crit?' ✦ CRIT':'')+'</span>'+
+      '<b>'+simDamageFmt(row.base)+'</b><b>'+simDamageFmt(row.finalDamage)+'</b><b>'+simDamageFmt(row.hpLost)+'</b></button>';
+    if(open)h+=simDamageDetailHtml(row);
+  });
+  box.innerHTML=h+'</div>';
+}
+function simDamageLogClear(resetSeq){
+  SIM_DMG.rows=[];SIM_DMG.expanded=0;if(resetSeq!==false)SIM_DMG.seq=0;
+  if(B&&B.sim&&SIM.tab==='log')simDamageLogRender();
+}
 /* Dựng lại sân (mình + SIM.na đồng đội + SIM.nd địch). Auto tắt và !noCast: mình tung chiêu 1 lần vào địch đầu tiên */
+
 function simPlay(noCast){
   if(!B||!B.sim)return;
+  simDamageLogClear();
   if(SIM.auto)noCast=true;      // Auto: các bên tự đánh theo Hành vi
   simV2Apply();      /* VFX V2: áp Flow thử (nếu bật) lên chiêu đang chọn */
   simTlApply();      /* VFX Timeline: áp VfxTl thử (nếu bật) */
@@ -750,10 +904,17 @@ document.addEventListener('input',function(e){
 
 /* ===== Tab, nền sân, tải lại ảnh ===== */
 document.addEventListener('click',function(e){
+  var clear=e.target.closest?e.target.closest('#sim-dmg-clear'):null;
+  if(clear&&B&&B.sim){simDamageLogClear();return}
+  var row=e.target.closest?e.target.closest('[data-sim-dmg-row]'):null;
+  if(row&&B&&B.sim){var id=+row.getAttribute('data-sim-dmg-row');SIM_DMG.expanded=SIM_DMG.expanded===id?0:id;simDamageLogRender()}
+});
+document.addEventListener('click',function(e){
   var t=e.target.closest?e.target.closest('.simtab,#sim-reload,#sim-reload2,#gal-reload'):null;if(!t)return;
   if(t.classList.contains('simtab')){
     SIM.tab=t.getAttribute('data-simtab');var bar=$('#simbar');if(bar)bar.setAttribute('data-tab',SIM.tab);
-    $$('#simbar .simtab').forEach(function(b){b.classList.toggle('on',b===t)});return;
+    $('#simbar .simtab').forEach(function(b){b.classList.toggle('on',b===t)});
+    if(SIM.tab==='log')simDamageLogRender();return;
   }
   galReloadAssets();
 });
