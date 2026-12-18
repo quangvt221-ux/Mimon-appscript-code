@@ -512,7 +512,7 @@ function stageTypePoolParse_(value, stageId) {
     if (!s) return [];
     try { parsed = JSON.parse(s); } catch (e) {
       parsed = s.split(/[;,|\n]+/).map(function (part) {
-        var m = part.trim().match(/^([^:=]+?)(?:\\s*[:=]\\s*([0-9]+(?:[.,][0-9]+)?))?$/);
+        var m = part.trim().match(/^([^:=]+?)(?:\s*[:=]\s*([0-9]+(?:[.,][0-9]+)?))?$/);
         return m ? { type: m[1].trim(), weight: m[2] == null ? 1 : Number(m[2].replace(',', '.')) } : null;
       }).filter(Boolean);
     }
@@ -539,7 +539,7 @@ function stageSheetTypePools_() {
   try { sh = sheet_(SH.STAGE); } catch (e) { return result; }
   var data = sh.getDataRange().getValues();
   if (!data || data.length < 2) return result;
-  var headers = data[0].map(function (v) { return str_(v).toLowerCase().replace(/[\\s_]/g, ''); });
+  var headers = data[0].map(function (v) { return str_(v).toLowerCase().replace(/[\s_]/g, ''); });
   var idCol = headers.indexOf('stageid'); if (idCol < 0) idCol = headers.indexOf('id');
   var poolCol = headers.indexOf('typepool');
   if (idCol < 0 || poolCol < 0) return result;
@@ -594,10 +594,10 @@ function stageNormalize_(stages, dataVersion, sourceLabel) {
 function stageSheetRead_() {
   var sh = sheet_(SH.STAGE), data = sh.getDataRange().getValues();
   if (!data || data.length < 2) throw new Error('Sheet Stage không có dữ liệu.');
-  var headers = data[0].map(function (v) { return str_(v).toLowerCase().replace(/[\\s_]/g, ''); });
+  var headers = data[0].map(function (v) { return str_(v).toLowerCase().replace(/[\s_]/g, ''); });
   function col() {
     for (var i = 0; i < arguments.length; i++) {
-      var at = headers.indexOf(String(arguments[i]).toLowerCase().replace(/[\\s_]/g, ''));
+      var at = headers.indexOf(String(arguments[i]).toLowerCase().replace(/[\s_]/g, ''));
       if (at >= 0) return at;
     }
     return -1;
