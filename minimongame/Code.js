@@ -634,48 +634,391 @@ function stageSheetRead_() {
   return stageNormalize_(stages, 'Google Sheet', 'Google Sheet Stage');
 }
 
-function stageGithubNormalize_(data, label) {
-  var sheetPools = stageSheetTypePools_();
-  var stages = data.stages.map(function (stage) {
-    var copy = {};
-    Object.keys(stage).forEach(function (k) { copy[k] = stage[k]; });
-    if (sheetPools[String(stage.id)]) copy.typePool = sheetPools[String(stage.id)];
-    return copy;
-  });
-  return stageNormalize_(stages, data.dataVersion, label);
-}
+/* Stage catalog đóng gói trực tiếp trong GAS.
+ * Repo GitHub là private nên raw.githubusercontent.com trả HTTP 404 từ UrlFetchApp.
+ * Không phụ thuộc kết nối GitHub hoặc Stage sheet để khởi động game.
+ * Nguồn dữ liệu chuẩn: game_engine/stage/stages.json (1.1.3).
+ */
+var STAGE_FALLBACK_DATA = {
+  "schemaVersion": 1,
+  "dataVersion": "1.1.3",
+  "source": {
+    "spreadsheet": "Minimon",
+    "sheet": "Stage",
+    "sourceColumns": [
+      "StageID",
+      "Ten",
+      "DoKho",
+      "VangThuong",
+      "W1_count",
+      "W1_lv",
+      "W2_count",
+      "W2_lv",
+      "W3_count",
+      "W3_lv",
+      "TypePool",
+      "MoTa",
+      "ImageId",
+      "ImageIdMobile",
+      "TsMap",
+      "TsSpeed",
+      "Weather",
+      "WeatherOn",
+      "WeatherOff"
+    ],
+    "migration": "Stage uses the weighted canonical TypePool in both Google Sheets and this GitHub JSON file; legacy fixed Minimon-ID EnemyPool is no longer used."
+  },
+  "typePoolRules": {
+    "typeField": "canonical Minimon type key",
+    "weight": "positive relative selection weight",
+    "selection": "Filter each Type to eligible Minimon candidates, then renormalize weights over Types with candidates before selecting a Type and a Minimon.",
+    "duplicatePolicy": "No repeated Minimon ID within a Wave; repeats across Waves are allowed.",
+    "bossEligibility": "Boss slots are selected from the same Stage Type Pool; eligible rarities are Ultra and Legend. No separate BossEligible field is required.",
+    "counterplayAudit": "Across all six Stage pools, all 18 canonical Types appear at least once. Within each individual pool, no single attacking Type has a multiplier >=2 against more than 3 of its 5 listed single-Type members. Dual-Type Minimon must still be audited using the full Type Chart at runtime.",
+    "coverageAudit": "Across all Stage Type Pools, every one of the 18 canonical Types appears at least once; each individual Stage contains 5 Types.",
+    "waveComposition": {
+      "wave1": {
+        "common": 3,
+        "rare": 0,
+        "boss": 0
+      },
+      "wave2": {
+        "common": 3,
+        "rare": 1,
+        "boss": 0
+      },
+      "wave3": {
+        "common": 2,
+        "rare": 1,
+        "boss": 1
+      }
+    }
+  },
+  "stages": [
+    {
+      "id": "S1",
+      "name": "Đồi cỏ non",
+      "difficulty": 1,
+      "goldReward": 60,
+      "waves": [
+        {
+          "wave": 1,
+          "enemyCount": 4,
+          "level": 1
+        },
+        {
+          "wave": 2,
+          "enemyCount": 5,
+          "level": 2
+        },
+        {
+          "wave": 3,
+          "enemyCount": 5,
+          "level": 3
+        }
+      ],
+      "typePool": [
+        {
+          "type": "Grass",
+          "weight": 1
+        },
+        {
+          "type": "Bug",
+          "weight": 1
+        },
+        {
+          "type": "Normal",
+          "weight": 1
+        },
+        {
+          "type": "Flying",
+          "weight": 1
+        },
+        {
+          "type": "Fairy",
+          "weight": 1
+        }
+      ],
+      "description": "Đồi cỏ cho người mới bắt đầu",
+      "imageId": "1kmbd32rqra2WZ8UWRS3ImUJfzZfIJwF8",
+      "imageIdMobile": "",
+      "tsMap": "",
+      "tsSpeed": 0,
+      "weather": "none,sun,fog",
+      "weatherOn": 10,
+      "weatherOff": 10
+    },
+    {
+      "id": "S2",
+      "name": "Hẻm Đá",
+      "difficulty": 2,
+      "goldReward": 90,
+      "waves": [
+        {
+          "wave": 1,
+          "enemyCount": 5,
+          "level": 2
+        },
+        {
+          "wave": 2,
+          "enemyCount": 6,
+          "level": 3
+        },
+        {
+          "wave": 3,
+          "enemyCount": 6,
+          "level": 4
+        }
+      ],
+      "typePool": [
+        {
+          "type": "Rock",
+          "weight": 1
+        },
+        {
+          "type": "Ground",
+          "weight": 1
+        },
+        {
+          "type": "Steel",
+          "weight": 1
+        },
+        {
+          "type": "Fighting",
+          "weight": 1
+        },
+        {
+          "type": "Ghost",
+          "weight": 1
+        }
+      ],
+      "description": "Hẻm đá",
+      "imageId": "1XND60GX6FdJD2OFImaGkZ93AWM5JaYyM",
+      "imageIdMobile": "",
+      "tsMap": "",
+      "tsSpeed": 0,
+      "weather": "sun,fog,rain",
+      "weatherOn": 10,
+      "weatherOff": 10
+    },
+    {
+      "id": "S3",
+      "name": "Thủy cung",
+      "difficulty": 3,
+      "goldReward": 120,
+      "waves": [
+        {
+          "wave": 1,
+          "enemyCount": 6,
+          "level": 3
+        },
+        {
+          "wave": 2,
+          "enemyCount": 7,
+          "level": 4
+        },
+        {
+          "wave": 3,
+          "enemyCount": 7,
+          "level": 5
+        }
+      ],
+      "typePool": [
+        {
+          "type": "Water",
+          "weight": 1
+        },
+        {
+          "type": "Ice",
+          "weight": 1
+        },
+        {
+          "type": "Electric",
+          "weight": 1
+        },
+        {
+          "type": "Flying",
+          "weight": 1
+        },
+        {
+          "type": "Psychic",
+          "weight": 1
+        }
+      ],
+      "description": "Cung điện nước",
+      "imageId": "11FF3Wp6qAPixjYvAwWIHVGvdd50dewUC",
+      "imageIdMobile": "",
+      "tsMap": "",
+      "tsSpeed": 0,
+      "weather": "rain,storm,fog",
+      "weatherOn": 10,
+      "weatherOff": 10
+    },
+    {
+      "id": "S4",
+      "name": "Nhà máy",
+      "difficulty": 4,
+      "goldReward": 150,
+      "waves": [
+        {
+          "wave": 1,
+          "enemyCount": 7,
+          "level": 4
+        },
+        {
+          "wave": 2,
+          "enemyCount": 8,
+          "level": 5
+        },
+        {
+          "wave": 3,
+          "enemyCount": 8,
+          "level": 6
+        }
+      ],
+      "typePool": [
+        {
+          "type": "Electric",
+          "weight": 1
+        },
+        {
+          "type": "Steel",
+          "weight": 1
+        },
+        {
+          "type": "Fire",
+          "weight": 1
+        },
+        {
+          "type": "Dark",
+          "weight": 1
+        },
+        {
+          "type": "Flying",
+          "weight": 1
+        }
+      ],
+      "description": "Nhà máy điện",
+      "imageId": "1suLF_yGe0-IfZx0_pFl0-s6IBeF4r3cA",
+      "imageIdMobile": "",
+      "tsMap": "",
+      "tsSpeed": 0,
+      "weather": "fog,storm",
+      "weatherOn": 10,
+      "weatherOff": 10
+    },
+    {
+      "id": "S5",
+      "name": "Bằng Sơn",
+      "difficulty": 5,
+      "goldReward": 180,
+      "waves": [
+        {
+          "wave": 1,
+          "enemyCount": 8,
+          "level": 5
+        },
+        {
+          "wave": 2,
+          "enemyCount": 9,
+          "level": 6
+        },
+        {
+          "wave": 3,
+          "enemyCount": 9,
+          "level": 7
+        }
+      ],
+      "typePool": [
+        {
+          "type": "Ice",
+          "weight": 1
+        },
+        {
+          "type": "Water",
+          "weight": 1
+        },
+        {
+          "type": "Ground",
+          "weight": 1
+        },
+        {
+          "type": "Rock",
+          "weight": 1
+        },
+        {
+          "type": "Flying",
+          "weight": 1
+        }
+      ],
+      "description": "Núi Băng",
+      "imageId": "1ZuFIG-DLBcSIte3kt0-utgjMm-Zrb0cv",
+      "imageIdMobile": "",
+      "tsMap": "",
+      "tsSpeed": 0,
+      "weather": "snow/hail,fog",
+      "weatherOn": 10,
+      "weatherOff": 10
+    },
+    {
+      "id": "S6",
+      "name": "Hỏa diệm sơn",
+      "difficulty": 6,
+      "goldReward": 220,
+      "waves": [
+        {
+          "wave": 1,
+          "enemyCount": 9,
+          "level": 6
+        },
+        {
+          "wave": 2,
+          "enemyCount": 10,
+          "level": 7
+        },
+        {
+          "wave": 3,
+          "enemyCount": 10,
+          "level": 8
+        }
+      ],
+      "typePool": [
+        {
+          "type": "Fire",
+          "weight": 1
+        },
+        {
+          "type": "Ground",
+          "weight": 1
+        },
+        {
+          "type": "Rock",
+          "weight": 1
+        },
+        {
+          "type": "Dragon",
+          "weight": 1
+        },
+        {
+          "type": "Poison",
+          "weight": 1
+        }
+      ],
+      "description": "Núi lửa nham thạch",
+      "imageId": "1TxGZoyscRT2nl1uEgHzIz3kY2mGQGVMA",
+      "imageIdMobile": "",
+      "tsMap": "",
+      "tsSpeed": 0,
+      "weather": "sun,sand,fog",
+      "weatherOn": 10,
+      "weatherOff": 10
+    }
+  ]
+};
 
 function stageRead_() {
-  var url = 'https://raw.githubusercontent.com/quangvt221-ux/Mimon-appscript-code/main/game_engine/stage/stages.json';
-  var cache = CacheService.getScriptCache(), cacheKey = 'stage_github_json_v1', raw = cache.get(cacheKey);
-  var githubError = '', data = null;
-  // Cache JSON chỉ được dùng sau khi parse và validate đầy đủ; cache hỏng sẽ được bỏ qua.
-  if (raw) {
-    try {
-      data = JSON.parse(raw);
-      if (!data || data.schemaVersion !== 1 || !Array.isArray(data.stages)) throw new Error('JSON cache sai schema.');
-      return stageGithubNormalize_(data, 'GitHub JSON cache');
-    } catch (e0) { githubError = 'Cache GitHub không hợp lệ: ' + String(e0.message || e0); data = null; }
-  }
-  try {
-    var response = UrlFetchApp.fetch(url, { muteHttpExceptions: true, followRedirects: true });
-    var status = response.getResponseCode();
-    if (status !== 200) throw new Error('HTTP ' + status);
-    raw = response.getContentText('UTF-8');
-    data = JSON.parse(raw);
-    if (!data || data.schemaVersion !== 1 || !Array.isArray(data.stages)) throw new Error('JSON sai schemaVersion hoặc thiếu mảng stages.');
-    var list = stageGithubNormalize_(data, 'GitHub JSON');
-    try { cache.put(cacheKey, raw, 300); } catch (cacheError) {}
-    return list;
-  } catch (githubException) {
-    githubError = 'GitHub: ' + String(githubException.message || githubException);
-  }
-  try {
-    return stageSheetRead_();
-  } catch (sheetException) {
-    throw new Error('Không tải được Stage từ GitHub và Google Sheet dự phòng cũng không hợp lệ. ' +
-      githubError + ' | Google Sheet: ' + String(sheetException.message || sheetException));
-  }
+  // Luôn chuẩn hóa bản Stage đã đóng gói; không dùng sheet lỗi/thiếu ID làm hỏng toàn bộ màn chơi.
+  return stageNormalize_(STAGE_FALLBACK_DATA.stages, STAGE_FALLBACK_DATA.dataVersion, 'GAS Stage catalog');
 }
 
 /* Các hàm công khai cũ, giữ tên để tương thích */
@@ -710,7 +1053,7 @@ function listSheets() {
 function minimonList_() { return memo_('mini', CACHE_TTL, minimonRead_); }
 function moveList_() { return memo_('move', CACHE_TTL, moveRead_); }
 function typeChart_() { return memo_('type', CACHE_TTL, typeChartRead_); }
-function stageList_() { return memo_('stage_github_v1', CACHE_TTL, stageRead_); }
+function stageList_() { return memo_('stage_builtin_v2', CACHE_TTL, stageRead_); }
 function itemList_() { return memo_('item', CACHE_TTL, itemRead_); }
 function evoTable_() { return memo_('evot', CACHE_TTL, evoTableRead_); }
 function movePoolMap_() { return memo_('mpool', CACHE_TTL, movePoolRead_); }
