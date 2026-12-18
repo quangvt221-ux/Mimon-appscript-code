@@ -142,7 +142,7 @@ window.MBL_RUNTIME_EXTERNAL_BOOT=true;
     S.abil={};abSet((d.abilities||[]).map(function(a){return {id:a.id,ten:a.ten,mota:a.mota,effect:a.effect};}));
     S.weather=d.weather||[];S.assets=d.assets||{};setAssets(d.assets||{});
     var duo=[];Object.keys(d.assets||{}).forEach(function(k){var src=(d.assets[k]||{}).src||'';var did=(String(src).match(/(?:\/d\/|[?&]id=)([A-Za-z0-9_-]{15,})/)||[])[1];duo.push([k,did||'',did?'':src,did||'']);});
-    if(typeof setAssetDuo==='function')setAssetDuo(duo,{server:'github'});
+    if(typeof setAssetDuo==='function')setAssetDuo(d.assetDuo&&d.assetDuo.length?d.assetDuo:duo,d.assetCfg||{server:'github'});
     STAGES=[{id:'LAB',name:'VFX Lab',img:'',imgM:'',pool:[],waves:[]}];
     SIM.a=d.cast&&SPMAP[d.cast]?d.cast:(S.minimon[0]&&S.minimon[0].id);
     SIM.d=d.target&&SPMAP[d.target]?d.target:(S.minimon[1]&&S.minimon[1].id)||SIM.a;
