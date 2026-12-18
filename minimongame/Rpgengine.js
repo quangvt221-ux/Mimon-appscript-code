@@ -311,7 +311,9 @@ function rpgStgMult(u, k) { var n = rpgStgN(u, k); return n >= 0 ? (2 + n) / 2 :
 /* Độ trúng: bậc hiệu dụng s = bậc acc người đánh - bậc eva mục tiêu (kẹp +-6); s >= 0: (3+s)/3 ; s < 0: 3/(3+|s|) */
 function rpgAccMul(a, d) { var s = rpgClamp(rpgStgN(a, 'acc') - rpgStgN(d, 'eva'), -RPG_FX.stageMax, RPG_FX.stageMax); return s >= 0 ? (3 + s) / 3 : 3 / (3 + Math.abs(s)); }
 /* % trúng = (Accuracy chiêu + điểm p acc người đánh - điểm p eva mục tiêu + accOut/accIn ability) x hệ số bậc x hệ số tê liệt, kẹp 0..100 */
-function rpgHitPct(a, d, acc) {
+function rpgHitPct(a, d, acc, type) {
+  var w = rpgWxAct_(RPG_CURST);
+  if (w && (w.code === 'rain' || w.code === 'storm') && String(type || '').toLowerCase() === 'electric') return 100;
   if (d.s.fear > 0) return 100;
   var abM = (1 + ((a.ab && a.ab.accOut) || 0) / 100) * (1 + ((d.ab && d.ab.accIn) || 0) / 100);
   var stM = 1;
@@ -651,10 +653,10 @@ function rpgApplyOne(st, a, aside, t, tside, f, dmg, ev) {
   if (t !== a && t.s.mirror > 0 && (f.k === 'ko' || f.k === 'hpo' || (f.k === 'hp' && f.n < 0))) { ev.push({ t: 'mirror', who: tside }); return; }
   if (f.k === 'summon') { rpgSummonApply_(st, a, aside, t, tside, f, ev); return; }
   if (f.k === 'status') {
+    if (rpgWxStatusBlocked_(st, t, f.code)) return;
     // Taunt trong Phiêu lưu: khi Minimon tự khiêu khích, đối thủ chỉ được chọn chiêu gây sát thương trong 5 lượt.
     if (rpgImmune(f.code, t)) { ev.push({ t: 'immune', who: tside, code: f.code, type: RPG_IMMUNE[f.code] }); return; }
     if (RPG_DEBUFF.indexOf(f.code) >= 0) {
-    if (rpgWxStatusBlocked_(st, t, f.code)) return;
       if (f.code === 'burn' && t.s.freeze > 0 && !rpgWxSnow_(st)) { delete t.s.freeze; ev.push({ t: 'cure', who: tside, code: 'freeze' }); }
       var oth = RPG_DEBUFF.filter(function (c) { return c !== f.code && t.s[c] > 0; })[0];
       if (oth) { ev.push({ t: 'immune', who: tside, code: f.code, busy: oth }); return; }      // đang dính hiệu ứng bất lợi khác
@@ -786,7 +788,8 @@ function rpgAct_(st, D, side, mi, ev) {
     if (d.s.hidden > 0 && !fx.some(function (f) { return f.pierce; })) { ev.push({ t: 'miss', who: side, why: 'hidden' }); return; }
     if (d.s.shield > 0) { ev.push({ t: 'shield', who: oside }); return; }
     var acc = (mv.accuracy === undefined || mv.accuracy === null) ? 100 : mv.accuracy;
-    var pr = wm.sure ? 1 : rpgHitPct(a, d, acc) / 100;
+    var wxSure = st.wx && (st.wx.code === 'rain' || st.wx.code === 'storm') && String(mv.he || '').toLowerCase() === 'electric';
+    var pr = (wm.sure || wxSure) ? 1 : rpgHitPct(a, d, acc, mv.he) / 100;
     if (!(rpgRand(st) < pr)) { ev.push({ t: 'miss', who: side, why: 'miss' }); return; }
   }
   var dmg = 0, extra = 0, mirrored = !selfMv && mi !== 0 && d.s.mirror > 0 && (mv.power > 0 || !!fixF);
