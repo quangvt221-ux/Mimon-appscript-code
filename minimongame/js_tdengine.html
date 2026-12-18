@@ -366,8 +366,8 @@ function tdWxTick_(sim, ev) {
     st.wxEnvT -= 1;
     var w = rpgWxAct_(st); if (!w) continue;
     st.units.slice().forEach(function (u) {
-      if (!u || u.hp <= 0 || !(u.type || u.type2)) return;
-      if (['sand', 'hail', 'snow'].indexOf(w.code) >= 0) {
+      if (!u || u.hp <= 0) return;
+      if ((u.type || u.type2) && ['sand', 'hail', 'snow'].indexOf(w.code) >= 0) {
         var immune = w.code === 'sand' ? ['Ground', 'Rock'] : ['Ice'];
         var extra = (w.code === 'hail' && rpgWxHasType_(u, ['Flying'])) || (w.code === 'snow' && rpgWxHasType_(u, ['Dragon']));
         if (!rpgWxHasType_(u, immune)) {
