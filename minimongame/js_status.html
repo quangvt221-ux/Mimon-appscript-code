@@ -392,9 +392,10 @@ var STATUS_IMMUNE={burn:'Fire',poison:'Poison',para:'Electric',confuse:'Psychic'
 function abImm(u,code){return !!(u&&u.ab&&u.ab.immune.indexOf(code)>=0)}
 function statusImmune(code,u){if(abImm(u,code))return true;var t=STATUS_IMMUNE[code];return !!t&&(u.type===t||u.type2===t)}
 function setStatus(u,code,time,src,n,fx){
+  if(wxStatusBlocked(u,code)){floater(u.x,u.y-u.r-14,'THỜI TIẾT NGĂN','#cfe8ff',13);return}
   if(statusImmune(code,u)){floater(u.x,u.y-u.r-14,'MIỄN NHIỄM','#ffffff',14,{bc:'#4a5568'});return}
   if(FX_DEBUFF.indexOf(code)>=0){      /* chỉ dính 1 trạng thái bất lợi: cùng loại thì kéo dài, khác loại thì miễn nhiễm (trừ burn làm tan freeze) */
-    if(code==='burn'&&u.freezeT>0){u.freezeT=0;floater(u.x,u.y-u.r-30,'THAW','#ffd9a0',13)}
+    if(code==='burn'&&u.freezeT>0&&!wxPreventsThaw()){u.freezeT=0;floater(u.x,u.y-u.r-30,'THAW','#ffd9a0',13)}
     var oth=FX_DEBUFF.filter(function(c){return c!==code&&u[c+'T']>0})[0];
     if(oth){floater(u.x,u.y-u.r-14,'MIỄN NHIỄM','#ffffff',14,{bc:'#4a5568'});return}
   }
@@ -523,7 +524,7 @@ function applyOne(a,t,f,dmg,mv){
 }
 /* clear: xóa mọi hiệu ứng (trạng thái + tăng/giảm chỉ số + tăng/giảm sát thương); clean: chỉ xóa trạng thái, giữ chỉ số */
 function clearUnit(u,onlyStatus){
-  ST_KEYS.forEach(function(c){u[c+'T']=0});u.armorHp=0;u.stunT=0;u.sleepRolls=0;u.sleepAcc=0;
+  ST_KEYS.forEach(function(c){if(c==='freeze'&&wxPreventsThaw())return;u[c+'T']=0});u.armorHp=0;u.stunT=0;u.sleepRolls=0;u.sleepAcc=0;
   szClear(u);      /* clean và clear đều xóa Size Shift */
   if(!onlyStatus){STG_KEYS.forEach(function(k){var g=u.stg[k];g.n=0;g.p=0;g.t=0});u.mods=[]}
   floater(u.x,u.y-u.r-14,onlyStatus?'CLEAN':'CLEAR','#9fe3ff',15,{bc:'#2a5f7a'});if(u.side==='p')playSfx('buff');
@@ -566,7 +567,7 @@ var WXL_DEF=[
   {code:'sand',name:'Bão cát',effect:'dame30~Rock~Ground; acc-1',vfx:'sand'},
   {code:'hail',name:'Mưa đá',effect:'dame30~Ice; dame-30~Grass',vfx:'hail'},
   {code:'snow',name:'Tuyết rơi',effect:'dame30~Ice; spe-1',vfx:'snow'},
-  {code:'fog',name:'Sương mù',effect:'dame30~Fairy~Ghost; eva+1',vfx:'fog'}
+  {code:'fog',name:'Sương mù',effect:'dame20~Psychic~Fairy~Ghost; eva+1',vfx:'fog'}
 ];
 var WXL_CACHE={src:null,ok:0,map:{}};
 function wxRules(){
@@ -588,6 +589,7 @@ function wxStep(u,k){
   var w0=B&&B.weather;if(!w0)return 0;
   var n=0,imm=!!(u.ab&&u.ab.wxImmune);
   if(!imm)w0.rule.fx.forEach(function(f){if(f.k==='stat'&&f.code===k)n+=f.n*w0.mult});
+  if(w0.code==='storm'&&k==='spe'&&!wxHasType(u,['Water']))n-=1;
   wxOwn(u,w0.code).forEach(function(f){if(f.k==='stat'&&f.code===k)n+=f.n});
   return n;
 }
@@ -607,6 +609,14 @@ function wxModMul(a,d,t,c){
 }
 /* điều kiện thời tiết ?sun ?rain/storm ?!rain ?any ?none (cho mọi hiệu ứng, và cho chiêu: pow / sure / mtype) */
 function wxCur(){return (B&&B.weather&&B.weather.code)||''}
+function wxHasType(u,types){return !!u&&(types.indexOf(u.type)>=0||types.indexOf(u.type2)>=0)}
+function wxStatusBlocked(u,code){var w=wxCur();if(!w)return false;
+  if(w==='sun'&&code==='recharge'&&wxHasType(u,['Grass','Fire']))return true;
+  if(w==='rain'&&code==='burn')return true;
+  if(w==='fog'&&['confuse','taunt','sleep'].indexOf(code)>=0)return true;
+  return false;
+}
+function wxPreventsThaw(){return wxCur()==='snow'}
 function wxCondOk(c){
   if(!c)return true;var cur=wxCur(),ok;
   if(c.list.length===1&&c.list[0]==='any')ok=cur!=='';
@@ -640,6 +650,13 @@ function weatherStart(a,f){
   var rule=wxRules()[f.wx];if(!rule){floater(a?a.x:W/2,a?a.y-a.r-14:H*.2,'? thời tiết "'+f.wx+'"','#ffb0b0',13);return}
   var dur=f.time===null?WXL_DUR:f.time,mult=Math.max(1,(a&&a.ab&&a.ab.wxMaster)||1);
   B.weather={code:rule.code,rule:rule,src:a||null,mult:mult,left:dur===0?FX_CFG.PERM:dur};
+  if(rule.code==='sun'||rule.code==='rain'){
+    var units=(B.units||[]).concat(B.creeps||[]),types=rule.code==='sun'?['Grass','Fire']:null;
+    units.forEach(function(u){if(!u||u.hp<=0)return;
+      if(types&&wxHasType(u,types))u.rechargeT=0;
+      if(!types&&u.burnT>0){u.burnT=0;u.burnStk=0;u.burnAcc=0;u.burnSrc=null}
+    });
+  }
   if(typeof weatherSet==='function')weatherSet(rule.vfx,{dur:dur===0?120:dur,i:mult>1?1.35:1});      /* VFX đồng bộ: weatherSet tự cho thời tiết cũ chạy Outro nhanh */
   wxBanner(rule.name+(mult>1?' x'+mult:''));
 }
@@ -688,10 +705,24 @@ function stageWxTick(dt){
 }
 /* ability wxhp:mã=±N : hồi / mất N% máu tối đa mỗi giây khi có thời tiết đó */
 function wxUnitTick(u,dt){
-  var w0=B&&B.weather;if(!w0||!u.ab||!u.ab.wxhp||!u.ab.wxhp.length||!(u.hp>0))return;
+  var w0=B&&B.weather;if(!w0||!(u.hp>0))return;
+  if(u.wxEnvCode!==w0.code){u.wxEnvCode=w0.code;u.wxEnvAcc=0}
+  if(w0.code==='sand'||w0.code==='hail'||w0.code==='snow'){
+    var immune=w0.code==='sand'?['Ground','Rock']:['Ice'];
+    var extra=(w0.code==='hail'&&wxHasType(u,['Flying']))||(w0.code==='snow'&&wxHasType(u,['Dragon']));
+    if(!wxHasType(u,immune)){
+      u.wxEnvAcc=(u.wxEnvAcc||0)+u.maxhp*.02*(extra?2:1)*dt;
+      if(u.wxEnvAcc>=1){var loss=Math.floor(u.wxEnvAcc);u.wxEnvAcc-=loss;u.hp-=loss;u.hurtT=.2;floater(u.x,u.y-u.r-10,'-'+loss,'#ff8e8e',15);if(u.hp<=0){killUnit(u,null);return}}
+    }else u.wxEnvAcc=0;
+  }else u.wxEnvAcc=0;
+  if(w0.code==='storm'&&!wxHasType(u,['Electric'])){
+    u.wxParaAcc=(u.wxParaAcc||0)+dt;
+    while(u.wxParaAcc>=1){u.wxParaAcc-=1;if(Math.random()<.05){setStatus(u,'para',5,null);break}}
+  }else u.wxParaAcc=0;
+  if(!u.ab||!u.ab.wxhp||!u.ab.wxhp.length)return;
   var p=0;u.ab.wxhp.forEach(function(e){if(e.w.indexOf(w0.code)>=0||e.w.indexOf('*')>=0)p+=e.pct});
   if(!p){u.wxAcc=0;return}
-  if((p>0&&u.wxAcc<0)||(p<0&&u.wxAcc>0))u.wxAcc=0;      /* đổi chiều hồi/mất: bỏ phần dư cũ */
+  if((p>0&&u.wxAcc<0)||(p<0&&u.wxAcc>0))u.wxAcc=0;
   u.wxAcc=(u.wxAcc||0)+u.maxhp*p/100*dt;
   if(u.wxAcc>0&&u.hp>=u.maxhp){u.wxAcc=0;return}
   if(u.wxAcc>=1-1e-9){var n=Math.floor(u.wxAcc+1e-9);u.wxAcc-=n;healUnit(u,n)}
@@ -715,7 +746,7 @@ function applyFx(a,d,fx,dmg,mv,cs){
 function statusTick(u,dt,onBeforeDot){
   var i,c,f,g,k;
   wxUnitTick(u,dt);if(u.hp<=0)return;
-  for(i=0;i<ST_KEYS.length;i++){c=ST_KEYS[i];f=c+'T';if(u[f]>0&&u[f]<1e8)u[f]-=dt}
+  for(i=0;i<ST_KEYS.length;i++){c=ST_KEYS[i];f=c+'T';if(c==='freeze'&&wxPreventsThaw())continue;if(u[f]>0&&u[f]<1e8)u[f]-=dt}
   if(u.stunT>0)u.stunT-=dt;
   if(u.szT>0&&u.szT<1e8){u.szT-=dt;if(u.szT<=0)szClear(u)}      /* Size Shift hết hạn: về 1,0x (&0 = PERM không đếm) */
   if(u.mods&&u.mods.length){u.mods.forEach(function(x){if(x.t<1e8)x.t-=dt});u.mods=u.mods.filter(function(x){return x.t>0})}
