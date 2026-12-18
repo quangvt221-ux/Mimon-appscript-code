@@ -142,10 +142,52 @@ function readAll_() {
     return { id: str_(r.id), ten: str_(r.ten), mota: str_(r.mota), effect: str_(r.effect), rule: str_(r.rule), weight: num_(r.weight, 1) };
   }).filter(function (a) { return a.id; });
 
-  // Thời tiết: dùng cùng schema Weather của Arena/RPG; sheet không tồn tại thì trả mảng rỗng.
-  var weather = table_(ss, 'Weather').map(function (r) {
-    return { code: str_(r.code).toLowerCase(), name: str_(r.name), effect: str_(r.effect), vfx: str_(r.vfx) };
-  }).filter(function (w) { return w.code; });
+  // Weather hiện dùng đúng bộ luật mặc định trong minimongame/js_status.html (WXL_DEF).
+  // Không đọc sheet Weather vì Arena hiện không lấy luật thời tiết từ sheet này.
+  var weather = [
+    { code: 'sun', name: 'Nắng gắt', effect: 'dame30~Fire; hurt-30~Water', vfx: 'sun' },
+    { code: 'rain', name: 'Mưa', effect: 'dame30~Water; hurt-30~Fire', vfx: 'rain' },
+    { code: 'storm', name: 'Giông bão', effect: 'dame30~Electric; dame-30~Fire', vfx: 'storm' },
+    { code: 'sand', name: 'Bão cát', effect: 'dame30~Rock~Ground; acc-1', vfx: 'sand' },
+    { code: 'hail', name: 'Mưa đá', effect: 'dame30~Ice; dame-30~Grass', vfx: 'hail' },
+    { code: 'snow', name: 'Tuyết rơi', effect: 'dame30~Ice; spe-1', vfx: 'snow' },
+    { code: 'fog', name: 'Sương mù', effect: 'dame30~Fairy~Ghost; eva+1', vfx: 'fog' }
+  ];
+
+  // Move Pool: ưu tiên Movesheet (ô x = Minimon học được), fallback sheet Move Pool cũ.
+  var movePool = {};
+  var ms = ss.getSheetByName('Movesheet');
+  if (ms && ms.getLastRow() >= 3 && ms.getLastColumn() >= 3) {
+    var mvGrid = ms.getRange(1, 1, ms.getLastRow(), ms.getLastColumn()).getValues();
+    for (var mc = 2; mc < mvGrid[1].length; mc++) {
+      var monId = str_(mvGrid[1][mc]);
+      if (!monId) continue;
+      for (var mr = 2; mr < mvGrid.length; mr++) {
+        if (String(mvGrid[mr][mc]).trim().toLowerCase() !== 'x') continue;
+        var moveId = str_(mvGrid[mr][1]);
+        if (!moveId) continue;
+        var ml = movePool[monId] || (movePool[monId] = []);
+        if (ml.indexOf(moveId) < 0) ml.push(moveId);
+      }
+    }
+  } else {
+    var mp = ss.getSheetByName('Move Pool') || ss.getSheetByName('MovePool') || ss.getSheetByName('Move_Pool');
+    if (mp && mp.getLastRow() >= 2) {
+      mp.getRange(2, 1, mp.getLastRow() - 1, 2).getValues().forEach(function (row) {
+        var monId = str_(row[0]);
+        if (!monId) return;
+        var ml = movePool[monId] || (movePool[monId] = []);
+        String(row[1] == null ? '' : row[1]).split(/[,;|\\s]+/).forEach(function (moveId) {
+          moveId = moveId.trim();
+          if (moveId && ml.indexOf(moveId) < 0) ml.push(moveId);
+        });
+      });
+    }
+  }
+  // Bỏ Move ID không tồn tại trong bảng Move để UI không sinh lựa chọn hỏng.
+  Object.keys(movePool).forEach(function (monId) {
+    movePool[monId] = movePool[monId].filter(function (moveId) { return !!moves[moveId]; });
+  });
 
   var items = {};                                 // chỉ cần vật phẩm cầm (HOLD)
   table_(ss, 'Item').forEach(function (r) {
@@ -180,7 +222,7 @@ function readAll_() {
 
   return {
     cfg: cfg, startLevel: START_LEVEL, maxLevel: MAX_LEVEL,
-    mons: mons, moves: moves, evo: evo, chart: chart, abilities: abilities, weather: weather, items: items, assets: assets, ts: new Date().getTime()
+    mons: mons, moves: moves, movePool: movePool, evo: evo, chart: chart, abilities: abilities, weather: weather, items: items, assets: assets, ts: new Date().getTime()
   };
 }
 
