@@ -634,6 +634,17 @@ function stageSheetRead_() {
   return stageNormalize_(stages, 'Google Sheet', 'Google Sheet Stage');
 }
 
+function stageGithubNormalize_(data, label) {
+  var sheetPools = stageSheetTypePools_();
+  var stages = data.stages.map(function (stage) {
+    var copy = {};
+    Object.keys(stage).forEach(function (k) { copy[k] = stage[k]; });
+    if (sheetPools[String(stage.id)]) copy.typePool = sheetPools[String(stage.id)];
+    return copy;
+  });
+  return stageNormalize_(stages, data.dataVersion, label);
+}
+
 function stageRead_() {
   var url = 'https://raw.githubusercontent.com/quangvt221-ux/Mimon-appscript-code/feature/game-engine-static-data/game_engine/stage/stages.json';
   var cache = CacheService.getScriptCache(), cacheKey = 'stage_github_json_v1', raw = cache.get(cacheKey);
@@ -643,7 +654,7 @@ function stageRead_() {
     try {
       data = JSON.parse(raw);
       if (!data || data.schemaVersion !== 1 || !Array.isArray(data.stages)) throw new Error('JSON cache sai schema.');
-      return stageNormalize_(data.stages, data.dataVersion, 'GitHub JSON cache');
+      return stageGithubNormalize_(data, 'GitHub JSON cache');
     } catch (e0) { githubError = 'Cache GitHub không hợp lệ: ' + String(e0.message || e0); data = null; }
   }
   try {
@@ -653,7 +664,7 @@ function stageRead_() {
     raw = response.getContentText('UTF-8');
     data = JSON.parse(raw);
     if (!data || data.schemaVersion !== 1 || !Array.isArray(data.stages)) throw new Error('JSON sai schemaVersion hoặc thiếu mảng stages.');
-    var list = stageNormalize_(data.stages, data.dataVersion, 'GitHub JSON');
+    var list = stageGithubNormalize_(data, 'GitHub JSON');
     try { cache.put(cacheKey, raw, 300); } catch (cacheError) {}
     return list;
   } catch (githubException) {
