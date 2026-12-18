@@ -165,6 +165,7 @@ function rpgWxTurnEnd_(st, ev) {
     if (st.wx.code === 'storm' && !rpgWxHasType_(u, ['Electric']) && rpgRand(st) < Math.min(1, .05 * RPG_FX.secPerTurn)) {
       rpgApplyOne(st, u, side, u, side, { k: 'status', code: 'para', rate: 100, time: 5, scopes: ['self'], scope: 'self' }, 0, ev);
     }
+    if (u.hp <= 0) return;
     var l = (u.ab && u.ab.wxhp) || [], p = 0;
     l.forEach(function (e) { if (e.w.indexOf(st.wx.code) >= 0 || e.w.indexOf('*') >= 0) p += e.pct; });
     if (!p) return;
