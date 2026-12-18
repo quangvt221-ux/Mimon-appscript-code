@@ -705,7 +705,7 @@ function stageWxTick(dt){
 }
 /* ability wxhp:mã=±N : hồi / mất N% máu tối đa mỗi giây khi có thời tiết đó */
 function wxUnitTick(u,dt){
-  var w0=B&&B.weather;if(!w0||!(u.hp>0))return;
+  var w0=B&&B.weather;if(!w0||!(u.hp>0)||!(u.type||u.type2))return;
   if(u.wxEnvCode!==w0.code){u.wxEnvCode=w0.code;u.wxEnvAcc=0}
   if(w0.code==='sand'||w0.code==='hail'||w0.code==='snow'){
     var immune=w0.code==='sand'?['Ground','Rock']:['Ice'];
