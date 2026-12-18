@@ -357,6 +357,7 @@ function tdSimStep(sim) {
   });
   // 3. nhịp hiệu ứng (sát thương theo thời gian, trừ thời gian hiệu ứng)
   if (n % sim.statSteps === 0) {
+    RPG_CURD = D; RPG_CURST = st;
     tsEndPhase_(st, D, 'p', ev); tsStartPhase_(st, 'p'); tsEndPhase_(st, D, 'e', ev); tsStartPhase_(st, 'e'); norm();
   }
   tdSweep_(sim, ev);
