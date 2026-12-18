@@ -108,4 +108,72 @@ check('TD Storm paralysis remains five real seconds',
 check('GAS smoke test reports Weather sheet row count',
   /weather: weatherList_\(\)\.length/.test(read('minimongame/Selftest.js')));
 
-console.log('WeatherRegression: all static regression checks passed.');
+
+const vm = require('node:vm');
+const hasType = (u, types) => types.indexOf(u.type) >= 0 || types.indexOf(u.type2) >= 0;
+function runFunction(source, name, globals) {
+  const sandbox = Object.assign({}, globals);
+  vm.createContext(sandbox);
+  vm.runInContext(block(source, name), sandbox, { filename: name });
+  return sandbox;
+}
+
+// Execute the real extracted tick functions with narrow engine stubs to verify damage arithmetic.
+{
+  const arena = runFunction(arenaStatus, 'wxUnitTick', {
+    B: { weather: { code: 'sand' } }, wxHasType: hasType,
+    floater: () => {}, killUnit: () => {}, healUnit: () => {}, arenaApplyFixedDamage: () => {}
+  });
+  const unit = { hp: 100, maxhp: 100, type: 'Normal', type2: '', x: 0, y: 0, r: 10 };
+  arena.wxUnitTick(unit, 1);
+  check('Arena tick applies exactly 2% environmental damage', unit.hp === 98);
+  const untyped = { hp: 100, maxhp: 100, type: '', type2: '', x: 0, y: 0, r: 10 };
+  arena.wxUnitTick(untyped, 1);
+  check('Arena tick leaves untyped unit immune', untyped.hp === 100);
+}
+{
+  const rpgEnv = runFunction(rpg, 'rpgWxTurnEnd_', {
+    RPG_FX: { PERM: 1e8, secPerTurn: 2.5 },
+    rpgWxNullHolder_: () => null, rpgWxEnd_: () => {},
+    rpgWxHasType_: hasType, rpgRand: () => 0.99, rpgApplyOne: () => {}, rpgHeal: () => {}
+  });
+  const st = { wx: { code: 'sand', left: 99 }, me: { hp: 100, maxhp: 100, type: 'Normal', type2: '', ab: null },
+    foe: { hp: 100, maxhp: 100, type: 'Rock', type2: '', ab: null } };
+  rpgEnv.rpgWxTurnEnd_(st, []);
+  check('RPG tick applies 8% and respects Ground/Rock immunity', st.me.hp === 92 && st.foe.hp === 100);
+  const snow = runFunction(rpg, 'rpgClearFx_', {
+    RPG_CURST: { wx: { code: 'snow' } }, rpgWxSnow_: (ctx) => !!(ctx && ctx.wx && ctx.wx.code === 'snow'),
+    RPG_STG: []
+  });
+  const frozen = { s: { freeze: 3, burn: 2 }, szS: 1, armorHp: 0, sleepRolls: 0, rolls: {}, charge: null, late: {}, mods: [], protN: 0 };
+  snow.rpgClearFx_(frozen, 'me', true, []);
+  check('RPG clear preserves Freeze during Snow', frozen.s.freeze === 3 && frozen.s.burn === undefined);
+}
+{
+  const staticEnv = runFunction(ts, 'tsWxTurnEnd_', {
+    RPG_FX: { PERM: 1e8, secPerTurn: 2.5 }, rpgWxAct_: (st) => st.wx,
+    rpgWxHasType_: hasType, rpgRand: () => 0.99, rpgApplyOne: () => {},
+    rpgWxEnd_: () => {}, tsKill_: (st, u) => { u.killed = true; }
+  });
+  const normal = { hp: 100, maxhp: 100, type: 'Normal', type2: '', uid: 'n1' };
+  const rock = { hp: 100, maxhp: 100, type: 'Rock', type2: '', uid: 'r1' };
+  const st = { wx: { code: 'sand', left: 99 }, wxCycle: null, units: [normal, rock], over: false };
+  staticEnv.tsWxTurnEnd_(st, { stage: { weather: '' } }, []);
+  check('Static tick applies 4% and respects Rock immunity', normal.hp === 96 && rock.hp === 100);
+}
+{
+  const tdEnv = runFunction(td, 'tdWxTick_', {
+    TD_DT: 0.25, RPG_FX: { PERM: 1e8, secPerTurn: 2.5 },
+    rpgWxAct_: (st) => st.wx, rpgWxEnd_: () => {}, tsWxPick_: () => '',
+    rpgWxRules_: () => ({}), tdWxCleanseUnit_: () => {}, rpgWxHasType_: hasType,
+    rpgRand: () => 0.99, rpgApplyOne: () => {}
+  });
+  const creep = { hp: 100, maxhp: 100, type: 'Normal', type2: '', uid: 'c1', side: 'e' };
+  const sim = { st: { wx: { code: 'sand', left: 1e8, stage: false }, wxCycle: { phase: 'off', left: 100 },
+      wxEnvT: 0, units: [creep], over: false },
+    S: { weather: '', weatherOn: 10, weatherOff: 10 }, D: {}, statSteps: 4, pm: {} };
+  for (let i = 0; i < 4; i++) tdEnv.tdWxTick_(sim, []);
+  check('TD four 0.25s steps apply exactly 2% environmental damage', creep.hp === 98);
+}
+
+console.log('WeatherRegression: all static and isolated tick checks passed.');
