@@ -209,6 +209,17 @@ function rpgRegen(cur, at, max, unit, now) {
   return { v: v, at: v >= max ? now : (at || now) + g * unit };
 }
 
+/* PP: 2 chiêu dùng chung 1 mốc thời gian, mỗi lần hồi +1 PP cho mỗi chiêu chưa đầy */
+function rpgRegenPP(cur, max, at, unit, now) {
+  var out = [], g = Math.max(0, Math.floor((now - (at || now)) / unit)), full = true;
+  for (var i = 0; i < max.length; i++) {
+    var c = cur[i];
+    if (c === null || c === undefined || c === '' || c >= max[i]) { out.push(max[i]); continue; }
+    var v = Math.min(max[i], c + g); out.push(v); if (v < max[i]) full = false;
+  }
+  return { pp: out, at: full ? now : (at || now) + g * unit };
+}
+
 /* ---- Đọc cú pháp hiệu ứng (giống js_status.html) ---- */
 function rpgLegacy(t) {
   var m;

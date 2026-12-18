@@ -40,7 +40,7 @@ function tsStageInfo_(s, cfg) {
   function cnt(n) { return Math.max(1, Math.ceil(n * cfg.enemyMul)); }
   return { id: s.id, ten: s.ten, doKho: s.doKho, vangThuong: s.vangThuong, map: s.tsMap || TS_DEFAULT_MAP,
     weather: s.weather || '', weatherOn: s.weatherOn > 0 ? s.weatherOn : 10, weatherOff: s.weatherOff > 0 ? s.weatherOff : 10,
-    waves: [{ n: cnt(s.w1_count), lv: s.w1_lv }, { n: cnt(s.w2_count), lv: s.w2_lv }, { n: cnt(s.w3_count), lv: s.w3_lv }].concat(cfg.boss ? [{ n: 1, lv: s.w3_lv + cfg.bossLvAdd, boss: 1 }] : []), pool: s.enemyPool };
+    waves: [{ n: cnt(s.w1_count), lv: s.w1_lv }, { n: cnt(s.w2_count), lv: s.w2_lv }, { n: cnt(s.w3_count), lv: s.w3_lv }].concat(cfg.boss ? [{ n: 1, lv: s.w3_lv + cfg.bossLvAdd, boss: 1 }] : []), pool: Array.isArray(s.enemyPool) ? s.enemyPool : [], typePool: s.typePool || [] };
 }
 function tsData_(stage, monList) {
   var cfg = tsCfg_(), base = null, cache = CacheService.getScriptCache();
@@ -66,6 +66,10 @@ function tsData_(stage, monList) {
     try { cache.put('tsd_v8', JSON.stringify(base), 60); } catch (e2) {}
   }
   var info = tsStageInfo_(stage, cfg);
+  if (!info.pool.length && info.typePool && info.typePool.length) {      // Stage mới chỉ có Type Pool: lấy mọi loài có hệ chính/phụ nằm trong pool
+    var tset = {}; info.typePool.forEach(function (tp) { tset[String(tp.type || '').trim().toLowerCase()] = 1; });
+    info.pool = base.ids.filter(function (id) { var m = base.mons[id]; return tset[String(m.he || '').trim().toLowerCase()] || tset[String(m.he2 || '').trim().toLowerCase()]; });
+  }
   info.pool = info.pool.filter(function (id) { return !!base.mons[id]; });
   if (!info.pool.length) info.pool = base.ids.slice();
   cfg.kill = killCfgForEngine_();
