@@ -139,7 +139,7 @@ function tdHomeDraw() {
     if (s.err) { h += '<div class="tdstage"><div></div><div><b>' + esc(s.ten) + '</b><div class="muted small">Lỗi bản đồ: ' + esc(s.err) + '</div></div><div></div></div>'; return; }
     var resume = !!(r.activeRun && r.activeRun.stageId === s.id);
     var can = resume || ready || tk > 0;
-    h += '<div class="tdstage">' + tdMiniMap(s) + '<div><b>' + esc(s.ten) + '</b><div class="tdmu"><span>❤ ' + s.lives + '</span><span>Ô đặt ' + s.slots + '</span><span>Creep ×' + s.creepMul + '</span><span>Level ×' + s.lvMul + '</span><span>Máu ×' + s.hpMul + '</span><span>TD ×' + s.tdMul + '</span><span>Thưởng ×' + s.rewardMul + '</span></div>' +
+    h += '<div class="tdstage">' + tdMiniMap(s) + '<div><b>' + esc(s.ten) + '</b><div class="tdmu">' + (s.weather ? '<span>🌦 ' + esc(s.weather) + ' · bật ' + s.weatherOn + 's / nghỉ ' + s.weatherOff + 's</span>' : '') + '<span>❤ ' + s.lives + '</span><span>Ô đặt ' + s.slots + '</span><span>Creep ×' + s.creepMul + '</span><span>Level ×' + s.lvMul + '</span><span>Máu ×' + s.hpMul + '</span><span>TD ×' + s.tdMul + '</span><span>Thưởng ×' + s.rewardMul + '</span></div>' +
       (s.note ? '<div class="muted small" style="margin-top:4px">' + esc(s.note) + '</div>' : '') + '</div><button class="btn pri" data-tdgo="' + esc(s.id) + '"' + (can ? '' : ' disabled') + '>' + (resume ? 'Tiếp tục ván' : (ready ? 'Vào ván' : (tk > 0 ? 'Dùng vé' : 'Chưa hồi'))) + '</button></div>';
   });
   if (!r.stages.length) h += '<p class="muted">Chưa có màn nào ở sheet TD.</p>';
@@ -419,7 +419,8 @@ function tdSetPrio(pr) { var g = TD.g; if (!g || !g.sel) return; var p = g.run.p
 /* ---- HUD 1 dòng trên bản đồ + hàng nút ---- */
 function tdHud(force) {
   var g = TD.g; if (!g) return; var sim = g.sim, r = g.run;
-  $('#td-w').innerHTML = 'Wave <b>' + r.wave + '</b>' + (sim.boss ? ' <span class="bs">👑 BOSS</span>' : '');
+  var wx = sim.st && sim.st.wx, wxRule = wx && (g.D.weather || []).filter(function (w) { return w.code === wx.code; })[0];
+  $('#td-w').innerHTML = 'Wave <b>' + r.wave + '</b>' + (sim.boss ? ' <span class="bs">👑 BOSS</span>' : '') + (wx ? ' · 🌦 ' + esc(wxRule ? wxRule.name : wx.code) : '');
   $('#td-l').textContent = (g.over ? r.lives : sim.lives) + '/' + r.lives0; $('#td-t').textContent = Math.floor(sim.td);
   $('#td-c').textContent = '👾 ' + Math.min(sim.nCreeps, sim.kills + sim.leaked) + '/' + sim.nCreeps;
 }
@@ -621,6 +622,9 @@ function tdEv(e) {
     case 'miss': { v = g.cr[e.tgt]; if (v) tdFloat(tdCreepXY(v), 'Trượt', '#9aa7bd'); break; }
     case 'status': { v = g.cr[e.who]; if (v) { tdFloat(tdCreepXY(v), (TD_ICON[e.code] || '') + ' ' + e.code, '#ffe45e'); } break; }
     case 'dot': { v = g.cr[e.who]; if (v) tdFloat(tdCreepXY(v), (TD_ICON[e.code] || '') + '-' + e.n, '#ff9a6a'); break; }
+    case 'wx': tdLog('🌦 Thời tiết: ' + esc(e.name || e.code) + ' (' + Math.round(e.turns * RPG_FX.secPerTurn) + ' giây)', 'hi'); tdHud(true); break;
+    case 'wxend': tdLog('☁ Hết ' + esc(e.code) + '.', ''); tdHud(true); break;
+    case 'wxhp': { v = g.cr[e.who]; if (v) tdFloat(tdCreepXY(v), '🌦 -' + e.n, '#9bdcff'); break; }
     case 'kill': { v = g.cr[e.who]; if (v) tdFloat(tdCreepXY(v), '+' + e.td, '#ffd34e'); tdKillView(g, e.who, false); break; }
     case 'faint': tdKillView(g, e.who, false); break;
     case 'leak': {
