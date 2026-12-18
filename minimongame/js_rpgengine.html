@@ -158,7 +158,7 @@ function rpgWxTurnEnd_(st, ev) {
   if (nh) { ev.push({ t: 'abil', who: 'me', id: nh.ab.id }); rpgWxEnd_(st, 'null', ev); return; }
   ['me', 'foe'].forEach(function (side) {
     var u = st[side]; if (u.hp <= 0) return;
-    if (['sand', 'hail', 'snow'].indexOf(st.wx.code) >= 0) {
+    if ((u.type || u.type2) && ['sand', 'hail', 'snow'].indexOf(st.wx.code) >= 0) {
       var immune = st.wx.code === 'sand' ? ['Ground', 'Rock'] : ['Ice'];
       var extra = (st.wx.code === 'hail' && rpgWxHasType_(u, ['Flying'])) || (st.wx.code === 'snow' && rpgWxHasType_(u, ['Dragon']));
       if (!rpgWxHasType_(u, immune)) { var loss = Math.min(u.hp, Math.max(1, Math.round(u.maxhp * .08 * (extra ? 2 : 1)))); u.hp -= loss; ev.push({ t: 'wxhp', who: side, code: st.wx.code, n: loss, hp: u.hp }); }
