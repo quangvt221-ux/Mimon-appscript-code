@@ -1,0 +1,154 @@
+<style>
+.srvchips{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin:6px 0 10px}
+.srvchip{font:inherit;font-weight:800;font-size:13px;padding:6px 12px;border-radius:999px;border:2px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:inherit;cursor:pointer;transition:transform .12s,background .12s,border-color .12s}
+.srvchip:hover{transform:translateY(-1px);background:rgba(255,255,255,.12)}
+.srvchip.on{border-color:var(--gold,#ffc233);background:rgba(255,194,51,.18);box-shadow:0 0 0 2px rgba(255,194,51,.25)}
+.srvchip.off{opacity:.45;text-decoration:line-through}
+#l-srv .lbl{font-size:12px;opacity:.75;text-align:center;margin-top:4px}
+#srv-stat{margin:4px 0 8px;line-height:1.5}
+</style>
+<script>
+/* =====================================================================
+ *  CHỌN SERVER ẢNH (github | lh3 | drive): màn đăng nhập + nút 🌐 trong game
+ *  - Lựa chọn lưu trong trình duyệt (khóa minimon.assetServer), áp dụng ngay cho mọi ảnh tải SAU đó.
+ *  - Ngoài trận (không phải Đấu trường) đổi server sẽ tự tải lại ảnh từ server mới; đang trong trận chỉ đổi ưu tiên, ảnh đã có giữ nguyên.
+ *  - Dữ liệu AssetDuo lấy từ bootstrap (r.assetDuo, r.assetCfg) hoặc hàm assetDuoData() ở máy chủ; có lưu bản nháp trong trình duyệt để dùng ngay lần sau.
+ * ===================================================================== */
+(function(){
+var DKEY='minimon.duo.v1';
+function $1(s,r){return (r||document).querySelector(s)}
+function $n(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s))}
+function e_(t){return typeof esc==='function'?esc(t):String(t).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function srvInfo(id){for(var i=0;i<DUO_SERVERS.length;i++)if(DUO_SERVERS[i].id===id)return DUO_SERVERS[i];return DUO_SERVERS[0]}
+function chipsHTML(){
+  return DUO_SERVERS.map(function(s){
+    var off=(s.id==='github'&&!DUO.on);
+    return '<button type="button" class="srvchip'+(DUO.server===s.id?' on':'')+(off?' off':'')+'" data-srv="'+s.id+'" title="'+e_(s.tip+(off?' (đang tắt trong Config)':''))+'">'+s.icon+' '+s.name+'</button>';
+  }).join('');
+}
+function statText(){
+  var p=DUO_SERVERS.map(function(s){return s.icon+' '+s.name+': '+(DUO.stat[s.id]||0)+(duoIsBad(s.id)?' (tạm lỗi)':'')}).join('  ·  ');
+  return 'Ảnh đã tải xong theo server: '+p+'<br>Asset trong AssetDuo: '+DUO.n;
+}
+function refreshUI(){
+  $n('.srvchips').forEach(function(c){c.innerHTML=chipsHTML()});
+  $n('.b-srv').forEach(function(b){b.textContent=srvInfo(DUO.server).icon;b.title='Server ảnh: '+srvInfo(DUO.server).name});
+  var st=$1('#srv-stat');if(st)st.innerHTML=statText();
+}
+/* ---- Dữ liệu AssetDuo ---- */
+function applyData(r){
+  if(!r||!r.assetDuo)return false;
+  setAssetDuo(r.assetDuo,r.assetCfg||{});
+  try{localStorage.setItem(DKEY,JSON.stringify({rows:r.assetDuo,cfg:r.assetCfg||{}}))}catch(e){}
+  refreshUI();return true;
+}
+window.srvApplyData=applyData;
+(function loadCache(){
+  try{var c=JSON.parse(localStorage.getItem(DKEY)||'null');if(c&&c.rows)setAssetDuo(c.rows,c.cfg||{})}catch(e){}
+  var sv=duoSaved();if(sv)DUO.server=sv;
+})();
+/* bootstrap trả assetDuo: nạp trước khi game dựng ảnh (bọc applyBoot, không phải sửa js_core) */
+if(typeof applyBoot==='function'&&!applyBoot.__duo){
+  var _ab=applyBoot;
+  applyBoot=function(r){try{applyData(r)}catch(e){}return _ab.apply(this,arguments)};
+  applyBoot.__duo=1;
+}
+/* Dữ liệu bootstrap lưu sẵn (minimon.boot.v3) có thể cũ: chưa có assetDuo hoặc còn ID Drive cũ. Đưa AssetDuo + SpriteSheetId vào chữ ký để bản đồng bộ mới luôn được áp dụng. */
+if(typeof bootSig==='function'&&!bootSig.__duo){
+  var _bs=bootSig;
+  bootSig=function(r){return _bs(r)+'|'+JSON.stringify([r&&r.assetDuo?r.assetDuo:null,r&&r.assetCfg?r.assetCfg:null,((r&&r.minimon)||[]).map(function(m){return m.spriteSheetId})])};
+  bootSig.__duo=1;
+}
+/* luôn xin AssetDuo riêng từ máy chủ ở nền (kể cả khi đã có bản lưu); nếu khác bản đang dùng thì tải lại ảnh */
+var lastSig='';
+function sigOf(r){return JSON.stringify([r.assetDuo,r.assetCfg])}
+setTimeout(function(){
+  if(typeof call!=='function'||(typeof S!=='undefined'&&S.demo))return;
+  if(!(window.google&&google.script&&google.script.run))return;
+  try{var c=JSON.parse(localStorage.getItem(DKEY)||'null');if(c)lastSig=JSON.stringify([c.rows,c.cfg])}catch(e){}
+  call('assetDuoData',[]).then(function(r){
+    if(!(r&&r.success&&r.assetDuo))return;
+    var changed=sigOf(r)!==lastSig;applyData(r);lastSig=sigOf(r);
+    if(changed&&typeof S!=='undefined'&&S.token)window.assetReload();
+  }).catch(function(){});
+},50);
+/* ---- Chẩn đoán: thử tải từng URL của 1 tham chiếu ảnh, báo kết quả ---- */
+window.assetDiag=function(key){
+  var urls=assetUrls(key,0);
+  return Promise.all(urls.map(function(u){return new Promise(function(res){
+    var im=new Image(),t0=performance.now(),done=false;
+    function fin(ok,why){if(done)return;done=true;clearTimeout(tm);res({url:u,server:DUO.src[u]||'',ok:ok,ms:Math.round(performance.now()-t0),why:why||''})}
+    var tm=setTimeout(function(){im.src='';fin(false,'quá 8 giây')},8000);
+    im.onload=function(){fin(true,im.naturalWidth+'x'+im.naturalHeight)};im.onerror=function(){fin(false,'không tải được / không phải ảnh')};im.src=u;
+  })}));
+};
+function runDiag(){
+  var out=$1('#srv-diag');if(!out)return;
+  var sp=null;try{sp=(S.minimon||[]).filter(function(m){return m.spriteSheetId&&m.spriteSheetId!==PLACEHOLDER_ID})[0]}catch(e){}
+  var key=sp?sp.spriteSheetId:'';
+  if(!key){out.textContent='Chưa có Minimon nào có SpriteSheetId để thử (chưa đăng nhập?).';return}
+  var o=duoFind(key);
+  out.innerHTML='Đang thử "'+e_(key)+'"'+(o?'':' <b style="color:#ff8a8a">(KHÔNG có trong AssetDuo nên bị coi là File ID: AssetDuo chưa nạp?)</b>')+' ...';
+  window.assetDiag(key).then(function(rs){
+    out.innerHTML='Tham chiếu: <b>'+e_(key)+'</b> · AssetDuo: '+DUO.n+' dòng · '+(o?'tìm thấy':'KHÔNG tìm thấy')+'<br>'+rs.map(function(x){
+      return (x.ok?'✅':'❌')+' '+(x.server||'?')+' '+x.ms+'ms '+e_(x.why)+'<br><span style="opacity:.6;word-break:break-all">'+e_(x.url)+'</span>';
+    }).join('<br>');
+  });
+}
+/* ---- Tải lại ảnh ---- */
+window.assetReload=function(){
+  spritesReset();
+  try{FXI={}}catch(e){}
+  try{VFXS.e=null;VFXS.cache={}}catch(e){}
+  try{ROOM.imgs={}}catch(e){}
+  try{TS_TILE.id='';TS_TILE.e=null}catch(e){}
+  try{IIC={}}catch(e){}
+  try{STG_IMG={}}catch(e){}
+  try{TI.id=''}catch(e){}
+  try{if(typeof CUR!=='undefined'&&CUR&&CUR!=='arena'&&typeof showView==='function'&&S.token)showView(CUR)}catch(e){}
+};
+function choose(id){
+  if(!setAssetServer(id))return;
+  var inArena=(typeof CUR!=='undefined'&&CUR==='arena');
+  if(typeof S!=='undefined'&&S.token&&!inArena)window.assetReload();
+  refreshUI();
+  try{if(typeof toast==='function')toast('Server ảnh: '+srvInfo(id).name+(inArena?' (áp dụng cho ảnh tải tiếp theo)':''))}catch(e){}
+}
+window.assetServerChoose=choose;
+/* ---- UI ---- */
+function initLogin(){
+  var box=$1('#login .box');if(!box||$1('#l-srv'))return;
+  var btn=$1('#l-login'),row=btn&&btn.parentNode;
+  var d=document.createElement('div');d.id='l-srv';
+  d.innerHTML='<div class="lbl">Máy chủ ảnh (chọn cái nhanh nhất với bạn)</div><div class="srvchips">'+chipsHTML()+'</div>';
+  if(row&&row.parentNode===box)box.insertBefore(d,row);else box.appendChild(d);
+}
+function initButtons(){
+  $n('.top .row, #v-arena .hud .row').forEach(function(r){
+    if($1('.b-srv',r)||!r.querySelector('.b-mute,.coins,#b-perf'))return;
+    var b=document.createElement('button');b.className='btn small b-srv';b.type='button';
+    var anchor=$1('.b-vol',r)||$1('#b-perf',r)||r.firstChild;r.insertBefore(b,anchor);
+  });
+}
+function initPop(){
+  if($1('#srv-pop'))return;
+  var p=document.createElement('div');p.className='result';p.id='srv-pop';p.hidden=true;p.style.cssText='position:fixed;z-index:60';
+  p.innerHTML='<div class="box" style="min-width:min(360px,92vw)"><h2>🌐 Server ảnh</h2>'+
+    '<p class="muted small">Ảnh sẽ được lấy từ server bạn chọn trước; nếu asset chưa có ở đó (hoặc server lỗi/chậm) game tự lấy từ server khác.</p>'+
+    '<div class="srvchips">'+chipsHTML()+'</div><div class="muted small" id="srv-stat"></div>'+
+    '<div class="small" id="srv-diag" style="margin:6px 0;max-height:34vh;overflow:auto;text-align:left"></div><div class="row"><button class="btn" id="srv-diagb" type="button">Chẩn đoán</button><button class="btn" id="srv-reload" type="button">Tải lại ảnh</button><button class="btn pri" id="srv-close" type="button">Đóng</button></div></div>';
+  document.body.appendChild(p);
+}
+document.addEventListener('click',function(ev){
+  var t=ev.target&&ev.target.closest?ev.target.closest('.srvchip,.b-srv,#srv-close,#srv-reload,#srv-diagb'):null;if(!t)return;
+  if(t.classList.contains('srvchip')){choose(t.getAttribute('data-srv'));return}
+  if(t.classList.contains('b-srv')){initPop();refreshUI();$1('#srv-pop').hidden=false;return}
+  if(t.id==='srv-diagb'){runDiag();return}
+  if(t.id==='srv-close'){$1('#srv-pop').hidden=true;return}
+  if(t.id==='srv-reload'){window.assetReload();refreshUI();try{if(typeof toast==='function')toast('Đang tải lại ảnh từ '+srvInfo(DUO.server).name+'...')}catch(e){}}
+});
+function init(){initLogin();initButtons();initPop();refreshUI()}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
+setInterval(function(){var p=$1('#srv-pop');if(p&&!p.hidden)refreshUI()},1500);
+})();
+</script>
