@@ -378,7 +378,7 @@ function tdWxTick_(sim, ev) {
           if (u.hp <= 0 && u.side === 'e') { u.tdDone = 0; }
           if (u.hp <= 0 && u.side === 'p') {
             var pm = Object.keys(sim.pm).map(function (k) { return sim.pm[k]; }).filter(function (x) { return x.u === u; })[0];
-            if (pm) { pm.u = null; pm.cell = -1; ev.push({ t: 'faint', who: u.uid }); }
+            if (pm) { pm.u = null; pm.cell = -1; st.units = st.units.filter(function (x) { return x !== u; }); ev.push({ t: 'faint', who: u.uid }); }
           }
         } else { u.wxEnvAcc = 0; u.wxEnvCode = w.code; }
       } else { u.wxEnvAcc = 0; u.wxEnvCode = w.code; }
