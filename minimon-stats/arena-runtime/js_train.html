@@ -1,0 +1,122 @@
+<script>
+/* =====================================================================
+   HUẤN LUYỆN: dạy Minimon chiêu trong Move Pool (máy chủ: Training.gs -> learnMove).
+   2 ô chiêu; chọn chiêu muốn học rồi bấm thay vào ô 1 hoặc ô 2.
+   ===================================================================== */
+var TR={iid:null,pick:null,busy:false,tab:'mv',ivNew:null};
+(function(){
+  var st=document.createElement('style');
+  st.textContent=
+  '.trbox{position:relative;width:min(720px,100%);max-height:92vh;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}'+
+  '.trbox .x{position:absolute;top:8px;right:8px}.trh{display:flex;gap:12px;align-items:center;margin-bottom:10px}.trh .avatar{width:64px;height:64px}'+
+  '.trslots{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}.trslot{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:8px 10px}.trslot small{color:var(--mute);font-weight:800;letter-spacing:.05em}'+
+  '.trsec{margin:10px 0 4px;font-size:11px;font-weight:800;letter-spacing:.06em;color:var(--mute);text-transform:uppercase}'+
+  '.trmv{display:grid;gap:2px;padding:7px 10px;border-radius:10px;background:var(--panel2);border:2px solid transparent;margin-bottom:5px;cursor:pointer}.trmv:hover{border-color:#ffffff30}.trmv.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,var(--panel2))}'+
+  '.trmv.lock{opacity:.5;cursor:not-allowed}.trmv .r1{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.trmv .r1 b{flex:1;min-width:90px}.trmv .tag{font-size:10px;font-weight:800;padding:1px 6px;border-radius:5px;background:#ffffff14;color:var(--mute)}'+
+  '.trmv .d{font-size:11.5px;color:var(--mute)}.trmv .price{font-weight:800;color:var(--gold)}.trmv .need{font-weight:800;color:var(--bad)}.trmv .own{font-weight:800;color:var(--good)}'+
+  '.trfoot{position:sticky;bottom:-14px;margin:10px -14px -14px;padding:10px 14px;background:var(--panel);border-top:1px solid var(--line);display:flex;gap:8px;flex-wrap:wrap;align-items:center}'+
+  '.trtabs{display:flex;gap:6px;margin-bottom:8px}.trtabs button{flex:1}.trtabs button.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 18%,var(--panel2))}'+
+  '.ivg{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:6px;margin:6px 0}.ivs{padding:8px;border-radius:10px;background:var(--panel2);border:2px solid transparent;cursor:pointer;text-align:center}.ivs.has{border-color:var(--gold)}.ivs.from{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 14%,var(--panel2))}.ivs.to{border-color:var(--good);background:color-mix(in srgb,var(--good) 14%,var(--panel2))}.ivs b{display:block}.ivs small{color:var(--mute)}'+
+  '@media (max-width:520px){.trslots{grid-template-columns:1fr}}';
+  document.head.appendChild(st);
+})();
+
+function trCost(id){var c=S.learnCost||{MV:200,SM:600,UL:1500},p=String(id).substr(0,2).toUpperCase();return c[p]!==undefined?c[p]:c.MV}
+function trFree(sid){
+  var out={},cur=sid,g=0;
+  while(cur&&g++<10){var sp=getSp(cur);if(sp){if(sp.move1)out[sp.move1]=1;if(sp.move2)out[sp.move2]=1}var e=S.evos.filter(function(x){return x.to===cur})[0];cur=e?e.from:''}
+  return out;
+}
+function trRow(id,it,kind){
+  var m=S.rawMoves[id];if(!m)return '';
+  var cat={Physical:'Vật lý',Special:'Phép',Status:'Trạng thái'}[m.category]||m.category||'';
+  var lvr=m.lvr||0,levelLock=kind==='pool'&&it.level<lvr,cost=kind==='pool'?trCost(id):0,goldLock=kind==='pool'&&!levelLock&&S.coins<cost,busyReason=minimonBusyReason(it.iid,{training:true,raid:true,rpg:true,hub:true}),lock=levelLock||goldLock||!!busyReason;
+  var why=busyReason||(levelLock?'Cần Lv '+lvr+' để học.':(goldLock?'Không đủ xu — cần '+cost+', hiện có '+S.coins+'.':''));
+  var right=kind==='pool'?(levelLock?'<span class="need">Cần Lv '+lvr+'</span>':(goldLock?'<span class="need">Thiếu xu · cần '+cost+'</span>':'<span class="price">🪙 '+cost+'</span>')):(kind==='learned'?'<span class="own">Đã học</span>':'<span class="own">Miễn phí</span>');
+  return '<div class="trmv'+(TR.pick===id?' on':'')+(lock?' lock':'')+'" data-trpick="'+esc(id)+'"'+(lock?' data-lock="'+(busyReason?'busy':(levelLock?'level':'gold'))+'" data-lockmsg="'+esc(why)+'" title="'+esc(why)+'" aria-disabled="true"':'')+'><div class="r1">'+chip(m.he)+'<b>'+esc(m.ten)+'</b><span class="tag">'+esc(cat)+'</span>'+(m.power?'<span class="tag">Sức mạnh '+m.power+'</span>':'')+'<span class="tag">Chính xác '+m.accuracy+'%</span>'+(m.pp?'<span class="tag">PP '+m.pp+'</span>':'')+(lvr&&kind==='pool'?'<span class="tag">LvR '+lvr+'</span>':'')+right+(busyReason?'<span class="need">🔒 '+esc(busyReason)+'</span>':'')+'</div>'+(m.moTa?'<div class="d">'+esc(m.moTa)+'</div>':'')+'</div>';
+}
+function trPickCost(it,id){if(!it||!id)return 0;var free=trFree(it.sid),learned={};(it.learned||[]).forEach(function(m){learned[m]=1});if(free[id]||learned[id])return 0;return ((S.movePool||{})[it.sid]||[]).indexOf(id)>=0?trCost(id):0;}
+function trDraw(){
+  var it=S.inv.filter(function(i){return i.iid===TR.iid})[0],box=$('#tr-box');if(!it||!box)return;
+  var sp=getSp(it.sid),free=trFree(it.sid),learned={};(it.learned||[]).forEach(function(m){learned[m]=1});
+  var cur={};cur[it.move1]=1;cur[it.move2]=1;
+  var freeIds=Object.keys(free).filter(function(id){return !cur[id]}),learnedIds=Object.keys(learned).filter(function(id){return !cur[id]&&!free[id]});
+  var pool=((S.movePool||{})[it.sid]||[]).filter(function(id){return !cur[id]&&!free[id]&&!learned[id]});
+  var tabs='<div class="trtabs"><button class="btn small'+(TR.tab==='mv'?' on':'')+'" data-trtab="mv">Học chiêu</button><button class="btn small'+(TR.tab==='iv'?' on':'')+'" data-trtab="iv">Đổi đặc tính</button></div>';
+  var busyReason=minimonBusyReason(it.iid,{training:true,raid:true,rpg:true,hub:true});
+  if(TR.tab==='iv'){
+    var ivCost=S.ivCost==null?500:S.ivCost;
+    box.innerHTML='<button class="btn small x" data-trclose="1">✕</button><div class="trh">'+avatar(sp)+'<div><h2 style="margin:0">Huấn luyện: '+esc(monName(it,sp))+'<span class="mid">'+esc(sp.id)+'</span></h2><div class="muted small">Lv '+it.level+' · 🪙 '+S.coins+' xu</div></div></div>'+tabs+trIvBody(it)+(busyReason?'<div class="small muted">🔒 '+esc(busyReason)+'</div>':'')+
+      '<div class="trfoot"><button class="btn pri small" data-trivgo="1"'+(TR.busy||S.coins<ivCost||!!busyReason?' disabled':'')+(busyReason?' title="'+esc(busyReason)+'"':'')+'>🎲 Đổi ngẫu nhiên (🪙 '+ivCost+')</button><span class="msg" id="tr-msg"></span></div>';
+    return;
+  }
+  var h='<button class="btn small x" data-trclose="1">✕</button><div class="trh">'+avatar(sp)+'<div><h2 style="margin:0">Huấn luyện: '+esc(monName(it,sp))+'<span class="mid">'+esc(sp.id)+'</span></h2><div class="muted small">Lv '+it.level+' · 🪙 '+S.coins+' xu</div></div></div>'+tabs+
+    '<div class="trslots"><div class="trslot"><small>Ô 1</small><br>'+(S.rawMoves[it.move1]?mgMoveLite(it.move1):'-')+'</div><div class="trslot"><small>Ô 2</small><br>'+(S.rawMoves[it.move2]?mgMoveLite(it.move2):'-')+'</div></div>';
+  h+='<div class="trsec">Chiêu cơ bản (đặt lại miễn phí)</div>'+(freeIds.map(function(id){return trRow(id,it,'free')}).join('')||'<div class="small muted">Không có.</div>');
+  if(learnedIds.length)h+='<div class="trsec">Đã học</div>'+learnedIds.map(function(id){return trRow(id,it,'learned')}).join('');
+  h+='<div class="trsec">Move pool (học 1 lần, sau đó đổi tự do)</div>'+(pool.map(function(id){return trRow(id,it,'pool')}).join('')||'<div class="small muted">'+(((S.movePool||{})[it.sid]||[]).length?'Đã học hết các chiêu trong pool.':'Minimon này chưa có chiêu nào trong Move pool.')+'</div>');
+  var pm=TR.pick&&S.rawMoves[TR.pick],pickCost=pm?trPickCost(it,TR.pick):0,shortGold=!!pm&&S.coins<pickCost,lockTitle=busyReason||(shortGold?'Không đủ xu — cần '+pickCost+', hiện có '+S.coins+'.':'');
+  h+='<div class="trfoot">'+(pm?'<span class="small">Chọn: <b>'+esc(pm.ten)+'</b> · thay vào:</span><button class="btn pri small" data-trslot="1"'+(TR.busy||shortGold||!!busyReason?' disabled':'')+(lockTitle?' title="'+esc(lockTitle)+'"':'')+'>Ô 1 ('+esc((S.rawMoves[it.move1]||{}).ten||'-')+')</button><button class="btn pri small" data-trslot="2"'+(TR.busy||shortGold||!!busyReason?' disabled':'')+(lockTitle?' title="'+esc(lockTitle)+'"':'')+'>Ô 2 ('+esc((S.rawMoves[it.move2]||{}).ten||'-')+')</button>':'<span class="small muted">Chọn một chiêu ở trên để học hoặc đặt vào ô chiêu.</span>')+(busyReason?'<span class="small muted">🔒 '+esc(busyReason)+'</span>':'')+'<span class="msg" id="tr-msg"></span></div>';
+  box.innerHTML=h;
+}
+function trIvBody(it){
+  var iv=String(it.iv||'').split(',').filter(Boolean),keys=['hp','atk','def','satk','sdef','spe','crit'],cost=S.ivCost==null?500:S.ivCost,sc=scaled(it,it.level);
+  var h='<div class="small muted">Đặc tính tăng thêm: CRIT +10 điểm, các chỉ số khác +20%. Đổi đặc tính là <b>100% ngẫu nhiên</b> 2 trong 7 chỉ số (có thể trùng cặp cũ). Chỉ số được gỡ và cộng lại chính xác nên không bị lệch dù đổi bao nhiêu lần. Phí <b style="color:var(--gold)">🪙 '+cost+'</b> mỗi lần. Item <b>Tạ tay</b> thì miễn phí và chắc chắn ra 2 chỉ số khác hiện tại.</div><div class="ivg">';
+  keys.forEach(function(k){
+    var has=iv.indexOf(k)>=0,cls='ivs'+(has?' has':'')+(TR.ivNew&&TR.ivNew.indexOf(k)>=0?' to':'');
+    h+='<div class="'+cls+'"><b>'+k.toUpperCase()+'</b><small>'+(has?'★ đang tăng':'—')+'</small><br>'+(k==='crit'?Math.round(sc[k]*10)/10:Math.round(sc[k]))+'</div>';
+  });
+  return h+'</div>';
+}
+function mgMoveLite(id){var m=S.rawMoves[id];return m?chip(m.he)+' <b>'+esc(m.ten)+'</b>':esc(id)}
+function trOpen(iid,tab){
+  var it=S.inv.filter(function(i){return i.iid===iid})[0];if(!it)return;
+  var unavailable=minimonBusyReason(iid,{training:true,raid:true,rpg:true,hub:true});if(unavailable){toast(unavailable);return}
+  TR.iid=iid;TR.pick=null;TR.busy=false;TR.tab=tab==='iv'?'iv':'mv';TR.ivNew=null;
+  var m=document.createElement('div');m.className='dmodal';m.id='tr-modal';m.innerHTML='<div class="trbox" id="tr-box"></div>';document.body.appendChild(m);trDraw();playSfx('select');
+}
+function trClose(){var m=$('#tr-modal');if(m)m.remove();TR.iid=null}
+function trDo(slot){
+  if(TR.busy||!TR.pick)return;var it=S.inv.filter(function(i){return i.iid===TR.iid})[0],cost=trPickCost(it,TR.pick);if(!it)return;var unavailable=minimonBusyReason(TR.iid,{training:true,raid:true,rpg:true,hub:true});if(unavailable){toast(unavailable);return}if(S.coins<cost){toast('Không đủ xu: cần '+cost+', hiện có '+S.coins+'.');trDraw();return}TR.busy=true;trDraw();
+  api('learnMove',[S.token,TR.iid,TR.pick,slot]).then(function(r){
+    TR.busy=false;
+    if(!r.success){trDraw();var m=$('#tr-msg');if(m){m.className='msg err';m.textContent=r.message||'Không học được.'}return}
+    var ni=mapInst(r.instance),k=S.inv.map(function(i){return i.iid}).indexOf(ni.iid);if(k>=0)S.inv[k]=ni;
+    if(r.gold!=null){S.coins=r.gold;refreshCoins()}
+    TR.pick=null;trDraw();var m2=$('#tr-msg');if(m2){m2.className='msg ok';m2.textContent=r.message}
+    playSfx('select');if(CUR==='inv'){drawDetail();drawInvGrid()}
+  }).catch(function(e){TR.busy=false;trDraw();netErr(e)});
+}
+function trIvDo(){
+  if(TR.busy)return;
+  var it=S.inv.filter(function(i){return i.iid===TR.iid})[0];if(!it)return;
+  var unavailable=minimonBusyReason(TR.iid,{training:true,raid:true,rpg:true,hub:true});if(unavailable){toast(unavailable);return}
+  var cost=S.ivCost==null?500:S.ivCost;if(S.coins<cost){toast('Không đủ xu: cần '+cost+', hiện có '+S.coins+'.');return}
+  gconfirm('Đổi đặc tính?','Đổi ngẫu nhiên 2 đặc tính của '+((getSp(it.sid)||{}).ten||'Minimon')+' '+iidTag(it)+' với '+(S.ivCost==null?500:S.ivCost)+' xu.','Đổi ('+(S.ivCost==null?500:S.ivCost)+' xu)',trIvGo);
+}
+function trIvGo(){
+  if(TR.busy)return;
+  var it=S.inv.filter(function(i){return i.iid===TR.iid})[0];if(!it)return;
+  var cost=S.ivCost==null?500:S.ivCost;if(S.coins<cost){toast('Không đủ xu: cần '+cost+', hiện có '+S.coins+'.');return}
+  var unavailable=minimonBusyReason(TR.iid,{training:true,raid:true,rpg:true,hub:true});if(unavailable){toast(unavailable);return}
+  TR.busy=true;trDraw();coinSpend(S.ivCost==null?500:S.ivCost,$('[data-trivgo]'));
+  api('changeIv',[S.token,TR.iid]).then(function(r){
+    TR.busy=false;
+    if(!r.success){trDraw();var m=$('#tr-msg');if(m){m.className='msg err';m.textContent=r.message||'Không đổi được.'}return}
+    var ni=mapInst(r.instance),k=S.inv.map(function(i){return i.iid}).indexOf(ni.iid);if(k>=0)S.inv[k]=ni;
+    if(r.gold!=null){S.coins=r.gold;refreshCoins()}
+    TR.ivNew=r.iv;trDraw();var m2=$('#tr-msg');if(m2){m2.className='msg ok';m2.textContent=r.message}
+    playSfx('select');if(CUR==='inv'){drawDetail();drawInvGrid()}
+  }).catch(function(e){TR.busy=false;trDraw();netErr(e)});
+}
+document.addEventListener('click',function(e){
+  var t=e.target.closest('[data-train],[data-trtab],[data-trivgo],[data-trpick],[data-trslot],[data-trclose],#tr-modal');if(!t)return;
+  if(t.dataset.train){trOpen(t.dataset.train,t.dataset.tr0);return}
+  if(t.dataset.trtab){TR.tab=t.dataset.trtab;trDraw();return}
+  if(t.dataset.trivgo){trIvDo();return}
+
+  if(t.dataset.trpick){if(t.dataset.lock){var id=t.dataset.trpick;toast(t.dataset.lock==='busy'?(t.dataset.lockmsg||'Minimon đang bận.'):t.dataset.lock==='gold'?'Không đủ xu: cần '+trCost(id)+', hiện có '+S.coins+'.':'Chưa đủ level để học chiêu này.');return}TR.pick=t.dataset.trpick;trDraw();return}
+  if(t.dataset.trslot){trDo(+t.dataset.trslot);return}
+  if(t.dataset.trclose||(t.id==='tr-modal'&&e.target===t))trClose();
+});
+</script>
