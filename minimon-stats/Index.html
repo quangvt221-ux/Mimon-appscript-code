@@ -1187,7 +1187,7 @@ function viewVfx(root){
  var mv=moves[LAB.tlMove]||moves[moveIds[0]]||{},code=LAB.tlCode.trim()?LAB.tlCode:(mv.vfxTl||'');
  var moveOpts=moveIds.map(function(id){var m=moves[id];return '<option value="'+esc(id)+'"'+(id===LAB.tlMove?' selected':'')+'>'+esc(id+' · '+(m.ten||id)+' · '+(m.he||'')+' · '+(m.power>0?m.power:'Status'))+'</option>';}).join('');
  var monOpts=function(sel){var q=String(LAB.tlMonQ||'').trim().toLocaleLowerCase('vi'),list=mons.filter(function(m){return !q||(m.ten+' '+m.id).toLocaleLowerCase('vi').indexOf(q)>=0;});if(sel&&!list.some(function(m){return m.id===sel;})){var cur=mons.filter(function(m){return m.id===sel;})[0];if(cur)list.unshift(cur);}return list.map(function(m){return '<option value="'+esc(m.id)+'"'+(m.id===sel?' selected':'')+'>'+esc(m.id+' · '+m.ten)+'</option>';}).join('');};
- root.innerHTML='<div class="panel"><h4>VFX Lab — Battle Timeline Preview</h4>'+
+ root.innerHTML='<div class="panel"><div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap"><h4>VFX Lab — Battle Timeline Preview</h4><button class="btn pri sm" id="vfx-runtime-open">⚔ Mở Arena Runtime</button></div>'+
  '<div class="labbar"><label>Tìm Minimon <input id="vfx-tl-mon-search" type="search" placeholder="Nhập tên hoặc mã Minimon…" value="'+esc(LAB.tlMonQ)+'"></label><span class="hint">Lọc đồng thời danh sách Cast và Target</span></div>'+
  '<div class="labbar"><label>Chế độ <select id="vfx-tl-mode"><option value="arena"'+(LAB.tlMode==='arena'?' selected':'')+'>Arena</option><option value="rpg"'+(LAB.tlMode==='rpg'?' selected':'')+'>RPG</option><option value="static"'+(LAB.tlMode==='static'?' selected':'')+'>Static</option></select></label>'+
  '<label>Minimon cast <select id="vfx-tl-cast">'+monOpts(LAB.tlCast)+'</select></label><label>Target <select id="vfx-tl-target">'+monOpts(LAB.tlTarget)+'</select></label></div>'+
@@ -1287,6 +1287,35 @@ document.addEventListener('DOMContentLoaded', function () {
 });
 })();
 
+</script>
+
+<div id="mbl-runtime-host" hidden style="position:fixed;inset:0;z-index:200;background:#050912ee;padding:12px">
+  <div style="height:100%;display:flex;flex-direction:column;gap:8px">
+    <div style="display:flex;align-items:center;gap:8px;color:#eaf2ff"><b style="flex:1">Arena Runtime · mô phỏng độc lập</b><button class="btn" id="mbl-runtime-close">✕ Đóng</button></div>
+    <iframe id="mbl-runtime-frame" title="Minimon Arena Runtime Lab" style="width:100%;height:100%;border:1px solid #34445a;border-radius:10px;background:#0d1420"></iframe>
+  </div>
+</div>
+<script>
+(function(){
+  var host=document.getElementById('mbl-runtime-host'),frame=document.getElementById('mbl-runtime-frame');
+  function closeRuntime(){host.hidden=true;frame.src='about:blank';}
+  document.addEventListener('click',function(e){
+    var b=e.target.closest&&e.target.closest('#vfx-runtime-open');
+    if(b){
+      if(!S||!S.data){alert('Dữ liệu Balance Lab chưa sẵn sàng.');return;}
+      host.hidden=false;
+      frame.onload=function(){
+        frame.contentWindow.postMessage({type:'MBL_RUNTIME_INIT',data:S.data,cast:LAB.tlCast,target:LAB.tlTarget,move:LAB.tlMove},'*');
+      };
+      frame.src=window.location.href.split('?')[0]+'?runtime=1';
+      return;
+    }
+    if(e.target&&e.target.id==='mbl-runtime-close')closeRuntime();
+  });
+  window.addEventListener('message',function(e){
+    if(e.data&&e.data.type==='MBL_RUNTIME_CLOSE')closeRuntime();
+  });
+})();
 </script>
 </body>
 </html>
