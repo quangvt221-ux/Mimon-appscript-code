@@ -142,6 +142,11 @@ function readAll_() {
     return { id: str_(r.id), ten: str_(r.ten), mota: str_(r.mota), effect: str_(r.effect), rule: str_(r.rule), weight: num_(r.weight, 1) };
   }).filter(function (a) { return a.id; });
 
+  // Thời tiết: dùng cùng schema Weather của Arena/RPG; sheet không tồn tại thì trả mảng rỗng.
+  var weather = table_(ss, 'Weather').map(function (r) {
+    return { code: str_(r.code).toLowerCase(), name: str_(r.name), effect: str_(r.effect), vfx: str_(r.vfx) };
+  }).filter(function (w) { return w.code; });
+
   var items = {};                                 // chỉ cần vật phẩm cầm (HOLD)
   table_(ss, 'Item').forEach(function (r) {
     var id = str_(r.id); if (!id || str_(r.loai).toUpperCase() !== 'HOLD') return;
@@ -175,7 +180,7 @@ function readAll_() {
 
   return {
     cfg: cfg, startLevel: START_LEVEL, maxLevel: MAX_LEVEL,
-    mons: mons, moves: moves, evo: evo, chart: chart, abilities: abilities, items: items, assets: assets, ts: new Date().getTime()
+    mons: mons, moves: moves, evo: evo, chart: chart, abilities: abilities, weather: weather, items: items, assets: assets, ts: new Date().getTime()
   };
 }
 
