@@ -395,7 +395,7 @@ function renderTeamEd(){
   rest.forEach(function(it){var sp=getSp(it.sid);if(!sp)return;var why=arenaMinimonBlockReason(it.iid);h+='<div class="tchip'+(why?' unavailable':'')+(isTrainingRoom(it.iid)?' inroomglow':'')+'"'+(why?' aria-disabled="true" title="'+esc(why)+'" style="opacity:.4;filter:grayscale(1)"':' data-drag="'+it.iid+'" data-from="tray"')+'>'+avatar(sp)+'<div><b class="small">'+esc(monName(it,sp))+'<span class="tidtag">'+iidTag(it)+'</span></b> <span class="muted small">Lv'+it.level+'</span><br>'+chip(sp.he)+(why?'<span class="inroomtag">🔒 '+esc(why)+'</span> ':'')+(restLeft(it)?' '+restTime(it):'')+'</div></div>'});
   h+='</div>'+pager('tray',ft.page,restAll||1,TP);
   el.innerHTML=h;
-  $('[data-stage]').forEach(function(b){var blocked=arenaTeamBlockReason(teamInsts()),cooldown=!!b.dataset.estart&&endLeft()>0;b.disabled=dirty||!S.team.length||!!blocked||cooldown;b.title=blocked||(dirty?'Hãy lưu đội hình trước khi ra trận.':(cooldown?'Chế độ đang hồi cooldown.':''))});
+  $$('[data-stage]').forEach(function(b){var blocked=arenaTeamBlockReason(teamInsts()),cooldown=!!b.dataset.estart&&endLeft()>0;b.disabled=dirty||!S.team.length||!!blocked||cooldown;b.title=blocked||(dirty?'Hãy lưu đội hình trước khi ra trận.':(cooldown?'Chế độ đang hồi cooldown.':''))});
 }
 function dropTo(id,from,fromIdx,toSlot){
   var d=S.draft;
