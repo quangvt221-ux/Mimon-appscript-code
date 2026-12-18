@@ -20,6 +20,7 @@ var HEADERS = {
   TypeChart: null,   // tạo động: cột đầu là hệ tấn công, hàng đầu là hệ phòng thủ
   Stage: ['ID', 'Ten', 'DoKho', 'VangThuong',
     'W1_Count', 'W1_Lv', 'W2_Count', 'W2_Lv', 'W3_Count', 'W3_Lv', 'TypePool', 'MoTa', 'ImageId', 'ImageIdMobile', 'TsMap', 'TsSpeed', 'Weather', 'WeatherOn', 'WeatherOff'],
+  Weather: ['Code', 'Name', 'Effect', 'Vfx', 'Note'],
   KhoNguoiChoi: ['PlayerID', 'InstanceID', 'MinimonID', 'Level', 'Exp', 'HP', 'ATK', 'DEF', 'SPE', 'CRIT',
     'Move1', 'Move2', 'HoldItem', 'Nickname', 'Status', 'NgayNhan', 'Grow', 'EvoLev', 'IV', 'RestUntil', 'RestSev', 'CurHP', 'CurHPAt', 'CurPP1', 'CurPP2', 'CurPPAt', 'SATK', 'SDEF', 'Learned', 'TrainBuff', 'Dan'],
   Item: ['ID', 'Ten', 'Loai', 'Gia', 'GiaTri', 'ChiSo', 'MoTa', 'TyLeRoi', 'IconId', 'IconPos'],
@@ -113,6 +114,15 @@ var SEED_STAGES = [
   ['S2', 'Hang Đá', 2, 120, 4, 5, 5, 6, 5, 7, 'C004,C005,C006', 'Creep cứng, cần hệ Nước hoặc Cỏ.'],
   ['S3', 'Đỉnh Băng', 3, 200, 5, 7, 6, 8, 6, 9, 'C007,C008,C009', 'Boss wave 3, nên mang chiêu hệ Lửa.']
 ];
+var SEED_WEATHER = [
+  ['sun', 'Nắng gắt', 'dame30~Fire; hurt-30~Water', 'sun', 'Grass/Fire miễn recharge.'],
+  ['rain', 'Mưa', 'dame30~Water; hurt-30~Fire', 'rain', 'Electric luôn trúng; xóa và chặn burn.'],
+  ['storm', 'Giông bão', 'dame30~Electric; dame-30~Fire', 'storm', 'Electric luôn trúng; giảm SPE trừ Water; 5%/s para.'],
+  ['sand', 'Bão cát', 'dame30~Rock~Ground; acc-1', 'sand', 'Damage môi trường theo mode.'],
+  ['hail', 'Mưa đá', 'dame30~Ice; dame-30~Grass', 'hail', 'Damage môi trường; Flying nhận gấp đôi.'],
+  ['snow', 'Tuyết rơi', 'dame30~Ice; spe-1', 'snow', 'Damage môi trường; Dragon nhận gấp đôi; khóa tan băng.'],
+  ['fog', 'Sương mù', 'dame20~Psychic~Fairy~Ghost; eva+1', 'fog', 'Chặn confuse, taunt, sleep mới.']
+];
 
 /** Bảng khắc hệ chuẩn: s = x2, h = x0.5, z = x0 */
 var TYPE_RULES = {
@@ -176,6 +186,7 @@ function setupAllSheets() {
     log.push('Move Pool: đã tạo sheet mẫu (cột 1 = ID Minimon, cột 2 = các Move ID có thể học, cách nhau dấu phẩy).');
   }
   seedRows_(ensureSheet_(ss, 'Stage', HEADERS.Stage, log), SEED_STAGES, log, 'Stage', null, true);
+  seedRows_(ensureSheet_(ss, 'Weather', HEADERS.Weather, log), SEED_WEATHER, log, 'Weather', HEADERS.Weather, true);
   seedRows_(ensureSheet_(ss, 'Item', HEADERS.Item, log), SEED_ITEMS, log, 'Item', null, true);
   seedRows_(ensureSheet_(ss, 'Item', HEADERS.Item, log), seedHoldItems_(), log, 'Item (vật phẩm cầm)', HEADERS.Item, false);
   ensureSheet_(ps, 'KhoItem', HEADERS.KhoItem, log);
