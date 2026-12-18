@@ -99,7 +99,7 @@ function tdData_() {
   var tc = tdCfg_(), cfg = {};
   Object.keys(d.cfg).forEach(function (k) { cfg[k] = d.cfg[k]; });
   cfg.hpMul = 1; cfg.cdSec = tc.cdSec; cfg.dmgMul = tc.dmgMul;
-  return { moves: d.moves, mons: d.mons, chart: d.chart, cfg: cfg, td: tc };
+  return { moves: d.moves, mons: d.mons, chart: d.chart, weather: d.weather || [], cfg: cfg, td: tc };
 }
 function tdRun_(pid) {
   var raw = CacheService.getScriptCache().get('td_' + pid); if (!raw) return null;
