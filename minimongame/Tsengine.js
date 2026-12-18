@@ -215,7 +215,9 @@ function tsMakeUnit(st, D, uid, side, sp, lv, stats, ids, pos) {
 function tsNew(D, team, seed) {
   var cfg = D.cfg, S = D.stage;
   var st = { dm: cfg.dmgMul > 0 ? cfg.dmgMul : 1, hm: cfg.healMul > 0 ? cfg.healMul : 1, rng: seed | 0, turn: 1, wave: 1, phase: 'p', over: false, result: '', n: 0,
-    terrain: '', starts: [], zone: [], units: [], queue: [], kills: [], tot: 0, nid: 1, cp: [], items: [], ic: { turns: cfg.itemTurns > 0 ? cfg.itemTurns : 5, heal: cfg.itemHeal >= 0 ? cfg.itemHeal : 30 }, ch: cfg.corpseHeal >= 0 ? cfg.corpseHeal : 10 };
+    terrain: '', starts: [], zone: [], units: [], queue: [], kills: [], tot: 0, nid: 1, cp: [], items: [], ic: { turns: cfg.itemTurns > 0 ? cfg.itemTurns : 5, heal: cfg.itemHeal >= 0 ? cfg.itemHeal : 30 }, ch: cfg.corpseHeal >= 0 ? cfg.corpseHeal : 10,
+    wx: null, wxCycle: { phase: 'off', left: Math.max(1, Math.ceil((S.weatherOff || 10) / RPG_FX.secPerTurn)) } };
+  RPG_CURD = D; RPG_CURST = st;
   var M = tsBuildMap(st, S.map);
   st.terrain = M.terrain; st.starts = M.starts; st.zone = M.zone; st.tp = tsPortals_(M.terrain);
   team.slice(0, 3).forEach(function (t, i) {
@@ -621,19 +623,58 @@ function tsEndPhase_(st, D, side, ev) {
       ev.push({ t: 'terrain', who: u.uid, kind: 'I' }); u.s.chill = 4;      // 4 vì cuối phase này trừ 1 ngay: còn 3 lượt bị chậm
     } else if (t === 'R') {
       var cured = [];
-      TS_BAD.forEach(function (c) { if (u.s[c] > 0) { delete u.s[c]; cured.push(c); } });
+      TS_BAD.forEach(function (c) { if (u.s[c] > 0 && !(c === 'freeze' && rpgWxSnow_(st))) { delete u.s[c]; cured.push(c); } });
       RPG_STG.forEach(function (k) { var g = u.stg[k]; if (g.n < 0) { g.n = 0; cured.push('stat'); } });
       u.sleepRolls = 0; u.rolls = {};
       if (cured.length) ev.push({ t: 'terrain', who: u.uid, kind: 'R', cured: cured });
     }
     if (t === 'S' && st.tp && st.tp[u.pos] !== undefined) tsTeleport_(st, u, st.tp[u.pos], ev);
     Object.keys(u.s).forEach(function (c) {
+      if (c === 'freeze' && rpgWxSnow_(st)) return;
       if (c === 'hidden' || c === 'shield' || c === 'mirror' || c === 'thorn' || c === 'taunt' || c === 'reflect' || c === 'armor') return;      // hộ vệ trừ ở đầu lượt kế của chủ, để che qua cả lượt địch
       if (u.late && u.late[c]) { delete u.late[c]; return; }      // recharge/flinch/blind vừa áp trong phase của chính chủ: chưa trừ, hiệu lực từ phase sau
       if (u.s[c] > 0 && u.s[c] < F.FIGHT) { u.s[c]--; if (u.s[c] <= 0) { delete u.s[c]; ev.push({ t: 'cure', who: u.uid, code: c }); } }
     });
     RPG_STG.forEach(function (k) { var g = u.stg[k]; if (g.t > 0 && g.t < F.FIGHT) { g.t--; if (g.t <= 0) { g.n = 0; g.p = 0; g.t = 0; } } });
     if (u.mods && u.mods.length) { u.mods.forEach(function (x) { if (x.t < F.FIGHT) x.t--; }); u.mods = u.mods.filter(function (x) { return x.t > 0; }); }
+  });
+  if (side === 'e') tsWxTurnEnd_(st, D, ev);
+}
+function tsWxPick_(str, st) {
+  var slots = String(str || '').split(',').map(function (x) { return x.trim().toLowerCase(); }).filter(Boolean);
+  if (!slots.length) return '';
+  var s = slots[Math.floor(rpgRand(st) * slots.length)]; if (s === 'none' || s === '0' || s === '-') return '';
+  var choices = s.split('/').map(function (x) { return x.trim(); }).filter(Boolean);
+  return choices.length ? choices[Math.floor(rpgRand(st) * choices.length)] : '';
+}
+function tsWxTurnEnd_(st, D, ev) {
+  var w = rpgWxAct_(st);
+  if (w) st.units.forEach(function (u) {
+    if (u.hp <= 0) return;
+    if (['sand', 'hail', 'snow'].indexOf(w.code) >= 0) {
+      var immune = w.code === 'sand' ? ['Ground', 'Rock'] : ['Ice'];
+      var extra = (w.code === 'hail' && rpgWxHasType_(u, ['Flying'])) || (w.code === 'snow' && rpgWxHasType_(u, ['Dragon']));
+      if (!rpgWxHasType_(u, immune)) { var loss = Math.min(u.hp, Math.max(1, Math.round(u.maxhp * .04 * (extra ? 2 : 1)))); u.hp -= loss; ev.push({ t: 'wxhp', who: u.uid, code: w.code, n: loss, hp: u.hp }); if (u.hp <= 0) tsKill_(st, u, ev); }
+    }
+    if (w.code === 'storm' && !rpgWxHasType_(u, ['Electric']) && rpgRand(st) < Math.min(1, .05 * RPG_FX.secPerTurn))
+      rpgApplyOne(st, u, u.uid, u, u.uid, { k: 'status', code: 'para', rate: 100, time: 5, scopes: ['self'], scope: 'self' }, 0, ev);
+  });
+  if (st.wx && st.wx.left < RPG_FX.PERM && !st.wx.stage) { st.wx.left--; if (st.wx.left <= 0) rpgWxEnd_(st, 'time', ev); }
+  var c = st.wxCycle, stage = D.stage || {}; if (!c || !stage.weather || st.over) return;
+  if (--c.left > 0) return;
+  if (c.phase === 'on') {
+    if (st.wx && st.wx.stage) rpgWxEnd_(st, 'time', ev);
+    c.phase = 'off'; c.left = Math.max(1, Math.ceil((stage.weatherOff || 10) / RPG_FX.secPerTurn)); return;
+  }
+  if (st.wx) { c.left = 1; return; }
+  var code = tsWxPick_(stage.weather, st); c.phase = 'on'; c.left = Math.max(1, Math.ceil((stage.weatherOn || 10) / RPG_FX.secPerTurn));
+  if (!code) return;
+  var rule = rpgWxRules_(D)[code]; if (!rule) { ev.push({ t: 'wxerror', code: code }); return; }
+  st.wx = { code: code, left: c.left, mult: 1, src: 'stage', stage: true };
+  ev.push({ t: 'wx', code: code, name: rule.name, vfx: rule.vfx, turns: c.left, mult: 1, who: 'stage' });
+  if (code === 'sun' || code === 'rain') st.units.forEach(function (u) {
+    if (code === 'sun' && rpgWxHasType_(u, ['Grass', 'Fire']) && u.s.recharge > 0) { delete u.s.recharge; ev.push({ t: 'cure', who: u.uid, code: 'recharge' }); }
+    if (code === 'rain' && u.s.burn > 0) { delete u.s.burn; ev.push({ t: 'cure', who: u.uid, code: 'burn' }); }
   });
 }
 /* Đứng lại cuối lượt trên cổng S: dịch chuyển tới cổng E đã ghép; E đang có người đứng thì sang ô trống gần E nhất */
@@ -919,6 +960,7 @@ function tsAiAct_(st, D, e, ev) {
 
 /* act: {k:'act',...} | {k:'end'} | {k:'quit'}. Trả {ev} hoặc {error} (lỗi thì st không đổi). */
 function tsStep(st, D, act) {
+  RPG_CURD = D; RPG_CURST = st;
   var ev = [];
   if (st.over) return { error: 'Ván đã kết thúc.' };
   if (!act) return { error: 'Hành động không hợp lệ.' };
