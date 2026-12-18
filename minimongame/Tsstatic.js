@@ -39,6 +39,7 @@ function tsCfg_() {
 function tsStageInfo_(s, cfg) {
   function cnt(n) { return Math.max(1, Math.ceil(n * cfg.enemyMul)); }
   return { id: s.id, ten: s.ten, doKho: s.doKho, vangThuong: s.vangThuong, map: s.tsMap || TS_DEFAULT_MAP,
+    weather: s.weather || '', weatherOn: s.weatherOn > 0 ? s.weatherOn : 10, weatherOff: s.weatherOff > 0 ? s.weatherOff : 10,
     waves: [{ n: cnt(s.w1_count), lv: s.w1_lv }, { n: cnt(s.w2_count), lv: s.w2_lv }, { n: cnt(s.w3_count), lv: s.w3_lv }].concat(cfg.boss ? [{ n: 1, lv: s.w3_lv + cfg.bossLvAdd, boss: 1 }] : []), pool: s.enemyPool };
 }
 function tsData_(stage, monList) {
