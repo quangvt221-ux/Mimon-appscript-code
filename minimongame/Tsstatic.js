@@ -44,7 +44,7 @@ function tsStageInfo_(s, cfg) {
 }
 function tsData_(stage, monList) {
   var cfg = tsCfg_(), base = null, cache = CacheService.getScriptCache();
-  try { var hit = cache.get('tsd_v7'); if (hit) base = JSON.parse(hit); } catch (e) { base = null; }      // chiêu + loài + bảng hệ đổi rất ít: cache 60 giây
+  try { var hit = cache.get('tsd_v8'); if (hit) base = JSON.parse(hit); } catch (e) { base = null; }      // chiêu + loài + bảng hệ đổi rất ít: cache 60 giây
   if (!base) {
     var moves = {}, mons = {}, ids = [];
     moveList_().forEach(function (m) {
@@ -61,14 +61,15 @@ function tsData_(stage, monList) {
       if (it.loai === 'BUFF' && /^(hp|atk|def|satk|sdef|spe|crit)$/.test(k) && it.giaTri > 0) drops.push({ id: it.id, k: k, m: it.giaTri });
       else if (String(it.id).toUpperCase() === 'RPG_HP') drops.push({ id: it.id, k: 'heal', m: 1 });
     }); } catch (e3) { drops = []; }
-    base = { moves: moves, mons: mons, ids: ids, chart: typeChart_(), drops: drops };
-    try { cache.put('tsd_v7', JSON.stringify(base), 60); } catch (e2) {}
+    var weather = []; try { weather = weatherList_(); } catch (e4) { weather = []; }
+    base = { moves: moves, mons: mons, ids: ids, chart: typeChart_(), drops: drops, weather: weather };
+    try { cache.put('tsd_v8', JSON.stringify(base), 60); } catch (e2) {}
   }
   var info = tsStageInfo_(stage, cfg);
   info.pool = info.pool.filter(function (id) { return !!base.mons[id]; });
   if (!info.pool.length) info.pool = base.ids.slice();
   cfg.kill = killCfgForEngine_();
-  return { moves: base.moves, mons: base.mons, chart: base.chart, drops: base.drops || [], cfg: cfg, stage: info };
+  return { moves: base.moves, mons: base.mons, chart: base.chart, drops: base.drops || [], weather: base.weather || [], cfg: cfg, stage: info };
 }
 function tsReadyGet_(pid) {
   var row = findRow_(SH.PLAYER, 1, pid); if (row < 0) return 0;
