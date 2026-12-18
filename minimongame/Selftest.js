@@ -9,6 +9,7 @@ function selfTest() {
     minimon: minimonList_().length,
     moves: moveList_().length,
     items: itemList_().length,
+    weather: weatherList_().length,
     stages: stageList_().length,
     typeChartRows: Object.keys(typeChart_()).length
   };
