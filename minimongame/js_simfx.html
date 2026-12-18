@@ -55,7 +55,7 @@
 .simdmg-detail code{color:#9fc6ff;white-space:normal}
 .simdmg-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:3px 14px}
 .simdmg-empty{padding:18px;text-align:center;color:#7f90ad;border:1px dashed #34415a;border-radius:9px;font-size:12px}
-@media(max-width:700px){.simdmg-row{grid-template-columns:30px minmax(90px,1fr) 60px 60px;gap:5px;padding:6px}.simdmg-row .simdmg-hide-mobile{display:none}}
+@media(max-width:700px){.simdmg-row{grid-template-columns:28px minmax(80px,1fr) repeat(3,54px);gap:5px;padding:6px}.simdmg-row .simdmg-hide-mobile{display:none}}
 /* thanh lựa chọn ngang */
 #v-arena.simmode .simbar{display:flex;flex-direction:column;align-items:stretch;flex-wrap:nowrap;gap:10px;padding:10px 12px 12px;border-radius:14px;border:1px solid var(--line);background:linear-gradient(180deg,rgba(255,255,255,.04),rgba(255,255,255,.01)),#10151f;box-shadow:0 -6px 22px rgba(0,0,0,.25);min-height:0}
 #v-arena.simmode .simtop{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between}
@@ -412,6 +412,17 @@ function simDamageLogLegacyFixed(owner,target,source,amount,lost,hpBefore,hpAfte
     base:amount,fixed:amount,finalDamage:lost||0,hpLost:lost||0,
     hpBefore:hpBefore,hpAfter:hpAfter,status:lost>0?'APPLIED':'NO_DAMAGE',
     blockedBy:'',crit:false,mult:1
+  });
+}
+function simDamageLogBlockedFixed(owner,target,source,amount,reason){
+  if(!B||!B.sim)return;
+  simDamageAdd({
+    kind:'BLOCKED',attacker:owner&&owner.name||'Hệ thống',target:target&&target.name||'—',
+    action:source||'Damage cố định',request:null,
+    core:{status:'BLOCKED',blockedBy:reason||'BLOCKED',fixedDamage:amount},
+    base:amount,fixed:amount,finalDamage:0,hpLost:0,
+    hpBefore:target&&target.hp,hpAfter:target&&target.hp,
+    status:'BLOCKED',blockedBy:reason||'BLOCKED',crit:false,mult:1
   });
 }
 function simDamageLogBlockedHit(a,d,power,type,mv,isTackle,reason){
