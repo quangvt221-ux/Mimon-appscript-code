@@ -361,6 +361,7 @@ function tdWxTick_(sim, ev) {
   if (!activeWx) { st.wxEnvT = 0; st.wxEnvCode = ''; return; }
   if (st.wxEnvCode !== activeWx.code) { st.wxEnvCode = activeWx.code; st.wxEnvT = 0; }
   st.wxEnvT = (st.wxEnvT || 0) + TD_DT;
+  var stormParaTime = Math.max(1, Math.ceil(5 / Math.max(TD_DT, sim.statSteps * TD_DT))) * RPG_FX.secPerTurn;
   while (st.wxEnvT >= 1 - 1e-9) {
     st.wxEnvT -= 1;
     var w = rpgWxAct_(st); if (!w) continue;
@@ -382,7 +383,7 @@ function tdWxTick_(sim, ev) {
         } else { u.wxEnvAcc = 0; u.wxEnvCode = w.code; }
       } else { u.wxEnvAcc = 0; u.wxEnvCode = w.code; }
       if (w.code === 'storm' && !rpgWxHasType_(u, ['Electric']) && rpgRand(st) < .05) {
-        rpgApplyOne(st, u, u.uid, u, u.uid, { k: 'status', code: 'para', rate: 100, time: 5, scopes: ['self'], scope: 'self' }, 0, ev);
+        rpgApplyOne(st, u, u.uid, u, u.uid, { k: 'status', code: 'para', rate: 100, time: stormParaTime, scopes: ['self'], scope: 'self' }, 0, ev);
       }
     });
   }
