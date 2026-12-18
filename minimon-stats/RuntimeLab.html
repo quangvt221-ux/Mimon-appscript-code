@@ -135,7 +135,7 @@ window.MBL_RUNTIME_EXTERNAL_BOOT=true;
   function initRuntime(d){
     if(!d||!d.mons||!d.moves){toast('Dữ liệu mô phỏng không hợp lệ.');return;}
     S.demo=true;S.token='LAB';S.player={admin:false};S.coins=0;S.cfg=d.cfg||{};
-    S.minimon=d.mons.map(function(m){return {id:m.id,ten:m.ten,he:(m.types||[]).join('/'),he2:'',hp_base:m.hp,atk_base:m.atk,def_base:m.def,satk_base:m.satk,sdef_base:m.sdef,spe_base:m.spe,crit_base:m.crit,grow:m.grow,evoLev:m.evoLev||0,move1:m.move1||'',move2:m.move2||'',range_basic:m.range||0,spriteSheetId:m.spriteSheetId||'',sheetCols:m.sheetCols||0,sheetRows:m.sheetRows||0,rarity:m.rarity||'Common',sizeScale:m.size||''};});
+    S.minimon=d.mons.map(function(m){return {id:m.id,ten:m.ten,he:(m.types&&m.types[0])||'Normal',he2:(m.types&&m.types[1])||'',hp_base:m.hp,atk_base:m.atk,def_base:m.def,satk_base:m.satk,sdef_base:m.sdef,spe_base:m.spe,crit_base:m.crit,grow:m.grow,evoLev:m.evoLev||0,move1:m.move1||'',move2:m.move2||'',range_basic:m.range||0,spriteSheetId:m.spriteSheetId||'',sheetCols:m.sheetCols||0,sheetRows:m.sheetRows||0,rarity:m.rarity||'Common',sizeScale:m.size||''};});
     SPMAP={};S.minimon.forEach(function(m){SPMAP[m.id]=m;});
     MOVES={};Object.keys(d.moves).forEach(function(id){var m=d.moves[id];MOVES[id]={id:id,name:m.ten||id,type:m.he||'Normal',cat:m.cat||'Physical',power:+m.power||0,acc:m.acc==null?100:+m.acc,range:+m.range||0,cd:+m.cd||8,effect:m.effect||'',fx:parseFx(m.effect||''),target:String(m.target||'single').toLowerCase(),vfxTl:m.vfxTl||'',vfxMode:m.vfxMode||'',icon:m.icon||''};});
     CHART=d.chart||{};S.rawMoves=d.moves||{};S.items=[];S.myItems={};S.inv=[];S.team=[];
