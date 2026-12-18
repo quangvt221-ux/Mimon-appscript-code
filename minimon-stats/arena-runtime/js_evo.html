@@ -1,0 +1,278 @@
+<script>
+/* =====================================================================
+   TIẾN HÓA (khối riêng, tự chứa CSS và HTML của bảng, không cần sửa css.html / Index.html)
+   - evoBtnHtml(it)  : nút "Tiến hóa" đặt trong chi tiết Minimon ở Kho (js_ui.html gọi)
+   - openEvo(iid)    : mở bảng chọn nhánh + 2 chiêu + xem trước chỉ số (js_events.html gọi)
+   - Gọi máy chủ evolve -> chạy animation kiểu Pokémon -> cập nhật kho
+   Công thức xem trước phải KHỚP Evolution.gs:
+     mới = cũ x max(1, base mới / base cũ) x (1 + EvoBonus) x (1 + thừa hưởng; chỉ khi base loài cũ > loài mới, giảm dần nếu tiến hóa muộn)  (HP, ATK, DEF, SPE);  CRIT = max(crit base loài mới (+10 nếu có IV CRIT), crit hiện tại loài cũ trừ đan) + đan loài mới
+   ===================================================================== */
+var EVO_UI={
+  flashStartMs:700,flashEndMs:3700,   /* giai đoạn nhấp nháy giữa Minimon cũ và mới */
+  flashGap0:460,flashGapMin:70,flashShrink:.84,
+  statStartMs:4700,statStepMs:230,statBarMs:1100
+};
+var EVO={it:null,to:'',moves:[],busy:false,css:false,tm:[],watch:0};
+
+/* ---- Hình nhân vật = frame hàng 1 (front) của sprite sheet, KHÔNG dùng IconId ----
+   Cùng cách vẽ với nhánh sprite sheet của avatar() (js_ui.html): ảnh sheet từ spriteFor(), animation CSS .avatar.anim / @keyframes avf.
+   Loài không có sheet (hoặc sheet lỗi) thì dùng avatar() như cũ (Icon / chữ cái). */
+function evoSheetOk(sp){return !!(sp&&sp.spriteSheetId&&sp.spriteSheetId!==PLACEHOLDER_ID)}
+function evoAvatar(sp,cls){
+  if(!evoSheetOk(sp))return avatar(sp,cls);
+  var img=spriteFor(sp),e=IMGS[sp.id];
+  if(!img&&e&&e.done)return avatar(sp,cls);            /* sheet tải lỗi: dùng cách cũ */
+  var c=tcol(sp.he),c2=sp.he2?tcol(sp.he2):'',cols=Math.max(1,sp.sheetCols||4),rows=Math.max(1,sp.sheetRows||6),
+    an=!!img&&UI_CONFIG.frontAnim&&cols>1,dur=(cols/Math.max(1,sp.animFps||8)).toFixed(2);
+  /* data-img="1": để updateAvatars() không thay lại bằng Icon; bảng tự vẽ lại khi sheet về (evoSheetWatch) */
+  return '<div class="avatar'+(cls?' '+cls:'')+(an?' anim':'')+'" data-sp="'+esc(sp.id)+'" data-img="1" data-evosp="1" style="'+(an?'--dur:'+dur+'s;--n:'+cols+';--end:'+(cols/(cols-1)*100).toFixed(4)+'%;':'')+
+    'background:#10131a'+(img?' url(\''+esc(img.src)+'\') 0 0/'+(cols*100)+'% '+(rows*100)+'% no-repeat':'')+';box-shadow:inset 0 0 0 2px '+c+(c2?',inset 0 0 0 4px '+c2:'')+'"></div>';
+}
+function evoSheetState(sps){var ready=0,wait=0;sps.forEach(function(sp){if(!evoSheetOk(sp))return;var e=IMGS[sp.id];if(e&&e.ok)ready++;else if(!(e&&e.done))wait++});return {ready:ready,wait:wait}}
+/* Bảng chọn nhánh: sheet về muộn thì vẽ lại (tối đa 8 giây) */
+function evoSheetWatch(){
+  if(EVO.watch)return;EVO.watch=1;var t0=Date.now(),last=-1;
+  (function chk(){
+    var el=$('#evo-dlg');
+    if(!EVO.it||!el||el.hidden||Date.now()-t0>8000){EVO.watch=0;return}
+    var st=evoSheetState(evoOptions(EVO.it).map(function(e){return getSp(e.to)}));
+    if(last>=0&&st.ready!==last&&!EVO.busy)drawEvoDlg();
+    last=st.ready;
+    if(st.wait>0)setTimeout(chk,150);else EVO.watch=0;
+  })();
+}
+
+function evoOptions(it){
+  var sp=getSp(it.sid);if(!sp||!(sp.evoLev>0))return [];
+  return (S.evos||[]).filter(function(e){return e.from===sp.id&&getSp(e.to)});
+}
+function evoItemName(id){var x=itemById(id);return x?x.ten:id}
+function evoStatus(it){
+  var opts=evoOptions(it);if(!opts.length)return {show:false};
+  var sp=getSp(it.sid);
+  if(it.level<sp.evoLev)return {show:true,ok:false,why:'cần Lv'+sp.evoLev,opts:opts};
+  var avail=opts.filter(function(e){return !e.item||(S.myItems[e.item]||0)>0});
+  if(!avail.length){
+    var names=[];opts.forEach(function(e){var n=evoItemName(e.item);if(names.indexOf(n)<0)names.push(n)});
+    return {show:true,ok:false,view:true,why:'cần '+names.join(' hoặc ')+' (có 0)',opts:opts};
+  }
+  return {show:true,ok:true,opts:opts,avail:avail};
+}
+function evoActionBlockReason(it){if(!it)return 'Không tìm thấy Minimon.';return minimonBusyReason(it.iid)||'';}
+function evoBtnHtml(it){
+  var st=evoStatus(it);if(!st.show||it.busy)return '';
+  var block=evoActionBlockReason(it);
+  if(block)return '<div class="row"><button class="btn small" disabled title="'+esc(block)+'">🔒 Tiến hóa: '+esc(block)+'</button></div>';
+  if(st.ok)return '<div class="row"><button class="btn gold evo-ready" data-evo="'+it.iid+'">✨ Tiến hóa</button></div>';
+  if(st.view)return '<div class="row"><button class="btn small" data-evo="'+it.iid+'" title="Chưa đủ vật phẩm để tiến hóa; bấm để xem các nhánh">🔒 Xem nhánh tiến hóa ('+esc(st.why)+')</button></div>';
+  return '<div class="row"><button class="btn small" disabled title="'+esc(st.why)+'">Tiến hóa: '+esc(st.why)+'</button></div>';
+}
+function evoMark(it){var st=evoStatus(it);return st.show&&st.ok?'<i class="evomark" title="Có thể tiến hóa">▲</i>':''}
+
+/* ---- Tính chỉ số sau tiến hóa (khớp máy chủ) ---- */
+function evoNewStored(it,toId){
+  var o=getSp(it.sid),n=getSp(toId),b=S.evoBonus==null?.1:S.evoBonus;
+  var dn=it.dan||{};   /* đan: trừ phần của loài cũ trước khi nhân, cộng lại theo loài mới (khớp máy chủ) */
+  var hc=S.evoHeri||{rec:{hp:.5,atk:.5,def:.5,satk:.5,sdef:.5,spe:.75,crit:1}},rc=hc.rec||{hp:.5,atk:.5,def:.5,satk:.5,sdef:.5,spe:.75,crit:1};
+  /* hệ số tiến hóa (khớp Evolution.gs evoFactor_): dạng mới cao hơn thì nhân theo tỉ lệ; thấp hơn thì hồi lại R phần tụt */
+  function fc(ob,nb,k){if(!(ob>0))return 1;var q=nb/ob;if(q>=1)return q;return q+Math.max(0,Math.min(1,(rc[k]==null?.5:rc[k])))*(1-q)}
+  function f(v,ob,nb,k){return (v-(dn[k]||0)*danStep(o,k))*fc(ob,nb,k)*(1+b)+(dn[k]||0)*danStep(n,k)}
+  return {hp:Math.round(f(it.hp,o.hp_base,n.hp_base,'hp')),atk:Math.round(f(it.atk,o.atk_base,n.atk_base,'atk')*10)/10,
+    def:Math.round(f(it.def,o.def_base,n.def_base,'def')*10)/10,satk:Math.round(f(it.satk!=null?it.satk:it.atk,o.satk_base,n.satk_base,'satk')*10)/10,sdef:Math.round(f(it.sdef!=null?it.sdef:it.def,o.sdef_base,n.sdef_base,'sdef')*10)/10,spe:Math.round(f(it.spe,o.spe_base,n.spe_base,'spe')*10)/10,
+    crit:Math.round(((function(){var cn=n.crit_base+(it.iv.indexOf('crit')>=0?10:0),co=(it.crit!=null?it.crit:o.crit_base)-(dn.crit||0)*danStep(o,'crit');return cn+(rc.crit==null?1:rc.crit)*Math.max(0,co-cn)})()+(dn.crit||0)*danStep(n,'crit'))*10)/10,grow:n.grow};
+}
+function evoStatsAt(it,toId){var s=evoNewStored(it,toId),o=getSp(it.sid),n=getSp(toId);s.gd=(it.gd||0)+((n.grow||0)-(it.grow!=null?it.grow:(o.grow||0)))*((it.level||1)-1);return scaled(s,it.level)}
+function evoMovePool(it,toId){
+  var n=getSp(toId),pool=[];
+  [[it.move1,'Đang có'],[it.move2,'Đang có'],[n.move1,'Mới'],[n.move2,'Mới']].forEach(function(p){
+    if(p[0]&&!pool.some(function(x){return x.id===p[0]}))pool.push({id:p[0],tag:p[1]});
+  });
+  return pool;
+}
+
+/* ---- CSS tự chèn một lần ---- */
+function evoCss(){
+  if(EVO.css)return;EVO.css=true;
+  var s=document.createElement('style');
+  s.textContent=
+'.evo-ov{position:fixed;inset:0;z-index:9000;background:rgba(6,8,14,.82);display:grid;place-items:center;padding:12px;overflow:auto}'+
+'.evo-box{width:min(560px,100%);max-height:100%;overflow:auto;background:var(--panel,#1a2030);border:1px solid var(--line,#2c3550);border-radius:16px;padding:14px 16px;display:flex;flex-direction:column;gap:10px}'+
+'.evo-box h2{margin:0;font-size:20px}.evo-box h3{margin:0 0 6px;font-size:14px;color:var(--mute,#8a94ad)}'+
+'.evo-br{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}'+
+'.evo-card{display:flex;gap:10px;align-items:center;padding:8px;border-radius:12px;background:var(--panel2,#222a3d);border:2px solid transparent;cursor:pointer;text-align:left;color:inherit;font:inherit}'+
+'.evo-card.on{border-color:var(--gold,#ffd166)}.evo-card[disabled]{opacity:.42;cursor:not-allowed;filter:grayscale(.6)}.evo-card .bad{color:var(--bad,#ff6b6b)}'+
+'.evo-mv{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:6px}'+
+'.evo-m{padding:7px 9px;border-radius:10px;background:var(--panel2,#222a3d);border:2px solid transparent;cursor:pointer;text-align:left;color:inherit;font:inherit;display:flex;flex-direction:column;gap:2px}'+
+'.evo-m.on{border-color:var(--accent,#5ad1ff)}.evo-m em{font-style:normal;font-size:11px;color:var(--mute,#8a94ad)}'+
+'.evo-prev{display:grid;grid-template-columns:auto 1fr 1fr 1fr;gap:4px 10px;font-size:14px;align-items:center}.evo-prev b{color:var(--mute,#8a94ad)}.evo-prev .d{color:#6fdc8c;font-weight:800}'+
+'.evomark{position:absolute;top:2px;right:4px;color:var(--gold,#ffd166);font-style:normal;font-size:12px;animation:evoBlink 1s steps(2) infinite}'+
+'.evo-ready{animation:evoGlow 1.1s ease-in-out infinite}'+
+'@keyframes evoBlink{50%{opacity:.25}}@keyframes evoGlow{50%{box-shadow:0 0 14px 3px rgba(255,209,102,.7)}}'+
+/* animation toàn màn hình */
+'#evo{position:fixed;inset:0;z-index:9100;background:radial-gradient(circle at 50% 40%,#1d2440,#05070d 70%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:12px;overflow:hidden}'+
+'#evo .evo-stage{position:relative;width:min(46vmin,280px);height:min(46vmin,280px);flex:none}'+
+'#evo .evo-av{position:absolute;inset:0;transition:opacity .05s}'+
+'#evo .evo-av .avatar{width:100%;height:100%;border-radius:24px;font-size:min(20vmin,120px)}'+
+'#evo .evo-av.sil .avatar{filter:brightness(0) invert(1);box-shadow:0 0 30px 8px rgba(255,255,255,.65)}'+
+/* hình sprite sheet: nền trong suốt để bóng trắng ra đúng hình nhân vật (không phải khối vuông) */
+'#evo .evo-av .avatar[data-evosp]{background-color:transparent!important;box-shadow:none!important}'+
+'#evo .evo-av.sil .avatar[data-evosp]{filter:brightness(0) invert(1) drop-shadow(0 0 12px rgba(255,255,255,.9))}'+
+'#evo .evo-av.pop{animation:evoPop .7s cubic-bezier(.2,1.6,.4,1)}'+
+'#evo .evo-av.pulse{animation:evoPulse .35s ease-in-out infinite}'+
+'@keyframes evoPulse{50%{transform:scale(1.12)}}@keyframes evoPop{0%{transform:scale(.6)}100%{transform:scale(1)}}'+
+'#evo .evo-ring{position:absolute;left:50%;top:50%;width:40%;height:40%;margin:-20% 0 0 -20%;border:3px solid rgba(255,255,255,.8);border-radius:50%;animation:evoRing 1.2s ease-out forwards;pointer-events:none}'+
+'@keyframes evoRing{to{transform:scale(4.2);opacity:0}}'+
+'#evo .evo-flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}'+
+'#evo .evo-flash.go{animation:evoFlash .9s ease-out}@keyframes evoFlash{0%{opacity:1}100%{opacity:0}}'+
+'#evo .evo-spk{position:absolute;left:50%;top:50%;width:8px;height:8px;border-radius:50%;background:#ffe9a8;box-shadow:0 0 8px #ffd166;animation:evoSpk 1.1s ease-out forwards}'+
+'@keyframes evoSpk{to{transform:translate(var(--dx),var(--dy)) scale(.2);opacity:0}}'+
+'#evo .evo-title{font-family:var(--f-display,inherit);font-size:clamp(18px,3.4vmin,26px);text-align:center;min-height:1.3em;color:#fff}'+
+'#evo .evo-stats{width:min(480px,100%);display:flex;flex-direction:column;gap:7px;opacity:0;transform:translateY(12px);transition:all .5s}'+
+'#evo .evo-stats.on{opacity:1;transform:none}'+
+'#evo .evo-row{display:grid;grid-template-columns:44px 1fr 92px;gap:8px;align-items:center;font-size:14px;color:#fff}'+
+'#evo .evo-row .tr{position:relative;height:14px;border-radius:7px;background:rgba(255,255,255,.1);overflow:hidden}'+
+'#evo .evo-row .o{position:absolute;left:0;top:0;bottom:0;background:#6fa8ff;border-radius:7px}'+
+'#evo .evo-row .n{position:absolute;left:0;top:0;bottom:0;width:0;background:linear-gradient(90deg,#ffd166,#6fdc8c);border-radius:7px;transition:width var(--bar,1.1s) cubic-bezier(.2,.8,.2,1)}'+
+'#evo .evo-row .v{text-align:right;font-variant-numeric:tabular-nums}#evo .evo-row .v i{font-style:normal;color:#6fdc8c;font-weight:800;margin-left:4px;opacity:0;transition:opacity .4s}#evo .evo-row .v i.on{opacity:1}'+
+'#evo .evo-btns{display:flex;gap:8px;min-height:40px}';
+  document.head.appendChild(s);
+}
+
+/* ---- Bảng chọn ---- */
+function openEvo(iid){
+  var it=S.inv.filter(function(i){return i.iid===iid})[0];if(!it||it.busy)return;
+  var st=evoStatus(it);if(!st.ok&&!st.view){toast('Chưa đủ điều kiện tiến hóa.');return}
+  evoCss();
+  /* có từ 2 nhánh trở lên thì bắt người chơi tự chọn; chỉ 1 nhánh dùng được thì chọn sẵn */
+  EVO.it=it;EVO.busy=false;EVO.moves=[];EVO.to=(st.ok&&st.opts.length===1)?st.avail[0].to:'';
+  var el=$('#evo-dlg');
+  if(!el){el=document.createElement('div');el.id='evo-dlg';el.className='evo-ov';el.hidden=true;document.body.appendChild(el);
+    el.addEventListener('click',evoDlgClick)}
+  el.hidden=false;drawEvoDlg();playSfx('select');
+}
+function closeEvoDlg(){var el=$('#evo-dlg');if(el)el.hidden=true;EVO.it=null}
+function drawEvoDlg(){
+  var it=EVO.it,el=$('#evo-dlg');if(!it||!el)return;
+  var sp=getSp(it.sid),opts=evoOptions(it),h='<div class="evo-box"><h2>Tiến hóa '+esc(monName(it,sp))+' <span class="muted small">Lv'+it.level+'</span></h2>';
+  var cur=instStats(it),anyOk=false,actionBlock=evoActionBlockReason(it);
+  h+='<div><h3>'+(opts.length>1?'Chọn dạng tiến hóa ('+opts.length+' nhánh)':'Dạng tiến hóa')+'</h3><div class="evo-br">'+opts.map(function(e){
+    var n=getSp(e.to),have=e.item?(S.myItems[e.item]||0):1,ok=!e.item||have>0;if(ok)anyOk=true;
+    var nw=evoStatsAt(it,e.to),dt=['hp','atk','def','satk','sdef','spe'].reduce(function(a,k){return a+(nw[k]-cur[k])},0);
+    return '<button class="evo-card'+(e.to===EVO.to?' on':'')+(ok?'':' lock')+'" data-eto="'+esc(e.to)+'"'+(ok?'':' disabled title="Cần 1 '+esc(evoItemName(e.item))+' (hiện có '+have+')"')+'>'+evoAvatar(n)+'<div><b>'+esc(n.ten)+'</b><br>'+chips(n)+
+      '<div class="small muted">Tổng chỉ số '+(dt>=0?'+':'')+Math.round(dt)+'</div>'+
+      (e.item?'<div class="small '+(ok?'':'bad')+'">'+(ok?'':'🔒 ')+'Cần 1 '+esc(evoItemName(e.item))+' (có '+have+')</div>':'<div class="small muted">Không cần vật phẩm</div>')+'</div></button>'}).join('')+'</div></div>';
+  var canGo=false;
+  if(!EVO.to){
+    h+='<p class="hint" style="margin:0">'+(anyOk?'Hãy chọn một dạng tiến hóa ở trên để tiếp tục.':'Bạn chưa đủ vật phẩm cho nhánh nào. Các nhánh mờ sẽ mở khi có đủ vật phẩm cần.')+'</p>';
+  }else{
+    var n=getSp(EVO.to),pool=evoMovePool(it,EVO.to);
+    EVO.moves=EVO.moves.filter(function(m){return pool.some(function(p){return p.id===m})});
+    if(pool.length<2)EVO.moves=pool.map(function(p){return p.id});
+    h+='<div><h3>Chọn 2 chiêu giữ lại <span id="evo-mc">'+EVO.moves.length+'/'+Math.min(2,pool.length)+'</span></h3><div class="evo-mv">'+pool.map(function(p){
+      var m=MOVES[p.id];return '<button class="evo-m'+(EVO.moves.indexOf(p.id)>=0?' on':'')+'" data-emv="'+esc(p.id)+'">'+moveLine(p.id)+'<em>'+p.tag+'</em></button>'}).join('')+'</div></div>';
+    var a=cur,b=evoStatsAt(it,EVO.to),rows=[['HP','hp'],['ATK','atk'],['DEF','def'],['SATK','satk'],['SDEF','sdef'],['SPE','spe'],['CRIT','crit']];
+    h+='<div><h3>Chỉ số tại Lv'+it.level+' ('+esc(sp.ten)+' → '+esc(n.ten)+')</h3><div class="evo-prev">'+rows.map(function(r){
+      var k=r[1],x=k==='crit'?Math.round(a[k]*10)/10:Math.round(a[k]),y=k==='crit'?Math.round(b[k]*10)/10:Math.round(b[k]),d=Math.round((y-x)*10)/10;
+      return '<b>'+r[0]+'</b><span>'+x+'</span><span>→ '+y+'</span><span class="d">'+(d>0?'+'+d:(d<0?d:'='))+'</span>'}).join('')+'</div></div>';
+    canGo=EVO.moves.length===Math.min(2,pool.length)&&!EVO.busy&&!actionBlock;
+  }
+  h+=(actionBlock?'<p class="hint" style="color:var(--bad)">🔒 '+esc(actionBlock)+'</p>':'')+'<p class="hint" style="margin:0">Giữ nguyên level và IV. Hành động này không hoàn tác được.</p><p class="msg" id="evo-msg"></p>'+
+    '<div class="row" style="justify-content:flex-end"><button class="btn" data-ecancel="1">'+(anyOk?'Hủy':'Đóng')+'</button><button class="btn gold" data-ego="1"'+(canGo?'':' disabled')+(actionBlock?' title="'+esc(actionBlock)+'"':'')+'>'+(EVO.busy?'Đang tiến hóa...':'Tiến hóa')+'</button></div></div>';
+  el.innerHTML=h;
+  evoSheetWatch();
+}
+function evoDlgClick(e){
+  var t=e.target.closest('[data-eto],[data-emv],[data-ecancel],[data-ego]');
+  if(!t){if(e.target.id==='evo-dlg'&&!EVO.busy)closeEvoDlg();return}
+  if(EVO.busy)return;
+  if(t.dataset.ecancel){closeEvoDlg();return}
+  if(t.dataset.eto){EVO.to=t.dataset.eto;EVO.moves=[];playSfx('select');drawEvoDlg();return}
+  if(t.dataset.emv){
+    var id=t.dataset.emv,i=EVO.moves.indexOf(id);
+    if(i>=0)EVO.moves.splice(i,1);else{EVO.moves.push(id);if(EVO.moves.length>2)EVO.moves.shift()}
+    playSfx('click');drawEvoDlg();return;
+  }
+  if(t.dataset.ego)doEvolve();
+}
+function doEvolve(){
+  var it=EVO.it;if(!it)return;var why=evoActionBlockReason(it);if(why){toast(why);drawEvoDlg();return}EVO.busy=true;drawEvoDlg();
+  var oldInst=it,oldSp=getSp(it.sid),newSp=getSp(EVO.to);
+  api('evolve',[S.token,it.iid,EVO.to,EVO.moves]).then(function(r){
+    if(!r.success){EVO.busy=false;drawEvoDlg();var m=$('#evo-msg');if(m){m.className='msg err';m.textContent=r.message||'Không tiến hóa được.'}return}
+    var ni=mapInst(r.instance),k=S.inv.indexOf(oldInst);
+    if(k>=0)S.inv[k]=ni;else S.inv.push(ni);
+    S.myItems=r.myItems||S.myItems;
+    closeEvoDlg();
+    evoPlay(oldInst,ni,oldSp,newSp,function(){S.noRe=0;S.sel=ni.iid;renderInv();refreshData(function(){renderInv()})});
+  }).catch(function(e){EVO.busy=false;drawEvoDlg();netErr(e)});
+}
+
+/* ---- Animation ---- */
+function evoAt(ms,fn){EVO.tm.push(setTimeout(fn,ms))}
+function evoWaitIcons(sps,cb){
+  var t0=Date.now();(function chk(){
+    /* loài có sheet: chờ ảnh sheet đầy đủ (nét ở khung to) hoặc báo lỗi; loài không có sheet: như cũ */
+    var ok=sps.every(function(sp){if(evoSheetOk(sp)){var e=IMGS[sp.id];return !!spriteFor(sp)||!!(e&&e.done)}return !!iconFor(sp)});
+    if(ok||Date.now()-t0>2500)cb();else setTimeout(chk,100);
+  })();
+}
+function evoPlay(oldInst,ni,oldSp,newSp,done){
+  evoCss();S.noRe=Date.now()+60000;
+  evoWaitIcons([oldSp,newSp],function(){evoRun(oldInst,ni,oldSp,newSp,done)});
+}
+function evoRun(oldInst,ni,oldSp,newSp,done){
+  var old=$('#evo');if(old)old.remove();
+  var el=document.createElement('div');el.id='evo';
+  var a=instStats(oldInst),b=instStats(ni),rows=[['HP','hp'],['ATK','atk'],['DEF','def'],['SATK','satk'],['SDEF','sdef'],['SPE','spe'],['CRIT','crit']];
+  el.innerHTML='<div class="evo-title" id="evo-t"></div><div class="evo-stage"><div class="evo-av show" id="evo-a">'+evoAvatar(oldSp)+'</div><div class="evo-av" id="evo-b" style="opacity:0">'+evoAvatar(newSp)+'</div><div class="evo-flash" id="evo-f"></div></div>'+
+    '<div class="evo-stats" id="evo-s">'+rows.map(function(r){var k=r[1];
+      var ov=k==='crit'?Math.round(a[k]*10)/10:Math.round(a[k]),nv=k==='crit'?Math.round(b[k]*10)/10:Math.round(b[k]),mx=Math.max(ov,nv,1)*1.12;
+      return '<div class="evo-row" data-k="'+k+'" data-o="'+ov+'" data-n="'+nv+'"><b>'+r[0]+'</b><div class="tr"><div class="o" style="width:'+(100*ov/mx).toFixed(1)+'%"></div><div class="n" data-w="'+(100*nv/mx).toFixed(1)+'"></div></div><span class="v"><span class="num">'+ov+'</span><i></i></span></div>'}).join('')+'</div>'+
+    '<div class="evo-btns"><button class="btn" id="evo-skip">Bỏ qua</button><button class="btn gold" id="evo-done" hidden>Xong</button></div>';
+  document.body.appendChild(el);
+  var A=$('#evo-a'),B=$('#evo-b'),T=$('#evo-t'),F=$('#evo-f'),STG=$('#evo-s'),finished=false,stage=$('.evo-stage',el);
+  EVO.tm.forEach(clearTimeout);EVO.tm=[];
+  try{hubDuck(true)}catch(e){}
+  playSfx('evolve');T.textContent=oldSp.ten+' đang tiến hóa!';A.classList.add('pulse');
+  /* nhấp nháy bóng trắng, nhanh dần */
+  var t=EVO_UI.flashStartMs,gap=EVO_UI.flashGap0,showNew=false,ringT=EVO_UI.flashStartMs;
+  evoAt(EVO_UI.flashStartMs-120,function(){A.classList.add('sil');B.classList.add('sil','pulse')});
+  while(t<EVO_UI.flashEndMs){
+    (function(tt){evoAt(tt,function(){showNew=!showNew;A.style.opacity=showNew?0:1;B.style.opacity=showNew?1:0})})(t);
+    t+=gap;gap=Math.max(EVO_UI.flashGapMin,gap*EVO_UI.flashShrink);
+  }
+  for(var rt=ringT;rt<EVO_UI.flashEndMs;rt+=380)(function(x){evoAt(x,function(){var r=document.createElement('i');r.className='evo-ring';stage.appendChild(r);setTimeout(function(){r.remove()},1300)})})(rt);
+  /* bùng sáng, lộ Minimon mới */
+  function reveal(){
+    A.style.display='none';A.classList.remove('pulse','sil');B.classList.remove('sil','pulse');B.style.opacity=1;B.classList.add('pop');
+    F.classList.remove('go');void F.offsetWidth;F.classList.add('go');
+    T.textContent=oldSp.ten+' đã tiến hóa thành '+newSp.ten+'!';playSfx('levelup');
+    for(var i=0;i<18;i++){var s=document.createElement('i');s.className='evo-spk';var an=Math.PI*2*i/18;s.style.setProperty('--dx',Math.round(Math.cos(an)*(110+i%3*30))+'px');s.style.setProperty('--dy',Math.round(Math.sin(an)*(110+i%3*30))+'px');stage.appendChild(s);(function(x){setTimeout(function(){x.remove()},1200)})(s)}
+  }
+  evoAt(EVO_UI.flashEndMs,reveal);
+  /* thanh chỉ số dài ra */
+  function growRows(instant){
+    STG.classList.add('on');
+    $$('.evo-row',el).forEach(function(row,i){
+      var go=function(){
+        var nb=$('.n',row),num=$('.num',row),dl=$('i',row),k=row.dataset.k,ov=+row.dataset.o,nv=+row.dataset.n,d=Math.round((nv-ov)*10)/10;
+        nb.style.setProperty('--bar',instant?'0s':(EVO_UI.statBarMs/1000)+'s');nb.style.width=nb.dataset.w+'%';
+        if(instant)num.textContent=nv;else tweenNum(num,ov,nv,function(v){return k==='crit'?Math.round(v*10)/10:Math.round(v)},EVO_UI.statBarMs);
+        if(d>0){dl.textContent='+'+d;setTimeout(function(){dl.classList.add('on')},instant?0:EVO_UI.statBarMs*.6)}
+      };
+      if(instant)go();else evoAt(EVO_UI.statStartMs+i*EVO_UI.statStepMs,go);
+    });
+  }
+  evoAt(EVO_UI.statStartMs-200,function(){growRows(false)});
+  var endMs=EVO_UI.statStartMs+rows.length*EVO_UI.statStepMs+EVO_UI.statBarMs+300;
+  function showDone(){$('#evo-skip').hidden=true;$('#evo-done').hidden=false}
+  evoAt(endMs,showDone);
+  function finish(){if(finished)return;finished=true;EVO.tm.forEach(clearTimeout);EVO.tm=[];el.remove();try{hubDuck(false)}catch(e){}done&&done()}
+  $('#evo-skip').onclick=function(){
+    EVO.tm.forEach(clearTimeout);EVO.tm=[];
+    if(!A.style.display||A.style.display!=='none')reveal();
+    F.classList.remove('go');growRows(true);showDone();
+  };
+  $('#evo-done').onclick=finish;
+}
+</script>
