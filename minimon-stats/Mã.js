@@ -142,8 +142,7 @@ function readAll_() {
     return { id: str_(r.id), ten: str_(r.ten), mota: str_(r.mota), effect: str_(r.effect), rule: str_(r.rule), weight: num_(r.weight, 1) };
   }).filter(function (a) { return a.id; });
 
-  // Weather hiện dùng đúng bộ luật mặc định trong minimongame/js_status.html (WXL_DEF).
-  // Không đọc sheet Weather vì Arena hiện không lấy luật thời tiết từ sheet này.
+  // Weather: mặc định đồng bộ WXL_DEF của Arena; sheet Weather (nếu có) ghi đè theo Code.
   var weather = [
     { code: 'sun', name: 'Nắng gắt', effect: 'dame30~Fire; hurt-30~Water', vfx: 'sun' },
     { code: 'rain', name: 'Mưa', effect: 'dame30~Water; hurt-30~Fire', vfx: 'rain' },
@@ -153,6 +152,14 @@ function readAll_() {
     { code: 'snow', name: 'Tuyết rơi', effect: 'dame30~Ice; spe-1', vfx: 'snow' },
     { code: 'fog', name: 'Sương mù', effect: 'dame30~Fairy~Ghost; eva+1', vfx: 'fog' }
   ];
+  table_(ss, 'Weather').forEach(function (r) {
+    var code = str_(r.code).toLowerCase().replace(/\\s+/g, '');
+    if (!code) return;
+    var rule = weather.filter(function (w) { return w.code === code; })[0];
+    var row = { code: code, name: str_(r.name) || code, effect: str_(r.effect), vfx: str_(r.vfx).toLowerCase() || code };
+    if (rule) { rule.name = row.name; if (row.effect) rule.effect = row.effect; rule.vfx = row.vfx; }
+    else weather.push(row);
+  });
 
   // Move Pool: ưu tiên Movesheet (ô x = Minimon học được), fallback sheet Move Pool cũ.
   var movePool = {};
