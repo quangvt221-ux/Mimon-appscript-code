@@ -347,7 +347,7 @@ function submitAuth(kind){
   },true);
   L.addEventListener('input',function(e){var t=e.target;if(!t||!t.classList)return;if(t.classList.contains('bad')){t.classList.remove('bad');var k=t.id==='l-id'?'id':t.id==='l-pw'?'pw':'name',er=$('#e-'+k);if(er)er.textContent=''}});
 })();
-function boot(){
+function boot(){if(window.MBL_RUNTIME_EXTERNAL_BOOT)return;
   if(hubBgm())playMusic('menu');   /* AudioHub tự chờ lần chạm đầu tiên rồi mới phát */
   var tok='';try{tok=localStorage.getItem(TKEY)||''}catch(e){}
   var hasGas=!!(window.google&&google.script&&google.script.run)||!!window.MinimonVercel;
