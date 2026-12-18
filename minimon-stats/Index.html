@@ -137,6 +137,72 @@ svg .gl{stroke:var(--line2);stroke-width:1}
 .draw{width:min(880px,96vw)!important}.draw .bdy{overflow-x:hidden}
 
 .labbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}.labbar label{font-size:12px;color:var(--mute);display:flex;align-items:center;gap:7px}.labbar select{min-width:220px}.labbar input[type=range]{width:150px}.labgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.labcard{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px;min-width:0}.labcard h4{margin:0 0 8px;font-size:12px;color:var(--mute);display:flex;justify-content:space-between}.labstage{height:190px;display:flex;align-items:center;justify-content:center;border:1px dashed var(--line);border-radius:8px;background:var(--panel2)}.labstage canvas{max-width:100%;max-height:100%}.labmeta{display:flex;justify-content:space-between;gap:8px;color:var(--faint);font:11px var(--mono);margin-top:7px}.labpreview{display:grid;grid-template-columns:minmax(240px,360px) minmax(0,1fr);gap:14px}.labpreview .labstage{height:320px}.labstatus{font-size:12px;color:var(--mute);margin:8px 0}@media(max-width:850px){.labgrid{grid-template-columns:repeat(2,minmax(0,1fr))}.labpreview{grid-template-columns:1fr}}@media(max-width:560px){.labgrid{grid-template-columns:1fr}.labstage{height:220px}}
+
+/* ===== Balance Lab / Gallery dark skin ===== */
+:root{
+ --bg:#0f121a;--panel:#171c27;--panel2:#202839;--line:#2d3649;--line2:#252e40;
+ --text:#e9edf5;--mute:#94a0b8;--faint:#6f7d96;--accent:#5ad1ff;--accent-bg:#173448;--accent-ink:#06222e;
+ --op:#ff6b6b;--op-bg:#3c2028;--hi:#ffc857;--hi-bg:#3b3019;--ok:#6fdc8c;--ok-bg:#193628;--lo:#82b9ff;--lo-bg:#1a2d46;--xx:#9bbcff;--xx-bg:#1c3152;
+ --shadow:0 8px 24px rgba(0,0,0,.24);--r:12px;color-scheme:dark;
+}
+body{background:radial-gradient(ellipse at 50% -15%,#26364d 0,#121824 42%,#0c1018 100%);color:var(--text);font-family:Tahoma,'Segoe UI',system-ui,sans-serif}
+.top{background:rgba(18,24,36,.96);border-bottom:1px solid #2d3a50;box-shadow:0 5px 22px #0005}
+.brand{font-size:17px;color:#f4f7fc}.brand i{background:var(--accent);box-shadow:0 0 0 4px #5ad1ff22,0 0 16px #5ad1ff88}
+.layout{max-width:1760px;gap:16px;padding:16px}
+.side{top:70px}
+.card,.panel,.labcard,.sum .k,.drawer,.modal .box{background:linear-gradient(180deg,#1a2230,#151c28);border-color:#303c51;box-shadow:var(--shadow)}
+.card>h3{background:#202a3a;color:#b8c5d9;border-color:#303c51}
+.tabs{border-color:#303c51;gap:6px}
+.tabs button{border-radius:9px 9px 0 0;padding:10px 15px;color:#9eacc1}
+.tabs button.on{background:#1b3447;color:#68d8ff;border-bottom:2px solid #5ad1ff}
+.btn,button.btn{background:#202a3a;border-color:#39475e;color:#e3ebf6}
+.btn:hover{border-color:#5ad1ff;background:#26364a}
+.btn.pri{background:#167f91;border-color:#21a9c0;color:#fff}
+select,input[type=number],input[type=text],input[type=search]{background:#111925;border-color:#35445b;color:#e7edf7}
+.panel{border-radius:12px}
+.kv div,.dan div,.formula{background:#111925;border-color:#2d3a50}
+.tw{background:#151c28;border-color:#303c51}
+th{background:#202a3a;color:#aab8cd;border-color:#354157}
+td{border-color:#293448}
+tbody tr:hover td,tbody tr.sel td{background:#20364a}
+.drawer .hd{background:#1b2432;border-color:#303c51}
+.modal{background:#050912cc}
+.hint,.stat{color:#91a0b7}
+.err{background:#3b2028;color:#ff9c9c}
+.warn{background:#3b3019;color:#ffd27a}
+.labpreview .labstage,.labstage{background:#111925;border-color:#34445d}
+@media(max-width:980px){.side{position:static}}
+/* Duel arena composition */
+.duel-wrap{display:flex;flex-direction:column;gap:12px}
+.duel-toolbar{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:end;padding:12px;background:#171f2d;border:1px solid #34445a;border-radius:12px}
+.duel-pick{display:grid;grid-template-columns:minmax(0,1fr) 76px;gap:8px;align-items:end}
+.duel-pick label{display:block;color:#9eacc1;font-size:11px;font-weight:800;letter-spacing:.08em;margin:0 0 5px}
+.duel-pick select,.duel-pick input{width:100%;height:36px}
+.duel-vs{font:900 18px Tahoma,sans-serif;color:#ffc857;text-shadow:0 2px 12px #ffc85766;padding:0 8px 8px}
+.duel-stage{position:relative;overflow:hidden;min-height:390px;border:1px solid #34445a;border-radius:14px;background:linear-gradient(180deg,#1c2b40 0%,#263c50 57%,#34485a 58%,#27374a 100%);box-shadow:inset 0 0 70px #070d18aa,0 12px 30px #0005}
+.duel-stage:before{content:"";position:absolute;inset:0 0 42% 0;background:radial-gradient(ellipse at 50% 100%,#9bbf8b33,transparent 65%),linear-gradient(180deg,#152338aa,transparent)}
+.duel-stage:after{content:"";position:absolute;left:0;right:0;bottom:0;height:42%;background:repeating-linear-gradient(165deg,transparent 0 52px,#a3b8c51a 53px 55px),linear-gradient(180deg,#526578,#34475b);border-top:2px solid #7e9aab55}
+.duel-stage-head{position:absolute;z-index:2;left:20px;right:20px;top:16px;display:flex;justify-content:space-between;color:#eaf2ff;font-weight:900;letter-spacing:.04em;text-shadow:0 2px 5px #000}
+.duel-combatants{position:absolute;z-index:2;inset:68px 5% 18px;display:grid;grid-template-columns:1fr 1fr;align-items:end;gap:8%}
+.duel-unit{display:flex;flex-direction:column;align-items:center;justify-content:end;min-width:0}
+.duel-unit.right{transform:scaleX(-1)}
+.duel-unit.right .duel-unit-info{transform:scaleX(-1)}
+.duel-unit .ico{width:clamp(100px,15vw,180px);height:clamp(100px,15vw,180px);object-fit:contain;border:0;border-radius:0;background:transparent;image-rendering:auto;filter:drop-shadow(0 14px 9px #07101d99)}
+.duel-unit-info{width:min(100%,310px);padding:9px 12px;border:1px solid #8ca0b866;border-radius:10px;background:#111b2bdc;box-shadow:0 5px 18px #0005;margin-bottom:8px}
+.duel-unit-name{display:flex;justify-content:space-between;gap:8px;color:#f2f6ff;font-weight:900;font-size:13px}
+.duel-hp{height:9px;background:#111722;border:1px solid #607187;border-radius:99px;overflow:hidden;margin-top:7px}
+.duel-hp i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#43d47b,#b7ed73)}
+.duel-unit.right .duel-hp i{margin-left:auto;background:linear-gradient(90deg,#ffad50,#f35e64)}
+.duel-shadow{width:65%;height:22px;border-radius:50%;background:#09111c66;filter:blur(7px);margin-top:-10px}
+.duel-result{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;background:#172131;border:1px solid #34445a;border-radius:12px}
+.duel-result strong{font-size:18px;color:#ffc857}
+.duel-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.duel-side{padding:14px;background:linear-gradient(180deg,#1b2636,#141c28);border:1px solid #34445a;border-radius:12px;min-width:0}
+.duel-side h4{color:#edf4ff}
+.duel-side .kv{grid-template-columns:repeat(4,minmax(0,1fr))}
+.duel-side .tw{max-height:none}
+@media(max-width:760px){.duel-toolbar{grid-template-columns:1fr}.duel-vs{text-align:center;padding:0}.duel-stage{min-height:330px}.duel-combatants{inset:70px 2% 18px;gap:2%}.duel-unit .ico{width:100px;height:100px}.duel-stats{grid-template-columns:1fr}.duel-side .kv{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
 </style>
 </head>
 <body>
@@ -805,37 +871,47 @@ function viewMoves(v) {
 
 /* ---------------- TAB: ĐỐI ĐẦU ---------------- */
 function viewDuel(v) {
-  var U = S.U, M = S.M, forms = S.R.forms;
-  if (!U.dA || !M.paths.some(function (p) { return p.key === U.dA; })) U.dA = forms[0] && forms[0].key;
-  if (!U.dB || !M.paths.some(function (p) { return p.key === U.dB; })) U.dB = forms[1] && forms[1].key || U.dA;
-  var opts = function (sel) { return M.paths.map(function (p) { return '<option value="' + esc(p.key) + '"' + (p.key === sel ? ' selected' : '') + '>' + esc(p.ids.map(function (id) { return M.mons[id].ten; }).join(' › ')) + '</option>'; }).join(''); };
-  var html = '<div class="bar"><label class="hint">A</label><select id="dA">' + opts(U.dA) + '</select><input type="number" id="lA" min="' + S.P.start + '" max="' + S.data.maxLevel + '" value="' + (U.dLvA || S.P.lv) + '" style="width:60px" title="Level của A">' +
-    '<label class="hint">B</label><select id="dB">' + opts(U.dB) + '</select><input type="number" id="lB" min="' + S.P.start + '" max="' + S.data.maxLevel + '" value="' + (U.dLvB || S.P.lv) + '" style="width:60px" title="Level của B"><button class="btn sm" id="dSw">⇄</button></div><div id="dOut"></div>';
-  v.innerHTML = html;
-  function build(key, lv) {
-    var P = {}; Object.keys(S.P).forEach(function (k) { P[k] = S.P[k]; }); P.lv = lv;
-    var path = M.paths.filter(function (p) { return p.key === key; })[0], r = E.statsForPath(M, path, Pm(P));
-    if (!r) return { err: 'Level ' + lv + ' chưa đủ để đạt dạng này (cần tiến hóa trước).' };
-    return { r: r, prof: E.makeProfile(M, r.final, r.mon, lv, { targets: 1, horizon: P.horizon, holdDame: holdDame(M, P), tackleW: S.F.tackleW, ctrlW: S.F.ctrlW, tackleP: S.F.tackleP, tackleAcc: S.F.tackleAcc, tackleSec: S.F.tackleSec }) };
+  var U=S.U,M=S.M,forms=S.R.forms;
+  if(!U.dA||!M.paths.some(function(p){return p.key===U.dA}))U.dA=forms[0]&&forms[0].key;
+  if(!U.dB||!M.paths.some(function(p){return p.key===U.dB}))U.dB=forms[1]&&forms[1].key||U.dA;
+  var opts=function(sel){return M.paths.map(function(p){return '<option value="'+esc(p.key)+'"'+(p.key===sel?' selected':'')+'>'+esc(p.ids.map(function(id){return M.mons[id].ten;}).join(' › '))+'</option>';}).join('');};
+  var html='<div class="duel-wrap"><div class="duel-toolbar">'+
+    '<div class="duel-pick"><div><label>MINIMON A · ĐỘI XANH</label><select id="dA">'+opts(U.dA)+'</select></div><div><label>LEVEL</label><input type="number" id="lA" min="'+S.P.start+'" max="'+S.data.maxLevel+'" value="'+(U.dLvA||S.P.lv)+'"></div></div>'+
+    '<div class="duel-vs">VS</div>'+
+    '<div class="duel-pick"><div><label>MINIMON B · ĐỘI ĐỎ</label><select id="dB">'+opts(U.dB)+'</select></div><div><label>LEVEL</label><input type="number" id="lB" min="'+S.P.start+'" max="'+S.data.maxLevel+'" value="'+(U.dLvB||S.P.lv)+'"></div></div>'+
+    '</div><div id="dOut"></div></div>';
+  v.innerHTML=html;
+  function build(key,lv){
+    var P={};Object.keys(S.P).forEach(function(k){P[k]=S.P[k];});P.lv=lv;
+    var path=M.paths.filter(function(p){return p.key===key;})[0],r=E.statsForPath(M,path,Pm(P));
+    if(!r)return{err:'Level '+lv+' chưa đủ để đạt dạng này (cần tiến hóa trước).'};
+    return{r:r,prof:E.makeProfile(M,r.final,r.mon,lv,{targets:1,horizon:P.horizon,holdDame:holdDame(M,P),tackleW:S.F.tackleW,ctrlW:S.F.ctrlW,tackleP:S.F.tackleP,tackleAcc:S.F.tackleAcc,tackleSec:S.F.tackleSec})};
   }
-  function show() {
-    var lA = clamp(+$('#lA').value | 0, S.P.start, S.data.maxLevel), lB = clamp(+$('#lB').value | 0, S.P.start, S.data.maxLevel);
-    U.dLvA = lA; U.dLvB = lB; save();
-    var A = build(U.dA, lA), B = build(U.dB, lB), out = $('#dOut');
-    if (A.err || B.err) { out.innerHTML = '<div class="warn">' + esc(A.err || B.err) + '</div>'; return; }
-    var d = E.duel(A.prof, B.prof, M), win = d.pA >= .5 ? 'A' : 'B', wp = win === 'A' ? d.pA : 1 - d.pA;
-    var tW = win === 'A' ? d.tA : d.tB, tL = win === 'A' ? d.tB : d.tA, left = isFinite(tL) ? clamp(1 - tW / tL, 0, 1) : 1;
-    function side(lbl, X, rt, dot) {
-      return '<div class="panel"><h4 style="display:flex;align-items:center;gap:8px">' + iconHTML(X.r.mon) + '<span>' + lbl + ': ' + esc(fname(X.r)) + ' Lv ' + X.prof.lv + ' ' + tpChips(X.r.mon.types) + '</span></h4><div class="kv"><div><small>HP</small><b>' + nf(X.prof.hp) + '</b></div><div><small>ATK / SATK</small><b>' + nf(X.prof.atk) + ' / ' + nf(X.prof.satk) + '</b></div><div><small>DEF / SDEF</small><b>' + nf(X.prof.def) + ' / ' + nf(X.prof.sdef) + '</b></div><div><small>SPE</small><b>' + nf(X.prof.spe) + '</b></div></div>' +
-        '<table class="mini" style="margin-top:8px"><thead><tr><th class="l">Đòn</th><th class="l">Hệ</th><th>×Hệ</th><th>Sát thương/lượt</th><th>Lượt/giây</th><th>DPS</th></tr></thead><tbody>' + rt.parts.map(function (p) { return '<tr><td class="l">' + esc(p.name) + (p.stab ? ' <small>(STAB)</small>' : '') + '</td><td class="l">' + tpChips([p.type]) + '</td><td class="n" style="color:' + (p.mult > 1 ? 'var(--op)' : p.mult < 1 ? 'var(--lo)' : 'inherit') + '">×' + nf(p.mult, 2) + '</td><td class="n">' + nf(p.perUse, 1) + '</td><td class="n">' + nf(p.rate, 3) + '</td><td class="n"><b>' + nf(p.dps, 1) + '</b></td></tr>'; }).join('') + '</tbody></table>' +
-        '<div class="hint" style="margin-top:6px">Tổng ' + nf(rt.dps, 1) + ' HP/giây' + (dot > 0 ? ' + bỏng/độc ' + nf(dot, 1) + '/giây' : '') + (rt.heal > 0 ? ' · hút máu ' + nf(rt.heal, 1) + '/giây' : '') + '.</div></div>';
+  function show(){
+    var lA=clamp(+$('#lA').value|0,S.P.start,S.data.maxLevel),lB=clamp(+$('#lB').value|0,S.P.start,S.data.maxLevel);
+    U.dLvA=lA;U.dLvB=lB;save();
+    var A=build(U.dA,lA),B=build(U.dB,lB),out=$('#dOut');
+    if(A.err||B.err){out.innerHTML='<div class="warn">'+esc(A.err||B.err)+'</div>';return;}
+    var d=E.duel(A.prof,B.prof,M),win=d.pA>=.5?'A':'B',wp=win==='A'?d.pA:1-d.pA;
+    var tW=win==='A'?d.tA:d.tB,tL=win==='A'?d.tB:d.tA,left=isFinite(tL)?clamp(1-tW/tL,0,1):1;
+    var hpA=clamp((1-(isFinite(d.tA)&&isFinite(d.tB)?d.tA/d.tB:0))*100,8,100),hpB=clamp((1-(isFinite(d.tB)&&isFinite(d.tA)?d.tB/d.tA:0))*100,8,100);
+    function side(lbl,X,rt,dot,pct,cls){
+      return '<div class="duel-side '+cls+'"><h4 style="display:flex;align-items:center;gap:9px">'+iconHTML(X.r.mon)+'<span>'+lbl+': '+esc(fname(X.r))+' · Lv '+X.prof.lv+' '+tpChips(X.r.mon.types)+'</span></h4><div class="kv"><div><small>HP</small><b>'+nf(X.prof.hp)+'</b></div><div><small>ATK / SATK</small><b>'+nf(X.prof.atk)+' / '+nf(X.prof.satk)+'</b></div><div><small>DEF / SDEF</small><b>'+nf(X.prof.def)+' / '+nf(X.prof.sdef)+'</b></div><div><small>SPE</small><b>'+nf(X.prof.spe)+'</b></div></div>'+
+      '<div class="tw" style="margin-top:10px"><table class="mini"><thead><tr><th class="l">Đòn</th><th class="l">Hệ</th><th>×Hệ</th><th>Sát thương/lượt</th><th>Lượt/giây</th><th>DPS</th></tr></thead><tbody>'+rt.parts.map(function(p){return '<tr><td class="l">'+esc(p.name)+(p.stab?' <small>(STAB)</small>':'')+'</td><td class="l">'+tpChips([p.type])+'</td><td class="n">×'+nf(p.mult,2)+'</td><td class="n">'+nf(p.perUse,1)+'</td><td class="n">'+nf(p.rate,3)+'</td><td class="n"><b>'+nf(p.dps,1)+'</b></td></tr>';}).join('')+'</tbody></table></div>'+
+      '<div class="hint" style="margin-top:7px">Tổng '+nf(rt.dps,1)+' HP/giây'+(dot>0?' + bỏng/độc '+nf(dot,1)+'/giây':'')+(rt.heal>0?' · hút máu '+nf(rt.heal,1)+'/giây':'')+'.</div></div>';
     }
-    out.innerHTML = '<div class="panel" style="text-align:center"><div style="font-size:12px;color:var(--mute)">Dự đoán (mô hình xấp xỉ)</div><div style="font-size:24px;font-weight:800;margin:4px 0">' + (win === 'A' ? esc(fname(A.r)) : esc(fname(B.r))) + ' thắng · ' + nf(wp * 100, 0) + '%</div><div class="hint">' + (isFinite(tW) ? 'hạ đối thủ sau ~' + (tW > 300 ? 'hơn 5 phút' : nf(tW, 0) + 's') + ', còn khoảng ' + nf(left * 100, 0) + '% máu.' : 'không bên nào hạ được bên kia.') + '  A hạ B mất ' + (isFinite(d.tA) ? nf(d.tA, 0) + 's' : '∞') + ' · B hạ A mất ' + (isFinite(d.tB) ? nf(d.tB, 0) + 's' : '∞') + '</div></div>' +
-      '<div class="grid2">' + side('A (đánh B)', A, d.rAB, d.dotB) + side('B (đánh A)', B, d.rBA, d.dotA) + '</div>';
+    out.innerHTML='<div class="duel-stage"><div class="duel-stage-head"><span>ARENA · '+esc(fname(A.r))+' <small>VS</small> '+esc(fname(B.r))+'</span><span>LEVEL '+lA+' / '+lB+'</span></div><div class="duel-combatants">'+
+      '<div class="duel-unit"><div class="duel-unit-info"><div class="duel-unit-name"><span>'+esc(fname(A.r))+'</span><span>Lv '+lA+'</span></div><div class="duel-hp"><i style="width:'+hpA+'%"></i></div></div>'+iconHTML(A.r.mon)+'<div class="duel-shadow"></div></div>'+
+      '<div class="duel-unit right"><div class="duel-unit-info"><div class="duel-unit-name"><span>'+esc(fname(B.r))+'</span><span>Lv '+lB+'</span></div><div class="duel-hp"><i style="width:'+hpB+'%"></i></div></div>'+iconHTML(B.r.mon)+'<div class="duel-shadow"></div></div>'+
+      '</div></div>'+
+      '<div class="duel-result"><div><div class="hint">DỰ ĐOÁN THEO MÔ HÌNH SÁT THƯƠNG</div><strong>'+esc(win==='A'?fname(A.r):fname(B.r))+' thắng · '+nf(wp*100,0)+'%</strong><div class="hint">'+(isFinite(tW)?'Hạ đối thủ sau ~'+(tW>300?'hơn 5 phút':nf(tW,0)+'s')+', còn khoảng '+nf(left*100,0)+'% máu.':'Không bên nào hạ được bên kia.')+'</div></div><button class="btn sm" id="dSw">⇄ Đổi bên</button></div>'+
+      '<div class="duel-stats">'+side('ĐỘI XANH · A',A,d.rAB,d.dotB,hpA,'')+side('ĐỘI ĐỎ · B',B,d.rBA,d.dotA,hpB,'')+'</div>';
     paintIcons(out);
   }
-  $('#dA', v).onchange = function (e) { U.dA = e.target.value; show(); }; $('#dB', v).onchange = function (e) { U.dB = e.target.value; show(); };
-  $('#lA', v).onchange = show; $('#lB', v).onchange = show; $('#dSw', v).onclick = function () { var t = U.dA; U.dA = U.dB; U.dB = t; t = $('#lA').value; $('#lA').value = $('#lB').value; $('#lB').value = t; render(); };
+  $('#dA',v).onchange=function(e){U.dA=e.target.value;show();};
+  $('#dB',v).onchange=function(e){U.dB=e.target.value;show();};
+  $('#lA',v).onchange=show;$('#lB',v).onchange=show;
+  $('#dSw',v).onclick=function(){var t=U.dA;U.dA=U.dB;U.dB=t;t=$('#lA').value;$('#lA').value=$('#lB').value;$('#lB').value=t;show();};
   show();
 }
 
