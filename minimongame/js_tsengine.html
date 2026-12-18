@@ -295,14 +295,15 @@ function tsFillZone(st, D, ev) {
 
 /* ---- Dự báo sát thương (không dùng RNG) ---- */
 function tsForecast(st, D, a, d, mi) {
+  RPG_CURD = D; RPG_CURST = st;
   var info = tsMoveInfo(st, D, a, mi), mv = info.mv;
   var fixF = info.fx.filter(function (f) { return f.k === 'fix'; })[0];
   if (info.self || !(mv.power > 0 || fixF)) return { dmg: 0, lo: 0, hi: 0, mult: 1, hit: 100, crit: 0, status: true };
-  if (fixF) { var hitF = rpgHitPct(a, d, mv.accuracy == null ? 100 : mv.accuracy); return { dmg: fixF.n, lo: fixF.n, hi: fixF.n, mult: 1, hit: Math.round(hitF), crit: 0, status: false }; }      // fix[x]: sát thương cố định
+  if (fixF) { var hitF = rpgHitPct(a, d, mv.accuracy == null ? 100 : mv.accuracy, mv.he); return { dmg: fixF.n, lo: fixF.n, hi: fixF.n, mult: 1, hit: Math.round(hitF), crit: 0, status: false }; }      // fix[x]: sát thương cố định
   var sp_ = mv.category === 'Special', mult = rpgTypeMult(D.chart, mv.he, d.type, d.type2);
   var base = (rpgEff(a, sp_ ? 'satk' : 'atk') * mv.power / Math.max(rpgEff(d, sp_ ? 'sdef' : 'def'), 1)) * (0.8 + a.lv * 0.05);
   var mm = rpgModMul(a, d, mv.he, mv.category), k = base * mult * st.dm * mm;
-  var acc = (mv.accuracy == null ? 100 : mv.accuracy), hit = rpgHitPct(a, d, acc);
+  var acc = (mv.accuracy == null ? 100 : mv.accuracy), hit = rpgHitPct(a, d, acc, mv.he);
   var lo = mult === 0 ? 0 : Math.max(1, Math.round(k * 0.85)), hi = mult === 0 ? 0 : Math.max(1, Math.round(k));
   var cr = rpgCritPct(a, cbAll_(info.fx));
   return { dmg: Math.round((lo + hi) / 2), lo: lo, hi: hi, mult: mult, hit: Math.round(hit), crit: Math.round(cr), status: false };
@@ -461,6 +462,7 @@ function tsTaunters(st, D, u, reach) {
   return out;
 }
 function tsAttack_(st, D, a, mi, d, ev) {
+  RPG_CURD = D; RPG_CURST = st;
   var F = RPG_FX, uid = a.uid; RPG_SUMD = D;      // Summon (giáp + bonus) cần D (Minimon/chiêu/Config) khi áp hiệu ứng
   if (a.hp <= 0) return;
   var wasProt = a.protN || 0; a.protN = 0; a.rolls = a.rolls || {};
@@ -520,7 +522,7 @@ function tsAttack_(st, D, a, mi, d, ev) {
     tsNorm_(a); return;
   }
   var acc = (mv.accuracy === undefined || mv.accuracy === null) ? 100 : mv.accuracy;
-  function accPr_(x) { return rpgHitPct(a, x, acc) / 100; }
+  function accPr_(x) { return rpgHitPct(a, x, acc, mv.he) / 100; }
   var victims = [d], vfx = {};
   if (info.aoe) {
     /* AoE: đánh MỌI đơn vị nằm trong tầm (hình dạng srange tính từ ô người tung, boss 2x2 tính theo mọi ô); mỗi mục tiêu tung xúc xắc trúng riêng, đánh lần lượt từ gần tới xa. Mặc định chỉ phe địch (@ali = đồng đội, @target + @ali = cả hai). */
@@ -603,6 +605,7 @@ function tsAbTurnEnd_(st, side, ev) {
   tsSide(st, side).forEach(function (u) { if (u.ab) rpgAbTrig_(st, 'turnend', u, u.uid, tsSide(st, side === 'p' ? 'e' : 'p'), tsAbId_, { mult: 1, power: 0 }, ev); });
 }
 function tsEndPhase_(st, D, side, ev) {
+  RPG_CURD = D; RPG_CURST = st;
   var F = RPG_FX, us = tsSide(st, side);
   tsAbEnterAll_(st, ev); tsAbTurnEnd_(st, side, ev);      // Ability
   us.forEach(function (u) {
