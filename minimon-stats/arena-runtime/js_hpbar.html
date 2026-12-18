@@ -1,0 +1,175 @@
+<script>
+/* =====================================================================
+   THANH MÁU CHUẨN UI (HpBar)
+   Chỉ dùng cho các chế độ có đúng 1 Minimon của mình: Phiêu lưu (js_rpg) và Đấu trực tiếp 1vs1 (js_action).
+   KHÔNG dùng cho Đấu trường / Raid / Dungeon... (nhiều đơn vị, thanh máu vẽ thẳng trên canvas trong js_draw).
+
+   Cách dùng
+     HpBar.set(fill, hp, maxhp, tuyChon)    gọi mỗi khi HP đổi; gọi lặp mỗi frame cũng được (không đổi thì không làm gì).
+     HpBar.reset(fill, hp, maxhp, tuyChon)  đặt thẳng giá trị, không hiệu ứng (đơn vị mới / vào trận mới).
+   fill = thẻ bên trong thanh nền; thanh nền = cha của fill; khung chứa = cha của thanh nền (nơi nổi chữ và tia sáng).
+   tuyChon: color (đổi màu theo %), right (thanh căn phải), dir (-1 chữ bay lên, 1 bay xuống), text (hiện số), snap (đặt thẳng).
+
+   Hiệu ứng (thông số ở HpBar.cfg)
+     1. Tụt từ từ      shown = lerp(shown, hp, 6*dt)
+     2. Vệt máu mất    đợi 0,45s rồi lost = lerp(lost, shown, 5*dt)
+     3. Rung và nháy   shake(12px, 0,2s) + nháy sáng
+     4. Đấm nảy        scale.y = 1,3 rồi lò xo về 1,0
+     5. Số sát thương  "-dmg" bay ra từ mép thanh
+     6. Đổi màu        t > 0,6 xanh; t > 0,3 vàng; còn lại đỏ
+     7. Hồi máu        "+heal" và tia sáng ở mép thanh
+   Đòn rất nhẹ (dưới 10% máu tối đa) rung/nảy/nháy nhẹ hơn theo tỉ lệ (tối thiểu 40%). Máy bật "giảm chuyển động" thì bỏ rung/nảy/nháy.
+   ===================================================================== */
+var HpBar=(function(){
+  var CFG={follow:6,lostWait:.45,lostFollow:5,shake:12,shakeT:.2,punch:1.3,springK:260,springC:15,flashT:.2,flashGain:1.4,
+    green:.6,yellow:.3,minFx:.5,bigHit:.1,minK:.4,textMs:900,maxText:6,sparks:7};
+  var list=[],raf=0,last=0;
+  function clamp(v,a,b){return v<a?a:v>b?b:v}
+  function reduced(){try{return !!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)}catch(e){return false}}
+  function css(){
+    if(document.getElementById('hpb-css'))return;
+    var s=document.createElement('style');s.id='hpb-css';
+    s.textContent=
+    '.hpb-track{position:relative}'+
+    '.hpb-track>.hpb-lost{display:block;position:absolute;left:0;top:0;bottom:0;width:100%;z-index:0;border-radius:6px;background:var(--hpb-lost,#ffd6a5);pointer-events:none}'+
+    '.hpb-track>.hpb-lost.r{left:auto;right:0}'+
+    '.hpb-track>i.hpb-fill{position:relative;z-index:1;transition:none}'+
+    '.hpb-track>i.hpb-fill[data-hc="g"]{background:var(--good,#6fdc8c)}'+
+    '.hpb-track>i.hpb-fill[data-hc="y"]{background:#ffc857}'+
+    '.hpb-track>i.hpb-fill[data-hc="r"]{background:var(--bad,#ff6b6b)}'+
+    '.hpb-t{display:block;position:absolute;z-index:8;pointer-events:none;font-weight:800;font-size:15px;line-height:1;white-space:nowrap;text-shadow:0 1px 0 #000,0 0 6px #000;transform:translate(-50%,-50%);animation:hpbT .9s ease-out forwards}'+
+    '.hpb-t.d{color:#ff8a8a}.hpb-t.h{color:#7dffa6}'+
+    '.hpb-s{display:block;position:absolute;z-index:8;pointer-events:none;width:5px;height:5px;margin:-2.5px 0 0 -2.5px;border-radius:50%;background:#e6ffed;box-shadow:0 0 6px 2px #6fe39a;animation:hpbS .7s ease-out both}'+
+    '@keyframes hpbT{0%{opacity:0;transform:translate(-50%,-50%) scale(.6)}15%{opacity:1;transform:translate(-50%,-50%) scale(1.25)}100%{opacity:0;transform:translate(-50%,calc(-50% + var(--dy,-30px))) scale(1)}}'+
+    '@keyframes hpbS{0%{opacity:1;transform:translate(0,0) scale(1)}100%{opacity:0;transform:translate(var(--dx,0),var(--dy,-16px)) scale(.2)}}';
+    document.head.appendChild(s);
+  }
+  css();
+  /* Mỗi thanh có 1 trạng thái gắn vào chính thẻ fill (fill bị dựng lại thì trạng thái cũ tự bỏ) */
+  function bind(fill,o){
+    var s=fill._hpb;
+    if(!s){
+      var track=(o&&o.track)||fill.parentNode,host=(o&&o.host)||track.parentNode;
+      try{if(getComputedStyle(host).position==='static')host.style.position='relative'}catch(e){}
+      track.classList.add('hpb-track');fill.classList.add('hpb-fill');
+      var lost=document.createElement('hpb-l');lost.className='hpb-lost';track.insertBefore(lost,fill);
+      s=fill._hpb={fill:fill,track:track,host:host,lost:lost,init:false,hp:0,max:1,shown:1,lostV:1,wait:0,
+        shA:0,shT:0,shD:CFG.shakeT,fl:0,ps:1,pv:0,hc:'',active:false,right:false,color:false,dir:-1,text:true};
+    }
+    if(o){
+      if(o.right!=null){s.right=!!o.right;s.lost.className='hpb-lost'+(s.right?' r':'')}
+      if(o.color!=null)s.color=!!o.color;
+      if(o.dir!=null)s.dir=o.dir<0?-1:1;
+      if(o.text!=null)s.text=!!o.text;
+    }
+    return s;
+  }
+  function paint(s,tx,ty){
+    var f=s.fill,sh=clamp(s.shown,0,1),lo=clamp(s.lostV,0,1),st=s.track.style;
+    f.style.width=(sh*100).toFixed(2)+'%';
+    s.lost.style.width=(lo*100).toFixed(2)+'%';
+    if(s.color){var c=sh>CFG.green?'g':sh>CFG.yellow?'y':'r';if(c!==s.hc){s.hc=c;f.setAttribute('data-hc',c)}}
+    else if(s.hc){s.hc='';f.removeAttribute('data-hc')}
+    st.transform=(tx||ty||s.ps!==1)?'translate('+tx.toFixed(1)+'px,'+ty.toFixed(1)+'px) scaleY('+s.ps.toFixed(3)+')':'';
+    st.filter=s.fl>0?'brightness('+(1+CFG.flashGain*s.fl).toFixed(2)+')':'';
+  }
+  /* Trả về true nếu thanh còn đang chuyển động */
+  function step(s,dt){
+    var tgt=s.max>0?s.hp/s.max:0,busy=false,diff=tgt-s.shown,tx=0,ty=0;
+    /* 1. tụt từ từ */
+    if(Math.abs(diff)>.0004){s.shown+=diff*Math.min(1,CFG.follow*dt);busy=true}else s.shown=tgt;
+    /* 2. vệt máu vừa mất: đứng yên lostWait giây rồi mới đuổi theo shown */
+    if(s.lostV<s.shown)s.lostV=s.shown;
+    else if(s.lostV>s.shown){
+      busy=true;
+      if(s.wait>0)s.wait-=dt;
+      else{s.lostV+=(s.shown-s.lostV)*Math.min(1,CFG.lostFollow*dt);if(s.lostV-s.shown<.0004)s.lostV=s.shown}
+    }
+    /* 3. rung (giảm dần theo thời gian) */
+    if(s.shT>0){s.shT-=dt;var a=s.shA*Math.max(0,s.shT/s.shD);tx=(Math.random()*2-1)*a;ty=(Math.random()*2-1)*a*.5;busy=true}
+    /* 4. đấm nảy: lò xo kéo scale.y về 1 */
+    if(s.ps!==1||s.pv!==0){
+      var h=dt/2,i;for(i=0;i<2;i++){s.pv+=(-CFG.springK*(s.ps-1)-CFG.springC*s.pv)*h;s.ps+=s.pv*h}
+      if(Math.abs(s.ps-1)<.002&&Math.abs(s.pv)<.02){s.ps=1;s.pv=0}else busy=true;
+    }
+    /* nháy sáng */
+    if(s.fl>0){s.fl=Math.max(0,s.fl-dt/CFG.flashT);busy=true}
+    paint(s,tx,ty);
+    return busy;
+  }
+  function loop(ts){
+    raf=0;
+    var dt=last?Math.min(.05,(ts-last)/1000):.016,keep=[],i,s;last=ts;
+    for(i=0;i<list.length;i++){
+      s=list[i];
+      if(!s.fill.isConnected){s.active=false;continue}      /* thanh đã bị dựng lại: bỏ */
+      if(step(s,dt))keep.push(s);else{s.active=false;paint(s,0,0)}
+    }
+    list=keep;
+    if(list.length)raf=requestAnimationFrame(loop);else last=0;
+  }
+  function wake(s){
+    if(!s.active){s.active=true;list.push(s)}
+    if(!raf){last=0;raf=requestAnimationFrame(loop)}
+  }
+  function edgeX(s,f){var t=s.track;return t.offsetLeft+t.offsetWidth*(s.right?1-f:f)}
+  /* Chữ nổi ("-dmg" / "+heal") bay ra từ mép thanh */
+  function pop(s,txt,cls,f){
+    var ex=s.host.querySelectorAll('.hpb-t'),el=document.createElement('hpb-t'),t=s.track;
+    if(ex.length>=CFG.maxText&&ex[0].parentNode)ex[0].parentNode.removeChild(ex[0]);
+    el.className='hpb-t '+cls;el.textContent=txt;
+    el.style.left=edgeX(s,f)+'px';el.style.top=(t.offsetTop+(s.dir>0?t.offsetHeight:0))+'px';
+    el.style.setProperty('--dy',(s.dir*30)+'px');
+    s.host.appendChild(el);
+    setTimeout(function(){if(el.parentNode)el.parentNode.removeChild(el)},CFG.textMs+120);
+  }
+  /* Tia sáng ở mép thanh khi hồi máu */
+  function sparkle(s,f){
+    var t=s.track,x=edgeX(s,f),y=t.offsetTop+t.offsetHeight/2,i,p;
+    for(i=0;i<CFG.sparks;i++){
+      p=document.createElement('hpb-s');p.className='hpb-s';
+      p.style.left=x+'px';p.style.top=y+'px';p.style.animationDelay=(Math.random()*.15).toFixed(2)+'s';
+      p.style.setProperty('--dx',((Math.random()*2-1)*22).toFixed(0)+'px');
+      p.style.setProperty('--dy',(s.dir*(8+Math.random()*18)).toFixed(0)+'px');
+      s.host.appendChild(p);
+      (function(q){setTimeout(function(){if(q.parentNode)q.parentNode.removeChild(q)},950)})(p);
+    }
+  }
+  function hurt(s,dmg,hp){
+    var k=clamp(dmg/s.max/CFG.bigHit,CFG.minK,1);
+    s.wait=CFG.lostWait;                                  /* vệt máu đợi rồi mới tụt */
+    if(!reduced()){
+      s.shA=CFG.shake*k;s.shT=s.shD=CFG.shakeT;            /* rung */
+      s.fl=1;                                             /* nháy */
+      s.ps=1+(CFG.punch-1)*k;s.pv=0;                      /* đấm nảy */
+    }
+    if(s.text)pop(s,'-'+Math.round(dmg),'d',hp/s.max);
+  }
+  function heal(s,amt,hp){
+    if(!reduced())sparkle(s,hp/s.max);
+    if(s.text)pop(s,'+'+Math.round(amt),'h',hp/s.max);
+  }
+  function snap(s,hp,max){
+    s.init=true;s.hp=hp;s.max=max;s.shown=s.lostV=hp/max;
+    s.wait=0;s.shT=0;s.shA=0;s.fl=0;s.ps=1;s.pv=0;
+    paint(s,0,0);
+  }
+  function set(fill,hp,max,o){
+    if(!fill)return null;
+    var s=bind(fill,o);
+    max=max>0?max:1;hp=clamp(+hp||0,0,max);
+    if(!s.init||(o&&o.snap)){snap(s,hp,max);return s}
+    var d=hp-s.hp;
+    s.max=max;
+    if(Math.abs(d)>=CFG.minFx){if(d<0)hurt(s,-d,hp);else heal(s,d,hp)}
+    s.hp=hp;
+    if(d!==0||s.shown!==hp/max||s.lostV!==s.shown||s.shT>0||s.fl>0||s.ps!==1)wake(s);      /* không đổi gì thì không chạy vòng lặp */
+    return s;
+  }
+  function reset(fill,hp,max,o){
+    if(!fill)return null;
+    var s=bind(fill,o);max=max>0?max:1;snap(s,clamp(+hp||0,0,max),max);return s;
+  }
+  return {set:set,reset:reset,cfg:CFG};
+})();
+</script>
