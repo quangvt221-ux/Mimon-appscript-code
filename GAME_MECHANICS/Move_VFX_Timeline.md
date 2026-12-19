@@ -1,11 +1,11 @@
 # MINIMON BATTLE — MOVE VFX TIMELINE
 
 - **Tài liệu:** Đặc tả cấu hình và phát triển VFX Timeline cho Move
-- **Phiên bản:** 1.0 — bản đặc tả nền
-- **Ngày:** 15/12/2026
+- **Phiên bản:** 1.1
+- **Ngày:** 19/12/2026 (v1.0: 15/12/2026)
 - **Phạm vi:** Google Sheet `Move`, cột `VfxMode` và `VfxTl`; chuẩn bị asset và mô tả Move.
 - **Code tham chiếu:** GAS, commit `9ec1cc0bef5329d5924fd7948c59f916dc29475e`
-- **Trạng thái:** C/P/T/G đã có trong parser hiện tại; H (đường/sàn lưu lại của projectile) là đề xuất mới, chưa được code hỗ trợ.
+- **Trạng thái:** C/P/R/T/G/L đã có trong parser hiện tại. Đề xuất H (vệt/sàn lưu lại dọc đường bay) đã được triển khai dưới tên lớp **L** (mục 6). Re phát lại P/R/T/L (mục 4A). Chưa chạy thử trên game thật cùng asset thật.
 
 > Đây là tài liệu phát triển theo từng Move. Không tự sửa code hoặc mở rộng cú pháp trong Sheet trước khi phần mở rộng được xác nhận và triển khai.
 
@@ -59,6 +59,21 @@ Ví dụ: nếu `CastTime=2` giây thì 1 tick tương ứng 0,2 giây. Mốc ti
 - Phù hợp với vòng ma pháp, vùng năng lượng, dấu ấn mặt đất hoặc hiệu ứng phủ nền quanh người tung.
 - G không tự tạo vùng sát thương hoặc vùng chọn mục tiêu gameplay.
 
+### 3.5. R — Route Trail
+
+- Vệt đường bay: vẽ 4 bản nhỏ dần (cỡ khoảng 56 px) đuổi theo sau đầu projectile dọc đường từ người tung đến từng mục tiêu.
+- Đầu của R chạy hết quãng đường đúng trong cửa sổ tick của chính nó; vệt không nằm lại trên sàn.
+- Chỉ là hình ảnh. Muốn vệt kéo dài liên tục từ người tung tới mục tiêu thì dùng L (mục 3.6).
+
+### 3.6. L — Lane (dải kéo giãn từ người tung tới mục tiêu)
+
+- Một khung hình dải ngang, kéo giãn theo khoảng cách từ người tung đến từng mục tiêu, xoay theo đường nối hai bên (không cần `/r`).
+- Vẽ ở pass nền, dưới Minimon, nằm trên mặt đất; không ép dẹt như G.
+- Nếu Timeline có lớp P: dải chỉ dài tới chỗ đầu đạn P đang ở (đuôi dài ra theo P, không bao giờ vượt trước P) rồi giữ nguyên đủ chiều dài đến hết cửa sổ tick của L, mờ dần ở cuối cửa sổ. Khi có nhiều lớp P thì bám theo lớp P đầu tiên trong chuỗi.
+- Nếu không có lớp P: dải dài đủ ngay từ đầu cửa sổ.
+- `/s` đổi độ dày dải, không đổi chiều dài (chiều dài luôn bằng khoảng cách tới mục tiêu). Cần frame dạng dải ngang (rộng hơn cao).
+- Chỉ là hình ảnh: không tạo hitbox, sát thương hay vùng cản. Không vẽ khi người tung tự nhắm vào chính mình.
+
 ## 4. Các mốc đồng bộ gameplay
 
 | Mốc | Ý nghĩa |
@@ -76,6 +91,15 @@ Quy tắc đã thấy trong code:
 
 Không nhầm hiệu ứng hình ảnh T/G với các mốc gameplay Dame/Effect.
 
+## 4A. Re (đòn thêm) và Timeline
+
+Mỗi lần engine đánh thêm theo Re (nhịp 0,25 giây như cũ), Timeline phát lại thêm một lượt gồm các lớp **P, R, T và L** tại mục tiêu đó; mỗi lần Re có đường đạn P riêng bay từ người tung. Lượt phát lại bắt đầu từ tick sớm nhất trong các lớp P/R/T/L; lớp C và G không lặp lại.
+
+Hệ quả cần lưu ý khi thiết kế:
+- Mọi lớp T trong chuỗi (kể cả T ở tick muộn) đều được phát lại ở mỗi lần Re, nên hiệu ứng trúng sẽ dày lên khi Re nhiều.
+- Một lượt phát dài theo cửa sổ tick × `CastTime/10` (có thể lâu hơn 0,25 giây) nên nhiều lượt chồng nhau; giới hạn 14 lượt cùng lúc (`TL_MAXPLAY`). Muốn đạn nhanh hơn thì giảm `CastTime`.
+- Từ v1.1 Re phát lại cả P/R/L; trước đó chỉ phát lại lớp T.
+
 ## 5. Cú pháp cấu hình
 
 Các mục được ngăn cách bằng dấu chấm phẩy `;`.
@@ -87,10 +111,26 @@ C=VFX_CODE(start-end);P=VFX_CODE(start-end);T=VFX_CODE(start-end);G=VFX_CODE(sta
 ```
 
 Một mục lớp gồm:
-- Vai lớp: C, P, T hoặc G theo parser hiện tại.
+- Vai lớp: C, P, R, T, G hoặc L theo parser hiện tại. Có thể khai báo nhiều dòng cùng một vai (ví dụ nhiều `T=` với các cửa sổ tick khác nhau để ghép một chuỗi khung tĩnh).
 - Mã VFX: mã atlas hoặc Asset ID theo cú pháp parser VFX.
 - Cửa sổ tick: `(bắt_đầu-kết_thúc)`.
 - Modifier: các modifier mã VFX hợp lệ như `/r`, `/loop`, `/f10`, `/s1.2`.
+
+Modifier dùng chung cho mọi lớp (cú pháp Asset):
+
+| Modifier | Tác dụng |
+|---|---|
+| `/r` | xoay hình theo hướng bay (P, R); với L luôn tự xoay theo đường nối nên không cần |
+| `/s1.5` | tỉ lệ kích thước (mặc định 1,25). Với L: độ dày dải |
+| `/sp` | tự xoay tròn |
+| `/a90` | xoay lệch góc cố định (độ), ví dụ `/a180` khi hình bay ngược |
+| `/o0.5` | độ mờ |
+| `/f20` | tốc độ khung hình (khung/giây) |
+| `/ox10`, `/oy-5` | dịch vị trí theo trục của hình |
+| `/z` | thứ tự lớp vẽ |
+| `/loop`, `/once` | lặp luân phiên các khung đã chọn theo fps trong cửa sổ, hoặc chỉ chạy một lượt |
+
+Muốn P có các khung luân phiên (animation xoay vòng) thì dùng `/loop`, ví dụ `P=F002:2-3.2/r/loop/f20(2-8)`. Không có `/loop` thì các khung đã chọn chạy một lượt chia đều trong cửa sổ.
 
 Ví dụ cú pháp có trong chú thích code:
 
@@ -110,7 +150,9 @@ Diễn giải:
 
 ## 6. Đề xuất mở rộng lớp H — Projectile Ground Trail
 
-<badge color="warning">Đề xuất — chưa được triển khai</badge>
+<badge color="success">Đã triển khai ngày 19/12/2026 dưới tên lớp L (xem mục 3.6)</badge>
+
+> Đề xuất dưới đây giữ nguyên làm lịch sử thiết kế. Khi triển khai chọn ký tự `L` thay cho `H` để không trùng với `H` (Hit) của Flow. Các điểm đã chốt: đường thẳng caster–target; sprite kéo giãn và xoay theo đường nối; dài ra theo đầu đạn P và giữ đến hết cửa sổ; vẽ dưới Minimon; một dải cho mỗi mục tiêu; không tạo gameplay. Còn mở: hành vi khi cast bị ngắt (dải theo vòng đời lượt Timeline như các lớp khác: lớp chưa chạy bị hủy, lớp đang chạy mờ dần).
 
 ### 6.1. Mục tiêu
 
@@ -175,12 +217,13 @@ Tuy nhiên, cú pháp trên chưa đủ để mô tả đầy đủ hai đầu m
 
 Theo code đã đối chiếu:
 
-- Vai được nhận diện: C, P, T, G.
-- Chưa có vai H cho Ground Trail trong parser Timeline. `H` của Flow là vai Hit, thuộc ngôn ngữ cấu hình khác.
+- Vai được nhận diện: C, P, R, T, G, L.
+- Lớp L thay cho H Ground Trail đề xuất. `H` của Flow là vai Hit, thuộc ngôn ngữ cấu hình khác; parser Timeline không nhận `H`.
 - `Dame` và `Effect` bị giới hạn tối đa tick 10.
 - Cửa sổ lớp phải có kết thúc lớn hơn bắt đầu và không vượt quá `TL_MAXTICK=30`.
 - Số lượt hiển thị đồng thời có giới hạn `TL_MAXPLAY=14`.
-- Lớp G được vẽ ở pass dưới Minimon; C/P/T ở pass trên.
+- Lớp G và L được vẽ ở pass dưới Minimon; C/P/R/T ở pass trên.
+- Mỗi khai báo lớp có thể lặp lại cùng vai; không có giới hạn riêng cho số dòng ngoài độ dài tối đa của `VfxTl` (600 ký tự).
 - Lỗi cấu hình hoặc tải ảnh cần được bỏ qua an toàn, không làm hỏng gameplay.
 
 Các giới hạn trên mô tả code tại commit tham chiếu; cần rà lại trước khi thay đổi parser.
@@ -191,7 +234,7 @@ Mỗi Move được xử lý theo thứ tự:
 
 1. **Đọc dữ liệu:** lấy đúng dòng Move, MoveGuide và các trường liên quan.
 2. **Chọn ý đồ hình ảnh:** mô tả diễn biến từ lúc cast đến khi kết thúc.
-3. **Lập timeline:** xác định C/P/T/G và các mốc Dame/Effect; H chỉ dùng sau khi được triển khai.
+3. **Lập timeline:** xác định C/P/R/T/G/L và các mốc Dame/Effect.
 4. **Chốt cấu hình:** thống nhất `CastTime`, `VfxMode=tl`, `VfxTl` và các mã asset.
 5. **Chuẩn bị asset:** xác định frame, kích thước, hướng, màu, layer và thời lượng.
 6. **Cập nhật Sheet:** ghi cấu hình đã duyệt vào đúng Move.
@@ -206,10 +249,11 @@ Không cập nhật hàng loạt nhiều Move trước khi hoàn tất một Mov
 - [ ] Đã đọc Power, Accuracy, Category, Range, Cooldown, PP, Effect, Target và CastTime.
 - [ ] Đã xác nhận Move có dùng Timeline.
 - [ ] Đã phân biệt hiệu ứng hình ảnh và tác dụng gameplay.
-- [ ] Các lớp C/P/T/G có cửa sổ tick hợp lệ.
+- [ ] Các lớp C/P/R/T/G/L có cửa sổ tick hợp lệ.
 - [ ] Mốc Dame/Effect đúng với thời điểm gameplay mong muốn.
 - [ ] Mã VFX và Asset ID tồn tại.
-- [ ] Không dùng H Ground Trail khi parser chưa hỗ trợ.
+- [ ] Nếu dùng L: frame là dải ngang; đã xác nhận L không vượt trước P và hướng đúng (`/a180` nếu ngược).
+- [ ] Nếu Move có Re: đã cân nhắc các lớp P/R/T/L lặp ở mỗi lần Re.
 - [ ] Đã kiểm tra trường hợp nhiều mục tiêu, miss và cast bị ngắt nếu có liên quan.
 - [ ] `MoTa` khớp với dữ liệu và hành vi thực tế.
 - [ ] Đã ghi trạng thái kiểm thử; không đánh dấu tested khi chưa chạy.
@@ -219,6 +263,7 @@ Không cập nhật hàng loạt nhiều Move trước khi hoàn tất một Mov
 | Phiên bản | Nội dung |
 |---|---|
 | 1.0 | Tạo đặc tả nền cho Timeline; tách rõ hiện trạng C/P/T/G và đề xuất H — Projectile Ground Trail. |
+| 1.1 | Ghi nhận lớp R; thêm lớp L (triển khai đề xuất H, dài ra theo đầu đạn P); Re phát lại P/R/T/L; bảng modifier (`/loop`, `/f`, `/a`, `/s`...); ví dụ Ice Blade (SM003). Chưa chạy thử trên game thật. |
 
 
 ## 11. Ví dụ áp dụng — Wet Ball (MV037)
@@ -254,3 +299,18 @@ C=F108:1-6.1(0-2);P=F108:1-6.2/r(2-8);H=F108:1-6.3(2-9);T=F108:1-6.5(8-10);Dame=
 - Dame/Effect đang đặt cùng tick 8 như phương án nháp; cần xác nhận theo thời lượng cast thực tế và cảm giác đòn đánh.
 
 **Lưu ý:** Hàng 3 trong Asset F108 được mô tả là Projectile trail; mô tả này chưa chứng minh sprite có thể kéo giãn/ghép thành dải sàn. Cần xem trực tiếp asset trước khi chốt dùng cho H Ground Trail. Hàng 7 đang được cấu hình ở Flow/legacy hiện tại với ý nghĩa Punch, không nên tự động giữ lại khi chuyển Timeline.
+
+## 12. Ví dụ áp dụng — Ice Blade (SM003), asset F002
+
+Asset `F002` (vfx002): 6 cột × 7 hàng. Hàng 1 nắm đấm theo hệ, 2 đạn tím, 3 lốc xoáy, 4 sóng nước, 5 gai băng, 6 hố đen, 7 trụ ánh sáng. Ý đồ: vệt nước kéo dài từ người tung tới mục tiêu đến hết tick 9, gai băng mọc tại mục tiêu.
+
+```text
+P=F002:6.4/r(0-6);L=F002:6.4(0-9);T=F002:1-6.5/s2(6-9);Dame=(5)
+```
+
+- P: khung nước (hàng 4, cột 6) bay từ người tung đến mục tiêu trong tick 0–6.
+- L: dải nước cùng khung, dài ra theo đầu P rồi giữ đến tick 9, nằm dưới Minimon.
+- T: gai băng (hàng 5) mọc tại mục tiêu tick 6–9, phóng to gấp đôi.
+- Dame ở tick 5 (trước khi P tới mục tiêu ở tick 6; chỉnh nếu muốn sát thương trùng lúc gai mọc).
+
+Trạng thái: bản nháp, chưa ghi vào Sheet, chưa chạy thử với ảnh thật. Kiểm tra bằng Node với giả lập vẽ: L không vượt trước P, mờ dần cuối cửa sổ, biến mất sau tick 9.
