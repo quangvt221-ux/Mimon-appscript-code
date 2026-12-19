@@ -29,7 +29,9 @@ function doGet(e) {
       .addMetaTag('viewport', 'width=device-width, initial-scale=1')
       .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
   }
-  return HtmlService.createTemplateFromFile('Index').evaluate()
+  var indexTemplate = HtmlService.createTemplateFromFile('Index');
+  indexTemplate.runtimeUrl = ScriptApp.getService().getUrl() + '?runtime=1';
+  return indexTemplate.evaluate()
     .setTitle('Minimon Balance Lab')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
