@@ -400,7 +400,7 @@ function buildCatalog(sheets: Record<string, unknown[][]>) {
       { n: Math.max(1, Math.ceil(stage.w3_count * tsCfg.enemyMul)), lv: stage.w3_lv }
     ] as Array<{ n: number; lv: number; boss?: number }>)
       .concat(tsCfg.boss ? [{ n: 1, lv: stage.w3_lv + tsCfg.bossLvAdd, boss: 1 }] : []),
-    pool: [...(stage.enemyPool || [])],
+    pool: [...(stage.enemyPool || [])], typePool: stage.typePool || [],
   }));
   const tdCfg: Record<string, any> = {
     cooldownMin: cfgNum('TdCooldownMin', 60), startTd: Math.round(cfgNum('TdStartTd', 200)),

@@ -303,10 +303,8 @@ function rpgData(catalog: any) {
   return data;
 }
 function rpgInitialState(st: any, trainBuff: any) {
-  const pp: any[] = [null, null];
-  (st.me.mv || []).forEach((move: any) => { if (move.slot >= 0) pp[move.slot] = move.pp; });
   const state: any = { curHp: Math.min(st.me.hp, st.hpCap || st.me.maxhp), curHpAt: Date.now(),
-    curPp1: pp[0], curPp2: pp[1] };
+    curPp1: null, curPp2: null, curPpAt: 0 };
   if (trainBuff !== undefined) state.trainBuff = trainBuff;
   return state;
 }
@@ -482,7 +480,7 @@ async function rpgStart(db: any, playerId: string, args: any[], catalog: any) {
     const wait = Math.ceil((needHp - hpRegen.v) * num(cfg.hpMin, 1));
     throw new Error('HP quá thấp (' + hpRegen.v + '/' + stats.hp + '). Cần ít nhất ' + needHp + ' HP, còn khoảng ' + wait + ' phút nữa.');
   }
-  const currentPp = [owned.curPp1, owned.curPp2];
+  const currentPp = [null, null];   // PP không còn lưu theo thời gian: mỗi trận bắt đầu đầy PP
   const multipliers: any = {};
   picked.forEach((item) => { multipliers[item.chiSo] = (multipliers[item.chiSo] || 1) * num(item.giaTri, 1); });
   let trainBuff: any = owned.trainBuff;
@@ -609,7 +607,13 @@ function tsData(stage: any, catalog: any) {
     .map((item: any) => String(item.id).toUpperCase() === 'RPG_HP' ? { id: item.id, k: 'heal', m: 1 } : { id: item.id, k: item.chiSo, m: item.giaTri });
   const s = (catalog.tsStages || []).find((item: any) => item.id === stage.id);
   if (!s) throw new Error('Không tìm thấy màn Chiến thuật.');
-  const pool = (s.pool || []).filter((id: string) => data.mons[id]);
+  let pool = Array.isArray(s.pool) ? s.pool.slice() : [];
+  if (!pool.length && Array.isArray(s.typePool) && s.typePool.length) {   // Stage mới chỉ có Type Pool: lấy mọi loài có hệ chính/phụ nằm trong pool
+    const tset: Record<string, number> = {};
+    s.typePool.forEach((tp: any) => { tset[String(tp.type || '').trim().toLowerCase()] = 1; });
+    pool = (data.ids || []).filter((id: string) => { const m = data.mons[id] || {}; return tset[String(m.he || '').trim().toLowerCase()] || tset[String(m.he2 || '').trim().toLowerCase()]; });
+  }
+  pool = pool.filter((id: string) => data.mons[id]);
   const stageInfo = { ...clone(s), pool: pool.length ? pool : data.ids.slice() };
   data.cfg = { ...cfg, kill: data.cfg?.kill || {}, hpMul: num(cfg.hpMul, 1), healMul: num(cfg.healMul, 2) };
   data.stage = stageInfo; data.drops = dropList;

@@ -142,21 +142,7 @@ function roomRecover(state: Record<string, any>, species: Record<string, any>, l
       summary.hpGain = after.value - before.value; summary.hp = after.value; summary.hpMax = stats.hp;
       save.curHp = after.value; save.curHpAt = after.at;
     }
-    const moves = new Map<string, Record<string, any>>((catalog.moves || []).map((move: Record<string, any>) => [String(move.id), move]));
-    const moveIds = [String(state.move1 || species.move1 || ''), String(state.move2 || species.move2 || '')];
-    const maxPp = moveIds.map((id) => Number(moves.get(id)?.pp || 20) > 0 ? Number(moves.get(id)?.pp || 20) : 20);
-    const currentPp = [state.curPp1, state.curPp2];
-    if (currentPp.some((value) => value != null)) {
-      const at = Number(state.curPpAt || leftAt), unit = Number(catalog.trainingCfg?.ppMinMinutes || 15) * 60000;
-      const regenPp = (stamp: number) => {
-        const ticks = Math.max(0, Math.floor((leftAt - (stamp || leftAt)) / unit));
-        const values = maxPp.map((max, index) => currentPp[index] == null ? max : Math.min(max, Number(currentPp[index]) + ticks));
-        return { values, at: values.every((value, index) => value >= maxPp[index]) ? leftAt : (stamp || leftAt) + ticks * unit };
-      };
-      const before = regenPp(at), after = regenPp(at - extraMs);
-      summary.ppGain = after.values.reduce((total, value, index) => total + value - before.values[index], 0);
-      save.curPp1 = after.values[0]; save.curPp2 = after.values[1]; save.curPpAt = after.at;
-    }
+    // PP không còn lưu theo thời gian: không hồi PP ở Phòng tập.
     const restUntil = Number(state.restUntil || 0);
     if (restUntil > leftAt) {
       const cut = Math.min(extraMs, restUntil - leftAt), next = restUntil - extraMs;

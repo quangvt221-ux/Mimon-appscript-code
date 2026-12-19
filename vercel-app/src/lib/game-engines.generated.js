@@ -4,6 +4,1437 @@ function rpgGrowCfg_() { return RPG_GROW_CONFIG; }
 
 function setRpgGrowConfig(value) { RPG_GROW_CONFIG = Object.assign({ hp: 0, off: 0, spe: 0 }, value || {}); }
 
+/**
+ * MINIMON BATTLE — Damage Core (foundation)
+ * Version: 0.9.0
+ *
+ * Phạm vi slice đầu tiên:
+ * - Shield gate: chặn toàn bộ Damage Request trước mọi bước tính/defense.
+ * - Reflect basis: chụp damage sau Shield, trước Armor.
+ * - Recursion guard: Fixed Damage không được kích hoạt Reflect.
+ * - Gen V Base Damage và Normal/True component split.
+ * - Effect Order 1–9 cho Normal/True/Fixed và final HP/overkill calculation.
+ * - Validated Damage Request entrypoint with Shield preflight.
+ * - Ordered post-Shield Defense handler runner (Armor through Reflection).
+ * - Damage Event payload builder; sequence remains Adapter/ORD-04-owned.
+ * - Pure end-to-end Damage Request orchestrator through HP accounting.
+ * - ORD-04 ordered post-commit event payload builder.
+ * - ORD-05/06 FIFO nested-request queue with Fixed Damage reaction guard.
+ * - ORD-07 simultaneous batch resolver using tick-start snapshots.
+ * - Immunity/Negation preflight before Shield.
+ *
+ * Chưa nối vào các Mode Adapter. Không được gọi trực tiếp để thay thế các
+ * luồng HP loss legacy cho đến khi Adapter của từng Mode được chuyển đổi.
+ */
+
+/**
+ * Kiểm tra Shield trước mọi xử lý Damage.
+ *
+ * defense.shieldActive phải do Adapter cung cấp từ state đã chuẩn hóa.
+ * HP cost không phải Damage Request không đi qua hàm này.
+ *
+ * @return {Object} PASS hoặc BLOCKED; BLOCKED không có HP loss và phải dừng pipeline.
+ */
+function damageCoreShieldGate(request, defense) {
+  if (!request || !request.requestId || !request.target || !request.target.id) {
+    return {
+      status: 'INVALID',
+      blocked: false,
+      continueProcessing: false,
+      errors: [{ code: 'INVALID_DAMAGE_REQUEST', message: 'Thiếu requestId hoặc target.id.' }]
+    };
+  }
+
+  if (!(defense && defense.shieldActive === true)) {
+    return {
+      status: 'PASS',
+      blocked: false,
+      continueProcessing: true,
+      requestId: request.requestId
+    };
+  }
+
+  return {
+    status: 'BLOCKED',
+    blocked: true,
+    continueProcessing: false,
+    skipArmor: true,
+    suppressDamageTriggers: true,
+    requestId: request.requestId,
+    targetId: request.target.id,
+    combinedDamage: 0,
+    postDefenseDamage: 0,
+    finalDamage: 0,
+    hpLost: 0,
+    overkill: 0,
+    events: [{
+      type: 'SHIELD_BLOCKED_DAMAGE',
+      requestId: request.requestId,
+      source: request.source || null,
+      damageType: request.damageType || null,
+      targetId: request.target.id,
+      attribution: request.attribution || {}
+    }]
+  };
+}
+
+/**
+ * Reflect Basis = Damage sau Shield, trước Armor.
+ * damageBeforeArmor phải là giá trị sau Effect Order và trước Armor.
+ * Trả null nếu đầu vào không hợp lệ; trả 0 nếu Shield đã chặn.
+ */
+function damageCoreGetReflectBasis(damageResult) {
+  if (!damageResult || typeof damageResult !== 'object') return null;
+  if (damageResult.status === 'BLOCKED' || damageResult.shieldBlocked === true) return 0;
+
+  var basis = damageResult.damageBeforeArmor;
+  if (typeof basis !== 'number' || !isFinite(basis) || basis < 0) return null;
+  return basis;
+}
+
+/**
+ * Fixed Damage không được Reflect tiếp.
+ * Damage Request tự đánh cũng không tạo phản sát thương lên chính nó.
+ */
+function damageCoreCanReflect(request) {
+  if (!request || !request.attacker || !request.target) return false;
+  if (request.mode === 'FIXED' || request.source === 'REFLECT') return false;
+  if (!request.attacker.id || !request.target.id) return false;
+  if (request.attacker.id === request.target.id) return false;
+  return true;
+}
+
+/**
+ * Tạo Reflect intent, chưa phải Damage Request hoàn chỉnh.
+ *
+ * Adapter phải:
+ * 1. Chuyển intent thành Damage Request mode FIXED/source REFLECT.
+ * 2. Gán Damage Type hợp lệ theo mapping đã được Owner duyệt.
+ * 3. Gửi request qua Shield/Defense của mục tiêu nhận Reflect.
+ * 4. Không gọi lại Reflect handler cho request FIXED.
+ *
+ * Không trừ HP trực tiếp tại đây.
+ */
+function damageCoreBuildReflectIntent(request, damageResult, reflectRatio) {
+  if (!damageCoreCanReflect(request)) {
+    return { status: 'NO_REFLECT', reason: 'FIXED_OR_REFLECT_OR_SELF_DAMAGE' };
+  }
+  if (typeof reflectRatio !== 'number' || !isFinite(reflectRatio) || reflectRatio < 0) {
+    return {
+      status: 'INVALID',
+      errors: [{ code: 'INVALID_REFLECT_RATIO', message: 'Reflect ratio phải là số hữu hạn không âm.' }]
+    };
+  }
+
+  var basis = damageCoreGetReflectBasis(damageResult);
+  if (basis === null) {
+    return {
+      status: 'INVALID',
+      errors: [{ code: 'INVALID_REFLECT_BASIS', message: 'Thiếu damageBeforeArmor hợp lệ.' }]
+    };
+  }
+  if (basis <= 0 || reflectRatio <= 0) return { status: 'NO_REFLECT', basis: basis };
+
+  var amount = basis * reflectRatio / 100;
+  if (!isFinite(amount) || amount <= 0) return { status: 'NO_REFLECT', basis: basis };
+
+  return {
+    status: 'READY',
+    requestId: request.requestId + ':REFLECT',
+    source: 'REFLECT',
+    mode: 'FIXED',
+    amount: amount,
+    attackerId: request.target.id,
+    targetId: request.attacker.id,
+    basis: basis,
+    ratio: reflectRatio,
+    noRecursiveReflect: true,
+    requiresTargetDefense: true,
+    attribution: {
+      originalAttackerId: request.attribution && request.attribution.originalAttackerId || request.attacker.id,
+      damageOwnerId: request.target.id,
+      reflectedDamageOwnerId: request.target.id,
+      causeId: request.requestId
+    }
+  };
+}
+
+/**
+ * Unit-level smoke checks cho các helper thuần ở slice đầu tiên.
+ * Chỉ chạy khi được gọi tường minh; không tự chạy khi load project.
+ */
+function damageCoreSelfTest() {
+  var checks = [];
+  function check(name, ok) { checks.push({ name: name, passed: !!ok }); }
+  var request = {
+    requestId: 'test-1',
+    source: 'MOVE',
+    mode: 'NORMAL',
+    damageType: 'PHY',
+    attacker: { id: 'A' },
+    target: { id: 'B' },
+    attribution: {}
+  };
+
+  var blocked = damageCoreShieldGate(request, { shieldActive: true });
+  check('Shield blocks a normal incoming request', blocked.status === 'BLOCKED' && blocked.hpLost === 0 && blocked.skipArmor);
+  var self = {
+    requestId: 'test-self',
+    source: 'RECOIL',
+    mode: 'FIXED',
+    attacker: { id: 'A' },
+    target: { id: 'A' }
+  };
+  var selfBlocked = damageCoreShieldGate(self, { shieldActive: true });
+  check('Shield gate also blocks self-inflicted damage', selfBlocked.status === 'BLOCKED' && selfBlocked.hpLost === 0);
+  check('Inactive Shield lets request continue', damageCoreShieldGate(request, { shieldActive: false }).continueProcessing === true);
+  check('Shielded hit has zero Reflect Basis', damageCoreGetReflectBasis({ status: 'BLOCKED', damageBeforeArmor: 120 }) === 0);
+  check('Reflect Basis is before Armor', damageCoreGetReflectBasis({ status: 'APPLIED', damageBeforeArmor: 120, postArmorDamage: 70 }) === 120);
+  check('Fixed Damage cannot Reflect', damageCoreCanReflect({ mode: 'FIXED', source: 'MOVE', attacker: { id: 'A' }, target: { id: 'B' } }) === false);
+  check('Reflect Damage cannot Reflect again', damageCoreCanReflect({ mode: 'FIXED', source: 'REFLECT', attacker: { id: 'B' }, target: { id: 'A' } }) === false);
+  var intent = damageCoreBuildReflectIntent(request, { status: 'APPLIED', damageBeforeArmor: 100 }, 30);
+  check('Reflect creates separate Fixed Damage intent', intent.status === 'READY' && intent.mode === 'FIXED' && intent.source === 'REFLECT' && intent.amount === 30);
+  check('Reflect intent requires target-side defenses', intent.requiresTargetDefense === true);
+  var defaultFormula = damageCoreCalculateBaseDamage({ level: 50, power: 80, attack: 100, defense: 100 });
+  check('Default formula reads divisor 3 and level coefficient 2', defaultFormula.status === 'OK' && defaultFormula.formulaConfig.divisor === 3 && defaultFormula.formulaConfig.levelCoefficient === 2 && Math.abs(defaultFormula.baseDamage - (22 * 80 / 3 + 2)) < 1e-10);
+  var customFormula = damageCoreCalculateBaseDamage({ level: 50, power: 80, attack: 100, defense: 100, formulaConfig: { divisor: 4, levelCoefficient: 3 } });
+  check('Formula config overrides divisor and level coefficient', customFormula.status === 'OK' && customFormula.formulaConfig.divisor === 4 && customFormula.formulaConfig.levelCoefficient === 3 && Math.abs(customFormula.baseDamage - (32 * 80 / 4 + 2)) < 1e-10);
+  var invalidFormula = damageCoreCalculateBaseDamage({ level: 50, power: 80, attack: 100, defense: 100, formulaConfig: { divisor: 0, levelCoefficient: -1 } });
+  check('Invalid formula config safely falls back to defaults', invalidFormula.status === 'OK' && invalidFormula.formulaConfig.divisor === 3 && invalidFormula.formulaConfig.levelCoefficient === 2);
+  var baseResult = damageCoreCalculateBaseDamage({ level: 50, power: 80, attack: 100, defense: 100, formulaConfig: { divisor: 50, levelCoefficient: 2 } });
+  check('Gen V Base Damage formula', baseResult.status === 'OK' && Math.abs(baseResult.baseDamage - 37.2) < 1e-10);
+  var lowDef = damageCoreCalculateBaseDamage({ level: 50, power: 80, attack: 100, defense: -5 });
+  check('Negative DEF/SDEF denominator is floored at 1 without mutating input', lowDef.status === 'OK' && lowDef.normalizedDefense === 1);
+  check('Negative attack stat is rejected', damageCoreCalculateBaseDamage({ level: 50, power: 80, attack: -1, defense: 100 }).status === 'INVALID');
+  check('Negative Power is rejected by base calculator', damageCoreCalculateBaseDamage({ level: 50, power: -1, attack: 100, defense: 100 }).status === 'INVALID');
+  var split = damageCoreBuildBaseComponents({ level: 50, power: 80, attack: 100, defense: 100, formulaConfig: { divisor: 50, levelCoefficient: 2 } }, 50);
+  check('True ratio splits Normal and True components with D=1', split.status === 'OK' && split.trueRatio === 50 && split.trueDamage > split.normalDamage);
+  check('True ratio above 100 is rejected', damageCoreBuildBaseComponents({ level: 50, power: 80, attack: 100, defense: 100, formulaConfig: { divisor: 50, levelCoefficient: 2 } }, 101).status === 'INVALID');
+  var ordered = damageCoreApplyEffectOrder({
+    mode: 'NORMAL', normalDamage: 100, trueDamage: 50,
+    modifiers: { typeEffectiveness: 2, stab: 1.5, criticalMultiplier: 2, gameMechanicMultiplier: 1.2 }
+  });
+  check('Normal applies Effect 1–8 before adding True and Effect 9', ordered.status === 'OK' && Math.abs(ordered.combinedDamage - 780) < 1e-10);
+  var trueOnly = damageCoreApplyEffectOrder({ mode: 'TRUE_ONLY', trueDamage: 50, modifiers: { typeEffectiveness: 3, gameMechanicMultiplier: 1.2 } });
+  check('True-only skips Effect 1–8 and applies Effect 9', trueOnly.status === 'OK' && Math.abs(trueOnly.combinedDamage - 60) < 1e-10);
+  var fixed = damageCoreApplyEffectOrder({ mode: 'FIXED', fixedDamage: 10, modifiers: { typeEffectiveness: 2, stab: 1.5, criticalMultiplier: 2, gameMechanicMultiplier: 1.2 } });
+  check('Fixed Damage applies Effect 1–9', fixed.status === 'OK' && Math.abs(fixed.combinedDamage - 72) < 1e-10);
+  check('Negative multiplier is rejected', damageCoreApplyEffectOrder({ mode: 'FIXED', fixedDamage: 10, modifiers: { stab: -1 } }).status === 'INVALID');
+  var final = damageCoreFinalizeDamage(17.6, 12);
+  check('Final rounding and HP/overkill accounting', final.status === 'APPLIED' && final.finalDamage === 18 && final.hpLost === 12 && final.hpAfter === 0 && final.overkill === 6);
+  var req = { requestId: 'math-1', source: 'MOVE', mode: 'NORMAL', damageType: 'PHY',
+    attacker: { id: 'A' }, target: { id: 'B', hp: 100 }, attribution: {},
+    base: { level: 50, power: 80, attack: 100, defense: 100, formulaConfig: { divisor: 50, levelCoefficient: 2 } }, trueRatio: 0 };
+  var reqResult = damageCoreCalculateRequest(req, { shieldActive: false });
+  check('Unified request calculator validates, Shield-preflights, and calculates', reqResult.status === 'CALCULATED' && reqResult.preflightStatus === 'PASS' && Math.abs(reqResult.combinedDamage - 37.2) < 1e-10);
+  var blockedReq = damageCoreCalculateRequest(req, { shieldActive: true });
+  check('Unified request calculator stops at active Shield', blockedReq.status === 'BLOCKED' && blockedReq.hpLost === 0 && blockedReq.damageBeforeArmor === 0);
+  var fixedReq = { requestId: 'fixed-1', source: 'REFLECT', mode: 'FIXED', damageType: 'PHY',
+    attacker: { id: 'B' }, target: { id: 'A', hp: 100 }, attribution: {}, fixed: { amount: 25 } };
+  check('Reflect request is validated as Fixed Damage', damageCoreCalculateRequest(fixedReq, { shieldActive: false }).combinedDamage === 25);
+  var environmentReq = { requestId: 'environment-1', source: 'MODE_RULE', mode: 'FIXED', damageType: 'TRUE', attacker: { id: 'SYSTEM' }, target: { id: 'B', hp: 100 }, attribution: {}, fixed: { amount: 1 } };
+  check('Mode-rule source is accepted for Fixed Damage', damageCoreCalculateRequest(environmentReq, { shieldActive: false }).combinedDamage === 1);
+  var trueReq = { requestId: 'true-1', source: 'MOVE', mode: 'TRUE_ONLY', damageType: 'TRUE',
+    attacker: { id: 'A' }, target: { id: 'B', hp: 100 }, attribution: {},
+    base: { level: 50, power: 80, attack: 100, defense: 100, formulaConfig: { divisor: 50, levelCoefficient: 2 } } };
+  check('True-only request uses D=1 calculation', damageCoreCalculateRequest(trueReq, { shieldActive: false }).combinedDamage === 3522);
+  check('Unified request rejects missing required structure', damageCoreCalculateRequest({ requestId: 'bad' }, {}).status === 'INVALID');
+  check('Unified request rejects invalid target HP snapshot', damageCoreCalculateRequest({ requestId: 'bad-hp', source: 'MOVE', mode: 'NORMAL', damageType: 'PHY', attacker: { id: 'A' }, target: { id: 'B' }, attribution: {}, base: { level: 1, power: 1, attack: 1, defense: 1 } }, {}).status === 'INVALID');
+  var trace = [];
+  var defended = damageCoreApplyDefenseOrder(reqResult, {
+    ARMOR: function (c) { trace.push('ARMOR'); return { outputDamage: c.damage - 20 }; },
+    DAMAGE_REDUCTION: function (c) { trace.push('DAMAGE_REDUCTION'); return { outputDamage: c.damage * .5 }; },
+    DAMAGE_CAP: function (c) { trace.push('DAMAGE_CAP'); return { outputDamage: Math.min(c.damage, 10) }; },
+    ENDURE_SURVIVAL: function (c) { trace.push('ENDURE_SURVIVAL'); return { outputDamage: c.damage }; },
+    CONVERSION: function (c) { trace.push('CONVERSION'); return { outputDamage: c.damage }; },
+    REFLECTION: function (c) { trace.push('REFLECTION'); return { outputDamage: c.damage, nestedRequests: [{ source: 'REFLECT', mode: 'FIXED' }] }; }
+  });
+  check('Defense handlers execute in approved post-Shield order', trace.join(',') === 'ARMOR,DAMAGE_REDUCTION,DAMAGE_CAP,ENDURE_SURVIVAL,CONVERSION,REFLECTION');
+  check('Defense pipeline preserves pre-Armor Reflect Basis and returns post-defense damage', defended.status === 'DEFENDED' && defended.damageBeforeArmor === 37.2 && Math.abs(defended.postDefenseDamage - 8.6) < 1e-10);
+  check('Reflection handler returns a nested request without recursively executing it', defended.nestedRequests.length === 1 && defended.nestedRequests[0].source === 'REFLECT');
+  var stopped = damageCoreApplyDefenseOrder(reqResult, {
+    ARMOR: function (c) { return { outputDamage: c.damage, blocked: true }; },
+    DAMAGE_REDUCTION: function () { throw new Error('must not execute after block'); }
+  });
+  check('Blocked defense step stops later handlers', stopped.status === 'BLOCKED' && stopped.postDefenseDamage === 0);
+  check('Invalid negative defense output is rejected', damageCoreApplyDefenseOrder(reqResult, {
+    ARMOR: function () { return { outputDamage: -1 }; }
+  }).status === 'INVALID');
+  var event = damageCoreBuildEvent(req, 'DAMAGE_DEALT', 1, { amount: 12, hpBefore: 100, hpAfter: 88 });
+  check('Event builder preserves request attribution and sequence', event.status === 'OK' && event.event.eventId === 'math-1:1' && event.event.targetId === 'B' && event.event.amount === 12);
+  check('Event builder rejects unknown event type', damageCoreBuildEvent(req, 'UNKNOWN_EVENT', 2, {}).status === 'INVALID');
+  check('Event builder rejects invalid sequence', damageCoreBuildEvent(req, 'HP_LOST', -1, {}).status === 'INVALID');
+  var full = damageCoreProcessRequest(req, { shieldActive: false }, {
+    ARMOR: function (c) { return { outputDamage: c.damage - 10, absorbedDamage: 10 }; }
+  });
+  check('End-to-end Damage Request reaches final HP accounting', full.status === 'APPLIED' && full.damageBeforeArmor === 37.2 && Math.abs(full.postDefenseDamage - 27.2) < 1e-10 && full.finalDamage === 27 && full.hpLost === 27 && full.hpAfter === 73);
+  var fullBlocked = damageCoreProcessRequest(req, { shieldActive: true }, {});
+  check('End-to-end request returns blocked Shield result without HP loss', fullBlocked.status === 'BLOCKED' && fullBlocked.blockedBy === 'SHIELD' && fullBlocked.hpLost === 0 && fullBlocked.hpAfter === 100);
+  var immuneBlocked = damageCoreProcessRequest(req, { immunityActive: true, shieldActive: true }, {});
+  check('Immunity/Negation preflight takes precedence over Shield', immuneBlocked.status === 'BLOCKED' && immuneBlocked.blockedBy === 'IMMUNITY_NEGATION' && immuneBlocked.shieldBlocked === false && immuneBlocked.hpLost === 0);
+  var defenseBlocked = damageCoreProcessRequest(req, { shieldActive: false }, {
+    ARMOR: function () { return { blocked: true }; }
+  });
+  check('End-to-end request stops when a Defense handler blocks', defenseBlocked.status === 'BLOCKED' && defenseBlocked.blockedAt === 'ARMOR' && defenseBlocked.hpLost === 0);
+  check('Finalization reports no damage when target HP is already zero', damageCoreFinalizeDamage(10, 0).status === 'NO_DAMAGE');
+
+  var eventRequest = {
+    requestId: 'ord-event-1', source: 'MOVE', mode: 'NORMAL', damageType: 'PHY',
+    attacker: { id: 'A' }, target: { id: 'B', hp: 100 }, attribution: {},
+    base: { level: 50, power: 80, attack: 100, defense: 100, formulaConfig: { divisor: 50, levelCoefficient: 2 } }, context: { critical: true }
+  };
+  var orderedEvents = damageCoreBuildRequestEvents(eventRequest, {
+    status: 'APPLIED', hpBefore: 100, hpAfter: 0, hpLost: 100, finalDamage: 120
+  }, 10);
+  check('ORD-04 events follow Critical → Dealt → Received → HP Lost → Faint',
+    orderedEvents.status === 'OK' &&
+    orderedEvents.events.map(function (e) { return e.type; }).join(',') ===
+      'CRITICAL_HIT,DAMAGE_DEALT,DAMAGE_RECEIVED,HP_LOST,FAINT');
+  var shieldEvents = damageCoreBuildRequestEvents(eventRequest, {
+    status: 'BLOCKED', blockedBy: 'SHIELD', shieldBlocked: true, hpBefore: 100, hpAfter: 100, hpLost: 0
+  }, 20);
+  check('ORD-04 Shield block emits a separate blocked-damage event',
+    shieldEvents.status === 'OK' && shieldEvents.events.length === 1 &&
+    shieldEvents.events[0].type === 'SHIELD_BLOCKED_DAMAGE');
+  var queueTrace = [];
+  var queueRun = damageCoreRunQueue([{ requestId: 'parent', mode: 'NORMAL', source: 'MOVE' }], function (r) {
+    queueTrace.push('process:' + r.requestId);
+    return { status: 'APPLIED', nestedRequests: r.requestId === 'parent'
+      ? [{ requestId: 'child-1', mode: 'FIXED', source: 'REFLECT', attribution: { originalAttackerId: 'A' } }, { requestId: 'child-2', mode: 'FIXED', source: 'THORN', attribution: { originalAttackerId: 'A' } }]
+      : [] };
+  }, function (r) { queueTrace.push('events:' + r.requestId); return []; });
+  check('ORD-05 parent events complete before FIFO child requests',
+    queueRun.status === 'OK' && queueTrace.join(',') ===
+      'process:parent,events:parent,process:child-1,events:child-1,process:child-2,events:child-2');
+  var fixedLoop = damageCoreRunQueue([{ requestId: 'fixed-parent', mode: 'FIXED', source: 'REFLECT' }], function () {
+    return { status: 'APPLIED', nestedRequests: [{ requestId: 'fixed-child', mode: 'FIXED', source: 'REFLECT', attribution: { originalAttackerId: 'A' } }] };
+  });
+  check('ORD-06 Fixed Damage cannot enqueue another Reflect/Thorn request',
+    fixedLoop.status === 'INVALID' && fixedLoop.errors[0].code === 'FIXED_REACTION_FORBIDDEN');
+  var tickSnapshots = {
+    A: { id: 'A', hp: 10, maxHp: 10 },
+    B: { id: 'B', hp: 10, maxHp: 10 }
+  };
+  var batch = damageCoreResolveBatch([
+    { requestId: 'A-hit-B', attacker: { id: 'A' }, target: { id: 'B', hp: 10 } },
+    { requestId: 'B-hit-A', attacker: { id: 'B' }, target: { id: 'A', hp: 10 } }
+  ], tickSnapshots, function (r) {
+    return { status: 'APPLIED', hpLost: 10, finalDamage: 10 };
+  });
+  check('ORD-07 simultaneous requests use tick-start snapshots and allow mutual KO',
+    batch.status === 'OK' && batch.results.length === 2 &&
+    batch.commits.A.hpAfter === 0 && batch.commits.B.hpAfter === 0 &&
+    batch.results[0].result.status === 'APPLIED' && batch.results[1].result.status === 'APPLIED');
+
+
+  var sameTargetBatch = damageCoreResolveBatch([
+    { requestId: 'hit-1', attacker: { id: 'A' }, target: { id: 'B', hp: 10 } },
+    { requestId: 'hit-2', attacker: { id: 'C' }, target: { id: 'B', hp: 10 } }
+  ], { B: { id: 'B', hp: 10 } }, function (r, snap) {
+    return { status: 'APPLIED', hpLost: 7, snapshotHp: snap.hp, targetHp: r.target.hp };
+  });
+  check('ORD-07 aggregates same-tick HP loss and caps commit at tick-start HP',
+    sameTargetBatch.status === 'OK' && sameTargetBatch.commits.B.totalRequestedHpLoss === 14 &&
+    sameTargetBatch.commits.B.hpLost === 10 && sameTargetBatch.commits.B.hpAfter === 0 &&
+    sameTargetBatch.results[0].result.snapshotHp === 10 && sameTargetBatch.results[1].result.targetHp === 10);
+  check('ORD-07 proportionally attributes capped committed HP loss',
+    sameTargetBatch.status === 'OK' &&
+    sameTargetBatch.results[0].committedHpLost === 5 &&
+    sameTargetBatch.results[1].committedHpLost === 5 &&
+    sameTargetBatch.results[0].batchHpBefore === 10 &&
+    sameTargetBatch.results[0].batchHpAfter === 5 &&
+    sameTargetBatch.results[1].batchHpBefore === 5 &&
+    sameTargetBatch.results[1].batchHpAfter === 0 &&
+    sameTargetBatch.results[1].batchFainted === true);
+  var unequalBatch = damageCoreResolveBatch([
+    { requestId: 'unequal-1', target: { id: 'B', hp: 10 } },
+    { requestId: 'unequal-2', target: { id: 'B', hp: 10 } }
+  ], { B: { id: 'B', hp: 10 } }, function (r) {
+    return { status: 'APPLIED', hpLost: r.requestId === 'unequal-1' ? 3 : 9 };
+  });
+  check('ORD-07 proportional HP-loss allocation retains per-hit contribution',
+    unequalBatch.status === 'OK' &&
+    Math.abs(unequalBatch.results[0].committedHpLost - 2.5) < 1e-9 &&
+    Math.abs(unequalBatch.results[1].committedHpLost - 7.5) < 1e-9 &&
+    unequalBatch.commits.B.hpLost === 10);
+
+
+  var armorBatchCalls = 0;
+  var armorBatch = damageCoreApplyBatchArmor([
+    { requestId: 'armor-hit-1', targetId: 'B', damageBeforeArmor: 30 },
+    { requestId: 'armor-hit-2', targetId: 'B', damageBeforeArmor: 30 }
+  ], { B: { armorHp: 20, armorT: 5 } }, function (targetId, totalDamage, state) {
+    armorBatchCalls++;
+    var absorbed = Math.min(state.armorHp, totalDamage);
+    return { outputDamage: totalDamage - absorbed, absorbedDamage: absorbed,
+      nextState: { armorHp: state.armorHp - absorbed, armorT: state.armorT } };
+  });
+  check('ORD-07A aggregates same-target damage and invokes Armor once',
+    armorBatch.status === 'OK' && armorBatchCalls === 1 &&
+    armorBatch.targets.B.totalDamageBeforeArmor === 60 &&
+    armorBatch.targets.B.totalDamageAfterArmor === 40 &&
+    armorBatch.targets.B.nextState.armorHp === 0);
+  check('ORD-07A proportionally attributes post-Armor damage to each hit',
+    armorBatch.status === 'OK' &&
+    armorBatch.results[0].postArmorDamage === 20 &&
+    armorBatch.results[1].postArmorDamage === 20 &&
+    armorBatch.results[0].armorAbsorbed === 10 &&
+    armorBatch.results[1].armorAbsorbed === 10);
+
+  var batchArmorCalls = 0;
+  var integratedBatch = damageCoreProcessBatch([
+    { requestId: 'integrated-1', source: 'MODE_RULE', mode: 'FIXED', damageType: 'TRUE',
+      attacker: { id: 'A' }, target: { id: 'B', hp: 999 }, attribution: { damageOwnerId: 'A' }, fixed: { amount: 30 } },
+    { requestId: 'integrated-2', source: 'MODE_RULE', mode: 'FIXED', damageType: 'TRUE',
+      attacker: { id: 'C' }, target: { id: 'B', hp: 1 }, attribution: { damageOwnerId: 'C' }, fixed: { amount: 30 } }
+  ], { A: { hp: 100 }, B: { hp: 35 }, C: { hp: 100 } }, {}, { B: { armorHp: 20, armorT: 5 } },
+  function (targetId, totalDamage, state) {
+    batchArmorCalls++;
+    var absorbed = Math.min(state.armorHp, totalDamage);
+    return { outputDamage: totalDamage - absorbed,
+      nextState: { armorHp: state.armorHp - absorbed, armorT: state.armorHp - absorbed > 0 ? state.armorT : 0 } };
+  });
+  check('ORD-07/07A integrated batch uses tick snapshots, shared Armor and capped HP commit',
+    integratedBatch.status === 'OK' && batchArmorCalls === 1 &&
+    integratedBatch.armorTargets.B.totalDamageBeforeArmor === 60 &&
+    integratedBatch.armorTargets.B.totalDamageAfterArmor === 40 &&
+    integratedBatch.commits.B.hpBefore === 35 &&
+    integratedBatch.commits.B.hpAfter === 0 &&
+    integratedBatch.results[0].result.finalDamage === 20 &&
+    integratedBatch.results[1].result.finalDamage === 20 &&
+    Math.abs(integratedBatch.results[0].committedHpLost - 17.5) < 1e-9 &&
+    Math.abs(integratedBatch.results[1].committedHpLost - 17.5) < 1e-9);
+  var integratedEvents1 = damageCoreBuildRequestEvents(
+    integratedBatch.results[0].request, integratedBatch.results[0].result, 0);
+  var integratedEvents2 = damageCoreBuildRequestEvents(
+    integratedBatch.results[1].request, integratedBatch.results[1].result, 10);
+  check('ORD-04 batch events use capped HP loss and assign FAINT only to the crossing hit',
+    integratedEvents1.status === 'OK' && integratedEvents2.status === 'OK' &&
+    integratedEvents1.events.filter(function (e) { return e.type === 'HP_LOST'; })[0].amount === 17.5 &&
+    integratedEvents1.events.every(function (e) { return e.type !== 'FAINT'; }) &&
+    integratedEvents2.events.some(function (e) { return e.type === 'FAINT'; }) &&
+    integratedBatch.results[1].result.hpBefore === 17.5 &&
+    integratedBatch.results[1].result.hpAfter === 0);
+  var shieldBatchArmorCalls = 0;
+  var shieldBatch = damageCoreProcessBatch([
+    { requestId: 'shielded-batch', source: 'MODE_RULE', mode: 'FIXED', damageType: 'TRUE',
+      attacker: { id: 'A' }, target: { id: 'B', hp: 20 }, attribution: { damageOwnerId: 'A' }, fixed: { amount: 50 } },
+    { requestId: 'open-batch', source: 'MODE_RULE', mode: 'FIXED', damageType: 'TRUE',
+      attacker: { id: 'C' }, target: { id: 'B', hp: 20 }, attribution: { damageOwnerId: 'C' }, fixed: { amount: 10 } }
+  ], { A: { hp: 100 }, B: { hp: 20 }, C: { hp: 100 } },
+  { 'shielded-batch': { shieldActive: true }, 'open-batch': { shieldActive: false } },
+  { B: { armorHp: 5, armorT: 5 } },
+  function (targetId, totalDamage, state) {
+    shieldBatchArmorCalls++;
+    var absorbed = Math.min(state.armorHp, totalDamage);
+    return { outputDamage: totalDamage - absorbed, nextState: { armorHp: state.armorHp - absorbed, armorT: state.armorT } };
+  });
+  check('ORD-07/07A Shield-blocked requests do not enter shared Armor aggregation',
+    shieldBatch.status === 'OK' && shieldBatchArmorCalls === 1 &&
+    shieldBatch.armorTargets.B.totalDamageBeforeArmor === 10 &&
+    shieldBatch.results[0].result.status === 'BLOCKED' &&
+    shieldBatch.results[0].result.hpLost === 0 &&
+    shieldBatch.commits.B.hpAfter === 15);
+
+  var fractionalArmorCalls = 0;
+  var fractionalBatch = damageCoreProcessBatch([
+    { requestId: 'fractional-1', source: 'MODE_RULE', mode: 'FIXED', damageType: 'TRUE',
+      attacker: { id: 'A' }, target: { id: 'B', hp: 100 }, attribution: { damageOwnerId: 'A' }, fixed: { amount: 20 } },
+    { requestId: 'fractional-2', source: 'MODE_RULE', mode: 'FIXED', damageType: 'TRUE',
+      attacker: { id: 'C' }, target: { id: 'B', hp: 100 }, attribution: { damageOwnerId: 'C' }, fixed: { amount: 20 } }
+  ], { A: { hp: 100 }, B: { hp: 100 }, C: { hp: 100 } }, {},
+  { B: { armorHp: 15, armorT: 5 } },
+  function (targetId, totalDamage, state) {
+    fractionalArmorCalls++;
+    var absorbed = Math.min(state.armorHp, totalDamage);
+    return { outputDamage: totalDamage - absorbed,
+      nextState: { armorHp: state.armorHp - absorbed, armorT: state.armorHp - absorbed > 0 ? state.armorT : 0 } };
+  });
+  var fractionalFinalTotal = fractionalBatch.status === 'OK'
+    ? fractionalBatch.results.reduce(function (sum, entry) { return sum + entry.result.finalDamage; }, 0)
+    : -1;
+  check('ORD-07A aggregate rounding conserves fractional shared Armor damage',
+    fractionalBatch.status === 'OK' && fractionalArmorCalls === 1 &&
+    fractionalBatch.armorTargets.B.totalDamageBeforeArmor === 40 &&
+    fractionalBatch.armorTargets.B.totalDamageAfterArmor === 25 &&
+    fractionalBatch.results[0].result.finalDamage === 13 &&
+    fractionalBatch.results[1].result.finalDamage === 12 &&
+    fractionalFinalTotal === 25 &&
+    fractionalBatch.commits.B.hpAfter === 75);
+
+  var fail = checks.filter(function (x) { return !x.passed; });
+  return { total: checks.length, passed: checks.length - fail.length, failed: fail.length, checks: checks };
+}
+
+
+/**
+ * Tính Base Damage theo công thức Pokémon Gen V đã được Owner duyệt.
+ * Giữ nguyên số thập phân; chỉ làm tròn ở bước final damage trước HP subtraction.
+ *
+ * @param {{level:number,power:number,attack:number,defense:number}} input
+ * @return {{status:string,baseDamage?:number,normalizedDefense?:number,errors?:Array}}
+ */
+/** Resolve Sheet-configurable Base Damage formula parameters with safe defaults. */
+function damageCoreResolveFormulaConfig(config) {
+  config = config && typeof config === 'object' ? config : {};
+  var divisor = Number(config.divisor);
+  var levelCoefficient = Number(config.levelCoefficient);
+  if (!isFinite(divisor) || divisor <= 0) divisor = 3;
+  if (!isFinite(levelCoefficient) || levelCoefficient < 0) levelCoefficient = 2;
+  return { divisor: divisor, levelCoefficient: levelCoefficient };
+}
+
+function damageCoreCalculateBaseDamage(input) {
+  var errors = [];
+  if (!input || typeof input !== 'object') {
+    return { status: 'INVALID', errors: [{ code: 'INVALID_BASE_INPUT', message: 'Thiếu Base Damage input.' }] };
+  }
+
+  var fields = ['level', 'power', 'attack', 'defense'];
+  fields.forEach(function (key) {
+    if (typeof input[key] !== 'number' || !isFinite(input[key])) {
+      errors.push({ code: 'INVALID_' + key.toUpperCase(), message: key + ' phải là số hữu hạn.' });
+    } else if (key !== 'defense' && input[key] < 0) {
+      errors.push({ code: 'NEGATIVE_' + key.toUpperCase(), message: key + ' không được âm.' });
+    }
+  });
+  if (errors.length) return { status: 'INVALID', errors: errors };
+
+  var defense = Math.max(1, input.defense);
+  var formula = damageCoreResolveFormulaConfig(input.formulaConfig);
+  var baseDamage = (((formula.levelCoefficient * input.level / 5 + 2) * input.power * input.attack / defense) / formula.divisor) + 2;
+  if (!isFinite(baseDamage) || baseDamage < 0) {
+    return { status: 'INVALID', errors: [{ code: 'INVALID_BASE_RESULT', message: 'Base Damage không hợp lệ.' }] };
+  }
+
+  return {
+    status: 'OK',
+    baseDamage: baseDamage,
+    normalizedDefense: defense,
+    formulaConfig: formula
+  };
+}
+
+/**
+ * Tách Base Damage thành Normal/True component theo trueRatio.
+ * True component dùng cùng công thức Base Damage với D = 1, bỏ qua Effect 1–8.
+ * Các component giữ số thập phân; Effect 9 và final rounding do pipeline xử lý sau.
+ *
+ * @return {{status:string,normalDamage?:number,trueDamage?:number,trueRatio?:number,errors?:Array}}
+ */
+function damageCoreBuildBaseComponents(input, trueRatio) {
+  if (typeof trueRatio !== 'number' || !isFinite(trueRatio) || trueRatio < 0 || trueRatio > 100) {
+    return {
+      status: 'INVALID',
+      errors: [{ code: 'INVALID_TRUE_RATIO', message: 'trueRatio phải nằm trong khoảng 0–100.' }]
+    };
+  }
+
+  var ratio = trueRatio / 100;
+  var normalDamage = 0, trueDamage = 0;
+
+  if (ratio < 1) {
+    var normal = damageCoreCalculateBaseDamage(input);
+    if (normal.status !== 'OK') return normal;
+    normalDamage = normal.baseDamage * (1 - ratio);
+  }
+
+  if (ratio > 0) {
+    var trueInput = {
+      level: input.level,
+      power: input.power,
+      attack: input.attack,
+      defense: 1,
+      formulaConfig: input.formulaConfig
+    };
+    var trueBase = damageCoreCalculateBaseDamage(trueInput);
+    if (trueBase.status !== 'OK') return trueBase;
+    trueDamage = trueBase.baseDamage * ratio;
+  }
+
+  return {
+    status: 'OK',
+    normalDamage: normalDamage,
+    trueDamage: trueDamage,
+    trueRatio: trueRatio
+  };
+}
+
+
+/**
+ * Áp dụng Effect Order cho Normal/True/Fixed Damage đã được tính/resolve.
+ * Modifiers phải là multiplier đã resolve ở Mode/Effect layer; mặc định = 1.
+ * Không đọc Ability, Item, Weather hoặc Move trực tiếp từ runtime.
+ */
+function damageCoreApplyEffectOrder(input) {
+  if (!input || typeof input !== 'object') {
+    return { status: 'INVALID', errors: [{ code: 'INVALID_EFFECT_INPUT', message: 'Thiếu Effect input.' }] };
+  }
+  var mode = input.mode;
+  if (['NORMAL', 'TRUE_ONLY', 'FIXED'].indexOf(mode) < 0) {
+    return { status: 'INVALID', errors: [{ code: 'INVALID_DAMAGE_MODE', message: 'Damage mode không hợp lệ.' }] };
+  }
+
+  var mods = input.modifiers || {};
+  var keys = ['typeEffectiveness', 'stab', 'criticalMultiplier', 'randomMultiplier', 'weatherMultiplier', 'abilityMultiplier', 'itemMultiplier', 'moveMultiplier', 'gameMechanicMultiplier'];
+  var values = {};
+  var errors = [];
+  keys.forEach(function (key) {
+    var value = mods[key] == null ? 1 : mods[key];
+    if (typeof value !== 'number' || !isFinite(value) || value < 0) {
+      errors.push({ code: 'INVALID_' + key.toUpperCase(), message: key + ' phải là multiplier hữu hạn không âm.' });
+    } else {
+      values[key] = value;
+    }
+  });
+
+  function validDamage(key, required) {
+    var value = input[key];
+    if (value == null && !required) return 0;
+    if (typeof value !== 'number' || !isFinite(value) || value < 0) {
+      errors.push({ code: 'INVALID_' + key.toUpperCase(), message: key + ' phải là số hữu hạn không âm.' });
+      return 0;
+    }
+    return value;
+  }
+
+  var normal = mode === 'NORMAL' ? validDamage('normalDamage', true) : 0;
+  var truth = mode !== 'FIXED' ? validDamage('trueDamage', mode === 'TRUE_ONLY') : 0;
+  var fixed = mode === 'FIXED' ? validDamage('fixedDamage', true) : 0;
+  if (errors.length) return { status: 'INVALID', errors: errors };
+
+  var order8 = keys.slice(0, 8);
+  var normalAfterEffects = normal;
+  var fixedAfterEffects = fixed;
+  if (mode === 'NORMAL') {
+    order8.forEach(function (key) { normalAfterEffects *= values[key]; });
+  } else if (mode === 'FIXED') {
+    order8.forEach(function (key) { fixedAfterEffects *= values[key]; });
+  }
+
+  var beforeEffect9 = mode === 'FIXED'
+    ? fixedAfterEffects
+    : normalAfterEffects + truth;
+  var combinedDamage = beforeEffect9 * values.gameMechanicMultiplier;
+  if (!isFinite(combinedDamage)) {
+    return { status: 'INVALID', errors: [{ code: 'INVALID_COMBINED_DAMAGE', message: 'Combined Damage không hữu hạn.' }] };
+  }
+
+  return {
+    status: combinedDamage > 0 ? 'OK' : 'NO_DAMAGE',
+    mode: mode,
+    normalAfterEffects: normalAfterEffects,
+    trueDamage: truth,
+    fixedAfterEffects: fixedAfterEffects,
+    beforeEffect9: beforeEffect9,
+    combinedDamage: combinedDamage,
+    effect9Multiplier: values.gameMechanicMultiplier
+  };
+}
+
+/**
+ * Làm tròn Damage đúng một lần trước HP subtraction và tính HP Lost/Overkill.
+ * Hàm thuần; không mutate HP runtime.
+ */
+function damageCoreFinalizeDamage(combinedDamage, hpBefore) {
+  if (typeof combinedDamage !== 'number' || !isFinite(combinedDamage) || combinedDamage < 0 ||
+      typeof hpBefore !== 'number' || !isFinite(hpBefore) || hpBefore < 0) {
+    return { status: 'INVALID', errors: [{ code: 'INVALID_FINALIZE_INPUT', message: 'Damage và HP phải là số hữu hạn không âm.' }] };
+  }
+  var finalDamage = Math.round(combinedDamage);
+  var hpLost = Math.min(finalDamage, hpBefore);
+  var hpAfter = Math.max(0, hpBefore - hpLost);
+  return {
+    status: hpLost > 0 ? 'APPLIED' : 'NO_DAMAGE',
+    finalDamage: finalDamage,
+    hpBefore: hpBefore,
+    hpAfter: hpAfter,
+    hpLost: hpLost,
+    overkill: Math.max(0, finalDamage - hpBefore)
+  };
+}
+
+
+/**
+ * Kiểm tra cấu trúc Damage Request theo contract trước Shield preflight.
+ * Adapter phải hoàn tất immunity/sharing và chọn đúng một target trước khi gọi.
+ */
+function damageCoreValidateRequest(request) {
+  var errors = [];
+  if (!request || typeof request !== 'object') {
+    return { status: 'INVALID', errors: [{ code: 'INVALID_REQUEST', message: 'Damage Request không hợp lệ.' }] };
+  }
+  if (typeof request.requestId !== 'string' || !request.requestId.trim()) errors.push({ code: 'MISSING_REQUEST_ID', message: 'Thiếu requestId.' });
+  if (['MOVE', 'DOT', 'REFLECT', 'THORN', 'RECOIL', 'WEATHER', 'GAME_MECHANIC', 'MODE_RULE', 'ADDITIONAL_DAMAGE'].indexOf(request.source) < 0) {
+    errors.push({ code: 'INVALID_SOURCE', message: 'Damage Source không thuộc danh mục contract.' });
+  }
+  if (['NORMAL', 'FIXED', 'TRUE_ONLY'].indexOf(request.mode) < 0) errors.push({ code: 'INVALID_MODE', message: 'Damage Mode không hợp lệ.' });
+  if (['PHY', 'SPE', 'TRUE'].indexOf(request.damageType) < 0) errors.push({ code: 'INVALID_DAMAGE_TYPE', message: 'Damage Type không hợp lệ.' });
+  if (!request.attacker || typeof request.attacker.id !== 'string' || !request.attacker.id) errors.push({ code: 'MISSING_ATTACKER', message: 'Thiếu attacker.id.' });
+  if (!request.target || typeof request.target.id !== 'string' || !request.target.id) errors.push({ code: 'MISSING_TARGET', message: 'Thiếu target.id.' });
+  else if (typeof request.target.hp !== 'number' || !isFinite(request.target.hp) || request.target.hp < 0) errors.push({ code: 'INVALID_TARGET_HP', message: 'target.hp phải là số hữu hạn không âm.' });
+  if (!request.attribution || typeof request.attribution !== 'object' || Array.isArray(request.attribution)) errors.push({ code: 'MISSING_ATTRIBUTION', message: 'Thiếu attribution object.' });
+  if (request.mode === 'NORMAL' || request.mode === 'TRUE_ONLY') {
+    if (!request.base || typeof request.base !== 'object') errors.push({ code: 'MISSING_BASE_INPUT', message: 'Normal/True request cần Base Damage input.' });
+  }
+  if (request.mode === 'FIXED') {
+    if (!request.fixed || typeof request.fixed.amount !== 'number' || !isFinite(request.fixed.amount) || request.fixed.amount < 0) {
+      errors.push({ code: 'INVALID_FIXED_INPUT', message: 'Fixed Damage cần amount hữu hạn không âm.' });
+    }
+  }
+  if (request.trueRatio != null && (typeof request.trueRatio !== 'number' || !isFinite(request.trueRatio) || request.trueRatio < 0 || request.trueRatio > 100)) {
+    errors.push({ code: 'INVALID_TRUE_RATIO', message: 'trueRatio phải nằm trong khoảng 0–100.' });
+  }
+  if (request.source === 'REFLECT' && request.mode !== 'FIXED') {
+    errors.push({ code: 'REFLECT_MUST_BE_FIXED', message: 'Reflect phải dùng Damage Mode FIXED.' });
+  }
+  return errors.length ? { status: 'INVALID', errors: errors } : { status: 'VALID', errors: [] };
+}
+
+/**
+ * Tính một Damage Request qua structural validation, Shield preflight,
+ * Base Damage/Fixed calculation và Effect Order. Defense sau Shield (Armor...),
+ * final rounding, HP commit và event dispatch do bước/Adapter tiếp theo đảm nhiệm.
+ *
+ * Adapter phải xử lý Immunity/Negation và Sharing trước lời gọi này, sau đó
+ * cung cấp shieldActive đúng cho target đã resolve.
+ */
+function damageCoreCalculateRequest(request, defense) {
+  var validation = damageCoreValidateRequest(request);
+  if (validation.status !== 'VALID') return { status: 'INVALID', errors: validation.errors };
+
+  defense = defense || {};
+  if (defense.immunityActive === true) {
+    return {
+      requestId: request.requestId,
+      status: 'BLOCKED',
+      blockedBy: 'IMMUNITY_NEGATION',
+      preflightStatus: 'BLOCKED',
+      shieldBlocked: false,
+      combinedDamage: 0,
+      damageBeforeArmor: 0,
+      postDefenseDamage: 0,
+      finalDamage: 0,
+      hpBefore: request.target.hp,
+      hpAfter: request.target.hp,
+      hpLost: 0,
+      overkill: 0,
+      attribution: request.attribution,
+      events: []
+    };
+  }
+
+  var gate = damageCoreShieldGate(request, defense);
+  if (gate.status === 'BLOCKED') {
+    return {
+      requestId: request.requestId,
+      status: 'BLOCKED',
+      blockedBy: 'SHIELD',
+      preflightStatus: 'BLOCKED',
+      shieldBlocked: true,
+      combinedDamage: 0,
+      damageBeforeArmor: 0,
+      postDefenseDamage: 0,
+      finalDamage: 0,
+      hpBefore: request.target.hp,
+      hpAfter: request.target.hp,
+      hpLost: 0,
+      overkill: 0,
+      attribution: request.attribution,
+      events: gate.events || []
+    };
+  }
+  if (gate.status !== 'PASS') return { requestId: request.requestId, status: 'INVALID', errors: gate.errors || [] };
+
+  var effectInput, components = null;
+  if (request.mode === 'FIXED') {
+    effectInput = { mode: 'FIXED', fixedDamage: request.fixed.amount, modifiers: request.modifiers || {} };
+  } else {
+    var ratio = request.mode === 'TRUE_ONLY' ? 100 : (request.trueRatio == null ? 0 : request.trueRatio);
+    components = damageCoreBuildBaseComponents(request.base, ratio);
+    if (components.status !== 'OK') return { requestId: request.requestId, status: 'INVALID', errors: components.errors || [] };
+    effectInput = {
+      mode: request.mode,
+      normalDamage: components.normalDamage,
+      trueDamage: components.trueDamage,
+      modifiers: request.modifiers || {}
+    };
+  }
+
+  var effected = damageCoreApplyEffectOrder(effectInput);
+  if (effected.status === 'INVALID') return { requestId: request.requestId, status: 'INVALID', errors: effected.errors || [] };
+  var combined = effected.combinedDamage;
+  return {
+    requestId: request.requestId,
+    status: combined > 0 ? 'CALCULATED' : 'NO_DAMAGE',
+    preflightStatus: 'PASS',
+    shieldBlocked: false,
+    mode: request.mode,
+    source: request.source,
+    damageType: request.damageType,
+    baseDamage: components ? components.normalDamage + components.trueDamage : undefined,
+    normalDamage: components ? components.normalDamage : undefined,
+    trueDamage: components ? components.trueDamage : undefined,
+    fixedDamage: request.mode === 'FIXED' ? request.fixed.amount : undefined,
+    combinedDamage: combined,
+    damageBeforeArmor: combined,
+    hpBefore: request.target.hp,
+    attribution: request.attribution,
+    defenseResults: [],
+    events: []
+  };
+}
+
+
+/**
+ * Chạy các handler phòng thủ sau Shield theo thứ tự mặc định đã duyệt.
+ * Immunity/Negation và Sharing phải được Adapter resolve trước request preflight;
+ * Shield đã được kiểm tra trong damageCoreCalculateRequest().
+ *
+ * Handler là pure adapter callback, nhận damage hiện tại và trả outputDamage,
+ * blocked, nextState, metadata hoặc nestedRequests. Không dispatch event/commit HP.
+ */
+function damageCoreApplyDefenseOrder(calculation, handlers, initialState) {
+  if (calculation && calculation.status === 'NO_DAMAGE' && calculation.preflightStatus === 'PASS') {
+    return { status: 'NO_DAMAGE', requestId: calculation.requestId, damageBeforeArmor: 0, postDefenseDamage: 0, defenseResults: [], nestedRequests: [], state: initialState };
+  }
+  if (!calculation || calculation.preflightStatus !== 'PASS' ||
+      typeof calculation.damageBeforeArmor !== 'number' ||
+      !isFinite(calculation.damageBeforeArmor) || calculation.damageBeforeArmor < 0) {
+    return { status: 'INVALID', errors: [{ code: 'INVALID_DEFENSE_INPUT', message: 'Cần calculation đã qua Shield preflight PASS.' }] };
+  }
+
+  handlers = handlers || {};
+  var damage = calculation.damageBeforeArmor;
+  var state = initialState;
+  var results = [{
+    step: 'SHIELD',
+    inputDamage: damage,
+    outputDamage: damage,
+    blocked: false,
+    metadata: { preflight: 'PASS' }
+  }];
+  var nestedRequests = [], blockedAt = null;
+  var steps = ['ARMOR', 'DAMAGE_REDUCTION', 'DAMAGE_CAP', 'ENDURE_SURVIVAL', 'CONVERSION', 'REFLECTION'];
+
+  for (var i = 0; i < steps.length; i++) {
+    var step = steps[i], handler = handlers[step], before = damage;
+    if (typeof handler !== 'function') {
+      results.push({ step: step, inputDamage: before, outputDamage: before, blocked: false, metadata: { skipped: true } });
+      continue;
+    }
+
+    var response;
+    try {
+      response = handler({
+        step: step,
+        requestId: calculation.requestId,
+        damage: before,
+        damageBeforeArmor: calculation.damageBeforeArmor,
+        calculation: calculation,
+        state: state
+      }) || {};
+    } catch (error) {
+      return { status: 'INVALID', errors: [{ code: 'DEFENSE_HANDLER_ERROR', step: step, message: String(error && error.message || error) }], defenseResults: results };
+    }
+
+    var blocked = response.blocked === true;
+    var after = blocked ? 0 : (response.outputDamage == null ? before : response.outputDamage);
+    if (typeof after !== 'number' || !isFinite(after) || after < 0) {
+      return { status: 'INVALID', errors: [{ code: 'INVALID_DEFENSE_OUTPUT', step: step, message: 'outputDamage phải là số hữu hạn không âm.' }], defenseResults: results };
+    }
+    if (response.absorbedDamage != null && (typeof response.absorbedDamage !== 'number' || !isFinite(response.absorbedDamage) || response.absorbedDamage < 0)) {
+      return { status: 'INVALID', errors: [{ code: 'INVALID_ABSORBED_DAMAGE', step: step, message: 'absorbedDamage không hợp lệ.' }], defenseResults: results };
+    }
+    if (response.convertedDamage != null && (typeof response.convertedDamage !== 'number' || !isFinite(response.convertedDamage) || response.convertedDamage < 0)) {
+      return { status: 'INVALID', errors: [{ code: 'INVALID_CONVERTED_DAMAGE', step: step, message: 'convertedDamage không hợp lệ.' }], defenseResults: results };
+    }
+
+    var stepResult = {
+      step: step,
+      inputDamage: before,
+      outputDamage: after,
+      blocked: blocked
+    };
+    if (response.absorbedDamage != null) stepResult.absorbedDamage = response.absorbedDamage;
+    if (response.convertedDamage != null) stepResult.convertedDamage = response.convertedDamage;
+    if (response.metadata != null) stepResult.metadata = response.metadata;
+    results.push(stepResult);
+
+    damage = after;
+    if (response.nextState !== undefined) state = response.nextState;
+    if (Array.isArray(response.nestedRequests)) nestedRequests = nestedRequests.concat(response.nestedRequests);
+    if (blocked) blockedAt = step;
+    if (blocked || damage <= 0) break;
+  }
+
+  return {
+    status: blockedAt ? 'BLOCKED' : (damage > 0 ? 'DEFENDED' : 'NO_DAMAGE'),
+    blockedAt: blockedAt,
+    requestId: calculation.requestId,
+    damageBeforeArmor: calculation.damageBeforeArmor,
+    postDefenseDamage: damage,
+    defenseResults: results,
+    nestedRequests: nestedRequests,
+    state: state
+  };
+}
+
+
+/**
+ * Tạo một Damage Event theo payload contract.
+ * sequence do Adapter cung cấp theo ORD-04; helper không tự quyết định Event Order.
+ */
+function damageCoreBuildEvent(request, type, sequence, details) {
+  var valid = damageCoreValidateRequest(request);
+  if (valid.status !== 'VALID') return { status: 'INVALID', errors: valid.errors };
+  var types = ['DAMAGE_DEALT', 'DAMAGE_RECEIVED', 'HP_LOST', 'CRITICAL_HIT',
+    'SHIELD_ACTIVATED', 'SHIELD_BLOCKED_DAMAGE', 'SHIELD_EXPIRED', 'ARMOR_BROKEN',
+    'FAINT', 'SURVIVE_LETHAL', 'DAMAGE_REFLECTED'];
+  if (types.indexOf(type) < 0) return { status: 'INVALID', errors: [{ code: 'INVALID_EVENT_TYPE', message: 'Damage Event type không hợp lệ.' }] };
+  if (typeof sequence !== 'number' || !isFinite(sequence) || sequence < 0 || Math.floor(sequence) !== sequence) {
+    return { status: 'INVALID', errors: [{ code: 'INVALID_EVENT_SEQUENCE', message: 'sequence phải là số nguyên không âm do Adapter cấp.' }] };
+  }
+  details = details || {};
+  var optional = ['amount', 'hpBefore', 'hpAfter'];
+  var errors = [];
+  optional.forEach(function (key) {
+    if (details[key] != null && (typeof details[key] !== 'number' || !isFinite(details[key]) || details[key] < 0)) {
+      errors.push({ code: 'INVALID_EVENT_' + key.toUpperCase(), message: key + ' phải là số hữu hạn không âm.' });
+    }
+  });
+  if (details.metadata != null && (typeof details.metadata !== 'object' || Array.isArray(details.metadata))) {
+    errors.push({ code: 'INVALID_EVENT_METADATA', message: 'metadata phải là object.' });
+  }
+  if (errors.length) return { status: 'INVALID', errors: errors };
+
+  var event = {
+    eventId: request.requestId + ':' + sequence,
+    requestId: request.requestId,
+    type: type,
+    source: request.source,
+    damageType: request.damageType,
+    attackerId: request.attacker.id,
+    targetId: request.target.id,
+    attribution: request.attribution,
+    sequence: sequence
+  };
+  optional.forEach(function (key) { if (details[key] != null) event[key] = details[key]; });
+  if (details.metadata != null) event.metadata = details.metadata;
+  return { status: 'OK', event: event };
+}
+
+
+/**
+ * Orchestrator thuần cho một Damage Request: validate/preflight/calculate,
+ * post-Shield Defense, rồi final rounding + HP accounting.
+ * Không mutate combatant runtime, không dispatch event, không commit HP.
+ */
+function damageCoreProcessRequest(request, defense, handlers, initialState) {
+  var calculation = damageCoreCalculateRequest(request, defense);
+  if (calculation.status === 'INVALID') return calculation;
+  if (calculation.status === 'BLOCKED') return calculation;
+
+  var defenseResult = damageCoreApplyDefenseOrder(calculation, handlers, initialState);
+  if (defenseResult.status === 'INVALID') {
+    return { requestId: request.requestId, status: 'INVALID', errors: defenseResult.errors || [], defenseResults: defenseResult.defenseResults || [] };
+  }
+
+  var finalized = damageCoreFinalizeDamage(defenseResult.postDefenseDamage, request.target.hp);
+  if (finalized.status === 'INVALID') return { requestId: request.requestId, status: 'INVALID', errors: finalized.errors || [] };
+
+  return {
+    requestId: request.requestId,
+    status: defenseResult.status === 'BLOCKED' ? 'BLOCKED' : finalized.status,
+    source: request.source,
+    damageType: request.damageType,
+    mode: request.mode,
+    baseDamage: calculation.baseDamage,
+    normalDamage: calculation.normalDamage,
+    trueDamage: calculation.trueDamage,
+    fixedDamage: calculation.fixedDamage,
+    combinedDamage: calculation.combinedDamage,
+    damageBeforeArmor: calculation.damageBeforeArmor,
+    postDefenseDamage: defenseResult.postDefenseDamage,
+    finalDamage: finalized.finalDamage,
+    hpBefore: finalized.hpBefore,
+    hpAfter: finalized.hpAfter,
+    hpLost: finalized.hpLost,
+    overkill: finalized.overkill,
+    shieldBlocked: calculation.shieldBlocked === true,
+    blockedAt: defenseResult.blockedAt || null,
+    defenseResults: defenseResult.defenseResults || [],
+    nestedRequests: defenseResult.nestedRequests || [],
+    attribution: request.attribution,
+    events: [],
+    nextState: defenseResult.state
+  };
+}
+
+
+/**
+ * ORD-04: Build event payloads only after Adapter has committed HP/defense state.
+ * Normal event order: CRITICAL_HIT (when applicable), DAMAGE_DEALT,
+ * DAMAGE_RECEIVED, HP_LOST, FAINT. Shield-blocked damage is a separate branch.
+ */
+function damageCoreBuildRequestEvents(request, result, sequenceStart) {
+  var valid = damageCoreValidateRequest(request);
+  if (valid.status !== 'VALID') return { status: 'INVALID', errors: valid.errors, events: [] };
+  if (!result || typeof result !== 'object') {
+    return { status: 'INVALID', errors: [{ code: 'INVALID_EVENT_RESULT', message: 'Thiếu Damage Result.' }], events: [] };
+  }
+  if (typeof sequenceStart !== 'number' || !isFinite(sequenceStart) ||
+      sequenceStart < 0 || Math.floor(sequenceStart) !== sequenceStart) {
+    return { status: 'INVALID', errors: [{ code: 'INVALID_EVENT_SEQUENCE', message: 'sequenceStart phải là số nguyên không âm.' }], events: [] };
+  }
+  var events = [], sequence = sequenceStart;
+  function add(type, details) {
+    var built = damageCoreBuildEvent(request, type, sequence, details || {});
+    if (built.status !== 'OK') return built;
+    events.push(built.event);
+    sequence++;
+    return { status: 'OK' };
+  }
+
+  if (result.status === 'BLOCKED' && (result.blockedBy === 'SHIELD' || result.shieldBlocked === true)) {
+    var blocked = add('SHIELD_BLOCKED_DAMAGE', {
+      amount: 0,
+      hpBefore: result.hpBefore == null ? request.target.hp : result.hpBefore,
+      hpAfter: result.hpAfter == null ? request.target.hp : result.hpAfter
+    });
+    return blocked.status === 'OK' ? { status: 'OK', events: events, nextSequence: sequence } : blocked;
+  }
+  if (result.status !== 'APPLIED' || !(result.finalDamage > 0)) {
+    return { status: 'OK', events: events, nextSequence: sequence };
+  }
+
+  if (result.criticalHit === true || (request.context && request.context.critical === true)) {
+    var critical = add('CRITICAL_HIT', { amount: result.finalDamage });
+    if (critical.status !== 'OK') return critical;
+  }
+  var dealt = add('DAMAGE_DEALT', { amount: result.finalDamage });
+  if (dealt.status !== 'OK') return dealt;
+  var received = add('DAMAGE_RECEIVED', { amount: result.finalDamage });
+  if (received.status !== 'OK') return received;
+  if (result.hpLost > 0) {
+    var lost = add('HP_LOST', {
+      amount: result.hpLost,
+      hpBefore: result.hpBefore,
+      hpAfter: result.hpAfter
+    });
+    if (lost.status !== 'OK') return lost;
+  }
+  if (result.hpBefore > 0 && result.hpAfter === 0) {
+    var faint = add('FAINT', { amount: result.hpLost, hpBefore: result.hpBefore, hpAfter: result.hpAfter });
+    if (faint.status !== 'OK') return faint;
+  }
+  return { status: 'OK', events: events, nextSequence: sequence };
+}
+
+
+/**
+ * ORD-05/06: Process a FIFO queue without recursive calls.
+ * processFn must finish/commit the parent request; eventFn then dispatches
+ * its events before child requests are appended and processed.
+ * No arbitrary depth cap is imposed. Nested sources must define anti-loop rules.
+ */
+function damageCoreRunQueue(initialRequests, processFn, eventFn) {
+  if (!Array.isArray(initialRequests) || typeof processFn !== 'function') {
+    return { status: 'INVALID', errors: [{ code: 'INVALID_QUEUE_INPUT', message: 'Queue cần mảng request và processFn.' }], processed: [], events: [] };
+  }
+  var queue = initialRequests.slice(), seen = Object.create(null), processed = [], events = [];
+  for (var i = 0; i < queue.length; i++) {
+    var request = queue[i];
+    if (!request || typeof request.requestId !== 'string' || !request.requestId.trim()) {
+      return { status: 'INVALID', errors: [{ code: 'MISSING_QUEUE_REQUEST_ID', message: 'Mỗi request trong queue cần requestId.' }], processed: processed, events: events };
+    }
+    if (seen[request.requestId]) {
+      return { status: 'INVALID', errors: [{ code: 'DUPLICATE_QUEUE_REQUEST_ID', requestId: request.requestId, message: 'requestId bị trùng trong queue.' }], processed: processed, events: events };
+    }
+    seen[request.requestId] = true;
+    var result;
+    try { result = processFn(request); }
+    catch (error) {
+      return { status: 'INVALID', errors: [{ code: 'QUEUE_PROCESS_ERROR', requestId: request.requestId, message: String(error && error.message || error) }], processed: processed, events: events };
+    }
+    if (!result || result.status === 'INVALID') {
+      return { status: 'INVALID', errors: result && result.errors ? result.errors : [{ code: 'QUEUE_PROCESS_INVALID', requestId: request.requestId, message: 'Processor trả kết quả không hợp lệ.' }], processed: processed, events: events };
+    }
+    processed.push({ request: request, result: result });
+
+    if (typeof eventFn === 'function') {
+      var emitted;
+      try { emitted = eventFn(request, result) || []; }
+      catch (error) {
+        return { status: 'INVALID', errors: [{ code: 'QUEUE_EVENT_ERROR', requestId: request.requestId, message: String(error && error.message || error) }], processed: processed, events: events };
+      }
+      if (!Array.isArray(emitted)) {
+        return { status: 'INVALID', errors: [{ code: 'INVALID_QUEUE_EVENTS', requestId: request.requestId, message: 'eventFn phải trả về mảng event.' }], processed: processed, events: events };
+      }
+      events = events.concat(emitted);
+    }
+
+    var children = Array.isArray(result.nestedRequests) ? result.nestedRequests : [];
+    for (var c = 0; c < children.length; c++) {
+      var child = children[c];
+      if (!child || typeof child.requestId !== 'string' || !child.requestId.trim()) {
+        return { status: 'INVALID', errors: [{ code: 'MISSING_NESTED_REQUEST_ID', parentRequestId: request.requestId, message: 'Nested request cần requestId riêng.' }], processed: processed, events: events };
+      }
+      if (!child.attribution || typeof child.attribution !== 'object' || Array.isArray(child.attribution)) {
+        return { status: 'INVALID', errors: [{ code: 'MISSING_NESTED_ATTRIBUTION', parentRequestId: request.requestId, childRequestId: child.requestId, message: 'Nested request phải giữ attribution riêng.' }], processed: processed, events: events };
+      }
+      if (request.mode === 'FIXED' && (child.source === 'REFLECT' || child.source === 'THORN')) {
+        return { status: 'INVALID', errors: [{ code: 'FIXED_REACTION_FORBIDDEN', parentRequestId: request.requestId, childRequestId: child.requestId, message: 'Fixed Damage không được tạo Reflect/Thorn tiếp.' }], processed: processed, events: events };
+      }
+      if (seen[child.requestId] || queue.some(function (queued) { return queued && queued.requestId === child.requestId; })) {
+        return { status: 'INVALID', errors: [{ code: 'DUPLICATE_QUEUE_REQUEST_ID', requestId: child.requestId, message: 'requestId nested bị trùng.' }], processed: processed, events: events };
+      }
+      var queuedChild = {};
+      Object.keys(child).forEach(function (key) { queuedChild[key] = child[key]; });
+      queuedChild.parentRequestId = request.requestId;
+      queue.push(queuedChild);
+    }
+  }
+  return { status: 'OK', processed: processed, events: events, queue: [] };
+}
+
+
+/**
+ * ORD-07: Resolve all requests in a tick from tick-start snapshots.
+ * The processor is called for every launched request, even if its attacker
+ * would be KO by another request in this same batch. HP is committed once
+ * per target after all requests have been calculated.
+ */
+
+
+/**
+ * ORD-07A: Apply a shared Armor pool once per target for all same-tick hits.
+ * Each hit's post-Armor amount is allocated proportionally to preserve
+ * per-request attribution and immediate individual hit feedback.
+ * This helper operates before per-request final rounding/HP accounting.
+ */
+function damageCoreApplyBatchArmor(entries, armorStatesByTarget, armorFn) {
+  if (!Array.isArray(entries) || !armorStatesByTarget ||
+      typeof armorStatesByTarget !== 'object' || typeof armorFn !== 'function') {
+    return { status: 'INVALID', errors: [{ code: 'INVALID_BATCH_ARMOR_INPUT', message: 'Cần entries, armorStatesByTarget và armorFn.' }] };
+  }
+  var groups = Object.create(null), seen = Object.create(null), results = [];
+  for (var i = 0; i < entries.length; i++) {
+    var entry = entries[i];
+    if (!entry || typeof entry.requestId !== 'string' || !entry.requestId.trim() ||
+        typeof entry.targetId !== 'string' || !entry.targetId.trim() ||
+        typeof entry.damageBeforeArmor !== 'number' || !isFinite(entry.damageBeforeArmor) ||
+        entry.damageBeforeArmor < 0) {
+      return { status: 'INVALID', errors: [{ code: 'INVALID_BATCH_ARMOR_ENTRY', index: i, message: 'Mỗi entry cần requestId, targetId và damageBeforeArmor hợp lệ.' }] };
+    }
+    if (seen[entry.requestId]) {
+      return { status: 'INVALID', errors: [{ code: 'DUPLICATE_BATCH_ARMOR_REQUEST', requestId: entry.requestId, message: 'requestId bị trùng.' }] };
+    }
+    seen[entry.requestId] = true;
+    if (!groups[entry.targetId]) groups[entry.targetId] = { total: 0, entries: [] };
+    groups[entry.targetId].total += entry.damageBeforeArmor;
+    groups[entry.targetId].entries.push(entry);
+  }
+
+  var targets = {};
+  var targetIds = Object.keys(groups);
+  for (var g = 0; g < targetIds.length; g++) {
+    var targetId = targetIds[g], group = groups[targetId], snapshot = armorStatesByTarget[targetId];
+    if (snapshot == null) {
+      return { status: 'INVALID', errors: [{ code: 'MISSING_BATCH_ARMOR_SNAPSHOT', targetId: targetId, message: 'Thiếu Armor snapshot đầu tick.' }] };
+    }
+    var stateCopy = {};
+    if (typeof snapshot === 'object') Object.keys(snapshot).forEach(function (key) { stateCopy[key] = snapshot[key]; });
+    var outcome;
+    try { outcome = armorFn(targetId, group.total, stateCopy); }
+    catch (error) {
+      return { status: 'INVALID', errors: [{ code: 'BATCH_ARMOR_HANDLER_ERROR', targetId: targetId, message: String(error && error.message || error) }] };
+    }
+    if (!outcome || typeof outcome.outputDamage !== 'number' ||
+        !isFinite(outcome.outputDamage) || outcome.outputDamage < 0 ||
+        outcome.outputDamage > group.total + 1e-9) {
+      return { status: 'INVALID', errors: [{ code: 'INVALID_BATCH_ARMOR_RESULT', targetId: targetId, message: 'Armor handler trả outputDamage không hợp lệ.' }] };
+    }
+    var remaining = outcome.outputDamage, total = group.total;
+    var targetResults = [];
+    group.entries.forEach(function (entry, index) {
+      var share;
+      if (index === group.entries.length - 1) share = remaining;
+      else share = total > 0 ? outcome.outputDamage * entry.damageBeforeArmor / total : 0;
+      share = Math.max(0, Math.min(remaining, share));
+      remaining -= share;
+      targetResults.push({
+        requestId: entry.requestId,
+        targetId: targetId,
+        damageBeforeArmor: entry.damageBeforeArmor,
+        postArmorDamage: share,
+        armorAbsorbed: entry.damageBeforeArmor - share
+      });
+    });
+    targets[targetId] = {
+      targetId: targetId,
+      totalDamageBeforeArmor: group.total,
+      totalDamageAfterArmor: outcome.outputDamage,
+      totalArmorAbsorbed: group.total - outcome.outputDamage,
+      nextState: outcome.nextState == null ? stateCopy : outcome.nextState,
+      results: targetResults
+    };
+    Array.prototype.push.apply(results, targetResults);
+  }
+  return { status: 'OK', targets: targets, results: results };
+}
+
+/**
+ * ORD-07/07A orchestration: calculate same-tick requests from tick-start
+ * snapshots, apply one shared Armor pass per target, then cap aggregate HP
+ * loss once per target. armorFn must be pure and must not mutate game units.
+ *
+ * defensesByRequestId contains the already-resolved immunity/shield flags.
+ * armorStatesByTarget contains tick-start Armor snapshots.
+ */
+function damageCoreProcessBatch(requests, snapshotsById, defensesByRequestId, armorStatesByTarget, armorFn) {
+  if (!Array.isArray(requests) || !snapshotsById || typeof snapshotsById !== 'object' ||
+      !defensesByRequestId || typeof defensesByRequestId !== 'object' ||
+      !armorStatesByTarget || typeof armorStatesByTarget !== 'object') {
+    return { status: 'INVALID', errors: [{ code: 'INVALID_PROCESS_BATCH_INPUT', message: 'Batch cần requests, HP snapshots, defense map và Armor snapshots.' }] };
+  }
+
+  var normalizedRequests = [], prepared = Object.create(null), armorEntries = [];
+  for (var i = 0; i < requests.length; i++) {
+    var request = requests[i];
+    if (!request || !request.target || typeof request.target.id !== 'string') {
+      return { status: 'INVALID', errors: [{ code: 'INVALID_PROCESS_BATCH_REQUEST', index: i, message: 'Request thiếu target.id.' }] };
+    }
+    var snapshot = snapshotsById[request.target.id];
+    if (!snapshot || typeof snapshot.hp !== 'number' || !isFinite(snapshot.hp) || snapshot.hp < 0) {
+      return { status: 'INVALID', errors: [{ code: 'MISSING_TICK_SNAPSHOT', targetId: request.target.id, message: 'Thiếu HP snapshot đầu tick.' }] };
+    }
+    var normalized = {};
+    Object.keys(request).forEach(function (key) { normalized[key] = request[key]; });
+    normalized.target = {};
+    Object.keys(request.target).forEach(function (key) { normalized.target[key] = request.target[key]; });
+    normalized.target.hp = snapshot.hp;
+    if (request.attacker && snapshotsById[request.attacker.id]) {
+      normalized.attacker = {};
+      Object.keys(request.attacker).forEach(function (key) { normalized.attacker[key] = request.attacker[key]; });
+      normalized.attacker.hp = snapshotsById[request.attacker.id].hp;
+    }
+
+    var calculation = damageCoreCalculateRequest(normalized, defensesByRequestId[request.requestId] || {});
+    if (!calculation || calculation.status === 'INVALID') {
+      return { status: 'INVALID', errors: calculation && calculation.errors ? calculation.errors : [{ code: 'BATCH_CALCULATION_FAILED', requestId: request.requestId }] };
+    }
+    normalizedRequests.push(normalized);
+    prepared[request.requestId] = { request: normalized, calculation: calculation, hpSnapshot: snapshot };
+    if (calculation.preflightStatus === 'PASS' && calculation.damageBeforeArmor > 0) {
+      armorEntries.push({
+        requestId: request.requestId,
+        targetId: request.target.id,
+        damageBeforeArmor: calculation.damageBeforeArmor
+      });
+    }
+  }
+
+  var armorBatch = { status: 'OK', targets: {}, results: [] };
+  if (armorEntries.length) {
+    if (typeof armorFn !== 'function') {
+      return { status: 'INVALID', errors: [{ code: 'MISSING_BATCH_ARMOR_HANDLER', message: 'Có hit cần Armor nhưng chưa cung cấp armorFn.' }] };
+    }
+    armorBatch = damageCoreApplyBatchArmor(armorEntries, armorStatesByTarget, armorFn);
+    if (armorBatch.status !== 'OK') return armorBatch;
+  }
+
+  var armorByRequest = Object.create(null);
+  armorBatch.results.forEach(function (entry) { armorByRequest[entry.requestId] = entry; });
+
+  // ORD-07A: round the aggregate post-Armor total once, then allocate integer
+  // per-hit Damage with the largest-remainder method so displayed/stat Damage
+  // cannot exceed or fall short of the shared post-Armor total due to per-hit rounding.
+  var roundedDamageByRequest = Object.create(null);
+  Object.keys(armorBatch.targets).forEach(function (targetId) {
+    var targetArmor = armorBatch.targets[targetId];
+    var totalPostArmor = targetArmor.totalDamageAfterArmor;
+    var roundedTotal = Math.round(totalPostArmor);
+    var allocations = [], allocated = 0;
+    targetArmor.results.forEach(function (entry, index) {
+      var exact = totalPostArmor > 0 ? roundedTotal * entry.postArmorDamage / totalPostArmor : 0;
+      var amount = Math.floor(exact);
+      allocations.push({ requestId: entry.requestId, amount: amount, remainder: exact - amount, index: index });
+      allocated += amount;
+    });
+    allocations.sort(function (a, b) {
+      var delta = b.remainder - a.remainder;
+      return Math.abs(delta) > 1e-12 ? delta : a.index - b.index;
+    });
+    var remaining = roundedTotal - allocated;
+    for (var ri = 0; ri < remaining && allocations.length; ri++) allocations[ri % allocations.length].amount++;
+    allocations.forEach(function (entry) { roundedDamageByRequest[entry.requestId] = entry.amount; });
+  });
+
+  var provisional = Object.create(null);
+  normalizedRequests.forEach(function (request) {
+    var item = prepared[request.requestId], calculation = item.calculation;
+    if (calculation.status === 'BLOCKED') {
+      provisional[request.requestId] = calculation;
+      return;
+    }
+    var armorResult = armorByRequest[request.requestId];
+    var postArmorDamage = armorResult ? armorResult.postArmorDamage : 0;
+    var finalized = damageCoreFinalizeDamage(roundedDamageByRequest[request.requestId] || 0, item.hpSnapshot.hp);
+    if (finalized.status === 'INVALID') {
+      provisional[request.requestId] = finalized;
+      return;
+    }
+    provisional[request.requestId] = {
+      requestId: request.requestId,
+      status: finalized.status,
+      source: request.source,
+      damageType: request.damageType,
+      mode: request.mode,
+      baseDamage: calculation.baseDamage,
+      normalDamage: calculation.normalDamage,
+      trueDamage: calculation.trueDamage,
+      fixedDamage: calculation.fixedDamage,
+      combinedDamage: calculation.combinedDamage,
+      damageBeforeArmor: calculation.damageBeforeArmor || 0,
+      postDefenseDamage: postArmorDamage,
+      finalDamage: finalized.finalDamage,
+      hpBefore: finalized.hpBefore,
+      hpAfter: finalized.hpAfter,
+      hpLost: finalized.hpLost,
+      overkill: finalized.overkill,
+      shieldBlocked: false,
+      blockedAt: null,
+      blockedBy: null,
+      defenseResults: armorResult ? [{
+        step: 'ARMOR',
+        inputDamage: armorResult.damageBeforeArmor,
+        outputDamage: armorResult.postArmorDamage,
+        absorbedDamage: armorResult.armorAbsorbed
+      }] : [],
+      nestedRequests: [],
+      attribution: request.attribution,
+      events: [],
+      nextState: null
+    };
+  });
+
+  var resolved = damageCoreResolveBatch(normalizedRequests, snapshotsById, function (request) {
+    return provisional[request.requestId];
+  });
+  if (resolved.status !== 'OK') return resolved;
+  resolved.results.forEach(function (entry) {
+    var calculation = prepared[entry.requestId].calculation;
+    entry.request = prepared[entry.requestId].request;
+    if (calculation.status === 'BLOCKED') {
+      entry.result = calculation;
+      entry.result.hpLost = 0;
+      entry.result.finalDamage = 0;
+      entry.result.hpBefore = prepared[entry.requestId].hpSnapshot.hp;
+      entry.result.hpAfter = entry.result.hpBefore;
+    } else {
+      // Event adapters consume committed batch HP boundaries, not uncapped per-hit requests.
+      entry.result.hpLost = entry.committedHpLost;
+      entry.result.hpBefore = entry.batchHpBefore;
+      entry.result.hpAfter = entry.batchHpAfter;
+    }
+    entry.calculation = calculation;
+    entry.armor = armorByRequest[entry.requestId] || null;
+  });
+  return {
+    status: 'OK',
+    results: resolved.results,
+    commits: resolved.commits,
+    armorTargets: armorBatch.targets
+  };
+}
+
+function damageCoreResolveBatch(requests, snapshotsById, processFn) {
+  if (!Array.isArray(requests) || !snapshotsById || typeof snapshotsById !== 'object' ||
+      typeof processFn !== 'function') {
+    return { status: 'INVALID', errors: [{ code: 'INVALID_BATCH_INPUT', message: 'Batch cần requests, snapshotsById và processFn.' }] };
+  }
+  var seen = Object.create(null), totals = Object.create(null), results = [];
+  for (var i = 0; i < requests.length; i++) {
+    var request = requests[i];
+    if (!request || typeof request.requestId !== 'string' || !request.requestId.trim() ||
+        !request.target || typeof request.target.id !== 'string') {
+      return { status: 'INVALID', errors: [{ code: 'INVALID_BATCH_REQUEST', index: i, message: 'Request thiếu requestId hoặc target.id.' }], results: results };
+    }
+    if (seen[request.requestId]) {
+      return { status: 'INVALID', errors: [{ code: 'DUPLICATE_BATCH_REQUEST_ID', requestId: request.requestId, message: 'requestId trong batch bị trùng.' }], results: results };
+    }
+    seen[request.requestId] = true;
+    var snapshot = snapshotsById[request.target.id];
+    if (!snapshot || typeof snapshot.hp !== 'number' || !isFinite(snapshot.hp) || snapshot.hp < 0) {
+      return { status: 'INVALID', errors: [{ code: 'MISSING_TICK_SNAPSHOT', targetId: request.target.id, message: 'Thiếu HP snapshot đầu tick cho target.' }], results: results };
+    }
+    var normalized = {};
+    Object.keys(request).forEach(function (key) { normalized[key] = request[key]; });
+    normalized.target = {};
+    Object.keys(request.target).forEach(function (key) { normalized.target[key] = request.target[key]; });
+    normalized.target.hp = snapshot.hp;
+    if (request.attacker && snapshotsById[request.attacker.id]) {
+      normalized.attacker = {};
+      Object.keys(request.attacker).forEach(function (key) { normalized.attacker[key] = request.attacker[key]; });
+      normalized.attacker.hp = snapshotsById[request.attacker.id].hp;
+    }
+    var snapshotForProcessor = {};
+    Object.keys(snapshot).forEach(function (key) { snapshotForProcessor[key] = snapshot[key]; });
+    var result;
+    try { result = processFn(normalized, snapshotForProcessor); }
+    catch (error) {
+      return { status: 'INVALID', errors: [{ code: 'BATCH_PROCESS_ERROR', requestId: request.requestId, message: String(error && error.message || error) }], results: results };
+    }
+    if (!result || result.status === 'INVALID' || typeof result.hpLost !== 'number' ||
+        !isFinite(result.hpLost) || result.hpLost < 0) {
+      return { status: 'INVALID', errors: result && result.errors ? result.errors : [{ code: 'INVALID_BATCH_RESULT', requestId: request.requestId, message: 'Processor phải trả hpLost hợp lệ.' }], results: results };
+    }
+    var targetId = request.target.id;
+    if (!totals[targetId]) totals[targetId] = { hpBefore: snapshot.hp, totalRequestedHpLoss: 0, requestIds: [] };
+    totals[targetId].totalRequestedHpLoss += result.hpLost;
+    totals[targetId].requestIds.push(request.requestId);
+    results.push({ requestId: request.requestId, targetId: targetId, result: result });
+  }
+
+  var commits = {};
+  Object.keys(totals).forEach(function (targetId) {
+    var item = totals[targetId];
+    var hpLost = Math.min(item.hpBefore, item.totalRequestedHpLoss);
+    commits[targetId] = {
+      targetId: targetId,
+      hpBefore: item.hpBefore,
+      totalRequestedHpLoss: item.totalRequestedHpLoss,
+      hpLost: hpLost,
+      hpAfter: Math.max(0, item.hpBefore - hpLost),
+      fainted: item.hpBefore > 0 && item.hpBefore - hpLost <= 0,
+      requestIds: item.requestIds.slice()
+    };
+
+    // ORD-07: preserve per-request attribution while capping aggregate HP loss.
+    // Allocation is proportional to each request's requested HP loss; the last
+    // request receives the floating-point remainder to keep the sum exact.
+    var remaining = hpLost, allocated = 0;
+    var targetResults = results.filter(function (entry) { return entry.targetId === targetId; });
+    targetResults.forEach(function (entry, index) {
+      var requested = entry.result.hpLost;
+      var actual = index === targetResults.length - 1
+        ? remaining
+        : (item.totalRequestedHpLoss > 0 ? hpLost * requested / item.totalRequestedHpLoss : 0);
+      actual = Math.max(0, Math.min(remaining, actual));
+      remaining -= actual;
+      var before = Math.max(0, item.hpBefore - allocated);
+      allocated += actual;
+      entry.committedHpLost = actual;
+      entry.batchHpBefore = before;
+      entry.batchHpAfter = Math.max(0, item.hpBefore - allocated);
+      entry.batchFainted = before > 0 && entry.batchHpAfter === 0 && actual > 0;
+    });
+  });
+  return { status: 'OK', results: results, commits: commits };
+}
+
+
 /* =====================================================================
  *  PHIÊU LƯU (RPG TURN-BASED) - BỘ MÁY TÍNH LƯỢT DÙNG CHUNG
  *  File này CHỈ chứa phép tính thuần (không đụng Sheet/DOM) và được dùng ở 2 nơi:
@@ -19,7 +1450,7 @@ function setRpgGrowConfig(value) { RPG_GROW_CONFIG = Object.assign({ hp: 0, off:
 
 var RPG_FX = {
   aoeMul: 1.2, doubleHit2: 0.5,   // chiêu AoE: +20% sát thương; chiêu Double: đánh 2 lần, lần 2 còn 50%
-  stageMax: 6, stageTurns: 4, secPerTurn: 2.5,   // bậc kiểu Pokémon: xem rpgStgMult / rpgAccMul / rpgCritPct
+  stageMax: 6, stageTurns: 4, secPerTurn: 3,   // bậc kiểu Pokémon: xem rpgStgMult / rpgAccMul / rpgCritPct
   critTab: [0, 10, 20, 30, 40, 50, 60], critRef: 0,   // % chí mạng theo bậc crit 0..+6 (mỗi bậc 10%, tối đa 60%); critRef = chỉ số crit của Minimon coi là "chuẩn" (chênh so với critRef được cộng/trừ thẳng vào %)
   burnDot: 0.03, poisonDot: 0.035, burnAtkMul: 0.5,   // Burn: ATK x0,5 (tính trong rpgEff)
   slowMul: 0.5, paraSkip: 0.3, paraAccMul: 0.5,
@@ -55,7 +1486,7 @@ var RPG_WXL_DEF = [
   { code: 'sand', name: 'Bão cát', effect: 'dame30~Rock~Ground; acc-1', vfx: 'sand' },
   { code: 'hail', name: 'Mưa đá', effect: 'dame30~Ice; dame-30~Grass', vfx: 'hail' },
   { code: 'snow', name: 'Tuyết rơi', effect: 'dame30~Ice; spe-1', vfx: 'snow' },
-  { code: 'fog', name: 'Sương mù', effect: 'dame30~Fairy~Ghost; eva+1', vfx: 'fog' }
+  { code: 'fog', name: 'Sương mù', effect: 'dame20~Psychic~Fairy~Ghost; eva+1', vfx: 'fog' }
 ];
 var RPG_CURD = null, RPG_CURST = null, RPG_SUMD = null;      // ngữ cảnh đang tính (đặt ở rpgNew / rpgStep): các hàm chỉ số không có tham số st / D
 var RPG_WXR = { d: null, src: null, map: null }, RPG_WXFXC = {};
@@ -77,6 +1508,13 @@ function rpgWxCondParse(t) {
 }
 function rpgWxNullHolder_(st) { var u = st && st.me; return (u && u.hp > 0 && u.ab && u.ab.wxNull) ? u : null; }      // chỉ con của người chơi có ability (kẻ địch không có)
 function rpgWxAct_(st) { return (st && st.wx && !rpgWxNullHolder_(st)) ? st.wx : null; }
+function rpgWxHasType_(u, types) { return !!u && (types.indexOf(u.type) >= 0 || types.indexOf(u.type2) >= 0); }
+function rpgWxStatusBlocked_(st, u, code) { var w = rpgWxAct_(st); if (!w) return false;
+  if (w.code === 'sun' && code === 'recharge' && rpgWxHasType_(u, ['Grass', 'Fire'])) return true;
+  if (w.code === 'rain' && code === 'burn') return true;
+  return w.code === 'fog' && ['confuse', 'taunt', 'sleep'].indexOf(code) >= 0;
+}
+function rpgWxSnow_(st) { var w = rpgWxAct_(st); return !!w && w.code === 'snow'; }
 function rpgWxCondOk(st, c) {
   if (!c) return true;
   if (typeof c === 'string') c = rpgWxCondParse(c); if (!c) return true;
@@ -97,6 +1535,7 @@ function rpgWxStep(u, k) {
   var w0 = rpgWxAct_(RPG_CURST); if (!w0) return 0;
   var rule = rpgWxRules_(RPG_CURD)[w0.code], n = 0, imm = !!(u.ab && u.ab.wxImmune);
   if (rule && !imm) rule.fx.forEach(function (f) { if (f.k === 'stat' && f.code === k) n += f.n * w0.mult; });
+  if (w0.code === 'storm' && k === 'spe' && !rpgWxHasType_(u, ['Water'])) n -= 1;
   rpgWxOwn_(u, w0.code).forEach(function (f) { if (f.k === 'stat' && f.code === k) n += f.n; });
   return n;
 }
@@ -131,9 +1570,16 @@ function rpgWxStart_(st, a, aside, f, ev) {
   var rule = rpgWxRules_(RPG_CURD)[f.wx]; if (!rule) return;
   var nh = rpgWxNullHolder_(st);
   if (nh) { ev.push({ t: 'abil', who: 'me', id: nh.ab.id }); ev.push({ t: 'wxblock', code: f.wx, name: rule.name }); return; }      // Nice Weather: không có thời tiết nào
-  var turns = f.time === 0 ? RPG_FX.PERM : Math.max(1, Math.ceil((f.time === null ? RPG_WXL_DUR : f.time) / RPG_FX.secPerTurn));
+  var turns = f.time === 0 ? RPG_FX.PERM : Math.max(1, Math.floor((f.time === null ? RPG_WXL_DUR : f.time) / RPG_FX.secPerTurn));
   var mult = Math.max(1, (a && a.ab && a.ab.wxMaster) || 1);
   st.wx = { code: rule.code, left: turns, mult: mult, src: aside };
+  if (rule.code === 'sun' || rule.code === 'rain') {
+    var units = st.units ? st.units.slice() : [st.me, st.foe];
+    units.forEach(function (u) { if (!u || u.hp <= 0) return; var side = u.uid || (u === st.me ? 'me' : 'foe');
+    if (rule.code === 'sun' && rpgWxHasType_(u, ['Grass', 'Fire'])) { if (u.s.recharge > 0) { delete u.s.recharge; ev.push({ t: 'cure', who: side, code: 'recharge' }); } }
+    if (rule.code === 'rain' && u.s.burn > 0) { delete u.s.burn; ev.push({ t: 'cure', who: side, code: 'burn' }); }
+    });
+  }
   ev.push({ t: 'wx', code: rule.code, name: rule.name, vfx: rule.vfx, turns: turns, mult: mult, who: aside });
 }
 function rpgWxEnd_(st, why, ev) {
@@ -148,6 +1594,15 @@ function rpgWxTurnEnd_(st, ev) {
   if (nh) { ev.push({ t: 'abil', who: 'me', id: nh.ab.id }); rpgWxEnd_(st, 'null', ev); return; }
   ['me', 'foe'].forEach(function (side) {
     var u = st[side]; if (u.hp <= 0) return;
+    if ((u.type || u.type2) && ['sand', 'hail', 'snow'].indexOf(st.wx.code) >= 0) {
+      var immune = st.wx.code === 'sand' ? ['Ground', 'Rock'] : ['Ice'];
+      var extra = (st.wx.code === 'hail' && rpgWxHasType_(u, ['Flying'])) || (st.wx.code === 'snow' && rpgWxHasType_(u, ['Dragon']));
+      if (!rpgWxHasType_(u, immune)) { var loss = Math.min(u.hp, Math.max(1, Math.round(u.maxhp * .08 * (extra ? 2 : 1)))); u.hp -= loss; ev.push({ t: 'wxhp', who: side, code: st.wx.code, n: loss, hp: u.hp }); }
+    }
+    if (st.wx.code === 'storm' && !rpgWxHasType_(u, ['Electric']) && rpgRand(st) < Math.min(1, .05 * RPG_FX.secPerTurn)) {
+      rpgApplyOne(st, u, side, u, side, { k: 'status', code: 'para', rate: 100, time: 5, scopes: ['self'], scope: 'self' }, 0, ev);
+    }
+    if (u.hp <= 0) return;
     var l = (u.ab && u.ab.wxhp) || [], p = 0;
     l.forEach(function (e) { if (e.w.indexOf(st.wx.code) >= 0 || e.w.indexOf('*') >= 0) p += e.pct; });
     if (!p) return;
@@ -190,10 +1645,11 @@ function rpgRegen(cur, at, max, unit, now) {
   var g = Math.max(0, Math.floor((now - (at || now)) / unit)), v = Math.min(max, cur + g);
   return { v: v, at: v >= max ? now : (at || now) + g * unit };
 }
+
 /* PP: 2 chiêu dùng chung 1 mốc thời gian, mỗi lần hồi +1 PP cho mỗi chiêu chưa đầy */
 function rpgRegenPP(cur, max, at, unit, now) {
-  var out = [], g = Math.max(0, Math.floor((now - (at || now)) / unit)), full = true, i;
-  for (i = 0; i < max.length; i++) {
+  var out = [], g = Math.max(0, Math.floor((now - (at || now)) / unit)), full = true;
+  for (var i = 0; i < max.length; i++) {
     var c = cur[i];
     if (c === null || c === undefined || c === '' || c >= max[i]) { out.push(max[i]); continue; }
     var v = Math.min(max[i], c + g); out.push(v); if (v < max[i]) full = false;
@@ -304,7 +1760,9 @@ function rpgStgMult(u, k) { var n = rpgStgN(u, k); return n >= 0 ? (2 + n) / 2 :
 /* Độ trúng: bậc hiệu dụng s = bậc acc người đánh - bậc eva mục tiêu (kẹp +-6); s >= 0: (3+s)/3 ; s < 0: 3/(3+|s|) */
 function rpgAccMul(a, d) { var s = rpgClamp(rpgStgN(a, 'acc') - rpgStgN(d, 'eva'), -RPG_FX.stageMax, RPG_FX.stageMax); return s >= 0 ? (3 + s) / 3 : 3 / (3 + Math.abs(s)); }
 /* % trúng = (Accuracy chiêu + điểm p acc người đánh - điểm p eva mục tiêu + accOut/accIn ability) x hệ số bậc x hệ số tê liệt, kẹp 0..100 */
-function rpgHitPct(a, d, acc) {
+function rpgHitPct(a, d, acc, type) {
+  var w = rpgWxAct_(RPG_CURST);
+  if (w && (w.code === 'rain' || w.code === 'storm') && String(type || '').toLowerCase() === 'electric') return 100;
   if (d.s.fear > 0) return 100;
   var abM = (1 + ((a.ab && a.ab.accOut) || 0) / 100) * (1 + ((d.ab && d.ab.accIn) || 0) / 100);
   var stM = 1;
@@ -384,18 +1842,33 @@ function rpgNew(D, inst, seed) {
 }
 /* Mỗi tầng có 2 cánh cửa, mỗi cửa lộ ~cfg.doorMons (4) loài; qua cửa nào thì gặp NGẪU NHIÊN 1 trong số đó.
    Có cfg.treasurePct % cơ hội cửa là kho báu (không đánh): cfg.treasureGold xu + cfg.treasureXp XP, nhân (số tầng đã vượt + 1). */
+function rpgPoolIds_(st, D) {
+  var maxTier = Math.min(4, Math.max(1, Math.floor(Number(st && st.floor) || 1)));
+  var allowed = { common: 1, rare: 2, ultra: 3, legend: 4, legendary: 4 };
+  return (D.ids || []).filter(function (id) {
+    var mon = D.mons && D.mons[id], rarity = String(mon && mon.doHiem || '').trim().toLowerCase();
+    return !!mon && (allowed[rarity] || 99) <= maxTier;
+  });
+}
 function rpgDoors_(st, D) {
-  var n = Math.max(1, Math.min(D.ids.length, Math.round(D.cfg.doorMons > 0 ? D.cfg.doorMons : 4))), doors = [];
+  var available = rpgPoolIds_(st, D);
+  if (!available.length) throw new Error('Không có Minimon phù hợp pool RPG ở lượt ' + st.floor + '. Kiểm tra cột Độ hiếm.');
+  var n = Math.max(1, Math.min(available.length, Math.round(D.cfg.doorMons > 0 ? D.cfg.doorMons : 4))), doors = [];
   for (var d = 0; d < 2; d++) {
-    var pool = D.ids.slice(), arr = [];
-    for (var k = 0; k < n; k++) arr.push(pool.splice(Math.floor(rpgRand(st) * pool.length), 1)[0]);
+    var pool = available.slice(), arr = [];
+    for (var k = 0; k < n; k++) {
+      if (!pool.length) pool = available.slice();
+      arr.push(pool.splice(Math.floor(rpgRand(st) * pool.length), 1)[0]);
+    }
     doors.push(arr);
   }
   st.doors = doors; st.phase = 'door';
   return { t: 'doors', doors: doors, floor: st.floor, lv: Math.max(1, Math.round(st.baseLv + st.floor)) };
 }
 function rpgSpawn(st, D, forceId) {
-  var id = forceId || D.ids[Math.floor(rpgRand(st) * D.ids.length)], sp = D.mons[id], lv = Math.max(1, Math.round(st.baseLv + st.floor));
+  var available = rpgPoolIds_(st, D);
+  if (!available.length) throw new Error('Không có Minimon phù hợp pool RPG ở lượt ' + st.floor + '.');
+  var id = forceId || available[Math.floor(rpgRand(st) * available.length)], sp = D.mons[id], lv = Math.max(1, Math.round(st.baseLv + st.floor));
   var s = rpgScaled({ hp: sp.hp_base, atk: sp.atk_base, def: sp.def_base, satk: sp.satk_base, sdef: sp.sdef_base, spe: sp.spe_base, crit: sp.crit_base, grow: sp.grow }, lv);
   st.foe = rpgMakeUnit(sp, lv, s, [sp.move1, sp.move2], null, D);
   return { t: 'newfoe', foe: rpgView(st.foe) };
@@ -525,12 +1998,20 @@ function rpgAbAbsorbHeal_(d, did, r, ev) {
   ev.push({ t: 'abil', who: did, id: d.ab && d.ab.id });
   rpgHeal(d, did, d.maxhp * r.ab / 100, ev);
 }
+/* Base Damage dùng chung DamageCore; hệ số đặc thù của mode áp ở lớp ngoài. */
+function rpgBaseDamage_(level, power, attack, defense, D) {
+  var cfg = (D && D.cfg) || {};
+  var result = damageCoreCalculateBaseDamage({ level: level, power: power, attack: attack, defense: defense,
+    formulaConfig: { divisor: cfg.damageFormulaDivisor, levelCoefficient: cfg.damageLevelCoefficient } });
+  if (result.status !== 'OK') throw new Error('DamageCore Base Damage invalid: ' + JSON.stringify(result.errors || []));
+  return result.baseDamage;
+}
 function rpgCalc(st, D, a, d, power, type, isTackle, critB, cat, fx, tags) {
   var sp_ = cat === 'Special';
   var mult = rpgTypeMult(D.chart, type, d.type, d.type2);
   var absP = (a !== d) ? rpgAbAbsorb_(d, type) : 0; if (absP > 0) mult = 0;      // Ability hấp thụ hệ: không nhận sát thương
   var crit = rpgRand(st) * 100 < rpgCritPct(a, critB);
-  var base = (rpgEff(a, sp_ ? 'satk' : 'atk') * power / Math.max(rpgEff(d, sp_ ? 'sdef' : 'def'), 1)) * (0.8 + a.lv * 0.05);
+  var base = rpgBaseDamage_(a.lv, power, rpgEff(a, sp_ ? 'satk' : 'atk'), rpgEff(d, sp_ ? 'sdef' : 'def'), D);
   var mm = rpgModMul(a, d, type, cat) * rpgWxMul(st, a, d, type, cat); if (mm === 0) mult = 0;
   var ab = rpgAbMods_(a, d, { type: type, power: power, mult: mult, cat: cat, tags: tags });   // TASK Ability: không thực thi critBlock/critdmg cũ trong luồng Crit mới
   var hd = (a.hd && a.hd.type === type) ? 1 + a.hd.pct / 100 : 1;      // vật phẩm cầm tăng sát thương chiêu cùng hệ
@@ -547,7 +2028,7 @@ function rpgApplyStat(u, stat, n, pts, turns) {
 /* Thời gian hiệu lực ở Phiêu lưu: hidden/shield luôn 1 lượt; &0 = hết lượt chơi; trạng thái có thời gian riêng (RPG_TIMED, gồm taunt) đổi &giây ra số vòng, không ghi thì dùng mặc định; còn lại (&giây bị bỏ qua) = hết trận với Minimon đó */
 function rpgTurns(f) {
   if (f.k === 'status' && (f.code === 'hidden' || f.code === 'shield')) return 1;
-  if (f.k === 'status' && RPG_TIMED[f.code]) return f.time === 0 ? RPG_FX.PERM : (f.time > 0 ? Math.max(1, Math.ceil(f.time / RPG_FX.secPerTurn)) : RPG_FX.turns[f.code]);
+  if (f.k === 'status' && RPG_TIMED[f.code]) return f.time === 0 ? RPG_FX.PERM : (f.time > 0 ? Math.max(1, Math.floor(f.time / RPG_FX.secPerTurn)) : RPG_FX.turns[f.code]);
   return f.time === 0 ? RPG_FX.PERM : RPG_FX.FIGHT;
 }
 /* Sang tầng sau: xóa mọi hiệu ứng, chỉ giữ cái &0 (PERM) */
@@ -584,7 +2065,7 @@ function rpgSummonApply_(st, a, aside, t, tside, f, ev) {
     if (!m || !(m.power > 0) || rpgBansSummon_(m)) return;
     ms.push({ p: m.power, he: m.he, sp: m.category === 'Special', aoe: String(m.target || '').toLowerCase() === 'aoe' });
   });
-  var sec = f.time === null ? RPG_SUMMON.sec : f.time, tn = sec === 0 ? RPG_FX.PERM : Math.max(1, Math.ceil(sec / RPG_FX.secPerTurn)), ahp = Math.max(1, Math.round(s.hp * ((D.cfg && D.cfg.hpMul > 0) ? D.cfg.hpMul : 1) * R));      // hpMul: Chiến thuật nhân HP mọi Minimon (TsHpMul); Phiêu lưu không có (=1)
+  var sec = f.time === null ? RPG_SUMMON.sec : f.time, tn = sec === 0 ? RPG_FX.PERM : Math.max(1, Math.floor(sec / RPG_FX.secPerTurn)), ahp = Math.max(1, Math.round(s.hp * ((D.cfg && D.cfg.hpMul > 0) ? D.cfg.hpMul : 1) * R));      // hpMul: Chiến thuật nhân HP mọi Minimon (TsHpMul); Phiêu lưu không có (=1)
   t.s.armor = tn; t.armorHp = ahp;
   t.sm = { sid: f.sid, lv: lv, R: R, atk: s.atk, satk: s.satk, he: sp.he, he2: sp.he2 || '', ms: ms };
   if (st.act && st.act[tside === 'me' ? 'foe' : 'me']) { t.late = t.late || {}; t.late.armor = 1; }
@@ -595,7 +2076,7 @@ function rpgSummonBonus_(st, a, d, D) {
   var sm = a.sm; if (!sm || !(a.s.armor > 0) || !(a.armorHp > 0) || !D) return 0;
   var best = 0, stab = 1 + (((D.cfg && D.cfg.stab != null) ? D.cfg.stab : 20)) / 100;
   sm.ms.forEach(function (m) {
-    var v = ((m.sp ? sm.satk : sm.atk) * m.p * (m.aoe ? RPG_FX.aoeMul : 1) / Math.max(rpgEff(d, m.sp ? 'sdef' : 'def'), 1)) * (0.8 + sm.lv * 0.05)
+    var v = rpgBaseDamage_(sm.lv, m.p * (m.aoe ? RPG_FX.aoeMul : 1), (m.sp ? sm.satk : sm.atk), rpgEff(d, m.sp ? 'sdef' : 'def'), D)
       * rpgTypeMult(D.chart, m.he, d.type, d.type2) * ((m.he && (m.he === sm.he || m.he === sm.he2)) ? stab : 1) * (st && st.dm || 1);
     if (v > best) best = v;
   });
@@ -607,7 +2088,7 @@ function rpgSzHitBonus(u) { var s = rpgSzScale(u); return s === 1 ? 0 : rpgClamp
 function rpgSizeShift_(st, t, tside, f, ev) {
   if (st.noSize || t.boss) return;
   if (f.n === 0) { delete t.s.size; t.szS = 1; ev.push({ t: 'size', who: tside, scale: 1, turns: 0 }); return; }
-  var sc = rpgClamp(1 + f.n / 100, RPG_FX.sizeMin, RPG_FX.sizeMax), tn = f.time === 0 ? (st.units ? RPG_FX.PERM : RPG_FX.FIGHT) : (f.time === null ? RPG_FX.sizeTurns : Math.max(1, Math.ceil(f.time / RPG_FX.secPerTurn)));
+  var sc = rpgClamp(1 + f.n / 100, RPG_FX.sizeMin, RPG_FX.sizeMax), tn = f.time === 0 ? (st.units ? RPG_FX.PERM : RPG_FX.FIGHT) : (f.time === null ? RPG_FX.sizeTurns : Math.max(1, Math.floor(f.time / RPG_FX.secPerTurn)));
   t.szS = sc; t.s.size = tn;      // thay thế hiệu ứng cũ, tính lại thời hạn (&0 = hết trận: FIGHT ở Phiêu lưu; trên lưới Static là PERM = hết wave vì tsNorm_ đổi FIGHT thành số lượt; không đếm ngược)
   ev.push({ t: 'size', who: tside, scale: sc, turns: tn });
 }
@@ -621,10 +2102,11 @@ function rpgApplyOne(st, a, aside, t, tside, f, dmg, ev) {
   if (t !== a && t.s.mirror > 0 && (f.k === 'ko' || f.k === 'hpo' || (f.k === 'hp' && f.n < 0))) { ev.push({ t: 'mirror', who: tside }); return; }
   if (f.k === 'summon') { rpgSummonApply_(st, a, aside, t, tside, f, ev); return; }
   if (f.k === 'status') {
+    if (rpgWxStatusBlocked_(st, t, f.code)) return;
     // Taunt trong Phiêu lưu: khi Minimon tự khiêu khích, đối thủ chỉ được chọn chiêu gây sát thương trong 5 lượt.
     if (rpgImmune(f.code, t)) { ev.push({ t: 'immune', who: tside, code: f.code, type: RPG_IMMUNE[f.code] }); return; }
     if (RPG_DEBUFF.indexOf(f.code) >= 0) {
-      if (f.code === 'burn' && t.s.freeze > 0) { delete t.s.freeze; ev.push({ t: 'cure', who: tside, code: 'freeze' }); }      // lửa làm tan băng
+      if (f.code === 'burn' && t.s.freeze > 0 && !rpgWxSnow_(st)) { delete t.s.freeze; ev.push({ t: 'cure', who: tside, code: 'freeze' }); }
       var oth = RPG_DEBUFF.filter(function (c) { return c !== f.code && t.s[c] > 0; })[0];
       if (oth) { ev.push({ t: 'immune', who: tside, code: f.code, busy: oth }); return; }      // đang dính hiệu ứng bất lợi khác
     }
@@ -676,8 +2158,9 @@ function rpgReCount(st, fx) {
   return n;
 }
 function rpgClearFx_(u, side, onlyStatus, ev) {
-  Object.keys(u.s).forEach(function (c) { if (u.s[c] > 0) ev.push({ t: 'cure', who: side, code: c }); });
-  u.s = {}; u.szS = 1; u.armorHp = 0; delete u.sm; u.sleepRolls = 0; u.rolls = {}; u.charge = null; u.late = {};
+  var frozen = u.s.freeze > 0 && rpgWxSnow_(RPG_CURST);
+  Object.keys(u.s).forEach(function (c) { if (u.s[c] > 0 && !(c === 'freeze' && frozen)) ev.push({ t: 'cure', who: side, code: c }); });
+  u.s = frozen ? { freeze: u.s.freeze } : {}; u.szS = 1; u.armorHp = 0; delete u.sm; u.sleepRolls = 0; u.rolls = {}; u.charge = null; u.late = {};
   if (!onlyStatus) {
     RPG_STG.forEach(function (k) { var g = u.stg[k]; g.n = 0; g.p = 0; g.t = 0; });
     u.mods = []; u.protN = 0;
@@ -714,7 +2197,7 @@ function rpgAct_(st, D, side, mi, ev) {
   }
   if (a.s.freeze > 0) {
     var thaw = false;
-    if (a.s.freeze < F.PERM) {
+    if (!rpgWxSnow_(st) && a.s.freeze < F.PERM) {
       var pf = F.freezeThaw0 + F.recoverStep * (a.rolls.freeze || 0); a.rolls.freeze = (a.rolls.freeze || 0) + 1;
       if (rpgRand(st) < pf) { delete a.s.freeze; ev.push({ t: 'cure', who: side, code: 'freeze' }); thaw = true; }
     }
@@ -755,7 +2238,8 @@ function rpgAct_(st, D, side, mi, ev) {
     if (d.s.hidden > 0 && !fx.some(function (f) { return f.pierce; })) { ev.push({ t: 'miss', who: side, why: 'hidden' }); return; }
     if (d.s.shield > 0) { ev.push({ t: 'shield', who: oside }); return; }
     var acc = (mv.accuracy === undefined || mv.accuracy === null) ? 100 : mv.accuracy;
-    var pr = wm.sure ? 1 : rpgHitPct(a, d, acc) / 100;
+    var wxSure = st.wx && (st.wx.code === 'rain' || st.wx.code === 'storm') && String(mv.he || '').toLowerCase() === 'electric';
+    var pr = (wm.sure || wxSure) ? 1 : rpgHitPct(a, d, acc, mv.he) / 100;
     if (!(rpgRand(st) < pr)) { ev.push({ t: 'miss', who: side, why: 'miss' }); return; }
   }
   var dmg = 0, extra = 0, mirrored = !selfMv && mi !== 0 && d.s.mirror > 0 && (mv.power > 0 || !!fixF);
@@ -844,6 +2328,7 @@ function rpgEndRound_(st, ev) {
     var u = st[side]; if (u.hp <= 0) return;
     // Chỉ hidden/shield (1 lượt) còn bị trừ lượt; hiệu ứng khác (>= FIGHT) giữ đến hết trận / hết lượt chơi. Cờ late: bảo vệ mới áp sau khi đối thủ đã ra đòn nên chưa trừ vòng này.
     Object.keys(u.s).forEach(function (c) {
+      if (c === 'freeze' && rpgWxSnow_(st)) return;
       if (u.s[c] > 0 && u.s[c] < F.FIGHT) {
         if (u.late && u.late[c]) { delete u.late[c]; return; }
         u.s[c]--; if (u.s[c] <= 0) { delete u.s[c]; ev.push({ t: 'cure', who: side, code: c }); }
@@ -930,17 +2415,18 @@ function rpgStep(st, D, act) {
     rpgKeepPerm_(st.me);
     if (st.wx && st.wx.left < RPG_FX.PERM) rpgWxEnd_(st, 'floor', ev);      // sang tầng mới: thời tiết tan (trừ &0)
     st.phase = 'cont';
-    if (st.me.hp > 0) {      // thưởng thắng tầng: hồi 10..20% máu tối đa, mỗi chiêu (kể cả chiêu mượn) hồi riêng 1..5 PP
+    if (st.me.hp > 0) {      // thưởng thắng tầng: hồi 10..20% máu tối đa; PP mỗi chiêu hồi ngẫu nhiên 1..20% PP tối đa
       var hpct = 10 + Math.floor(rpgRand(st) * 11), hn = Math.min(Math.round(st.me.maxhp * hpct / 100), st.me.maxhp - st.me.hp);
       st.me.hp += hn;
-      var ppg = [];
+      var ppg = [], ppPct = [];
       for (var q = 0; q < st.me.mv.length; q++) {
         var mq = st.me.mv[q];
-        if (mq.max <= 0) { ppg.push(0); continue; }
-        var add = Math.min(1 + Math.floor(rpgRand(st) * 5), mq.max - mq.pp);
-        mq.pp += add; ppg.push(add);
+        if (mq.max <= 0) { ppg.push(0); ppPct.push(0); continue; }
+        var rate = 1 + Math.floor(rpgRand(st) * 20);
+        var add = Math.min(Math.floor(mq.max * rate / 100), mq.max - mq.pp);
+        mq.pp += add; ppg.push(add); ppPct.push(rate);
       }
-      ev.push({ t: 'reward', pct: hpct, heal: hn, hp: st.me.hp, pp: ppg });
+      ev.push({ t: 'reward', pct: hpct, heal: hn, hp: st.me.hp, pp: ppg, ppPct: ppPct });
       rpgAbTrig_(st, 'clear', st.me, 'me', st.foe, 'foe', { mult: 1, power: 0 }, ev);      // Ability: qua tầng
     }
   }
@@ -1169,7 +2655,9 @@ function tsMakeUnit(st, D, uid, side, sp, lv, stats, ids, pos) {
 function tsNew(D, team, seed) {
   var cfg = D.cfg, S = D.stage;
   var st = { dm: cfg.dmgMul > 0 ? cfg.dmgMul : 1, hm: cfg.healMul > 0 ? cfg.healMul : 1, rng: seed | 0, turn: 1, wave: 1, phase: 'p', over: false, result: '', n: 0,
-    terrain: '', starts: [], zone: [], units: [], queue: [], kills: [], tot: 0, nid: 1, cp: [], items: [], ic: { turns: cfg.itemTurns > 0 ? cfg.itemTurns : 5, heal: cfg.itemHeal >= 0 ? cfg.itemHeal : 30 }, ch: cfg.corpseHeal >= 0 ? cfg.corpseHeal : 10 };
+    terrain: '', starts: [], zone: [], units: [], queue: [], kills: [], tot: 0, nid: 1, cp: [], items: [], ic: { turns: cfg.itemTurns > 0 ? cfg.itemTurns : 5, heal: cfg.itemHeal >= 0 ? cfg.itemHeal : 30 }, ch: cfg.corpseHeal >= 0 ? cfg.corpseHeal : 10,
+    wx: null, wxCycle: { phase: 'off', left: Math.max(1, Math.ceil((S.weatherOff || 10) / RPG_FX.secPerTurn)) } };
+  RPG_CURD = D; RPG_CURST = st;
   var M = tsBuildMap(st, S.map);
   st.terrain = M.terrain; st.starts = M.starts; st.zone = M.zone; st.tp = tsPortals_(M.terrain);
   team.slice(0, 3).forEach(function (t, i) {
@@ -1246,14 +2734,15 @@ function tsFillZone(st, D, ev) {
 
 /* ---- Dự báo sát thương (không dùng RNG) ---- */
 function tsForecast(st, D, a, d, mi) {
+  RPG_CURD = D; RPG_CURST = st;
   var info = tsMoveInfo(st, D, a, mi), mv = info.mv;
   var fixF = info.fx.filter(function (f) { return f.k === 'fix'; })[0];
   if (info.self || !(mv.power > 0 || fixF)) return { dmg: 0, lo: 0, hi: 0, mult: 1, hit: 100, crit: 0, status: true };
-  if (fixF) { var hitF = rpgHitPct(a, d, mv.accuracy == null ? 100 : mv.accuracy); return { dmg: fixF.n, lo: fixF.n, hi: fixF.n, mult: 1, hit: Math.round(hitF), crit: 0, status: false }; }      // fix[x]: sát thương cố định
+  if (fixF) { var hitF = rpgHitPct(a, d, mv.accuracy == null ? 100 : mv.accuracy, mv.he); return { dmg: fixF.n, lo: fixF.n, hi: fixF.n, mult: 1, hit: Math.round(hitF), crit: 0, status: false }; }      // fix[x]: sát thương cố định
   var sp_ = mv.category === 'Special', mult = rpgTypeMult(D.chart, mv.he, d.type, d.type2);
   var base = (rpgEff(a, sp_ ? 'satk' : 'atk') * mv.power / Math.max(rpgEff(d, sp_ ? 'sdef' : 'def'), 1)) * (0.8 + a.lv * 0.05);
   var mm = rpgModMul(a, d, mv.he, mv.category), k = base * mult * st.dm * mm;
-  var acc = (mv.accuracy == null ? 100 : mv.accuracy), hit = rpgHitPct(a, d, acc);
+  var acc = (mv.accuracy == null ? 100 : mv.accuracy), hit = rpgHitPct(a, d, acc, mv.he);
   var lo = mult === 0 ? 0 : Math.max(1, Math.round(k * 0.85)), hi = mult === 0 ? 0 : Math.max(1, Math.round(k));
   var cr = rpgCritPct(a, cbAll_(info.fx));
   return { dmg: Math.round((lo + hi) / 2), lo: lo, hi: hi, mult: mult, hit: Math.round(hit), crit: Math.round(cr), status: false };
@@ -1298,6 +2787,9 @@ function cbAll_(fx) { var c = 0; fx.forEach(function (f) { if (f.k === 'movecrit
 /* push: đẩy tgt ra xa src n ô theo trục chính (dọc nếu bằng nhau); dừng khi gặp tường M / ô có người / mép bản đồ */
 /* Minimon u vừa dừng ở ô mới: nếu ô đó (hoặc 1 ô của boss) có xác thì xác biến mất và u được hồi st.ch % máu tối đa (TsCorpseHeal, mặc định 10). */
 function tsEnter_(st, u, ev) {
+  var wx = rpgWxAct_(st);
+  if (wx && wx.code === 'sun' && rpgWxHasType_(u, ['Grass', 'Fire']) && u.s.recharge > 0) { delete u.s.recharge; ev.push({ t: 'cure', who: u.uid, code: 'recharge' }); }
+  if (wx && wx.code === 'rain' && u.s.burn > 0) { delete u.s.burn; ev.push({ t: 'cure', who: u.uid, code: 'burn' }); }
   tsPickItem_(st, u, ev);
   if (!st.cp || !st.cp.length || u.hp <= 0) return;
   var mine = tsCells(u), gone = [];
@@ -1412,6 +2904,7 @@ function tsTaunters(st, D, u, reach) {
   return out;
 }
 function tsAttack_(st, D, a, mi, d, ev) {
+  RPG_CURD = D; RPG_CURST = st;
   var F = RPG_FX, uid = a.uid; RPG_SUMD = D;      // Summon (giáp + bonus) cần D (Minimon/chiêu/Config) khi áp hiệu ứng
   if (a.hp <= 0) return;
   var wasProt = a.protN || 0; a.protN = 0; a.rolls = a.rolls || {};
@@ -1471,7 +2964,7 @@ function tsAttack_(st, D, a, mi, d, ev) {
     tsNorm_(a); return;
   }
   var acc = (mv.accuracy === undefined || mv.accuracy === null) ? 100 : mv.accuracy;
-  function accPr_(x) { return rpgHitPct(a, x, acc) / 100; }
+  function accPr_(x) { return rpgHitPct(a, x, acc, mv.he) / 100; }
   var victims = [d], vfx = {};
   if (info.aoe) {
     /* AoE: đánh MỌI đơn vị nằm trong tầm (hình dạng srange tính từ ô người tung, boss 2x2 tính theo mọi ô); mỗi mục tiêu tung xúc xắc trúng riêng, đánh lần lượt từ gần tới xa. Mặc định chỉ phe địch (@ali = đồng đội, @target + @ali = cả hai). */
@@ -1554,6 +3047,7 @@ function tsAbTurnEnd_(st, side, ev) {
   tsSide(st, side).forEach(function (u) { if (u.ab) rpgAbTrig_(st, 'turnend', u, u.uid, tsSide(st, side === 'p' ? 'e' : 'p'), tsAbId_, { mult: 1, power: 0 }, ev); });
 }
 function tsEndPhase_(st, D, side, ev) {
+  RPG_CURD = D; RPG_CURST = st;
   var F = RPG_FX, us = tsSide(st, side);
   tsAbEnterAll_(st, ev); tsAbTurnEnd_(st, side, ev);      // Ability
   us.forEach(function (u) {
@@ -1575,19 +3069,62 @@ function tsEndPhase_(st, D, side, ev) {
       ev.push({ t: 'terrain', who: u.uid, kind: 'I' }); u.s.chill = 4;      // 4 vì cuối phase này trừ 1 ngay: còn 3 lượt bị chậm
     } else if (t === 'R') {
       var cured = [];
-      TS_BAD.forEach(function (c) { if (u.s[c] > 0) { delete u.s[c]; cured.push(c); } });
+      TS_BAD.forEach(function (c) { if (u.s[c] > 0 && !(c === 'freeze' && rpgWxSnow_(st))) { delete u.s[c]; cured.push(c); } });
       RPG_STG.forEach(function (k) { var g = u.stg[k]; if (g.n < 0) { g.n = 0; cured.push('stat'); } });
       u.sleepRolls = 0; u.rolls = {};
       if (cured.length) ev.push({ t: 'terrain', who: u.uid, kind: 'R', cured: cured });
     }
     if (t === 'S' && st.tp && st.tp[u.pos] !== undefined) tsTeleport_(st, u, st.tp[u.pos], ev);
     Object.keys(u.s).forEach(function (c) {
+      if (c === 'freeze' && rpgWxSnow_(st)) return;
       if (c === 'hidden' || c === 'shield' || c === 'mirror' || c === 'thorn' || c === 'taunt' || c === 'reflect' || c === 'armor') return;      // hộ vệ trừ ở đầu lượt kế của chủ, để che qua cả lượt địch
       if (u.late && u.late[c]) { delete u.late[c]; return; }      // recharge/flinch/blind vừa áp trong phase của chính chủ: chưa trừ, hiệu lực từ phase sau
       if (u.s[c] > 0 && u.s[c] < F.FIGHT) { u.s[c]--; if (u.s[c] <= 0) { delete u.s[c]; ev.push({ t: 'cure', who: u.uid, code: c }); } }
     });
     RPG_STG.forEach(function (k) { var g = u.stg[k]; if (g.t > 0 && g.t < F.FIGHT) { g.t--; if (g.t <= 0) { g.n = 0; g.p = 0; g.t = 0; } } });
     if (u.mods && u.mods.length) { u.mods.forEach(function (x) { if (x.t < F.FIGHT) x.t--; }); u.mods = u.mods.filter(function (x) { return x.t > 0; }); }
+  });
+  if (side === 'e') tsWxTurnEnd_(st, D, ev);
+}
+function tsWxPick_(str, st) {
+  var slots = String(str || '').split(',').map(function (x) { return x.trim().toLowerCase(); }).filter(Boolean);
+  if (!slots.length) return '';
+  var s = slots[Math.floor(rpgRand(st) * slots.length)]; if (s === 'none' || s === '0' || s === '-') return '';
+  var choices = s.split('/').map(function (x) { return x.trim(); }).filter(Boolean);
+  return choices.length ? choices[Math.floor(rpgRand(st) * choices.length)] : '';
+}
+function tsWxTurnEnd_(st, D, ev) {
+  if (st.tdMode) {
+    if (st.wx && !st.wx.stage && st.wx.left < RPG_FX.PERM) { st.wx.left--; if (st.wx.left <= 0) rpgWxEnd_(st, 'time', ev); }
+    return;
+  }
+  var w = rpgWxAct_(st);
+  if (w) st.units.forEach(function (u) {
+    if (u.hp <= 0) return;
+    if ((u.type || u.type2) && ['sand', 'hail', 'snow'].indexOf(w.code) >= 0) {
+      var immune = w.code === 'sand' ? ['Ground', 'Rock'] : ['Ice'];
+      var extra = (w.code === 'hail' && rpgWxHasType_(u, ['Flying'])) || (w.code === 'snow' && rpgWxHasType_(u, ['Dragon']));
+      if (!rpgWxHasType_(u, immune)) { var loss = Math.min(u.hp, Math.max(1, Math.round(u.maxhp * .04 * (extra ? 2 : 1)))); u.hp -= loss; ev.push({ t: 'wxhp', who: u.uid, code: w.code, n: loss, hp: u.hp }); if (u.hp <= 0) tsKill_(st, u, ev); }
+    }
+    if (w.code === 'storm' && !rpgWxHasType_(u, ['Electric']) && rpgRand(st) < Math.min(1, .05 * RPG_FX.secPerTurn))
+      rpgApplyOne(st, u, u.uid, u, u.uid, { k: 'status', code: 'para', rate: 100, time: 5, scopes: ['self'], scope: 'self' }, 0, ev);
+  });
+  if (st.wx && st.wx.left < RPG_FX.PERM && !st.wx.stage) { st.wx.left--; if (st.wx.left <= 0) rpgWxEnd_(st, 'time', ev); }
+  var c = st.wxCycle, stage = D.stage || {}; if (!c || !stage.weather || st.over) return;
+  if (--c.left > 0) return;
+  if (c.phase === 'on') {
+    if (st.wx && st.wx.stage) rpgWxEnd_(st, 'time', ev);
+    c.phase = 'off'; c.left = Math.max(1, Math.ceil((stage.weatherOff || 10) / RPG_FX.secPerTurn)); return;
+  }
+  if (st.wx) { c.left = 1; return; }
+  var code = tsWxPick_(stage.weather, st); c.phase = 'on'; c.left = Math.max(1, Math.ceil((stage.weatherOn || 10) / RPG_FX.secPerTurn));
+  if (!code) return;
+  var rule = rpgWxRules_(D)[code]; if (!rule) { ev.push({ t: 'wxerror', code: code }); return; }
+  st.wx = { code: code, left: c.left, mult: 1, src: 'stage', stage: true };
+  ev.push({ t: 'wx', code: code, name: rule.name, vfx: rule.vfx, turns: c.left, mult: 1, who: 'stage' });
+  if (code === 'sun' || code === 'rain') st.units.forEach(function (u) {
+    if (code === 'sun' && rpgWxHasType_(u, ['Grass', 'Fire']) && u.s.recharge > 0) { delete u.s.recharge; ev.push({ t: 'cure', who: u.uid, code: 'recharge' }); }
+    if (code === 'rain' && u.s.burn > 0) { delete u.s.burn; ev.push({ t: 'cure', who: u.uid, code: 'burn' }); }
   });
 }
 /* Đứng lại cuối lượt trên cổng S: dịch chuyển tới cổng E đã ghép; E đang có người đứng thì sang ô trống gần E nhất */
@@ -1873,6 +3410,7 @@ function tsAiAct_(st, D, e, ev) {
 
 /* act: {k:'act',...} | {k:'end'} | {k:'quit'}. Trả {ev} hoặc {error} (lỗi thì st không đổi). */
 function tsStep(st, D, act) {
+  RPG_CURD = D; RPG_CURST = st;
   var ev = [];
   if (st.over) return { error: 'Ván đã kết thúc.' };
   if (!act) return { error: 'Hành động không hợp lệ.' };
@@ -2197,7 +3735,8 @@ function tdKillTd_(c, u, S) {
 function tdSimNew(D, run, pool, ps, wave) {
   var c = D.td, S = run.S, path = S.path;
   var st = { dm: c.dmgMul > 0 ? c.dmgMul : 1, hm: D.cfg.healMul > 0 ? D.cfg.healMul : 1, rng: (run.seed ^ Math.imul(wave, 2654435761)) | 0, turn: 1, wave: wave, phase: 'p', over: false, result: '',
-    noSize: 1, n: 0, terrain: '', starts: [], zone: [], units: [], queue: [], kills: [], tot: 0, nid: 1, cp: [], ch: 0 };      // noSize: Size Shift không chạy ở TD
+    noSize: 1, tdMode: 1, n: 0, terrain: '', starts: [], zone: [], units: [], queue: [], kills: [], tot: 0, nid: 1, cp: [], ch: 0, wx: null,
+    wxCycle: { phase: 'off', left: Math.max(TD_DT, Number(S.weatherOff) || 10) }, wxEnvT: 0 };      // noSize: Size Shift không chạy ở TD
   var terr = [], i; for (i = 0; i < TS_N * TS_N; i++) terr.push('M'); path.forEach(function (k) { terr[k] = '.'; }); st.terrain = terr.join('');
   var sim = { D: D, c: c, S: S, st: st, path: path, L: path.length - 1, wave: wave, n: 0, td: run.td, td0: run.td, lives: run.lives, lives0: run.lives, done: false, over: false,
     pm: {}, order: [], queue: tdWaveSpec(D, S, wave, st), nid: 0, creeps: [], live: [], kills: 0, killsN: 0, bossK: 0, leaked: 0, tdGain: 0, xp: 0, dd: {}, nCreeps: 0, boss: false, keep: 1 - c.bossCut,
@@ -2270,15 +3809,82 @@ function tdPrune_(sim) {
   sim.live = out;
   if (gone) sim.st.units = sim.st.units.filter(function (x) { return !(x.side === 'e' && x.tdDone); });
 }
+function tdWxCleanseUnit_(u, st, ev) {
+  if (!u || u.hp <= 0 || !st.wx) return;
+  if (st.wx.code === 'sun' && rpgWxHasType_(u, ['Grass', 'Fire']) && u.s.recharge > 0) {
+    delete u.s.recharge; ev.push({ t: 'cure', who: u.uid, code: 'recharge' });
+  }
+  if (st.wx.code === 'rain' && u.s.burn > 0) {
+    delete u.s.burn; ev.push({ t: 'cure', who: u.uid, code: 'burn' });
+  }
+}
+function tdWxTick_(sim, ev) {
+  var st = sim.st, S = sim.S, D = sim.D, cyc = st.wxCycle;
+  if (!cyc || st.over) return;
+  var weatherOn = Math.max(TD_DT, Number(S.weatherOn) || 10);
+  var weatherOff = Math.max(TD_DT, Number(S.weatherOff) || 10);
+  cyc.left -= TD_DT;
+  if (cyc.left <= 1e-9) {
+    if (cyc.phase === 'on') {
+      if (st.wx && st.wx.stage) rpgWxEnd_(st, 'time', ev);
+      cyc.phase = 'off'; cyc.left = weatherOff;
+    } else if (st.wx && !st.wx.stage) {
+      cyc.left = TD_DT;
+    } else {
+      var code = tsWxPick_(S.weather, st);
+      cyc.phase = 'on'; cyc.left = weatherOn;
+      if (code) {
+        var rule = rpgWxRules_(D)[code];
+        if (rule) {
+          st.wx = { code: code, left: RPG_FX.PERM, mult: 1, src: 'stage', stage: true };
+          ev.push({ t: 'wx', code: code, name: rule.name, vfx: rule.vfx, turns: Math.ceil(weatherOn / RPG_FX.secPerTurn), mult: 1, who: 'stage' });
+          st.units.forEach(function (u) { tdWxCleanseUnit_(u, st, ev); });
+        } else ev.push({ t: 'wxerror', code: code });
+      }
+    }
+  }
+  var activeWx = rpgWxAct_(st);
+  if (!activeWx) { st.wxEnvT = 0; st.wxEnvCode = ''; return; }
+  if (st.wxEnvCode !== activeWx.code) { st.wxEnvCode = activeWx.code; st.wxEnvT = 0; }
+  st.wxEnvT = (st.wxEnvT || 0) + TD_DT;
+  var stormParaTime = Math.max(1, Math.ceil(5 / Math.max(TD_DT, sim.statSteps * TD_DT))) * RPG_FX.secPerTurn;
+  while (st.wxEnvT >= 1 - 1e-9) {
+    st.wxEnvT -= 1;
+    var w = rpgWxAct_(st); if (!w) continue;
+    st.units.slice().forEach(function (u) {
+      if (!u || u.hp <= 0) return;
+      if ((u.type || u.type2) && ['sand', 'hail', 'snow'].indexOf(w.code) >= 0) {
+        var immune = w.code === 'sand' ? ['Ground', 'Rock'] : ['Ice'];
+        var extra = (w.code === 'hail' && rpgWxHasType_(u, ['Flying'])) || (w.code === 'snow' && rpgWxHasType_(u, ['Dragon']));
+        if (!rpgWxHasType_(u, immune)) {
+          var amount = u.maxhp * .02 * (extra ? 2 : 1);
+          u.wxEnvAcc = u.wxEnvCode === w.code ? (u.wxEnvAcc || 0) + amount : amount; u.wxEnvCode = w.code;
+          var loss = Math.min(u.hp, Math.floor(u.wxEnvAcc + 1e-9));
+          if (loss > 0) { u.wxEnvAcc -= loss; u.hp -= loss; ev.push({ t: 'wxhp', who: u.uid, code: w.code, n: loss, hp: u.hp }); }
+          if (u.hp <= 0 && u.side === 'e') { u.tdDone = 0; }
+          if (u.hp <= 0 && u.side === 'p') {
+            var pm = Object.keys(sim.pm).map(function (k) { return sim.pm[k]; }).filter(function (x) { return x.u === u; })[0];
+            if (pm) { pm.u = null; pm.cell = -1; st.units = st.units.filter(function (x) { return x !== u; }); ev.push({ t: 'faint', who: u.uid }); }
+          }
+        } else { u.wxEnvAcc = 0; u.wxEnvCode = w.code; }
+      } else { u.wxEnvAcc = 0; u.wxEnvCode = w.code; }
+      if (w.code === 'storm' && !rpgWxHasType_(u, ['Electric']) && rpgRand(st) < .05) {
+        rpgApplyOne(st, u, u.uid, u, u.uid, { k: 'status', code: 'para', rate: 100, time: stormParaTime, scopes: ['self'], scope: 'self' }, 0, ev);
+      }
+    });
+  }
+}
 /** Tiến 1 bước (0,25 giây). Trả danh sách sự kiện để vẽ. Gọi lại khi sim.done là vô nghĩa. */
 function tdSimStep(sim) {
   var D = sim.D, c = sim.c, st = sim.st, S = sim.S, path = sim.path, L = sim.L, ev = [], n = ++sim.n, i;
+  RPG_CURD = D; RPG_CURST = st;
   var tws = [];
   tdPrune_(sim);
   sim.order.forEach(function (id) { var pm = sim.pm[id]; if (pm.u && pm.cell >= 0) tws.push(pm); });
   function fix() { tws.forEach(function (pm) { pm.u.pos = pm.cell; }); sim.live.forEach(function (u) { if (!u.leaked) u.pos = path[u.pi]; }); }
   function norm() { sim.live.forEach(function (u) { if (u.hp > 0) tdNormCreep_(u, u.tdb ? sim.keep : 1); }); }
   tsAbEnterAll_(st, ev);      // Ability: tháp mới đặt vào trận
+  st.units.forEach(function (u) { tdWxCleanseUnit_(u, st, ev); });
   // 1. creep mới ra
   if (sim.queue.length && (n - 1) % sim.spawnSteps === 0) {
     var qi = 0;
@@ -2288,7 +3894,7 @@ function tdSimStep(sim) {
     }
     if (qi >= 0) {
       var e = sim.queue.splice(qi, 1)[0], cu = tdMakeCreep_(st, D, 'c' + (++sim.nid), e, path);
-      cu.pf = 0; sim.creeps.push(cu); sim.live.push(cu); st.units.push(cu); ev.push({ t: 'spawn', uid: cu.uid, sid: cu.sid, lv: cu.lv, hp: cu.hp, max: cu.maxhp, tier: cu.tier, type: cu.car ? cu.type : undefined });
+      cu.pf = 0; sim.creeps.push(cu); sim.live.push(cu); st.units.push(cu); tdWxCleanseUnit_(cu, st, ev); ev.push({ t: 'spawn', uid: cu.uid, sid: cu.sid, lv: cu.lv, hp: cu.hp, max: cu.maxhp, tier: cu.tier, type: cu.car ? cu.type : undefined });
     }
   }
   // 2. tháp đánh khi chiêu đã hồi (cooldown theo giây thật)
@@ -2303,8 +3909,11 @@ function tdSimStep(sim) {
     pm.cdT[act.mi] = n + Math.ceil(cdSec / TD_DT); a.mv[act.mi].cd = 0;
     fix(); norm();
   });
+  // Weather chạy theo thời gian thực 0,25 giây; damage tích lũy và RNG dùng seed của ván.
+  tdWxTick_(sim, ev);
   // 3. nhịp hiệu ứng (sát thương theo thời gian, trừ thời gian hiệu ứng)
   if (n % sim.statSteps === 0) {
+    RPG_CURD = D; RPG_CURST = st;
     tsEndPhase_(st, D, 'p', ev); tsStartPhase_(st, 'p'); tsEndPhase_(st, D, 'e', ev); tsStartPhase_(st, 'e'); norm();
   }
   tdSweep_(sim, ev);
@@ -2370,4 +3979,4 @@ function tdSimReplay(sim, acts) {
   return { res: tdSimResult(sim) };
 }
 
-export { setRpgGrowConfig, rpgScaled, rpgRegen, rpgRegenPP, rpgKillReward_, rpgNew, rpgStep, rpgSig, TS_ENG, TS_N, tsNew, tsStep, TD_ENG, TD_DT, tdParseMap, tdLineage, tdShownSid, tdWaveSpec, tdSimNew, tdSimResult, tdSimReplay };
+export { setRpgGrowConfig, rpgScaled, rpgRegen, rpgKillReward_, rpgNew, rpgStep, rpgSig, TS_ENG, TS_N, tsNew, tsStep, TD_ENG, TD_DT, tdParseMap, tdLineage, tdShownSid, tdWaveSpec, tdSimNew, tdSimResult, tdSimReplay };
