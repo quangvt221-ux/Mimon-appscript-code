@@ -22,7 +22,13 @@ var CACHE_KEY = 'mbl_data_v2';
 
 function include(name) { return HtmlService.createHtmlOutputFromFile(name).getContent(); }
 
-function doGet() {
+function doGet(e) {
+  if (e && e.parameter && e.parameter.runtime === '1') {
+    return HtmlService.createTemplateFromFile('RuntimeLab').evaluate()
+      .setTitle('Minimon Arena Runtime Lab')
+      .addMetaTag('viewport', 'width=device-width, initial-scale=1')
+      .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+  }
   return HtmlService.createTemplateFromFile('Index').evaluate()
     .setTitle('Minimon Balance Lab')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1')
@@ -219,8 +225,10 @@ function readAll_() {
       src: str_(r.src), has: !!(githubRaw_(r.src, cfg.AssetGithubBase) || driveId_(r.src))
     };
   });
+  var assetDuo = [];
   table_(ss, 'AssetDuo').forEach(function (r) {
     var id = str_(r.assetname); if (!id) return;
+    assetDuo.push([id, str_(r.driveid), str_(r.githuburl), str_(r.lh3)]);
     var a = assets[id] || (assets[id] = { id: id, name: id, cols: 0, rows: 0, fw: 0, fh: 0, type: '' });
     a.has = a.has || !!(githubRaw_(r.githuburl, cfg.AssetGithubBase) || driveId_(r.driveid) || driveId_(r.lh3));
   });
@@ -229,7 +237,8 @@ function readAll_() {
 
   return {
     cfg: cfg, startLevel: START_LEVEL, maxLevel: MAX_LEVEL,
-    mons: mons, moves: moves, movePool: movePool, evo: evo, chart: chart, abilities: abilities, weather: weather, items: items, assets: assets, ts: new Date().getTime()
+    mons: mons, moves: moves, movePool: movePool, evo: evo, chart: chart, abilities: abilities, weather: weather, items: items, assets: assets,
+    assetDuo: assetDuo, assetCfg: { base: str_(cfg.AssetGithubBase), server: 'github' }, ts: new Date().getTime()
   };
 }
 
