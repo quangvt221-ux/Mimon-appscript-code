@@ -7,6 +7,7 @@
      Vai=MãHiệuỨng(bắt đầu-kết thúc)    Dame=(tick)    Effect=(tick)
      C = tại người tung (bám theo)       P = đường bay từ người tung tới TỪNG mục tiêu (đi hết quãng trong cửa sổ, xa thì bay nhanh)
      R = vệt đường bay (Route Trail) dọc đường từ người tung tới TỪNG mục tiêu
+     L = dải kéo giãn từ người tung tới TỪNG mục tiêu, nằm dưới Minimon, dài ra theo đầu đạn P (không có P thì dài đủ ngay), giữ tới hết cửa sổ (khung dải ngang; /s = độ dày)
      T = tại TỪNG mục tiêu               G = nền mặt đất phủ cả vòng tầm đánh (tâm = người tung)
      Dame(s)  = tick engine gây sát thương;  Effect(s) = tick engine áp hiệu ứng (sleep, para...). Ngắt (flinch/chết) phải xảy ra TRƯỚC mốc đầu tiên.
      Không có Dame/Effect: engine tung ở cuối chiêu (tick 10) như cũ.
@@ -28,7 +29,7 @@ function tlParse(str){
       if(m)out[rl==='DAME'?'dame':'effect']=Math.min(10,+m[1]);else out.bad.push(p);
       return;
     }
-    if(rl.length!==1||'CPTGR'.indexOf(rl)<0){out.bad.push(p);return}
+    if(rl.length!==1||'CPTGRL'.indexOf(rl)<0){out.bad.push(p);return}
     m=body.match(/^(.*?)\((\d+(?:\.\d+)?)-(\d+(?:\.\d+)?)\)$/);
     if(!m){out.bad.push(p);return}
     var s=+m[2],e=+m[3];
@@ -74,9 +75,9 @@ function tlRe(mv,a,d){
   try{
     var D=tlDef(mv);if(!D)return;
     var mn=1e9,k=((mv.castT==null?1:mv.castT)/10);
-    D.layers.forEach(function(L){if('PRT'.indexOf(L.role)>=0)mn=Math.min(mn,L.s)});
+    D.layers.forEach(function(L){if('PRTL'.indexOf(L.role)>=0)mn=Math.min(mn,L.s)});
     if(mn>=1e9)return;
-    tlStart(a,[d],mv,null,k*10,'PRT',B.t-mn*k);
+    tlStart(a,[d],mv,null,k*10,'PRTL',B.t-mn*k);
   }catch(e){}
 }
 function tlCancel(cs){
@@ -115,7 +116,7 @@ function tlDraw(pass){
     for(var li=0;li<P.D.layers.length;li++){
       var L=P.D.layers[li];
       if(P.only&&P.only.indexOf(L.role)<0)continue;
-      if((L.role==='G')!==(pass==='G'))continue;
+      if((L.role==='G'||L.role==='L')!==(pass==='G'))continue;
       try{
         var ts=P.t0+L.s*P.k,te=P.t0+L.e*P.k;
         if(P.ct!=null){if(ts>=P.ct)continue;te=Math.min(te,P.ct+.15)}
@@ -130,7 +131,19 @@ function tlDraw(pass){
           for(var j=0;j<P.pos.length;j++){
             var u=P.pos[j];
             if(L.role==='T'){tlDrawV(v,prog,t,u.x,u.y-tlLift(u),Math.max(90,u.r*3),al,0)}
-            else if(L.role==='R'){      /* R: vệt đường bay (Route Trail) dọc đường từ người tung tới mục tiêu */
+            else if(L.role==='L'){      /* L: dải kéo giãn từ người tung tới mục tiêu, nằm trên mặt đất, giữ suốt cửa sổ */
+              if(P.tg[j]===P.a)continue;
+              var lx0=c.x,ly0=c.y,lx1=u.x,ly1=u.y,ldx=lx1-lx0,ldy=ly1-ly0,ld=Math.sqrt(ldx*ldx+ldy*ldy),lk=(v.s>0?v.s:1);
+              if(ld<2)continue;
+              var lp=null,lq;for(lq=0;lq<P.D.layers.length;lq++)if(P.D.layers[lq].role==='P'){lp=P.D.layers[lq];break}
+              if(lp){      /* có lớp P: dải chỉ dài tới chỗ đầu đạn P đang ở, không bao giờ vượt trước P */
+                var lf=(B.t-(P.t0+lp.s*P.k))/((lp.e-lp.s)*P.k);
+                if(lf<=0)continue;lf=Math.min(1,lf);
+                lx1=lx0+ldx*lf;ly1=ly0+ldy*lf;ld*=lf;if(ld<2)continue;
+              }
+              ctx.save();ctx.translate((lx0+lx1)/2,(ly0+ly1)/2);ctx.rotate(Math.atan2(ldy,ldx));ctx.scale(ld/(56*lk),1);
+              tlDrawV(v,prog,t,0,0,56,al,0);ctx.restore();
+            }else if(L.role==='R'){      /* R: vệt đường bay (Route Trail) dọc đường từ người tung tới mục tiêu */
               if(P.tg[j]===P.a)continue;
               var x0=c.x,y0=c.y-tlLift(c),x1=u.x,y1=u.y-tlLift(u),ag=Math.atan2(y1-y0,x1-x0),tk,tp;
               for(tk=0;tk<4;tk++){
