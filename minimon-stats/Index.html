@@ -1296,6 +1296,7 @@ document.addEventListener('DOMContentLoaded', function () {
   </div>
 </div>
 <script>
+var MBL_RUNTIME_URL = <?!= JSON.stringify(runtimeUrl) ?>;
 (function(){
   var host=document.getElementById('mbl-runtime-host'),frame=document.getElementById('mbl-runtime-frame');
   function closeRuntime(){host.hidden=true;frame.src='about:blank';}
@@ -1311,7 +1312,7 @@ document.addEventListener('DOMContentLoaded', function () {
       frame.onload=function(){
         frame.contentWindow.postMessage({type:'MBL_RUNTIME_INIT',data:state.data,cast:cast.value,target:target.value,move:move.value},'*');
       };
-      frame.src=window.location.href.split('?')[0]+'?runtime=1';
+      frame.src=MBL_RUNTIME_URL;
       return;
     }
     if(e.target&&e.target.id==='mbl-runtime-close')closeRuntime();
