@@ -1302,10 +1302,14 @@ document.addEventListener('DOMContentLoaded', function () {
   document.addEventListener('click',function(e){
     var b=e.target.closest&&e.target.closest('#vfx-runtime-open');
     if(b){
-      if(!S||!S.data){alert('Dữ liệu Balance Lab chưa sẵn sàng.');return;}
+      var state=window.MBL&&window.MBL.S;
+      var cast=document.getElementById('vfx-tl-cast');
+      var target=document.getElementById('vfx-tl-target');
+      var move=document.getElementById('vfx-tl-move');
+      if(!state||!state.data||!cast||!target||!move){alert('Dữ liệu Balance Lab chưa sẵn sàng. Hãy tải lại dữ liệu rồi thử lại.');return;}
       host.hidden=false;
       frame.onload=function(){
-        frame.contentWindow.postMessage({type:'MBL_RUNTIME_INIT',data:S.data,cast:LAB.tlCast,target:LAB.tlTarget,move:LAB.tlMove},'*');
+        frame.contentWindow.postMessage({type:'MBL_RUNTIME_INIT',data:state.data,cast:cast.value,target:target.value,move:move.value},'*');
       };
       frame.src=window.location.href.split('?')[0]+'?runtime=1';
       return;
