@@ -928,11 +928,11 @@ function rpgStep(st, D, act) {
       var tm = st.floor, tg = Math.round((D.cfg.treasureGold == null ? 3 : D.cfg.treasureGold) * tm), tx = Math.round((D.cfg.treasureXp == null ? 20 : D.cfg.treasureXp) * tm); tg = Math.round(tg * rpgAbMul(st.me, 'gold')); tx = Math.round(tx * rpgAbMul(st.me, 'xp'));
       st.gold += tg; st.xp = (st.xp || 0) + tx;
       ev.push({ t: 'treasure', i: di, floor: st.floor, gold: tg, xp: tx, total: st.gold });
-      st.floor++; st.phase = 'cont'; st.treasure = (st.treasure || 0) + 1;
+      st.floor++; st.phase = 'cont'; st.treasure = (st.treasure || 0) + 1; st.lastTreasure = 1;      // tầng vừa rồi là kho báu: giao diện hiện hình kho báu thay vì xác đối thủ cũ
       return { ev: ev };
     }
     var arr = st.doors[di], sid = arr[Math.floor(rpgRand(st) * arr.length)];
-    st.phase = 'fight'; ev.push({ t: 'door', i: di, sid: sid }); ev.push(rpgSpawn(st, D, sid));
+    st.phase = 'fight'; st.lastTreasure = 0; ev.push({ t: 'door', i: di, sid: sid }); ev.push(rpgSpawn(st, D, sid));
     rpgAbTrig_(st, 'enter', st.me, 'me', st.foe, 'foe', { mult: 1, power: 0 }, ev);      // Ability: vào trận
     return { ev: ev };
   }

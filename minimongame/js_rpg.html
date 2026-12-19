@@ -23,6 +23,7 @@ function rgCss(){
   '.rg-st{display:flex;flex-wrap:wrap;gap:3px;margin-top:3px;min-height:4px}.rg-st span{font-size:10.5px;padding:1px 6px;border-radius:8px;background:#2a3246;white-space:nowrap}.rg-st span.up{background:#1d4a30}.rg-st span.dn{background:#5a2630}'+
   '.rg-sp{position:relative;width:calc(clamp(110px,20vw,200px)*var(--sz,1));aspect-ratio:1;flex:none}.rg-sp .avatar{width:100%!important;height:100%!important;border-radius:20px;font-size:clamp(34px,10vw,64px)}.rg-img{width:100%;height:100%;background-repeat:no-repeat}'+
   '.rg-sp::before{content:"";position:absolute;left:14%;right:14%;bottom:2%;height:9%;border-radius:50%;background:rgba(0,0,0,.35);filter:blur(3px)}.rg-sp>.avatar,.rg-sp>.rg-img{position:relative}.rg-stc,.rg-stb{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}'+
+  '.rg-sp.tr{display:flex;align-items:flex-end;justify-content:center}.rg-chest{font-size:clamp(64px,15vw,120px);line-height:1;filter:drop-shadow(0 0 16px rgba(255,214,90,.85));animation:rgChest 1.8s ease-in-out infinite}@keyframes rgChest{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-6px) scale(1.06)}}'+
   '.rg-sp.foe-sp{transform:scaleX(1)}.rg-sp.lunge-me{animation:rgLM .36s}.rg-sp.lunge-foe{animation:rgLF .36s}.rg-sp.hurt{animation:rgHurt .32s}.rg-sp.faint{opacity:0;transform:translateY(24px);transition:opacity .6s,transform .6s}.rg-sp.enter{animation:rgEnter .5s}'+
   '@keyframes rgLM{40%{transform:translate(26px,-18px)}}@keyframes rgLF{40%{transform:translate(-26px,18px)}}'+
   '@keyframes rgHurt{0%,100%{transform:translateX(0);filter:none}20%{transform:translateX(-7px);filter:brightness(2)}50%{transform:translateX(7px)}80%{transform:translateX(-4px)}}'+
@@ -187,6 +188,13 @@ function rgSprHtml(u,kind){
   if(kind==='wait')return '<div class="rg-wait"><div class="rg-ring sm"></div><span>Đang chờ đối thủ<span class="rg-dots"></span></span></div>';
   return rgSample(u);
 }
+/* Tầng vừa rồi là kho báu (không đánh): hiện hình kho báu thay cho xác đối thủ cũ */
+function rgIsTr(st){return !!(st&&st.phase==='cont'&&st.lastTreasure&&!st.over)}
+function rgShowTreasure(){
+  var el=rgEl('rg-foes');if(!el)return;
+  el.className='rg-sp foe tr';el.innerHTML='<div class="rg-chest">🎁</div>';el.dataset.st='idle';el.dataset.k='tr';RPG.spr.foe=null;
+}
+function rgClearTreasure(){var el=rgEl('rg-foes');if(el&&el.querySelector('.rg-chest')){el.innerHTML='';el.className='rg-sp foe faint';RPG.spr.foe=null}}
 function rgPlace(side,u){
   var el=rgEl('rg-'+side+'s');if(!el)return;
   var k=rgSprKind(u);
@@ -230,10 +238,10 @@ function drawArena(){
     '<div class="rg-body"><div class="rg-field" id="rg-field">'+rgSide('foe')+'<div class="rg-sp foe" id="rg-foes"></div><div class="rg-sp me" id="rg-mes"></div>'+rgSide('me')+'</div>'+
     '<div id="rg-ctl"></div><div class="rg-act"><span class="muted small">Phím 1-4 chọn chiêu · chiêu có nhãn “mượn” chỉ dùng được 5 lần</span><button class="btn small" id="rg-retire" data-rgretire="1">Rút lui</button></div><div class="rg-log" id="rg-log"></div></div></div>';
   rgPlace('me',st.me);rgPlace('foe',st.foe);rgSetInfo('me',st.me);rgSetInfo('foe',st.foe);rgBg();
-  if((st.phase==='cont'||st.phase==='door')&&!st.over){var d=rgEl('rg-foes');if(d)d.classList.add('faint');rgState('foe','die')}
+  if(rgIsTr(st))rgShowTreasure();else if((st.phase==='cont'||st.phase==='door')&&!st.over){var d=rgEl('rg-foes');if(d)d.classList.add('faint');rgState('foe','die')}
   var fi0=rgEl('rg-foei');if(fi0)fi0.style.visibility=(st.phase==='door'&&!st.over)?'hidden':'';
   rgHud();rgVanishSync();
-  RPG.rd=0;rgEl('rg-log').innerHTML='<div class="rd">'+(st.phase==='door'?'Tầng '+st.floor+': chọn một con đường.':st.phase==='cont'?'Đã hạ '+esc((getSp(st.foe.sid)||{}).ten||'đối thủ')+'!':'Tầng '+st.floor+' · '+esc((getSp(st.foe.sid)||{}).ten||'Đối thủ')+' Lv'+st.foe.lv+' xuất hiện!')+'</div>';
+  RPG.rd=0;rgEl('rg-log').innerHTML='<div class="rd">'+(st.phase==='door'?'Tầng '+st.floor+': chọn một con đường.':st.phase==='cont'?(st.lastTreasure?'Đã mở kho báu!':'Đã hạ '+esc((getSp(st.foe.sid)||{}).ten||'đối thủ')+'!'):'Tầng '+st.floor+' · '+esc((getSp(st.foe.sid)||{}).ten||'Đối thủ')+' Lv'+st.foe.lv+' xuất hiện!')+'</div>';
   rgCtl();rgSyncLabel();rgWxSync();
   if(st.over)rgEnd(true);
 }
@@ -426,7 +434,7 @@ function rgCtl(){
   }
   if(st.phase==='cont'){
     var last=RPG.lastGold||0,nm=esc((getSp(st.foe.sid)||{}).ten||'đối thủ');
-    box.innerHTML='<div class="rg-cont"><h3>Đã hạ '+nm+'!</h3><div>Đã vượt <b>'+(st.floor-1)+'</b> tầng · tổng <b style="color:var(--gold)">'+st.gold+' xu</b>. Đi tiếp?</div>'+
+    box.innerHTML='<div class="rg-cont"><h3>'+(st.lastTreasure?'Đã mở kho báu!':'Đã hạ '+nm+'!')+'</h3><div>Đã vượt <b>'+(st.floor-1)+'</b> tầng · tổng <b style="color:var(--gold)">'+st.gold+' xu</b>. Đi tiếp?</div>'+
       '<div class="row"><button class="btn gold" data-rgnext="1">Tiếp tục tầng '+st.floor+'</button><button class="btn" data-rgleave="1">Thoát an toàn</button></div><div class="small muted">Thoát lúc này không bị đánh lén.</div></div>';
     var rb=rgEl('rg-retire');if(rb)rb.style.display='none';
     return;
@@ -529,9 +537,9 @@ function rgEv(e){
     case 'cure':if(e.code==='size')rgSize(w,1);if(e.code==='hidden')rgVanish(w,false);if(e.code!=='hidden')rgLog('✔ '+N()+' hết '+rgSt(e.code)+'.','gd');return e.code==='hidden'?0:rgW(220);
     case 'faint':rgState(w,'die');rgLog('☠ '+N()+' đã gục!','bd');playSfx(w==='me'?'ko':'kill');return rgW(900);
     case 'flee':rgBar('me',e.hp,RPG.st.me.maxhp);if(e.loss>0){rgAnim('me','hurt',320);rgState('me','hurt',420);rgFloat('me','-'+e.loss,'bad');rgLog('Bạn bỏ chạy và bị đánh lén sau lưng, mất '+e.loss+' HP!');playSfx('hit')}else rgLog('Bạn bỏ chạy thành công, không bị đánh lén.');return rgW(700);
-    case 'doors':{var fi1=rgEl('rg-foei');if(fi1)fi1.style.visibility='hidden'}rgLog('Tầng '+e.floor+': hai cánh cửa hiện ra (đối thủ Lv'+e.lv+').','rd');return rgW(200);
+    case 'doors':{var fi1=rgEl('rg-foei');if(fi1)fi1.style.visibility='hidden';rgClearTreasure()}rgLog('Tầng '+e.floor+': hai cánh cửa hiện ra (đối thủ Lv'+e.lv+').','rd');return rgW(200);
     case 'door':{var spd=getSp(e.sid)||{};rgLog('Bạn mở cửa '+(e.i+1)+'...','rd');if(window.RGCINE&&RGCINE.active())return RGCINE.ambush(e.sid).then(function(){rgOvl(null);return rgW(120)});return rgW(250)}
-    case 'treasure':if(window.RGCINE&&RGCINE.active())return RGCINE.treasure().then(function(){rgOvl(null);return rgEv(e)});RPG.lastGold=e.gold;rgFloat('foe','🎁 +'+e.gold+' xu · +'+e.xp+' XP','gold');rgLog('Cửa '+(e.i+1)+' là KHO BÁU! Nhận '+e.gold+' xu và '+e.xp+' XP (tổng '+e.total+' xu).','gl');var tg=rgEl('rg-gold');if(tg)tg.textContent=e.total;playSfx('buy');return rgW(800);
+    case 'treasure':if(window.RGCINE&&RGCINE.active())return RGCINE.treasure().then(function(){rgOvl(null);return rgEv(e)});RPG.lastGold=e.gold;rgShowTreasure();rgFloat('foe','🎁 +'+e.gold+' xu · +'+e.xp+' XP','gold');rgLog('Cửa '+(e.i+1)+' là KHO BÁU! Nhận '+e.gold+' xu và '+e.xp+' XP (tổng '+e.total+' xu).','gl');var tg=rgEl('rg-gold');if(tg)tg.textContent=e.total;playSfx('buy');return rgW(800);
     case 'floor':RPG.lastGold=e.gold;rgFloat('foe','+'+e.gold+' xu'+(e.xp?' · +'+e.xp+' XP':''),'gold');rgLog('Nhận '+e.gold+' xu'+(e.xp?' và '+e.xp+' XP':'')+' (tổng '+e.total+' xu).','gl');var g=rgEl('rg-gold');if(g)g.textContent=e.total;playSfx('buy');return rgW(550);
     case 'reward':{rgBar('me',e.hp,RPG.st.me.maxhp);if(e.heal>0)rgFloat('me','+'+e.heal,'heal');var pt=[];RPG.st.me.mv.forEach(function(m,i){if(e.pp[i]>0)pt.push((m.id==='TACKLE'?'':((RPG.D.moves[m.id]||{}).ten||m.id))+' +'+e.pp[i])});rgLog('Thắng tầng: hồi '+e.heal+' HP ('+e.pct+'%)'+(pt.length?', PP: '+pt.join(', '):'')+'.','gd');playSfx('buff');return rgW(650)}
     case 'newfoe':{
