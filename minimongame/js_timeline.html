@@ -63,20 +63,20 @@ function tlStart(a,tg,mv,cs,ct,only,t0){
     var P={a:a,tg:tg.slice(),mv:mv,cs:cs,k:ct/10,D:D,t0:(t0==null?B.t:t0),only:only||null,ct:null,hit:false,
       cp:{x:a.x,y:a.y,r:a.r||24},pos:tg.map(function(u){return {x:u.x,y:u.y,r:u.r||24}}),hitS:tlHitTick(D)*ct/10,
       reach:Math.max(60,mvReach(a,mv)+(a.r||0))};
-    P.end=P.t0;D.layers.forEach(function(L){if(!only||L.role===only)P.end=Math.max(P.end,P.t0+L.e*P.k)});
+    P.end=P.t0;D.layers.forEach(function(L){if(!only||only.indexOf(L.role)>=0)P.end=Math.max(P.end,P.t0+L.e*P.k)});
     (B.tls=B.tls||[]).push(P);
     while(B.tls.length>TL_MAXPLAY)B.tls.shift();
     return P;
   }catch(e){try{console.warn('VfxTl',e)}catch(_){}return null}
 }
-/* Re: phát lại các lớp T tại mục tiêu (mỗi lần engine đánh thêm) */
+/* Re: mỗi lần engine đánh thêm phát lại các lớp P (đường đạn), R (vệt) và T tại mục tiêu; C và G không lặp */
 function tlRe(mv,a,d){
   try{
     var D=tlDef(mv);if(!D)return;
     var mn=1e9,k=((mv.castT==null?1:mv.castT)/10);
-    D.layers.forEach(function(L){if(L.role==='T')mn=Math.min(mn,L.s)});
+    D.layers.forEach(function(L){if('PRT'.indexOf(L.role)>=0)mn=Math.min(mn,L.s)});
     if(mn>=1e9)return;
-    tlStart(a,[d],mv,null,k*10,'T',B.t-mn*k);
+    tlStart(a,[d],mv,null,k*10,'PRT',B.t-mn*k);
   }catch(e){}
 }
 function tlCancel(cs){
@@ -114,7 +114,7 @@ function tlDraw(pass){
     var P=Ps[pi];
     for(var li=0;li<P.D.layers.length;li++){
       var L=P.D.layers[li];
-      if(P.only&&L.role!==P.only)continue;
+      if(P.only&&P.only.indexOf(L.role)<0)continue;
       if((L.role==='G')!==(pass==='G'))continue;
       try{
         var ts=P.t0+L.s*P.k,te=P.t0+L.e*P.k;
