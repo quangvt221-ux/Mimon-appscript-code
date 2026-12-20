@@ -94,3 +94,4 @@ Dùng [TASK_TEMPLATE.md](TASK_TEMPLATE.md). Không tạo mã mới cho cùng m�
 - RAID-02 có báo cáo **28 PASS / 0 FAIL / 0 SKIP** cho static/sandbox tests; GAS thật, Supabase thật, API/browser/gameplay và test đồng thời vẫn **NOT RUN**. Migration SQL chưa được xác nhận đã chạy.
 - Không merge/deploy branch. TASK-0024 vẫn IN PROGRESS; chưa nghiệm thu Raid tổng thể.
 - 20/12/2026: kế hoạch kiểm thử runtime RAID-02, mâu thuẫn tài liệu/source và câu hỏi chờ Owner nằm ở [TASK-0024 §10](TASK-0024.md). RAID-03 chưa bắt đầu.
+- 20/12/2026 13:47: Owner trả lời 5 câu hỏi RAID-02 (nhận thưởng ở Raid; 1 lần/ngày/Minimon + chỉ số nghỉ theo ngày; sửa GAS+Vercel cùng lúc). Ghi ở TASK-0024 §11. Còn 4 câu mở Q-A..Q-D; RAID-03 chưa bắt đầu.
