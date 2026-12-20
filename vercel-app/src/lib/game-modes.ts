@@ -53,18 +53,13 @@ async function assertHubUnlocked(db: any, playerId: string, ids: string[]) {
   if (valid.some((id) => blocked.has(id))) throw new Error('Minimon này còn thưởng XP chờ nhận ở Trung tâm vận chuyển. Hãy nhận thưởng trước khi đưa vào mode.');
 }
 async function assertModeAvailable(db: any, playerId: string, ids: string[]) {
-  const [{ data: raid, error: raidError }, { data: rooms, error: roomError }] = await Promise.all([
-    db.from('raid_runs').select('squad').eq('player_id', playerId).eq('status', 'Active').maybeSingle(),
-    db.from('training_rooms').select('slots,transport').eq('player_id', playerId),
-  ]);
-  if (raidError || roomError) throw new Error(raidError?.message || roomError?.message);
-  const raidIds = new Set((raid?.squad || []).map((unit: any) => String(unit.id)));
+  const { data: rooms, error: roomError } = await db.from('training_rooms').select('slots,transport').eq('player_id', playerId);
+  if (roomError) throw new Error(roomError.message);
   const inRoom = new Set<string>(), inTransit = new Set<string>();
   (rooms || []).forEach((room: any) => {
     (Array.isArray(room.slots) ? room.slots : []).forEach((slot: any) => { if (slot?.iid) inRoom.add(String(slot.iid)); });
     (Array.isArray(room.transport) ? room.transport : []).forEach((entry: any) => { if (entry?.i) inTransit.add(String(entry.i)); });
   });
-  if (ids.some((id) => raidIds.has(String(id)))) throw new Error('Minimon này đang đi Raid. Hãy gọi đội về và nhận thưởng trước.');
   if (ids.some((id) => inTransit.has(String(id)))) throw new Error('Minimon đang vận chuyển từ Phòng tập. Hãy nhận thu hoạch trước.');
   if (ids.some((id) => inRoom.has(String(id)))) throw new Error('Minimon đang ở trong Phòng tập. Hãy cho ra trước khi vào mode.');
 }

@@ -381,8 +381,7 @@ begin
      exists(select 1 from jsonb_array_elements(transport) as t(value) where value->>'i'=p_instance_id::text))) then
     raise exception 'Minimon này đang ở trong phòng hoặc đang vận chuyển.';
   end if;
-  if exists(select 1 from public.raid_runs r,jsonb_array_elements(r.squad) u where r.player_id=p_player_id and r.status='Active' and u->>'id'=p_instance_id::text)
-    or exists(select 1 from public.arena_runs where player_id=p_player_id and status='Active') then
+  if exists(select 1 from public.arena_runs where player_id=p_player_id and status='Active') then
     raise exception 'Minimon đang tham gia một chế độ khác.';
   end if;
   select * into v_room from public.training_rooms where player_id=p_player_id and room_no=p_room_no for update;

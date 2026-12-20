@@ -938,8 +938,6 @@ export async function POST(request: NextRequest) {
       const cfg = catalog.raidCfg || {};
       if (!cfg.on) throw new Error('Raid đang tắt.');
       const ids = Array.isArray(args[1]) ? [...new Set(args[1].map(String).filter(Boolean))] : [];
-      await assertNotBusyInRoom(db, session.player_id, ids);
-      await Promise.all(ids.map(async (id: string) => { await assertHubUnlocked(db, session.player_id, id); await assertGcUnlocked(db, session.player_id, id); }));
       const needed = Math.min(Number(cfg.squad || 3), (owned || []).length);
       if (ids.length !== needed) throw new Error(`Hãy chọn đúng ${needed} Minimon cho chuyến raid.`);
       const ownedById = new Map<string, any>((owned || []).map((entry) => [String(entry.instance_id), entry]));
@@ -1737,9 +1735,6 @@ export async function POST(request: NextRequest) {
     const inventory = mapInventory(owned || [], player.id, catalog);
     const savedTeam = (teamRows || []).map((row) => row.instance_id).filter((id) => inventory.some((mon) => mon.instanceId === id));
     const team = savedTeam.length ? savedTeam : inventory.slice(0, 3).map((mon) => mon.instanceId);
-    const { data: activeRaid, error: raidError } = await db.from('raid_runs').select('squad').eq('player_id', player.id).eq('status', 'Active').maybeSingle();
-    if (raidError) throw new Error(raidError.message);
-    const raidLocks = (activeRaid?.squad || []).map((unit: Record<string, any>) => String(unit.id));
     const gcLocks = (gcLocksRows || []).map((row: Record<string, any>) => String(row.instance_id));
     const hubLocks = [...new Set<string>((hubLockRows || []).flatMap((row: Record<string, any>) => Array.isArray(row.xp_instance_ids) ? row.xp_instance_ids.map(String) : []))];
     const rpgSnapshot = activeRpgRun?.snapshot || {};
@@ -1754,7 +1749,7 @@ export async function POST(request: NextRequest) {
     ]);
     return NextResponse.json({ success: true, player: { id: player.id, ten: player.display_name, vang: player.gold, invCap: player.inventory_capacity || 16, admin: false },
       minimon: catalog.minimon || [], moves: catalog.moves || [], typeChart: catalog.typeChart || {}, stages: catalog.stages || [],
-      inventory, team, roomIids: [...roomLocks, ...gcLocks, ...raidLocks, ...hubLocks], trainingIids: roomLocks, gcIids: gcLocks, raidIids: raidLocks, hubIids: hubLocks, items: catalog.items || [], myItems: Object.fromEntries((items || []).map((row) => [row.item_id, row.quantity])),
+      inventory, team, roomIids: [...roomLocks, ...gcLocks, ...hubLocks], trainingIids: roomLocks, gcIids: gcLocks, hubIids: hubLocks, items: catalog.items || [], myItems: Object.fromEntries((items || []).map((row) => [row.item_id, row.quantity])),
       evolutions: catalog.evolutions || [], movePool: catalog.movePool || {},
       serverNow: Date.now(), rpgActive, assets: catalog.assets || {}, assetDuo: catalog.assetDuo || [], assetCfg: catalog.assetCfg || {},
       typeIcons: catalog.typeIcons || null, abilities: catalog.abilities || [], weather: catalog.weather || null,

@@ -69,7 +69,7 @@ Schema khác hẳn: legacy `Id/Type/Weight/Enabled/Params(k=v;...)/Text/Name`; t
 | Vercel | `game-modes.ts:55-67` `assertModeAvailable` (gọi `:463`) | RPG / Static-TS / TD |
 | Vercel | `schema.sql:384`, `core-data-migration.sql:590`, `room-training-migration.sql:89` — `room_enter_once` | Phòng huấn luyện (tầng DB) |
 | Vercel | `route.ts:1740-1757` | `raidLocks` gộp vào `roomIids` của bootstrap |
-| Client | `js_core.html:180` `syncMinimonBusyIds` gộp `raidIids` vào `S.roomIids` | mọi UI dùng `roomIids` |
+| Client | `js_core.html:180` `syncMinimonBusyIds` gộp `raidIids` vào `S.roomIids` | *(đính chính ở RAID-02: `S.roomIids` không có nơi đọc nào; client thực tế chỉ chặn qua `minimonBusyReasons` với cờ training/hub — cờ `raid:true` bị bỏ qua)* |
 | Vercel | `route.ts:73,417,489,1082` `assertNotBusyInRoom` | **không** kiểm Raid (chỉ phòng tập) → Arena/Dungeon/Endless trên Vercel hiện không bị Raid chặn |
 
 ## 5. Phát hiện về lỗi "Champion Pool" chặn Raid (chỉ ghi nhận, KHÔNG sửa)

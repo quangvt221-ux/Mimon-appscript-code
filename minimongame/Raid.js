@@ -39,12 +39,6 @@ function raidActive_(pid) {
   return r.length ? r[r.length - 1] : null;
 }
 function raidSquadOf_(r) { try { return JSON.parse(String(r.v[6] || '[]')); } catch (e) { return []; } }
-/** Danh sách InstanceID đang đi raid (khóa Minimon). */
-function raidIids_(pid) {
-  var ss = getPS_(); if (!ss.getSheetByName(RAID_SHEET)) return [];
-  var a = raidActive_(pid); return a ? raidSquadOf_(a).map(function (u) { return String(u.id); }) : [];
-}
-function raidLocked_(pid, iid) { return raidIids_(pid).indexOf(String(iid)) >= 0; }
 
 function raidCompute_(r, now, forceEnd) {
   var d = raidData_(), v = r.v, startAt = num_(v[3], 0), recallAt = num_(v[7], 0);
@@ -80,7 +74,6 @@ function raidStart(token, iids, durationSec, autoPct) {
       mons.forEach(function (m) { monMap[m.id] = m; });
       var squad = ids.map(function (id) {
         var it = byId[id]; if (!it) throw new Error('Minimon không có trong kho của bạn.');
-        assertNotInRoom_(pid, id); hubGuard_(pid, id);
         var sp = monMap[it.minimonId] || {}, st = rpgScaled({ hp: it.hp, atk: it.atk, def: it.def, satk: it.satk, sdef: it.sdef, spe: it.spe, crit: it.crit, grow: it.grow }, it.level);
         if (typeof holdApply_ === 'function') { try { st = holdApply_(st, it.holdItem) || st; } catch (e0) { /* bỏ qua */ } }
         var mult = it.restUntil > now ? (it.restSev >= 2 ? 0.25 : 0.5) : 1;

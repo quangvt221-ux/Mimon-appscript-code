@@ -10,11 +10,12 @@ function createSuite(name) {
     try { fn(); results.push({ label, ok: true }); console.log('PASS  ' + label); }
     catch (e) { results.push({ label, ok: false, err: e }); console.log('FAIL  ' + label + '\n      ' + String(e && e.message || e).split('\n').join('\n      ')); }
   }
+  test.skip = function (label, reason) { results.push({ label, ok: true, skipped: true }); console.log('SKIP  ' + label + '  (' + reason + ')'); };
   function finish() {
-    const failed = results.filter((r) => !r.ok);
-    console.log('\n[' + name + '] ' + (results.length - failed.length) + ' PASS / ' + failed.length + ' FAIL / ' + results.length + ' total');
+    const failed = results.filter((r) => !r.ok), skipped = results.filter((r) => r.skipped).length;
+    console.log('\n[' + name + '] ' + (results.length - failed.length - skipped) + ' PASS / ' + failed.length + ' FAIL / ' + skipped + ' SKIP / ' + results.length + ' total');
     if (failed.length) process.exitCode = 1;
-    return { name, total: results.length, failed: failed.length };
+    return { name, total: results.length, failed: failed.length, skipped };
   }
   return { test, finish, assert };
 }
