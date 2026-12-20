@@ -96,3 +96,4 @@ Dùng [TASK_TEMPLATE.md](TASK_TEMPLATE.md). Không tạo mã mới cho cùng m�
 - 20/12/2026: kế hoạch kiểm thử runtime RAID-02, mâu thuẫn tài liệu/source và câu hỏi chờ Owner nằm ở [TASK-0024 §10](TASK-0024.md). RAID-03 chưa bắt đầu.
 - 20/12/2026 13:47: Owner trả lời 5 câu hỏi RAID-02 (nhận thưởng ở Raid; 1 lần/ngày/Minimon + chỉ số nghỉ theo ngày; sửa GAS+Vercel cùng lúc). Ghi ở TASK-0024 §11. Còn 4 câu mở Q-A..Q-D; RAID-03 chưa bắt đầu.
 - 20/12/2026 13:51: Owner chốt Q-A..Q-D (ngày giờ VN 00:00; tính lượt khi bắt đầu, thu hồi vẫn mất; chỉ đếm lượt + chặn, không hệ số). Ghi ở TASK-0024 §11.1. RAID-03 chưa bắt đầu.
+- 20/12/2026 13:54: Owner chốt UI: Minimon hết lượt ngày hiển thị nhưng làm mờ, không chọn được (TASK-0024 §11.2). RAID-03 chưa bắt đầu.
