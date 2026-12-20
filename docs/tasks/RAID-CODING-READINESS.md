@@ -1,15 +1,22 @@
 # RAID CODING READINESS — PRE-FLIGHT HANDOFF
 
-**Status:** PREPARED — WAITING FOR OWNER CONFIRMATION THAT TASK-0025 (WEATHER) IS COMPLETE  
-**Date:** 18 December 2026  
+**Status:** EXECUTION GATE LIFTED — RAID-01 COMPLETE; RAID-02 CODE/SANDBOX COMPLETE, LIVE VALIDATION PENDING  
+**Date:** 20 December 2026 (updated)  
 **Repository:** `quangvt221-ux/Mimon-appscript-code`  
-**Main baseline inspected:** `6ae6fab0d5dd73f693d4c637039e45dda4d9b132`  
+**Main baseline inspected:** `c66a1cd1b41f235a0ac48b014ee9ad8b74999e85` (post-Weather main at RAID-01 audit)  
 **Parent task:** TASK-0024 / Issue #53  
-**Blocking dependency:** TASK-0025 / Issue #56 — still OPEN / IN PROGRESS at the time of this inspection.
+**Dependency:** TASK-0025 / Issue #56 — Owner confirmed complete; gameplay acceptance remains NOT RUN.
 
-> This is a planning, discovery and QA handoff only. No Raid source code, runtime, database schema, production configuration, deployment or operational game data was changed in preparing this document. Do not start implementation until the Owner explicitly confirms TASK-0025 is complete.
+> Historical pre-flight note: the original readiness review was prepared before TASK-0025 completion. Owner has since confirmed TASK-0025 complete, and implementation packages RAID-01/RAID-02 are now reported on `feature/raid-01-audit-tests`. This branch is not merged or deployed.
 
 ---
+
+## Latest implementation evidence — 2026-12-20
+
+- RAID-01 report: [RAID-01-AUDIT-REPORT.md](RAID-01-AUDIT-REPORT.md); deterministic harness **71 PASS / 0 FAIL**.
+- RAID-02 report: [RAID-02-INDEPENDENCE-REPORT.md](RAID-02-INDEPENDENCE-REPORT.md); static/sandbox suite **28 PASS / 0 FAIL / 0 SKIP**.
+- The branch is 2 commits ahead of main and includes runtime/client/SQL changes for RAID-02. Live GAS, Supabase, Vercel API, browser, gameplay and concurrency tests remain NOT RUN. The SQL migration is not confirmed applied.
+- Do not merge/deploy until Owner review and live validation. RAID-03 has not started.
 
 ## 1. What is ready
 
@@ -149,15 +156,14 @@ The exact payload must be agreed against the existing GAS and Vercel persistence
 
 ---
 
-## 4. Implementation sequence once TASK-0025 is confirmed complete
+## 4. Implementation sequence (TASK-0025 gate đã được gỡ)
 
 Do not skip the post-Weather rebase/discovery step. The gate may change shared code.
 
-### Gate 0 — confirm and freeze the base
-- Owner explicitly confirms TASK-0025 is complete and accepted.
-- Verify Issue #56, task file, final commit, test evidence and any deployment evidence.
-- Fetch latest `main`; record SHA and check changed shared files against this pre-flight.
-- Re-run the Raid source inventory before edits. If Weather touched Damage Core, status, abilities, shared locks or Sheets loader, reassess dependencies.
+### Gate 0 — post-Weather base đã được xác minh trong RAID-01
+- Owner đã xác nhận TASK-0025 hoàn thành; hồ sơ TASK-0025 ghi nhận GAS do Owner push và Vercel Production HTTP 200. Gameplay acceptance vẫn NOT RUN.
+- RAID-01 ghi nhận `main` tại `c66a1cd1b41f235a0ac48b014ee9ad8b74999e85`; không có file Raid nào đổi so với baseline được đối chiếu.
+- Không dùng SHA này làm base cho thay đổi mới nếu `main` đã tiến lên; luôn fetch latest main trước khi tạo branch/commit mới.
 
 ### Raid-01 — source contract and test harness
 - Record the exact GAS/Vercel endpoints, persistence schemas, lock consumers, renderer entry points and catalog loaders.
@@ -277,7 +283,7 @@ Do not fill these gaps with guesses. Use measured baseline data and show a conci
 
 ---
 
-## 8. Current gate status
+## 8. Historical gate status (superseded by 20/12/2026 update)
 
 - TASK-0025 Issue #56: OPEN at last live check.
 - TASK-0025 file: IN PROGRESS — discovery/read-only; no independent Weather acceptance evidence recorded.
@@ -286,3 +292,13 @@ Do not fill these gaps with guesses. Use measured baseline data and show a conci
 - Raid runtime/code: unchanged by this pre-flight.
 - Next allowed action: continue planning/read-only verification.
 - First implementation action: only after explicit Owner confirmation that TASK-0025 is complete.
+
+
+## 9. Current status — 2026-12-20
+
+- TASK-0025 đã được Owner xác nhận hoàn thành; gameplay acceptance Weather vẫn NOT RUN.
+- RAID-01: audit + deterministic harness hoàn tất, 71 PASS / 0 FAIL.
+- RAID-02: code + static/sandbox test hoàn tất theo báo cáo, 28 PASS / 0 FAIL / 0 SKIP; live GAS/Supabase/API/browser/gameplay/concurrency NOT RUN.
+- Branch: `feature/raid-01-audit-tests`, ahead main 2 commits, chưa merge/deploy.
+- Migration `vercel-app/supabase/raid-independence-migration.sql` chưa có bằng chứng đã chạy trên Supabase thật.
+- RAID-03 chưa bắt đầu; không tự chuyển bước trước Owner review.
