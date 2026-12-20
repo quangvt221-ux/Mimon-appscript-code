@@ -48,7 +48,7 @@
 | [TASK-0021](TASK-0021.md) | Hoàn thiện Static / TS | READY — xác minh kiến trúc trước | Chưa giao | #50 |
 | [TASK-0022](TASK-0022.md) | Hoàn thiện Tower Defense (TD) | READY — khảo sát mode | Chưa giao | #51 |
 | [TASK-0023](TASK-0023.md) | Hoàn thiện Dungeon | READY — khảo sát mode | Chưa giao | #52 |
-| [TASK-0024](TASK-0024.md) | Hoàn thiện Raid | RAID-01 audit + harness hoàn tất (71 PASS); RAID-02 code + sandbox tests hoàn tất (28 PASS), chờ kiểm thử GAS/Supabase/browser và Owner nghiệm thu | Claude1 — RAID-01/02; branch `feature/raid-01-audit-tests` | #53 |
+| [TASK-0024](TASK-0024.md) | Hoàn thiện Raid | RAID-01 audit + harness hoàn tất (71 PASS); RAID-02 code + sandbox (28 PASS) + SQL trên PostgreSQL/PGlite (30 kiểm tra PASS) hoàn tất; GAS/Supabase/Vercel/browser/đồng thời NOT RUN, chờ Owner review. RAID-03 chưa bắt đầu | Claude1 — RAID-01/02; branch `feature/raid-01-audit-tests` | #53 |
 | [TASK-0025](TASK-0025.md) | Weather System | COMPLETE theo xác nhận Owner; gameplay acceptance vẫn NOT RUN | Claude1 / Owner xác nhận | #56 |
 
 ## Quy tắc AI được giao lần cuối
@@ -90,6 +90,7 @@ Dùng [TASK_TEMPLATE.md](TASK_TEMPLATE.md). Không tạo mã mới cho cùng m�
 
 - TASK-0025 đã được Owner xác nhận hoàn thành; dependency gate cho Raid được gỡ. Xem [TASK-0025](TASK-0025.md).
 - Claude1 đã hoàn tất RAID-01 audit + deterministic harness: `tests/raid/RaidEngine.selftest.cjs` **71 PASS / 0 FAIL**; báo cáo tại [RAID-01-AUDIT-REPORT.md](https://github.com/quangvt221-ux/Mimon-appscript-code/blob/feature/raid-01-audit-tests/docs/tasks/RAID-01-AUDIT-REPORT.md).
-- Branch `feature/raid-01-audit-tests` hiện có trên GitHub, so với `main` hiện đã diverged; `main` có các commit cập nhật hồ sơ tiến độ sau base của branch. Cần đồng bộ/rebase trước PR. Branch chứa thêm báo cáo và thay đổi RAID-02; không phải chỉ riêng RAID-01.
+- Branch `feature/raid-01-audit-tests` đã đồng bộ `origin/main@cec177d` bằng merge `966abf7` (không conflict, không còn diverged). Branch chứa thêm báo cáo và thay đổi RAID-02; chưa merge/deploy. Chi tiết: [TASK-0024 §10](TASK-0024.md).
 - RAID-02 có báo cáo **28 PASS / 0 FAIL / 0 SKIP** cho static/sandbox tests; GAS thật, Supabase thật, API/browser/gameplay và test đồng thời vẫn **NOT RUN**. Migration SQL chưa được xác nhận đã chạy.
 - Không merge/deploy branch. TASK-0024 vẫn IN PROGRESS; chưa nghiệm thu Raid tổng thể.
+- 20/12/2026: kế hoạch kiểm thử runtime RAID-02, mâu thuẫn tài liệu/source và câu hỏi chờ Owner nằm ở [TASK-0024 §10](TASK-0024.md). RAID-03 chưa bắt đầu.

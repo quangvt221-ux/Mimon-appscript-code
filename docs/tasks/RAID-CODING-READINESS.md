@@ -15,7 +15,7 @@
 
 - RAID-01 report: [RAID-01-AUDIT-REPORT.md](https://github.com/quangvt221-ux/Mimon-appscript-code/blob/feature/raid-01-audit-tests/docs/tasks/RAID-01-AUDIT-REPORT.md); deterministic harness **71 PASS / 0 FAIL**.
 - RAID-02 report: [RAID-02-INDEPENDENCE-REPORT.md](https://github.com/quangvt221-ux/Mimon-appscript-code/blob/feature/raid-01-audit-tests/docs/tasks/RAID-02-INDEPENDENCE-REPORT.md); static/sandbox suite **28 PASS / 0 FAIL / 0 SKIP**.
-- The branch is diverged from main after progress-documentation commits; sync/rebase before PR and includes runtime/client/SQL changes for RAID-02. Live GAS, Supabase, Vercel API, browser, gameplay and concurrency tests remain NOT RUN. The SQL migration is not confirmed applied.
+- The branch has since been synced with `origin/main@cec177d` by merge `966abf7` (no conflict; no longer diverged) and includes runtime/client/SQL changes for RAID-02. Live GAS, Supabase, Vercel API, browser, gameplay and concurrency tests remain NOT RUN. The SQL migration is not confirmed applied.
 - Do not merge/deploy until Owner review and live validation. RAID-03 has not started.
 
 ## 1. What is ready
@@ -158,7 +158,7 @@ The exact payload must be agreed against the existing GAS and Vercel persistence
 
 ## 4. Implementation sequence (TASK-0025 gate đã được gỡ)
 
-Do not skip the post-Weather rebase/discovery step. The gate may change shared code.
+Do not skip the post-Weather sync/discovery step (completed in RAID-01; later syncs use merge, never reset/force-push). The gate may change shared code.
 
 ### Gate 0 — post-Weather base đã được xác minh trong RAID-01
 - Owner đã xác nhận TASK-0025 hoàn thành; hồ sơ TASK-0025 ghi nhận GAS do Owner push và Vercel Production HTTP 200. Gameplay acceptance vẫn NOT RUN.
@@ -299,6 +299,6 @@ Do not fill these gaps with guesses. Use measured baseline data and show a conci
 - TASK-0025 đã được Owner xác nhận hoàn thành; gameplay acceptance Weather vẫn NOT RUN.
 - RAID-01: audit + deterministic harness hoàn tất, 71 PASS / 0 FAIL.
 - RAID-02: code + static/sandbox test hoàn tất theo báo cáo, 28 PASS / 0 FAIL / 0 SKIP; live GAS/Supabase/API/browser/gameplay/concurrency NOT RUN.
-- Branch: `feature/raid-01-audit-tests`, diverged from main after progress-documentation commits; sync/rebase before PR, chưa merge/deploy.
+- Branch: `feature/raid-01-audit-tests`, đã đồng bộ `origin/main` bằng merge `966abf7` (không conflict), chưa merge/deploy.
 - Migration `vercel-app/supabase/raid-independence-migration.sql` chưa có bằng chứng đã chạy trên Supabase thật.
 - RAID-03 chưa bắt đầu; không tự chuyển bước trước Owner review.

@@ -80,3 +80,16 @@ Kiểm tra khác: `RaidEngine.selftest` 71 PASS; `DamageCore`, `OtherModesDamage
 ## 7. Đề xuất phạm vi RAID-03 (chưa bắt đầu)
 
 Snapshot bất biến đầy đủ; bỏ toàn bộ XP/level/stat/rest ghi từ Raid (cả `hubApply_`/`awardXp_`, `raid_claim_once`, `route.ts` raidClaim); thưởng chỉ Gold + Items, vào Trung tâm vận chuyển ở trạng thái chờ nhận; thiết kế claim nguyên tử/khôi phục cho GAS; trạng thái run Completed → Pending → Claimed. Quy tắc "run mới chỉ khi đã nhận thưởng" của Owner cần được định nghĩa lại theo trạng thái nào được tính là "đã nhận" khi thưởng nằm ở Hub (nhận ở Hub hay nhận ở màn Raid?) — **câu hỏi cho Owner trước RAID-03**.
+
+---
+
+## 8. Cập nhật 20/12/2026 (sau đồng bộ `origin/main`) — bằng chứng bổ sung
+
+*Báo cáo theo `AI_MANAGEMENT/HANDOFF_REPORT_TEMPLATE.md` nằm ở [TASK-0024 §10](TASK-0024.md); mục này chỉ bổ sung vào báo cáo RAID-02 gốc.*
+
+- **Git:** đã merge `origin/main@cec177d` vào branch bằng `966abf7` (không conflict; 27 commit chỉ sửa tài liệu). Merge không đổi dòng code nào. Branch không còn diverged. Không có branch/worktree khác.
+- **Test chạy lại sau merge:** `RaidEngine` 71 PASS / 0 FAIL; `RaidIndependence` 28 PASS / 0 FAIL / 0 SKIP.
+- **Mới — SQL chạy trên PostgreSQL thật qua PGlite:** `tests/raid/runtime/RaidSql.pglite.runtime.cjs`, 30 kiểm tra PASS trên 3 biến thể (schema cũ, schema cũ + migration, schema mới). Xác nhận: schema cũ từ chối, schema mới/migration cho phép Minimon trong đội Raid Active vào Phòng tập; quy tắc Phòng tập/Arena giữ nguyên; khóa riêng của Raid và claim idempotent hoạt động; **migration áp dụng được lên schema cũ**. Không phải Supabase; không kiểm đồng thời.
+- **Mới — type-check:** `tsc --noEmit` toàn `vercel-app` (bản sao sạch, `npm ci`) exit 0; baseline cũng exit 0. Thay thế câu "chưa type-check toàn dự án" ở §3. Chưa `next build`.
+- **Vẫn NOT RUN:** GAS thật, Supabase thật (migration chưa chạy), API Vercel, trình duyệt, gameplay chéo mode, test đồng thời.
+- Kế hoạch kiểm thử runtime, checklist RT-01…RT-21, mâu thuẫn tài liệu/source và câu hỏi chờ Owner: xem TASK-0024 §10.5–10.7.
