@@ -1,6 +1,6 @@
 # Raid Combat Engine & Event Catalog — 200 mẫu
 
-**DATA CATALOG — PROPOSAL_ONLY.** Owner đã cho phép đưa các file dữ liệu Event và thông số đề xuất lên `main`. Quyền này chỉ áp dụng cho tài liệu/dữ liệu tĩnh trong `docs/tasks/`; không bao gồm code, runtime, Google Sheets/Config hoặc gameplay. TASK-0025 Weather vẫn là execution gate: chưa code Raid, chưa sửa Sheets/Config/runtime, chưa merge/deploy cho tới khi Owner xác nhận TASK-0025 hoàn thành.
+**DATA CATALOG — PROPOSAL_ONLY.** Owner đã cho phép đưa các file dữ liệu Event và thông số đề xuất lên `main`. Quyền này chỉ áp dụng cho tài liệu/dữ liệu tĩnh trong `docs/tasks/`; không bao gồm code, runtime, Google Sheets/Config hoặc gameplay. TASK-0025 Weather gate đã được Owner gỡ ngày 20/12/2026. RAID-01/RAID-02 đã có báo cáo và branch riêng; tài liệu/catalog này vẫn là proposal/design, không phải chấp thuận bật event, sửa Sheets/Config, merge hoặc deploy.
 
 ## Source audit
 Đã đối chiếu Raid.js và Raidengine.js. Raid hiện snapshot HP/ATK/DEF, gộp ATK+SATK và DEF+SDEF rồi combat đơn giản; chưa tích hợp rõ Move, TypeChart, power/category/accuracy hoặc basic moves của Creep. Engine còn cộng EXP; triển khai phải loại bỏ EXP, chỉ Gold/Items.
