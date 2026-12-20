@@ -49,11 +49,39 @@ function raidUsedToday_(pid, day) {
   sh.getRange(2, 1, last - 1, 4).getValues().forEach(function (v) { if (String(v[0]).trim().toLowerCase() === key && String(v[1]) === day) out.push(String(v[2])); });
   return out;
 }
+/** 2 Move đang mang (move1, move2) của Minimon, đóng băng vào snapshot. Hỏng hẳn/không có -> Tackle MV000 (Owner duyệt); không có cả MV000 -> [] (run dùng luật cũ). */
+function raidSnapMoves_(it, mvById) {
+  var out = [it.move1, it.move2].filter(Boolean).map(function (id) { return raidMoveSnap_(mvById[id]); }).filter(function (m) { return m && m.power >= 0 && m.type; });
+  if (!out.length) { var t = raidMoveSnap_(mvById.MV000); if (t && t.power > 0) out.push(t); }
+  return out;
+}
 function raidSquadOf_(r) { try { return JSON.parse(String(r.v[6] || '[]')); } catch (e) { return []; } }
 
+/** Move trong catalog -> dạng RaidCombat cần ({id,power,type,category,accuracy}). */
+function raidMoveSnap_(m) { return m ? { id: String(m.id), power: m.power, type: m.he, category: m.category, accuracy: m.accuracy } : null; }
+/**
+ * Ngữ cảnh combat thật (RAID-04). Trả null nếu thiếu RaidCombat/Damage Core -> engine chạy luật cũ.
+ * Luật đã được Owner duyệt nằm trong RaidCombat.approved / ownerHooks; STAB và công thức đọc từ Config của các mode khác (StabPct, DamageFormulaDivisor, DamageLevelCoefficient).
+ */
+function raidCombatCtx_() {
+  if (typeof RaidCombat === 'undefined' || typeof damageCoreProcessRequest !== 'function') return null;
+  var moves = {}; moveList_().forEach(function (m) { moves[m.id] = raidMoveSnap_(m); });
+  var species = minimonList_(), chart = typeChart_(), A = RaidCombat.approved;
+  var stab = 1 + Math.max(0, num_(configGet_('StabPct'), 20)) / 100, div = num_(configGet_('DamageFormulaDivisor'), 3), coef = num_(configGet_('DamageLevelCoefficient'), 2);
+  var hooks = RaidCombat.ownerHooks(chart, stab);
+  var base = { stabMultiplier: stab, critChancePct: function (u) { return A.critBasePct + num_(u.stats && u.stats.crit, 0); }, critMultiplier: A.critMultiplier, varianceMin: A.varianceMin, varianceMax: A.varianceMax,
+    formula: { divisor: div, levelCoefficient: coef }, pickMove: hooks.pickMove, pickTarget: hooks.pickTarget, order: hooks.order };
+  var deps = { processRequest: function (rq, df, h) { return damageCoreProcessRequest(rq, df, h); } };
+  function scale(sp, lv) { return rpgScaled({ hp: sp.hp_base, atk: sp.atk_base, def: sp.def_base, satk: sp.satk_base, sdef: sp.sdef_base, spe: sp.spe_base, crit: sp.crit_base, grow: sp.grow }, lv); }
+  return { encounter: function (a) {
+    var pol = Object.assign({}, base, { maxRounds: a.maxRounds });
+    return RaidCombat.encounter({ party: a.party, species: species, moveById: moves, tackle: moves.MV000 || null, chart: chart, env: RaidCombat.environmentAt(a.step, a.steps), count: a.count,
+      maxLevel: CFG.MAX_LEVEL, scale: scale, policy: pol, rng: a.rng, deps: deps });
+  } };
+}
 function raidCompute_(r, now, forceEnd) {
   var d = raidData_(), v = r.v, startAt = num_(v[3], 0), recallAt = num_(v[7], 0);
-  return RaidEngine.run(d, { seed: String(v[2]), squad: raidSquadOf_(r), durationSec: num_(v[4], 3600), autoRecallHpPct: num_(v[5], 0),
+  return RaidEngine.run(d, { seed: String(v[2]), squad: raidSquadOf_(r), durationSec: num_(v[4], 3600), autoRecallHpPct: num_(v[5], 0), combat: raidCombatCtx_(),
     elapsedSec: forceEnd ? 1e9 : Math.max(0, (now - startAt) / 1000), recallSec: recallAt > 0 ? Math.max(0, (recallAt - startAt) / 1000) : null });
 }
 function raidView_(r, now, since) {
@@ -85,11 +113,14 @@ function raidStart(token, iids, durationSec, autoPct) {
       ids.forEach(function (id) { if (used.indexOf(id) >= 0) { var u0 = byId[id]; throw new Error((u0 && (u0.nickname || u0.minimonId) || 'Minimon') + ' đã raid hôm nay, hãy chọn Minimon khác.'); } });
       var dur = Math.round(clamp_(num_(durationSec, c.minSec), c.minSec, c.maxSec)), pct = Math.round(clamp_(num_(autoPct, 0), 0, 90)), monMap = {};
       mons.forEach(function (m) { monMap[m.id] = m; });
+      var mvById = {}; moveList_().forEach(function (m) { mvById[m.id] = m; });
       var squad = ids.map(function (id) {
         var it = byId[id]; if (!it) throw new Error('Minimon không có trong kho của bạn.');
         var sp = monMap[it.minimonId] || {}, st = rpgScaled({ hp: it.hp, atk: it.atk, def: it.def, satk: it.satk, sdef: it.sdef, spe: it.spe, crit: it.crit, grow: it.grow }, it.level);
         if (typeof holdApply_ === 'function') { try { st = holdApply_(st, it.holdItem) || st; } catch (e0) { /* bỏ qua */ } }
-        return { id: id, sid: it.minimonId, name: it.nickname || sp.ten || id, level: it.level, maxHp: Math.max(1, Math.round(st.hp * c.hpMul)), atk: Math.max(1, Math.round((st.atk + st.satk) / 2 * c.atkMul)), def: Math.max(0, Math.round((st.def + st.sdef) / 2 * c.defMul)) };
+        return { id: id, sid: it.minimonId, name: it.nickname || sp.ten || id, level: it.level, maxHp: Math.max(1, Math.round(st.hp * c.hpMul)), atk: Math.max(1, Math.round((st.atk + st.satk) / 2 * c.atkMul)), def: Math.max(0, Math.round((st.def + st.sdef) / 2 * c.defMul)),
+          /* RAID-04: snapshot đầy đủ cho combat thật (bất biến như phần còn lại của squad) */
+          types: [sp.he, sp.he2].filter(Boolean), stats: { atk: st.atk, def: st.def, satk: st.satk, sdef: st.sdef, spe: st.spe, crit: st.crit }, moves: raidSnapMoves_(it, mvById) };
       });
       var sh = raidSheet_(RAID_SHEET, RAID_HEAD), rid = 'R' + now.toString(36) + Math.random().toString(36).slice(2, 5), msh = raidSheet_(RAID_MON_DAY, RAID_MON_DAY_HEAD);
       ids.forEach(function (id) { msh.appendRow([String(pid), day, id, rid]); });   /* ghi lượt trước, rồi mới tạo run: nếu lỗi giữa chừng thì mất lượt chứ không có lượt miễn phí */

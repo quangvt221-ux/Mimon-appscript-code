@@ -61,7 +61,7 @@ function gas(opt) {
     run_: (fn) => { try { return fn(); } catch (e) { return { success: false, message: String(e.message || e) }; } },
     withLock_: (fn) => fn(), auth_: (t) => t,
     num_: (v, d) => { const n = parseFloat(v); return isFinite(n) ? n : d; }, clamp_: (v, a, b) => Math.max(a, Math.min(b, v)),
-    minimonList_: () => [{ id: 'SP', ten: 'Species' }], inventoryList_: () => inv,
+    minimonList_: () => [{ id: 'SP', ten: 'Species' }], inventoryList_: () => inv, moveList_: () => [],
     rpgScaled: (s) => s, holdApply_: (s) => s,
     sheet_: () => { st.invTouched++; throw new Error('Inventory sheet must not be touched by Raid settlement'); },
     findInstRow_: () => { st.invTouched++; throw new Error('Minimon rows must not be touched by Raid settlement'); },

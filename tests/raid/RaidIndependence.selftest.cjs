@@ -105,7 +105,7 @@ function gasStartHarness(over) {
   const stubs = {
     run_: (fn) => fn(), auth_: () => 'P1', withLock_: (fn) => fn(),
     clamp_: (v, a, b) => Math.min(b, Math.max(a, v)), num_: (v, d) => { const x = parseFloat(v); return isFinite(x) ? x : d; },
-    minimonList_: () => [{ id: 'S1', ten: 'Mon' }], inventoryList_: () => mons, rpgScaled: (s) => s,
+    minimonList_: () => [{ id: 'S1', ten: 'Mon' }], inventoryList_: () => mons, moveList_: () => [], rpgScaled: (s) => s,
     // every cross-mode guard is armed to throw: a Raid start that touches any of them must fail
     assertNotInRoom_: () => { calls.push('assertNotInRoom_'); throw new Error('ROOM-LOCK'); },
     hubGuard_: () => { calls.push('hubGuard_'); throw new Error('HUB-OR-GC-LOCK'); },

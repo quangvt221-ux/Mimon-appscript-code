@@ -134,8 +134,66 @@ test('BUILD unit: resolves moves by id and reports missing catalog entries as wa
   const r = RaidCombat.buildUnit({ id: 'i1', name: 'N', level: 5, species: { he: 'Fire', he2: '' }, hp: 10, maxHp: 10, stats: {}, moveIds: ['M1', 'MISSING'], moveById: { M1: mv({ id: 'M1' }) } });
   assert.equal(r.unit.moves.length, 1); assert.deepEqual(r.unit.types, ['Fire']); assert.equal(r.warnings.length, 1);
 });
-test('DORMANT module is not called by Raid.js / Raidengine.js / route.ts (activation must be a deliberate, Owner-approved change)', () => {
-  ['minimongame/Raid.js', 'minimongame/Raidengine.js', 'vercel-app/src/app/api/call/route.ts'].forEach((f) => assert.equal(/RaidCombat/.test(read(f)), false, f));
+test('VERCEL is not wired to RaidCombat yet (Owner tests GAS only): route.ts never references it', () => {
+  assert.equal(/RaidCombat|combat:/.test(read('vercel-app/src/app/api/call/route.ts')), false);
+});
+test('ENGINE never imports RaidCombat directly: combat reaches it only through the injected `combat` option', () => {
+  assert.equal(/RaidCombat/.test(read('minimongame/Raidengine.js').replace(/\/\*[\s\S]*?\*\//g, '')), false);
+});
+test('OWNER HOOKS: Minimon target = LOWEST HP foe, Creep target = HIGHEST HP party member, ties -> first position', () => {
+  const h = RaidCombat.ownerHooks(TEST_CHART, 1.5);
+  const foes = [{ id: 'f0', hp: 50, pos: 0 }, { id: 'f1', hp: 10, pos: 1 }, { id: 'f2', hp: 10, pos: 2 }];
+  assert.equal(h.pickTarget({ side: 'party' }, foes).id, 'f1');
+  const party = [{ id: 'p0', hp: 30, pos: 0 }, { id: 'p1', hp: 90, pos: 1 }, { id: 'p2', hp: 90, pos: 2 }];
+  assert.equal(h.pickTarget({ side: 'foe' }, party).id, 'p1');
+});
+test('OWNER HOOKS: order = SPE desc; tie -> party side first, then position', () => {
+  const h = RaidCombat.ownerHooks(TEST_CHART, 1.5), st = (spe) => ({ spe });
+  const o = h.order([{ id: 'f0', side: 'foe', pos: 0, stats: st(10) }, { id: 'p1', side: 'party', pos: 1, stats: st(10) }, { id: 'p0', side: 'party', pos: 0, stats: st(10) }, { id: 'fast', side: 'foe', pos: 1, stats: st(99) }]);
+  assert.deepEqual(o.map((u) => u.id), ['fast', 'p0', 'p1', 'f0']);
+});
+test('OWNER HOOKS: pickMove = highest expected damage (power x type x STAB x accuracy), tie -> first; PP/cooldown ignored', () => {
+  const h = RaidCombat.ownerHooks(TEST_CHART, 1.5), tgt = { types: ['Grass'] };
+  const u = { types: ['Normal'], moves: [mv({ id: 'A', power: 100, type: 'Normal', accuracy: 50, pp: 0, cooldown: 99 }), mv({ id: 'B', power: 40, type: 'Fire', accuracy: 100 }), mv({ id: 'C', power: 40, type: 'Fire', accuracy: 100 })] };
+  assert.equal(h.pickMove(u, { target: tgt }).id, 'B');                      // Fire vs Grass x2 = 80 > A 100*0.5*1.5=75; B before C
+  assert.equal(h.pickMove({ types: ['Normal'], moves: [{ id: 'bad', power: NaN }, mv({ id: 'ok' })] }, { target: tgt }).id, 'ok');
+});
+test('ENVIRONMENT by time: thirds in the order Forest, Bridge, Cave; independent of recall', () => {
+  const ids = (n) => Array.from({ length: n }, (_, i) => RaidCombat.environmentAt(i + 1, n).id);
+  assert.deepEqual(ids(6), ['forest', 'forest', 'bridge', 'bridge', 'cave', 'cave']);
+  assert.deepEqual(ids(3), ['forest', 'bridge', 'cave']);
+  assert.equal(RaidCombat.environmentAt(1, 1).id, 'forest');
+  assert.equal(RaidCombat.environmentAt(99, 3).id, 'cave');
+});
+test('ENVIRONMENT table matches the Owner list (Forest 8 types, Bridge 8, Cave 10)', () => {
+  const E = RaidCombat.environments; assert.deepEqual(E.map((e) => e.types.length), [8, 8, 10]);
+  assert.ok(E[0].types.includes('Psychic') && E[1].types.includes('Fairy') && E[2].types.includes('Ghost'));
+});
+test('CREEP LEVEL = round(avg alive) - 2, clamped 1..max', () => {
+  assert.equal(RaidCombat.creepLevel([{ level: 10, hp: 1 }, { level: 21, hp: 1 }], 50), 14);   // round(15.5)=16 -2
+  assert.equal(RaidCombat.creepLevel([{ level: 1, hp: 1 }], 50), 1);
+  assert.equal(RaidCombat.creepLevel([{ level: 90, hp: 1 }], 50), 50);
+  assert.equal(RaidCombat.creepLevel([{ level: 9, hp: 0 }], 50), null);
+});
+test('ENCOUNTER builds real creeps from env types + Common/Rare only, and skips (no invention) when the pool is empty', () => {
+  const species = [{ id: 'F1', ten: 'Flamey', he: 'Fire', doHiem: 'Common', move1: 'M1', hp_base: 1 }, { id: 'F2', ten: 'Epicf', he: 'Fire', doHiem: 'Epic', move1: 'M1' }, { id: 'W1', ten: 'Wet', he: 'Water', doHiem: 'Common', move1: 'M1' }];
+  const base = { party: [unit({ id: 'a', level: 12 })], species, moveById: { M1: mv({ id: 'M1' }) }, chart: TEST_CHART, policy: TEST_POLICY(), rng: rngSeed('e'), deps, count: 2, maxLevel: 50,
+    scale: (sp, lv) => ({ hp: 100 + lv, atk: 50, def: 50, satk: 50, sdef: 50, spe: 5, crit: 0 }) };
+  const r = RaidCombat.encounter(Object.assign({ env: RaidCombat.environments[0] }, base));       // Forest: Fire ok, Water no, Epic no
+  assert.equal(r.level, 10); assert.equal(r.foes.length, 2); assert.ok(r.foes.every((f) => f.speciesId === 'F1'));
+  const none = RaidCombat.encounter(Object.assign({ env: RaidCombat.environments[1] }, base));    // Bridge: no Fire/Water species
+  assert.ok(none.skipped && !none.battle);
+  assert.ok(RaidCombat.encounter(Object.assign({ env: RaidCombat.environments[0] }, base, { party: [unit({ id: 'a', hp: 0 })] })).skipped);
+});
+test('MOVE FALLBACK: invalid move uses Tackle (policy.fallbackMove) with a warning; without it the action is skipped', () => {
+  const P = TEST_POLICY(); P.fallbackMove = mv({ id: 'MV000', power: 40 });
+  const l = first(run([unit({ id: 'a', moves: [mv({ power: NaN })] })], [unit({ id: 'f' })], { policy: P }));
+  assert.equal(l.moveId, 'MV000'); assert.ok(l.warnings.some((w) => /dự phòng/.test(w))); assert.ok(l.damage > 0);
+});
+test('CRIT chance may be a function of the attacker (5% base + crit stat)', () => {
+  const P = TEST_POLICY(); P.critChancePct = (u) => 5 + u.stats.crit;
+  const l = first(run([unit({ id: 'a', stats: { atk: 50, def: 50, satk: 50, sdef: 50, spe: 10, crit: 10 } })], [unit({ id: 'f' })], { policy: P }));
+  assert.equal(l.critPct, 15);
 });
 test('PURE source: no Math.random, no sheet/Spreadsheet/Utilities access, no globals written', () => {
   const src = read('minimongame/RaidCombat.js').replace(/\/\*[\s\S]*?\*\//g, '');

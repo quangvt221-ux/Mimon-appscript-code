@@ -2,7 +2,9 @@
  *  RAID ENGINE (Raidengine.gs) - JS thuần, chạy được ở Apps Script / Node / trình duyệt, không phụ thuộc code game.
  *  Tất định: cùng (seed, squad, dữ liệu sheet) cho cùng log. Gọi về sớm / tự về / hết giờ chỉ là CẮT log đầy đủ ở các điểm khác nhau.
  *  RaidEngine.parseSheets({config, events, items, enemies})  mảng 2D, dòng 1 là header
- *  RaidEngine.run(data, {seed, squad:[{id,name,level,maxHp,atk,def}], durationSec, elapsedSec, autoRecallHpPct, recallSec})
+ *  RaidEngine.run(data, {seed, squad:[{id,name,level,maxHp,atk,def, types?,stats?,moves?}], durationSec, elapsedSec, autoRecallHpPct, recallSec, combat?})
+ *  RAID-04: nếu truyền `combat` ({encounter(args)}) và MỌI thành viên có stats+moves (snapshot mới) thì sự kiện `enemy` đánh bằng Minimon/Move thật qua RaidCombat;
+ *  không thì chạy luật cũ (run đã bắt đầu trước RAID-04, hoặc nền tảng chưa nối combat). Hồi máu tự động theo bước bị tắt trong chế độ combat (Owner: chỉ hồi qua Event).
  *  RaidEngine.probabilities(data)  bảng xác suất từng sự kiện
  * ===================================================================== */
 var RaidEngine = (function () {
@@ -83,8 +85,38 @@ var RaidEngine = (function () {
   }
   function perturb(S, v) { var d = S.data.cfg.damageVariance; return v * (1 + (S.rng.next() * 2 - 1) * d); }
 
+  /** Sự kiện enemy bằng combat thật. Không đổi HP nếu không có Creep hợp lệ. Thưởng giữ công thức cũ (RaidConfig), cân bằng thật để RAID-06. */
+  function combatEnemy(S, ev) {
+    var c = S.data.cfg, p = ev.params, count = Math.max(1, Math.round(num(p.count, 1)));
+    var party = S.squad.map(function (u) { return { id: u.id, name: u.name, level: u.level, types: u.types, stats: u.stats, moves: u.moves, hp: u.hp, maxHp: u.maxHp }; });
+    var r = S.combat.encounter({ party: party, count: count, step: S.step, steps: S.steps, rng: S.rng, maxRounds: c.maxRounds });
+    if (r.skipped) return { text: r.skipped, details: [], combat: { skipped: r.skipped } };
+    r.battle.party.forEach(function (u, i) { S.squad[i].hp = u.hp; });
+    var names = {}; r.foes.forEach(function (f) { names[f.name] = (names[f.name] || 0) + 1; });
+    var enemyName = Object.keys(names).map(function (n) { return names[n] > 1 ? n + ' ×' + names[n] : n; }).join(', '), lv = r.level, b = r.battle;
+    var det = [r.env.name + ' · ' + enemyName + ' Lv' + lv, b.rounds + ' hiệp'], died = [], dealt = 0, taken = 0;
+    b.log.forEach(function (a) { if (a.target === null) return; if (a.actor.indexOf('foe') === 0) taken += a.damage; else dealt += a.damage; });
+    det.push('Gây ' + dealt + ' sát thương · nhận ' + taken);
+    b.party.forEach(function (u, i) { var before = party[i].hp; if (before > 0 && u.hp <= 0) died.push(S.squad[i].name); });
+    died.forEach(function (n2) { det.push('💀 ' + n2 + ' gục'); });
+    r.warnings.concat(b.log.reduce(function (acc, a) { return acc.concat(a.warnings || []); }, [])).slice(0, 3).forEach(function (w) { det.push('⚠ ' + w); });
+    var combat = { env: r.env.id, level: lv, outcome: b.outcome, rounds: b.rounds, foes: r.foes.map(function (f) { return { id: f.id, name: f.name, sid: f.speciesId, hp: f.maxHp }; }),
+      acts: b.log.filter(function (a) { return a.target !== null; }).map(function (a) { return [a.round, a.actor, a.target, a.moveId, a.hit ? 1 : 0, a.crit ? 1 : 0, a.typeMult, a.damage, a.hpAfter]; }) };
+    if (b.outcome === 'win') {
+      var lm = buffMul(S, 'loot'), gold = Math.round(c.goldPerLv * lv * count * lm);
+      addLoot(S, 'GOLD', 'Xu', gold); S.stats.kills++; det.push('+' + gold + ' xu');
+      var dc = num(p.dropchance, c.dropChance), got = '';
+      if (S.rng.next() < dc) { var rr = rollItem(S, p.droppool || c.defaultDropPool, lm); if (rr) { got = rr.it.name + (rr.qty > 1 ? ' ×' + rr.qty : ''); det.push('🎁 ' + got); } }
+      return { text: ev.text ? fill(ev.text, { enemy: enemyName, lv: lv, item: got }) : 'Hạ ' + enemyName + ' (Lv' + lv + ').', details: det, combat: combat };
+    }
+    if (b.outcome === 'wipe') return { text: 'Bị ' + enemyName + ' đánh gục cả đội!', details: det, combat: combat };
+    S.stats.fled++; det.push(enemyName + ' bỏ chạy, không có chiến lợi phẩm.');
+    return { text: enemyName + ' bỏ chạy sau ' + b.rounds + ' hiệp.', details: det, combat: combat };
+  }
+
   var handlers = {
     enemy: function (S, ev, lv) {
+      if (S.combat && S.combatOk) return combatEnemy(S, ev);
       var c = S.data.cfg, p = ev.params, count = Math.max(1, Math.round(num(p.count, 1))), hpM = num(p.hpmult, 1), atkM = num(p.atkmult, 1), defM = num(p.defmult, 1);
       var perHp = (c.hpBase + c.hpPerLv * lv) * hpM, eAtk = (c.atkBase + c.atkPerLv * lv) * atkM, eDef = (c.defBase + c.defPerLv * lv) * defM, hp = perHp * count;
       var pool = (S.data.enemies[p.pool || 'default'] || S.data.enemies['default'] || []).filter(function (e) { return lv >= e.lvMin && lv <= e.lvMax; });
@@ -163,15 +195,18 @@ var RaidEngine = (function () {
   /** Mô phỏng toàn bộ raid (đến khi kết thúc tự nhiên) và ghi lại ảnh chụp từng bước. */
   function simulate(data, o) {
     var c = data.cfg, interval = Math.max(1, c.eventIntervalSec), duration = Math.min(Math.max(1, num(o.durationSec, c.maxDurationSec)), c.maxDurationSec), steps = Math.floor(duration / interval);
-    var S = { data: data, rng: rngNew(o.seed), squad: o.squad.map(function (u) { var mh = Math.max(1, num(u.maxHp, 100)); return { id: u.id, name: u.name || u.id, level: u.level, maxHp: mh, hp: mh, atk: num(u.atk, 10), def: num(u.def, 0) }; }),
+    var S = { data: data, rng: rngNew(o.seed), squad: o.squad.map(function (u) { var mh = Math.max(1, num(u.maxHp, 100)); return { id: u.id, name: u.name || u.id, level: u.level, maxHp: mh, hp: mh, atk: num(u.atk, 10), def: num(u.def, 0), types: u.types, stats: u.stats, moves: u.moves }; }),
       buffs: [], loot: {}, stats: { kills: 0, fled: 0, events: 0 } }, pool = expand(data), snaps = [], reason = 'time', endStep = steps, i;
     var thr = Math.max(0, num(o.autoRecallHpPct, 0));
+    S.combat = o.combat || null; S.steps = steps;
+    S.combatOk = !!S.combat && S.squad.length > 0 && S.squad.every(function (u) { return u.stats && u.moves && u.moves.length; });
     for (i = 1; i <= steps; i++) {
+      S.step = i;
       var pk = pickW(S.rng, pool, function (x) { return x.weight; }), ev = pk.ev, h = handlers[ev.type] || handlers.nothing, r = h(S, ev, pk.lv);
       S.stats.events++;
       S.buffs.forEach(function (b) { if (b.fresh) b.fresh = false; else b.steps--; }); S.buffs = S.buffs.filter(function (b) { return b.steps > 0; });
-      S.squad.forEach(function (u) { if (u.hp > 0) u.hp = Math.min(u.maxHp, u.hp + u.maxHp * c.regenPctPerStep); });
-      snaps.push({ step: i, t: i * interval, type: ev.type, eventId: ev.id, text: r.text, details: r.details, hp: hpNames(S), loot: copyLoot(S.loot), kills: S.stats.kills, fled: S.stats.fled, alive: alive(S).length,
+      if (!S.combatOk) S.squad.forEach(function (u) { if (u.hp > 0) u.hp = Math.min(u.maxHp, u.hp + u.maxHp * c.regenPctPerStep); });
+      snaps.push({ step: i, t: i * interval, type: ev.type, eventId: ev.id, text: r.text, details: r.details, combat: r.combat || null, hp: hpNames(S), loot: copyLoot(S.loot), kills: S.stats.kills, fled: S.stats.fled, alive: alive(S).length,
         squad: S.squad.map(function (u) { return Math.round(u.hp); }) });
       var tot = 0, mx = 0; S.squad.forEach(function (u) { tot += u.hp; mx += u.maxHp; });
       if (!alive(S).length) { reason = 'wipe'; endStep = i; break; }
@@ -194,7 +229,7 @@ var RaidEngine = (function () {
       loot = kept; lost = true;
     }
     var lootMap = {}, lootList = []; Object.keys(loot).forEach(function (k) { if (loot[k].qty > 0) { lootMap[k] = loot[k].qty; lootList.push({ id: k, name: loot[k].name, qty: loot[k].qty }); } });
-    return { status: ended ? 'ended' : 'running', endReason: ended ? reason : null, returnAtSec: ended ? endAt : null, plannedEndSec: naturalAt, log: sim.snaps.slice(0, cut).map(function (s) { return { step: s.step, t: s.t, type: s.type, eventId: s.eventId, text: s.text, details: s.details, hp: s.hp }; }),
+    return { status: ended ? 'ended' : 'running', endReason: ended ? reason : null, returnAtSec: ended ? endAt : null, plannedEndSec: naturalAt, log: sim.snaps.slice(0, cut).map(function (s) { return { step: s.step, t: s.t, type: s.type, eventId: s.eventId, text: s.text, details: s.details, combat: s.combat, hp: s.hp }; }),
       loot: lootMap, lootList: lootList, squad: o.squad.map(function (u, k) { var mh = Math.max(1, num(u.maxHp, 100)); return { id: u.id, name: u.name || u.id, maxHp: mh, hp: Math.min(mh, hpNow[k]), alive: hpNow[k] > 0 }; }),
       stats: { steps: cut, kills: snap ? snap.kills : 0, fled: snap ? snap.fled : 0, durationSec: sim.duration, intervalSec: interval }, lostOnWipe: lost };
   }
