@@ -52,3 +52,28 @@ Tất cả sẽ để **tắt** (không đổi gameplay Raid hiện tại) cho t
 
 ## 5. Phạm vi test (khi code)
 Physical/Special/True/Fixed, STAB, đơn/dual type, miễn nhiễm, accuracy, crit, thiếu dữ liệu; Move không hợp lệ; HP Raid-local và WIPE; không ghi state dùng chung; replay tất định; 1v1, nhóm, tinh anh, phục kích; thắng/tiêu hao/bỏ chạy/wipe. Chỉ GAS test thủ công (Owner, 20/12): Vercel/Supabase không test ở giai đoạn này.
+
+## 6. Gợi ý của Claude cho từng mục cần chốt (21/12/2026) — ĐỀ XUẤT, CHƯA phải quyết định của Owner
+
+Nguyên tắc gợi ý: ưu tiên giá trị/luật **đã chạy ở mode khác** (nhất quán, đã được Owner chơi thử) hoặc đã có sẵn trong RaidConfig; mục nào source không có tiền lệ thì ghi rõ "Owner tự quyết".
+
+| # | Nội dung | Gợi ý | Căn cứ / lưu ý |
+|---|---|---|---|
+| 1 | STAB | Dùng Config `StabPct` (đang 20 → ×1.2) | Arena và RPG đang dùng |
+| 2 | Crit | Tỉ lệ gốc 5%, sát thương ×1.5 | Hằng số đang hardcode trong RPG (`Rpgengine.js:343,358`); chưa rõ chỉ số `crit` của loài có được tính không → Owner xác nhận |
+| 3 | Accuracy | Dùng `accuracy` (%) của Move; trượt = 0 sát thương | Đã nằm trong tài liệu contract |
+| 4 | Biến thiên sát thương | 0.85 – 1.00 | Arena/RPG đang dùng |
+| 5 | Hệ số công thức | Config `DamageFormulaDivisor` (3), `DamageLevelCoefficient` (2) | Cùng công thức các mode khác |
+| 6 | Số hiệp tối đa / trận | 12, lấy từ `maxRounds` đã có trong RaidConfig; hết hiệp mà chưa ai gục → Creep bỏ chạy, đội đi tiếp | Có sẵn trong engine cũ |
+| 7 | Chọn Move của Minimon | Move có sát thương kỳ vọng cao nhất lên mục tiêu (power × hệ × STAB × accuracy), hòa thì `move1` | Tất định, dễ giải thích; PP/cooldown của Move **bỏ qua** trong Raid (không hết PP giữa chuyến) — Owner xác nhận |
+| 8 | Chọn mục tiêu | Ngẫu nhiên có seed trong số đối thủ còn sống (ghi roll vào log) | Tránh dồn đòn làm wipe quá cứng; có thể đổi thành "HP thấp nhất" |
+| 9 | Thứ tự lượt | Theo SPE giảm dần; hòa thì bên người chơi trước, rồi theo vị trí trong đội. Chưa xét `priority` của Move ở đợt đầu | Đơn giản, tất định |
+| 10 | Quy mô nhóm Creep, độ khó | Đợt đầu: số Creep do Event truyền vào (RAID-05); hệ số khó = 1.0 (không nhân) cho tới khi mô phỏng ở RAID-06 | Tránh tự đặt số cân bằng |
+| 11 | Level Creep | Làm tròn trung bình (round), độ lệch cố định −2 như `RpgFoeLvOffset`, kẹp từ 1 đến level tối đa của game | Source không có min/max level theo loài |
+| 12 | Gục / hồi sinh / WIPE | HP=0 → gục tới hết run; không tự hồi sinh; cả đội gục → run kết thúc, giữ phần thưởng theo `lootKeepOnWipe` đã có; hồi máu chỉ qua Event hồi máu | Khớp tài liệu và luật "HP chỉ cho RPG" |
+| 13 | Hazard có gây KO không | Không | Tài liệu đề xuất |
+| 14 | Move lỗi / Effect chưa hỗ trợ | Bỏ hiệu ứng phụ, vẫn tính sát thương cơ bản, ghi cảnh báo; Move hỏng hẳn → dùng Move Tackle `MV000` lấy từ catalog (không hardcode power) | RPG đã dùng Tackle làm đòn cơ bản |
+| 15 | Move True / Fixed | Đợt đầu chỉ hỗ trợ Physical/Special; True/Fixed đưa vào Core sau khi Owner xác nhận ánh xạ | Core có `trueRatio`/FIXED nhưng Move thật gắn qua chuỗi effect |
+| 16 | "Move cơ bản" của Creep | `move1`/`move2` của loài (như Minimon), thiếu thì Tackle | `range_basic` có vẻ là tầm đánh, không phải Move → Owner xác nhận |
+| 17 | Bảng hệ → môi trường | Owner cung cấp. Ví dụ để bạn sửa: Rừng = Grass/Bug/Poison/Normal; Cầu = Water/Flying/Electric/Normal; Hang = Rock/Ground/Dark/Ghost/Fighting | AI không tự quyết nội dung gameplay |
+| 18 | Độ hiếm Creep | Thường: Common + Rare; hiếm hơn dành cho tinh anh | Phân loại `doHiem` có sẵn |
