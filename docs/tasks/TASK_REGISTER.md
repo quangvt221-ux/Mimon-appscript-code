@@ -4,6 +4,9 @@
 >
 > Snapshot: cập nhật 20/12/2026 sau khi Owner xác nhận TASK-0025 hoàn thành và Claude1 báo cáo RAID-01/RAID-02. TASK-0017–TASK-0024 tiếp tục theo dõi nghiệm thu từng mode; code trên branch không đồng nghĩa đã merge/deploy hoặc Owner nghiệm thu.
 
+
+> **Quy tắc branch theo Owner (TASK-0024):** chỉ dùng `feature/raid-01-audit-tests` xuyên suốt Raid; không tạo branch/worktree phụ cho RAID-02/03. Mọi yêu cầu và tiến độ phải cập nhật trong `docs/tasks/TASK-0024.md` trước/sau khi thực hiện; Issue #53 dùng để bàn giao mốc quan trọng.
+
 ## Quy ước trạng thái
 
 | Trạng thái | Ý nghĩa |
