@@ -48,7 +48,7 @@ test('LEAK GAS client files (js_*.html, Index.html) carry no Raid lock state', (
   assert.deepEqual(hits, []);
 });
 test('LEAK GAS non-Raid server files never mention Raid at all', () => {
-  const hits = gasJs.filter((f) => !/^Raid(engine)?\.js$/i.test(f) && /raid/i.test(read('minimongame/' + f)));
+  const hits = gasJs.filter((f) => !/^Raid(engine|Combat)?\.js$/i.test(f) && /raid/i.test(read('minimongame/' + f)));
   assert.deepEqual(hits, []);
 });
 test('LEAK Vercel route.ts: Raid table is touched only by the four raid* branches', () => {

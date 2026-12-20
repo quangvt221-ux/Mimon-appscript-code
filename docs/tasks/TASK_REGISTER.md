@@ -100,4 +100,5 @@ Dùng [TASK_TEMPLATE.md](TASK_TEMPLATE.md). Không tạo mã mới cho cùng m�
 - 20/12/2026 13:55: Owner lệnh bắt đầu RAID-03; phạm vi ghi ở TASK-0024 §12. Trạng thái RAID-03: ĐANG LÀM.
 - 20/12/2026: RAID-03 code xong (GAS + Vercel): không XP/nghỉ, 1 lượt/ngày/Minimon, snapshot bất biến. Test: 30 + 71 + 28 PASS, SQL PGlite 80 PASS. NOT RUN: GAS/Supabase/Vercel/trình duyệt thật. Báo cáo: RAID-03-SETTLEMENT-REPORT.md. Chờ Owner test thủ công. RAID-04 chưa bắt đầu.
 - 20/12/2026 20:46: Owner bỏ test Vercel/Supabase, chỉ test GAS; lệnh tiếp tục RAID-04. Đã khảo sát source + thiết kế (RAID-04-COMBAT-DESIGN.md); 10 quyết định combat chờ Owner. RAID-04 code chưa bắt đầu.
+- 21/12/2026: RAID-04 đợt 1: Owner chốt 4 quyết định combat (TASK-0024 §13.2); xong khung RaidCombat.js (TẮT, chưa nối) + 22 test PASS. Gameplay Raid không đổi. Còn nhiều quy tắc combat chờ Owner.
 
