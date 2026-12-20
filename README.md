@@ -16,7 +16,7 @@ Không tự ý đổi tên, di chuyển hoặc chia tách repository. Cần ki�
 2. Không đồng bộ hoặc sao chép code giữa hai bản nếu chưa có yêu cầu rõ ràng.
 3. Có thể chia sẻ đặc tả gameplay, quy tắc dữ liệu và tiêu chuẩn asset.
 4. Mỗi nhiệm vụ có phạm vi file, tiêu chí nghiệm thu và người/AI phụ trách.
-5. Mỗi AI làm việc trên branch hoặc worktree riêng; không cùng ghi vào một working tree.
+5. Mặc định AI làm việc tách biệt để tránh ghi đè. Tuy nhiên, chỉ đạo cụ thể của Owner được ưu tiên: nếu Owner yêu cầu một branch duy nhất cho task, tất cả AI phải dùng đúng branch đó, không tạo branch/worktree phụ. Với TASK-0024 Raid, branch duy nhất là `feature/raid-01-audit-tests`.
 6. Không AI nào tự merge vào nhánh chính hoặc triển khai production khi chưa được chủ dự án duyệt.
 7. Đọc tài liệu và code hiện hữu trước khi đề xuất hoặc sửa đổi.
 
