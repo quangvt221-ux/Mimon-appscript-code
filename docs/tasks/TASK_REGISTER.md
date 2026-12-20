@@ -87,6 +87,6 @@ Dùng [TASK_TEMPLATE.md](TASK_TEMPLATE.md). Không tạo mã mới cho cùng m�
 
 - TASK-0025 đã được Owner xác nhận hoàn thành; dependency gate cho Raid được gỡ. Xem [TASK-0025](TASK-0025.md).
 - Claude1 đã hoàn tất RAID-01 audit + deterministic harness: `tests/raid/RaidEngine.selftest.cjs` **71 PASS / 0 FAIL**; báo cáo tại [RAID-01-AUDIT-REPORT.md](https://github.com/quangvt221-ux/Mimon-appscript-code/blob/feature/raid-01-audit-tests/docs/tasks/RAID-01-AUDIT-REPORT.md).
-- Branch `feature/raid-01-audit-tests` hiện có trên GitHub, so với `main` hiện **diverged: ahead 2 commits / behind 7 commits** sau các cập nhật hồ sơ trên main. Branch chứa thêm báo cáo và thay đổi RAID-02; không phải chỉ riêng RAID-01.
+- Branch `feature/raid-01-audit-tests` hiện có trên GitHub, so với `main` hiện đã diverged; `main` có các commit cập nhật hồ sơ tiến độ sau base của branch. Cần đồng bộ/rebase trước PR. Branch chứa thêm báo cáo và thay đổi RAID-02; không phải chỉ riêng RAID-01.
 - RAID-02 có báo cáo **28 PASS / 0 FAIL / 0 SKIP** cho static/sandbox tests; GAS thật, Supabase thật, API/browser/gameplay và test đồng thời vẫn **NOT RUN**. Migration SQL chưa được xác nhận đã chạy.
 - Không merge/deploy branch. TASK-0024 vẫn IN PROGRESS; chưa nghiệm thu Raid tổng thể.
