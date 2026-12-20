@@ -51,6 +51,8 @@ function arenaAbilityGain(ability: Record<string, any> | undefined, kind: 'xp' |
   return Math.max(0, 1 + pct / 100);
 }
 
+function gameDay(now = new Date()) { return new Intl.DateTimeFormat('en-CA', { timeZone: GAME_TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now); }
+
 function raidRunView(catalog: Record<string, any>, run: Record<string, any>, now: number, since = 0) {
   const started = epochMillis(run.started_at), recallAt = epochMillis(run.recall_at);
   const result = RaidEngine.run(catalog.raidData, { seed: run.seed, squad: run.squad || [], durationSec: run.duration_sec,
@@ -58,7 +60,7 @@ function raidRunView(catalog: Record<string, any>, run: Record<string, any>, now
   const from = Math.max(0, Math.min(result.log.length, Math.floor(Number(since) || 0)));
   return { id: run.run_id, startAt: started, durationSec: run.duration_sec, autoPct: run.auto_pct, recallAt, serverNow: now,
     status: result.status, endReason: result.endReason, returnAtSec: result.returnAtSec, plannedEndSec: result.plannedEndSec,
-    logTotal: result.log.length, logFrom: from, log: result.log.slice(from), lootList: result.lootList, exp: result.exp,
+    logTotal: result.log.length, logFrom: from, log: result.log.slice(from), lootList: result.lootList,
     squad: result.squad, lostOnWipe: result.lostOnWipe, stats: result.stats,
     members: (run.squad || []).map((unit: Record<string, any>) => ({ id: unit.id, sid: unit.sid, name: unit.name, level: unit.level, maxHp: unit.maxHp })),
     canClaim: result.status === 'ended' && run.status === 'Active' };
@@ -926,9 +928,12 @@ export async function POST(request: NextRequest) {
       const catalog = await loadGameCatalog(), cfg = catalog.raidCfg || {};
       const { data: run, error } = await db.from('raid_runs').select('*').eq('player_id', session.player_id).eq('status', 'Active').maybeSingle();
       if (error) throw new Error(error.message);
+      const day = gameDay();
+      const { data: usedRows, error: usedError } = await db.from('raid_mon_daily').select('instance_id').eq('player_id', session.player_id).eq('game_day', day);
+      if (usedError) throw new Error(usedError.message);
       const now = Date.now();
       return NextResponse.json({ success: true, on: cfg.on !== false, cfg, serverNow: now,
-        active: run ? raidRunView(catalog, run, now, args[1]) : null, probs: null });
+        active: run ? raidRunView(catalog, run, now, args[1]) : null, probs: null, day, usedToday: (usedRows || []).map((row) => String(row.instance_id)) });
     }
     if (fn === 'raidStart') {
       const [catalog, { data: owned, error: ownedError }] = await Promise.all([
@@ -941,6 +946,12 @@ export async function POST(request: NextRequest) {
       const needed = Math.min(Number(cfg.squad || 3), (owned || []).length);
       if (ids.length !== needed) throw new Error(`Hãy chọn đúng ${needed} Minimon cho chuyến raid.`);
       const ownedById = new Map<string, any>((owned || []).map((entry) => [String(entry.instance_id), entry]));
+      const day = gameDay();
+      const { data: usedRows, error: usedError } = await db.from('raid_mon_daily').select('instance_id').eq('player_id', session.player_id).eq('game_day', day);
+      if (usedError) throw new Error(usedError.message);
+      const usedToday = new Set((usedRows || []).map((row) => String(row.instance_id)));
+      const spent = ids.find((id) => usedToday.has(id));
+      if (spent) { const e0 = ownedById.get(spent); throw new Error(`${e0?.nickname || 'Minimon'} đã raid hôm nay, hãy chọn Minimon khác.`); }
       const species = new Map<string, Record<string, any>>((catalog.minimon || []).map((entry: Record<string, any>) => [String(entry.id), entry]));
       const items = new Map<string, Record<string, any>>((catalog.items || []).map((entry: Record<string, any>) => [String(entry.id), entry]));
       const now = Date.now();
@@ -956,17 +967,16 @@ export async function POST(request: NextRequest) {
           stats[held.stat] *= 1 + Number(held.pct || 0) / 100;
           if (held.stat === 'hp') stats.hp = Math.round(stats.hp);
         }
-        const resting = epochMillis(state.restUntil) > now, restMult = resting ? (Number(state.restSev || 1) >= 2 ? .25 : .5) : 1;
         return { id, sid: entry.minimon_id, name: entry.nickname || sp.ten || id, level: Number(entry.level || 1),
-          maxHp: Math.max(1, Math.round(stats.hp * Number(cfg.hpMul || 1) * restMult)),
-          atk: Math.max(1, Math.round((stats.atk + stats.satk) / 2 * Number(cfg.atkMul || 1) * restMult)),
-          def: Math.max(0, Math.round((stats.def + stats.sdef) / 2 * Number(cfg.defMul || 1) * restMult)) };
+          maxHp: Math.max(1, Math.round(stats.hp * Number(cfg.hpMul || 1))),
+          atk: Math.max(1, Math.round((stats.atk + stats.satk) / 2 * Number(cfg.atkMul || 1))),
+          def: Math.max(0, Math.round((stats.def + stats.sdef) / 2 * Number(cfg.defMul || 1))) };
       });
       const durationSec = Math.round(Math.max(Number(cfg.minSec || 600), Math.min(Number(cfg.maxSec || 28800), Number(args[2]) || Number(cfg.minSec || 600))));
       const autoPct = Math.round(Math.max(0, Math.min(90, Number(args[3]) || 0)));
       const runId = crypto.randomUUID(), seed = crypto.randomUUID();
       const { error: startError } = await db.rpc('raid_start_once', { p_player_id: session.player_id, p_run_id: runId, p_seed: seed,
-        p_duration_sec: durationSec, p_auto_pct: autoPct, p_squad: squad });
+        p_duration_sec: durationSec, p_auto_pct: autoPct, p_squad: squad, p_game_day: day });
       if (startError) throw new Error(startError.message);
       const { data: run, error: runError } = await db.from('raid_runs').select('*').eq('player_id', session.player_id).eq('run_id', runId).single();
       if (runError || !run) throw new Error(runError?.message || 'Không thể đọc chuyến Raid vừa tạo.');
@@ -999,57 +1009,13 @@ export async function POST(request: NextRequest) {
       }
       const now = Date.now(), raid = raidRunView(catalog, run, now);
       if (!raid.canClaim) throw new Error('Chuyến raid chưa kết thúc. Hãy bấm Gọi về hoặc chờ hết giờ.');
-      const ids: string[] = (run.squad || []).map((unit: Record<string, any>) => String(unit.id));
-      const { data: owned, error: ownedError } = await db.from('player_minimon').select('*').eq('player_id', session.player_id).in('instance_id', ids);
-      if (ownedError) throw new Error(ownedError.message);
-      const ownedById = new Map<string, any>((owned || []).map((entry) => [String(entry.instance_id), entry]));
-      const species = new Map<string, Record<string, any>>((catalog.minimon || []).map((entry: Record<string, any>) => [String(entry.id), entry]));
-      const rewardCfg = catalog.battleRewardCfg || {}, share = Math.floor(Number(raid.exp || 0) / Math.max(1, ids.length));
-      const aliveById = new Map<string, boolean>((raid.squad || []).map((unit: Record<string, any>) => [String(unit.id), Boolean(unit.alive)]));
-      const units: Record<string, any>[] = [];
-      let xpTotal = 0;
-      for (const iid of ids) {
-        const entry = ownedById.get(iid);
-        if (!entry) continue;
-        const state = entry.state || {}, xpGain = share, fromLevel = Number(entry.level || 1), fromExp = Number(entry.experience || 0);
-        let level = fromLevel, exp = fromExp + xpGain, levelsGained = 0;
-        while (level < Number(rewardCfg.maxLevel || 50)) {
-          const need = Math.max(1, Math.round(Number(rewardCfg.xpBase || 100) * Math.pow(1 + Number(rewardCfg.xpGrowth || 30) / 100, Math.max(0, level - Number(rewardCfg.startLevel || 5)))));
-          if (exp < need) break;
-          exp -= need; level++; levelsGained++;
-        }
-        if (level >= Number(rewardCfg.maxLevel || 50)) exp = 0;
-        const bonusCfg = rewardCfg.levelBonus || { start: 20, step: 10, hpMul: 10, mul: 1 };
-        const gains: Record<string, number> = { hp: 0, atk: 0, def: 0, satk: 0, sdef: 0, spe: 0 };
-        for (let lv = fromLevel + 1; lv <= level; lv++) {
-          const max = lv <= bonusCfg.start ? 1 : 2 + Math.floor((lv - bonusCfg.start - 1) / bonusCfg.step);
-          Object.keys(gains).forEach((key) => { gains[key] += Math.floor(Math.random() * (max + 1)); });
-        }
-        gains.hp *= Number(bonusCfg.hpMul || 10);
-        if (Number(bonusCfg.mul ?? 1) !== 1) Object.keys(gains).forEach((key) => { gains[key] = key === 'hp' ? Math.round(gains[key] * Number(bonusCfg.mul)) : Math.round(gains[key] * Number(bonusCfg.mul) * 10) / 10; });
-        const updatedState = { ...state }, stats: Record<string, number> = {}, sp = species.get(entry.minimon_id) || {};
-        for (const key of Object.keys(gains)) {
-          const base = Number(state[key] ?? sp[`${key}_base`] ?? 0);
-          stats[key] = key === 'hp' ? Math.round(base + gains[key]) : Math.round((base + gains[key]) * 1e6) / 1e6;
-          if (gains[key]) updatedState[key] = stats[key];
-        }
-        const died = !aliveById.get(iid), restMs = Number(died ? catalog.arenaCfg?.rest2Ms ?? 7200000 : catalog.arenaCfg?.rest1Ms ?? 3600000);
-        const previousUntil = epochMillis(state.restUntil), proposedUntil = now + restMs;
-        const restUntil = Math.max(previousUntil, proposedUntil), restSev = previousUntil > proposedUntil ? Number(state.restSev || 1) : died ? 2 : 1;
-        updatedState.restUntil = restUntil; updatedState.restSev = restSev;
-        xpTotal += xpGain;
-        units.push({ iid, xpGain, level, exp, from: { level: fromLevel, exp: fromExp }, levelsGained, gains, stats, died, restUntil, restSev, state: updatedState });
-      }
+      /* RAID-03: chỉ Xu + vật phẩm. Không đọc/ghi dữ liệu Minimon: không XP, không level, không chỉ số, không trạng thái nghỉ. */
       const caps: Record<string, number> = {};
       Object.values(catalog.raidData?.items || {}).flat().forEach((item: any) => { if (Number(item.cap) > 0 && caps[item.id] === undefined) caps[item.id] = Number(item.cap); });
       const gold = (raid.lootList || []).filter((item: Record<string, any>) => item.id === 'GOLD').reduce((sum: number, item: Record<string, any>) => sum + Number(item.qty || 0), 0);
-      const candy = (catalog.items || []).find((item: Record<string, any>) => item.kind === 'lvup');
-      const day = new Intl.DateTimeFormat('en-CA', { timeZone: GAME_TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
-      const response = { reason: raid.endReason, lostOnWipe: raid.lostOnWipe, gold, exp: raid.exp, expEach: share,
-        lootList: raid.lootList, squad: raid.squad, stats: raid.stats, units };
+      const response = { reason: raid.endReason, lostOnWipe: raid.lostOnWipe, gold, lootList: raid.lootList, squad: raid.squad, stats: raid.stats };
       const { data: settled, error: claimError } = await db.rpc('raid_claim_once', { p_player_id: session.player_id, p_run_id: run.run_id,
-        p_gold: gold, p_xp_total: xpTotal, p_xp_charge: Number(rewardCfg.xpCharge || 200), p_candy_id: candy?.id || 'LVUP',
-        p_game_day: day, p_caps: caps, p_response: response });
+        p_gold: gold, p_game_day: gameDay(), p_caps: caps, p_response: response });
       if (claimError || !settled) throw new Error(claimError?.message || 'Không nhận được thưởng Raid.');
       return NextResponse.json(settled);
     }

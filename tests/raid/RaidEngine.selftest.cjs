@@ -144,11 +144,14 @@ TARGETS.forEach((T) => {
     assert.ok(seen > 0, 'fixture never produced a wipe');
     assert.ok(sawLoot > 0, 'fixture never produced loot before a wipe, test would be vacuous');
   });
-  test(P + 'LEGACY [KNOWN_VIOLATION -> RAID-03] enemy kills grant EXP (violates "Gold/Items only")', () => {
-    let exp = 0, kills = 0;
-    F.SEEDS.forEach((s) => { const r = full(s); exp += r.exp; kills += r.stats.kills; });
-    assert.ok(kills > 0 && exp > 0, 'legacy engine should emit exp when enemies are defeated');
-    assert.ok('expPerLv' in E.defaults, 'legacy default config still carries expPerLv');
+  test(P + 'RESOLVED in RAID-03: enemy kills grant Gold only, never EXP (result has no exp, log has no EXP text)', () => {
+    let kills = 0, gold = 0;
+    F.SEEDS.forEach((s) => {
+      const r = full(s); kills += r.stats.kills; assert.equal('exp' in r, false);
+      if (r.lootList.some((l) => l.id === 'GOLD')) gold++;
+      r.log.forEach((l) => (l.details || []).forEach((d) => assert.equal(/EXP/i.test(d), false, d)));
+    });
+    assert.ok(kills > 0 && gold > 0, 'fixture never killed an enemy / produced gold, test would be vacuous');
   });
   test(P + 'LEGACY [KNOWN_GAP -> RAID-04] combat ignores Move/Type/SATK data: extra squad fields do not change the log', () => {
     const rich = F.squad(3).map((u) => Object.assign(u, { satk: 999, sdef: 999, types: ['Fire'], moves: ['MV001'], spe: 999, ability: 'X', holdItem: 'Y' }));

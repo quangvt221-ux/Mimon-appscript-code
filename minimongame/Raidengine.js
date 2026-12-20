@@ -105,8 +105,8 @@ var RaidEngine = (function () {
       det.push('Gây ' + Math.round(dealt) + ' sát thương · nhận ' + Math.round(taken) + (round > 1 ? ' · ' + Math.min(round, c.maxRounds) + ' hiệp' : ''));
       died.forEach(function (n2) { det.push('💀 ' + n2 + ' gục'); });
       if (hp <= 0) {
-        var lm = buffMul(S, 'loot'), gold = Math.round(c.goldPerLv * lv * count * lm), exp = Math.round(c.expPerLv * lv * count);
-        addLoot(S, 'GOLD', 'Xu', gold); S.exp += exp; S.stats.kills++; det.push('+' + gold + ' xu · +' + exp + ' EXP');
+        var lm = buffMul(S, 'loot'), gold = Math.round(c.goldPerLv * lv * count * lm);
+        addLoot(S, 'GOLD', 'Xu', gold); S.stats.kills++; det.push('+' + gold + ' xu');
         var dc = num(p.dropchance, c.dropChance), got = '';
         if (S.rng.next() < dc) { var r = rollItem(S, p.droppool || c.defaultDropPool, lm); if (r) { got = r.it.name + (r.qty > 1 ? ' ×' + r.qty : ''); det.push('🎁 ' + got); } }
         return { text: ev.text ? fill(ev.text, { enemy: enemyName, lv: lv, item: got }) : 'Hạ ' + enemyName + ' (Lv' + lv + ').', details: det };
@@ -164,14 +164,14 @@ var RaidEngine = (function () {
   function simulate(data, o) {
     var c = data.cfg, interval = Math.max(1, c.eventIntervalSec), duration = Math.min(Math.max(1, num(o.durationSec, c.maxDurationSec)), c.maxDurationSec), steps = Math.floor(duration / interval);
     var S = { data: data, rng: rngNew(o.seed), squad: o.squad.map(function (u) { var mh = Math.max(1, num(u.maxHp, 100)); return { id: u.id, name: u.name || u.id, level: u.level, maxHp: mh, hp: mh, atk: num(u.atk, 10), def: num(u.def, 0) }; }),
-      buffs: [], loot: {}, exp: 0, stats: { kills: 0, fled: 0, events: 0 } }, pool = expand(data), snaps = [], reason = 'time', endStep = steps, i;
+      buffs: [], loot: {}, stats: { kills: 0, fled: 0, events: 0 } }, pool = expand(data), snaps = [], reason = 'time', endStep = steps, i;
     var thr = Math.max(0, num(o.autoRecallHpPct, 0));
     for (i = 1; i <= steps; i++) {
       var pk = pickW(S.rng, pool, function (x) { return x.weight; }), ev = pk.ev, h = handlers[ev.type] || handlers.nothing, r = h(S, ev, pk.lv);
       S.stats.events++;
       S.buffs.forEach(function (b) { if (b.fresh) b.fresh = false; else b.steps--; }); S.buffs = S.buffs.filter(function (b) { return b.steps > 0; });
       S.squad.forEach(function (u) { if (u.hp > 0) u.hp = Math.min(u.maxHp, u.hp + u.maxHp * c.regenPctPerStep); });
-      snaps.push({ step: i, t: i * interval, type: ev.type, eventId: ev.id, text: r.text, details: r.details, hp: hpNames(S), loot: copyLoot(S.loot), exp: S.exp, kills: S.stats.kills, fled: S.stats.fled, alive: alive(S).length,
+      snaps.push({ step: i, t: i * interval, type: ev.type, eventId: ev.id, text: r.text, details: r.details, hp: hpNames(S), loot: copyLoot(S.loot), kills: S.stats.kills, fled: S.stats.fled, alive: alive(S).length,
         squad: S.squad.map(function (u) { return Math.round(u.hp); }) });
       var tot = 0, mx = 0; S.squad.forEach(function (u) { tot += u.hp; mx += u.maxHp; });
       if (!alive(S).length) { reason = 'wipe'; endStep = i; break; }
@@ -188,14 +188,14 @@ var RaidEngine = (function () {
     var ended = elapsed >= endAt, cutT = ended ? endAt : elapsed, cut = 0, i;
     for (i = 0; i < sim.snaps.length; i++) if (sim.snaps[i].t <= cutT) cut = i + 1;
     var snap = cut ? sim.snaps[cut - 1] : null, squadInit = o.squad, S = sim.S;
-    var loot = snap ? snap.loot : {}, exp = snap ? snap.exp : 0, hpNow = snap ? snap.squad : squadInit.map(function (u) { return Math.round(num(u.maxHp, 100)); }), lost = false;
+    var loot = snap ? snap.loot : {}, hpNow = snap ? snap.squad : squadInit.map(function (u) { return Math.round(num(u.maxHp, 100)); }), lost = false;
     if (ended && reason === 'wipe') {
       var keep = c.lootKeepOnWipe, kept = {}; Object.keys(loot).forEach(function (k) { var q = Math.floor(loot[k].qty * keep); if (q > 0) kept[k] = { name: loot[k].name, qty: q }; });
-      loot = kept; exp = Math.floor(exp * keep); lost = true;
+      loot = kept; lost = true;
     }
     var lootMap = {}, lootList = []; Object.keys(loot).forEach(function (k) { if (loot[k].qty > 0) { lootMap[k] = loot[k].qty; lootList.push({ id: k, name: loot[k].name, qty: loot[k].qty }); } });
     return { status: ended ? 'ended' : 'running', endReason: ended ? reason : null, returnAtSec: ended ? endAt : null, plannedEndSec: naturalAt, log: sim.snaps.slice(0, cut).map(function (s) { return { step: s.step, t: s.t, type: s.type, eventId: s.eventId, text: s.text, details: s.details, hp: s.hp }; }),
-      loot: lootMap, lootList: lootList, exp: exp, squad: o.squad.map(function (u, k) { var mh = Math.max(1, num(u.maxHp, 100)); return { id: u.id, name: u.name || u.id, maxHp: mh, hp: Math.min(mh, hpNow[k]), alive: hpNow[k] > 0 }; }),
+      loot: lootMap, lootList: lootList, squad: o.squad.map(function (u, k) { var mh = Math.max(1, num(u.maxHp, 100)); return { id: u.id, name: u.name || u.id, maxHp: mh, hp: Math.min(mh, hpNow[k]), alive: hpNow[k] > 0 }; }),
       stats: { steps: cut, kills: snap ? snap.kills : 0, fled: snap ? snap.fled : 0, durationSec: sim.duration, intervalSec: interval }, lostOnWipe: lost };
   }
   return { parseSheets: parseSheets, run: run, probabilities: probabilities, defaults: DEF };

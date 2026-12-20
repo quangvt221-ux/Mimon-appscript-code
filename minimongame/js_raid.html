@@ -282,6 +282,7 @@ function raidLoad(full){
   api('raidInfo',[S.token,since]).then(function(r){
     if(!r||!r.success){modeArrivalFail('raid',(r&&r.message)||'Không tải được Raid.');if(r&&r.code!=='SESSION')toast((r&&r.message)||'Không tải được Raid.');return}
     S.off=r.serverNow-Date.now();RAID.info=r;
+    var usedNow=(r.usedToday||[]).map(String);RAID.sel=RAID.sel.filter(function(id){return usedNow.indexOf(String(id))<0});   /* bỏ chọn Minimon đã hết lượt */
     var a=r.active;
     if(a){if(!RAID.act||RAID.act.id!==a.id||a.logFrom===0){RAID.log=a.log.slice()}else{RAID.log=RAID.log.slice(0,a.logFrom).concat(a.log)}RAID.act=a}else{RAID.act=null;RAID.log=[]}
     if(CUR==='raid'){raidDraw();modeArrivalDone('raid')}
@@ -302,6 +303,7 @@ function raidMonReason(it){
   if(!it)return 'Không tìm thấy Minimon.';
   if(it.status&&it.status!=='Live')return 'Minimon không còn khả dụng trong kho.';
   if(it.pending||it.busy)return 'Minimon đang được xử lý.';
+  if(RAID.info&&(RAID.info.usedToday||[]).indexOf(String(it.iid))>=0)return 'Đã raid hôm nay.';   /* mỗi Minimon 1 lần/ngày (giờ VN): hiện mờ, không chọn được */
   return '';   /* Raid độc lập: không bị Phòng huấn luyện, Trung tâm, Global Champion hay mode khác chặn */
 }
 function raidMonCards(){
@@ -323,14 +325,14 @@ function raidDraw(){
       '<h3 style="margin:14px 0 4px">1. Chọn đội ('+RAID.sel.length+'/'+need+')</h3><div class="rd-sel">'+raidMonCards()+'</div>'+
       '<h3 style="margin:10px 0 4px">2. Thời lượng</h3><div class="rd-opts">'+presets.map(function(x){return '<button class="btn small'+(RAID.dur===x?' on':'')+'" data-rdur="'+x+'">'+raidDur(x*1000)+'</button>'}).join('')+'</div>'+
       '<h3 style="margin:10px 0 4px">3. Tự về khi tổng máu còn dưới</h3><div class="rd-opts">'+[0,20,30,40,50].map(function(x){return '<button class="btn small'+(RAID.auto===x?' on':'')+'" data-rauto="'+x+'">'+(x?x+'%':'Tắt')+'</button>'}).join('')+'</div>'+
-      '<p class="muted small">Đi lâu mà không đặt ngưỡng tự về thì rất dễ cả đội gục. Gục hết thì chỉ giữ '+Math.round(c.keepOnWipe*100)+'% chiến lợi phẩm. Con đã gục không đánh tiếp trong chuyến. Về nhà, đội phải dưỡng sức 1–2 giờ.</p>'+
+      '<p class="muted small">Đi lâu mà không đặt ngưỡng tự về thì rất dễ cả đội gục. Gục hết thì chỉ giữ '+Math.round(c.keepOnWipe*100)+'% chiến lợi phẩm. Con đã gục không đánh tiếp trong chuyến. Mỗi Minimon chỉ raid 1 lần mỗi ngày (đổi ngày lúc 0h giờ Việt Nam), kể cả khi gọi về sớm.</p>'+
       '<button class="btn pri rd-go" data-rstart="1"'+(canStart?'':' disabled')+(selectedWhy?' title="'+esc(selectedWhy)+'"':'')+'>Bắt đầu thám hiểm</button></div>';
   }else{
     var run=a.status==='running',lootChips=a.lootList.map(function(l){return l.id==='GOLD'?'<span class="pill" style="color:var(--gold)">🪙 '+l.qty+' xu</span>':itemChip(l.id,l.qty,l.name)}).join('');
     h='<div class="panel"><div class="rd-hero"><div><h2 style="margin:0">🧭 Raid '+(run?'đang chạy':'đã kết thúc')+'</h2><div class="muted small">Đi '+raidDur(a.durationSec*1000)+' · tự về '+(a.autoPct?a.autoPct+'%':'tắt')+' · <b id="rd-left">'+esc(raidLeftTxt(a))+'</b></div></div>'+
       '<div>'+(run?'<button class="btn" data-rrecall="1">↩ Gọi về</button>':'<button class="btn pri" data-rclaim="1" style="min-height:48px;font-size:16px;font-weight:900">🎁 Nhận thưởng</button>')+'</div></div>'+
       '<div id="rd-stagehost"></div><div class="rd-sq">'+a.squad.map(function(u,i){var m=a.members[i]||{},it=S.inv.filter(function(x){return x.iid===u.id})[0],sp=it?getSp(it.sid):getSp(m.sid);return '<div class="rd-u'+(u.alive?'':' dead')+'"><div class="row" style="gap:8px">'+(sp?avatar(sp):'')+'<span><b>'+esc(u.name)+'</b> <span class="muted small">Lv'+(m.level||'')+'</span><br><span class="small">'+(u.alive?Math.round(u.hp)+'/'+u.maxHp+' HP':'💀 Gục')+'</span></span></div><div class="rd-bar"><i style="width:'+Math.round(100*u.hp/u.maxHp)+'%"></i></div></div>'}).join('')+'</div>'+
-      '<div class="rd-loot"><span class="muted small">Nhặt được'+(run?' (tạm tính)':'')+':</span>'+(lootChips||'<span class="muted small">chưa có gì</span>')+'<span class="pill">✨ '+a.exp+' EXP</span><span class="pill">⚔️ '+a.stats.kills+' quái hạ</span></div>'+
+      '<div class="rd-loot"><span class="muted small">Nhặt được'+(run?' (tạm tính)':'')+':</span>'+(lootChips||'<span class="muted small">chưa có gì</span>')+'<span class="pill">⚔️ '+a.stats.kills+' quái hạ</span></div>'+
       (a.status==='ended'&&a.lostOnWipe?'<p class="hint" style="color:var(--bad)">Cả đội đã gục, chỉ giữ '+Math.round(c.keepOnWipe*100)+'% chiến lợi phẩm.</p>':'')+
       '<h3 style="margin:10px 0 6px">Nhật ký ('+RAID.log.length+' sự kiện)</h3><div class="rd-log" id="rd-log">'+raidLogHtml()+'</div></div>';
   }
@@ -357,8 +359,8 @@ document.addEventListener('click',function(e){
   if(t.dataset.rstart){
     if(RAID.busy)return;var needNow=Math.min(c.squad,S.inv.length),whyNow=RAID.sel.map(function(id){var it=S.inv.filter(function(x){return String(x.iid)===String(id)})[0];return raidMonReason(it)}).filter(Boolean)[0];if(RAID.sel.length!==needNow||whyNow){toast(whyNow||('Hãy chọn đủ '+needNow+' Minimon khả dụng.'));raidDraw();return}RAID.busy=true;t.disabled=true;t.textContent='Đang xuất phát...';
     api('raidStart',[S.token,RAID.sel,RAID.dur,RAID.auto]).then(function(r){RAID.busy=false;
-      if(!r.success){if(r.code!=='SESSION')toast(r.message);raidDraw();return}
-      S.off=r.serverNow-Date.now();RAID.act=r.active;RAID.log=r.active.log.slice();RAID.info.active=r.active;RAID.sel=[];RAID.open={};playSfx('wave');toast('Đội đã lên đường!');raidDraw();
+      if(!r.success){if(r.code!=='SESSION')toast(r.message);if(/hôm nay/.test(r.message||''))raidLoad(true);else raidDraw();return}
+      S.off=r.serverNow-Date.now();RAID.act=r.active;RAID.log=r.active.log.slice();RAID.info.active=r.active;RAID.info.usedToday=(RAID.info.usedToday||[]).concat(RAID.sel.map(String));RAID.sel=[];RAID.open={};playSfx('wave');toast('Đội đã lên đường!');raidDraw();
       refreshData();      /* cập nhật khóa Minimon đang đi Raid */
     }).catch(function(x){RAID.busy=false;netErr(x);raidDraw()});return}
   if(t.dataset.rrecall){
@@ -369,21 +371,20 @@ document.addEventListener('click',function(e){
     api('raidClaim',[S.token]).then(function(r){RAID.busy=false;
       if(!r.success){toast(r.message);raidDraw();return}
       S.coins=r.newGold;refreshCoins();S.off=r.serverNow-Date.now();if(r.myItems)S.myItems=r.myItems;
-      var q=(typeof xpApply==='function')?xpApply(r.units||[]):[];
-      RAID.act=null;RAID.log=[];RAID.open={};playSfx('levelup');raidResult(r,q);raidDraw();
+      RAID.act=null;RAID.log=[];RAID.open={};playSfx('levelup');raidResult(r);raidDraw();
       refreshData();
     }).catch(function(x){RAID.busy=false;netErr(x);raidDraw()});return}
 });
-function raidResult(r,q){
+function raidResult(r){
   var old=document.getElementById('gcf');if(old)old.remove();
   var o=document.createElement('div');o.className='gcf';o.id='gcf';
   var items=(r.items||[]).map(function(i){return itemChip(i.id,i.qty,i.name)+(i.capped?' <small class="muted">(đạt trần ngày, mất '+i.lost+')</small>':'')}).join('<br>');
   o.innerHTML='<div class="gcd" role="dialog" aria-modal="true" style="max-height:86vh;overflow:auto"><h3>🧭 Raid xong · '+esc(RAID_WHY[r.reason]||'')+'</h3>'+
     (r.lostOnWipe?'<p style="color:var(--bad)">Cả đội gục nên chỉ giữ một phần chiến lợi phẩm.</p>':'')+
-    '<div class="rgain" style="justify-content:flex-start"><span>Xu <b style="color:var(--gold)">+'+r.gold+'</b></span><span>EXP <b>+'+r.exp+'</b> <small class="muted">(mỗi con '+r.expEach+')</small></span></div>'+
+    '<div class="rgain" style="justify-content:flex-start"><span>Xu <b style="color:var(--gold)">+'+r.gold+'</b></span></div>'+
     '<div style="margin:8px 0;display:grid;gap:6px">'+(items||'<span class="muted">Không có vật phẩm.</span>')+'</div>'+
-    '<div class="gcr"><button class="btn" data-g="no">Đóng</button>'+(q&&q.length?'<button class="btn pri" data-g="ok">⬆ Xem lên cấp ('+q.length+')</button>':'')+'</div></div>';
-  o.addEventListener('click',function(e){var b=e.target.closest('[data-g]');if(b){o.remove();if(b.dataset.g==='ok')showLevelUps(q);return}if(e.target===o)o.remove()});
+    '<div class="gcr"><button class="btn" data-g="no">Đóng</button>'+''+'</div></div>';
+  o.addEventListener('click',function(e){var b=e.target.closest('[data-g]');if(b){o.remove();return}if(e.target===o)o.remove()});
   document.body.appendChild(o);
 }
 </script>

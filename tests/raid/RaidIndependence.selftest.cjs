@@ -110,11 +110,12 @@ function gasStartHarness(over) {
     assertNotInRoom_: () => { calls.push('assertNotInRoom_'); throw new Error('ROOM-LOCK'); },
     hubGuard_: () => { calls.push('hubGuard_'); throw new Error('HUB-OR-GC-LOCK'); },
     gcLocked_: () => { calls.push('gcLocked_'); return true; }, hubPendingFor_: () => { calls.push('hubPendingFor_'); return true; },
-    Utilities: { getUuid: () => 'uuid-1' },
+    Utilities: { getUuid: () => 'uuid-1', formatDate: () => '20261220' },
   };
   const ctx = sandbox(['minimongame/Raid.js'], stubs);
   ctx.raidCfg_ = () => ({ on: true, minSec: 600, maxSec: 3600, squad: 2, hpMul: 1, atkMul: 1, defMul: 1, intervalSec: 60, keepOnWipe: 0.5 });
-  ctx.raidSheet_ = () => ({ appendRow: (r) => { rows.push(r); activeNow = { v: r, sh: {}, row: 2 }; } });
+  ctx.raidUsedToday_ = () => [];   // RAID-03 daily turn is covered in RaidSettlement.selftest.cjs
+  ctx.raidSheet_ = (name) => ({ appendRow: (r) => { if (name === 'RaidMonDaily') return; rows.push(r); activeNow = { v: r, sh: {}, row: 2 }; } });
   ctx.raidActive_ = () => activeNow;
   ctx.raidView_ = () => ({ ok: true });
   return { ctx, calls, rows };

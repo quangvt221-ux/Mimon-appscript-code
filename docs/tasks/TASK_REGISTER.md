@@ -97,3 +97,5 @@ Dùng [TASK_TEMPLATE.md](TASK_TEMPLATE.md). Không tạo mã mới cho cùng m�
 - 20/12/2026 13:47: Owner trả lời 5 câu hỏi RAID-02 (nhận thưởng ở Raid; 1 lần/ngày/Minimon + chỉ số nghỉ theo ngày; sửa GAS+Vercel cùng lúc). Ghi ở TASK-0024 §11. Còn 4 câu mở Q-A..Q-D; RAID-03 chưa bắt đầu.
 - 20/12/2026 13:51: Owner chốt Q-A..Q-D (ngày giờ VN 00:00; tính lượt khi bắt đầu, thu hồi vẫn mất; chỉ đếm lượt + chặn, không hệ số). Ghi ở TASK-0024 §11.1. RAID-03 chưa bắt đầu.
 - 20/12/2026 13:54: Owner chốt UI: Minimon hết lượt ngày hiển thị nhưng làm mờ, không chọn được (TASK-0024 §11.2). RAID-03 chưa bắt đầu.
+- 20/12/2026 13:55: Owner lệnh bắt đầu RAID-03; phạm vi ghi ở TASK-0024 §12. Trạng thái RAID-03: ĐANG LÀM.
+- 20/12/2026: RAID-03 code xong (GAS + Vercel): không XP/nghỉ, 1 lượt/ngày/Minimon, snapshot bất biến. Test: 30 + 71 + 28 PASS, SQL PGlite 80 PASS. NOT RUN: GAS/Supabase/Vercel/trình duyệt thật. Báo cáo: RAID-03-SETTLEMENT-REPORT.md. Chờ Owner test thủ công. RAID-04 chưa bắt đầu.
