@@ -299,6 +299,6 @@ Do not fill these gaps with guesses. Use measured baseline data and show a conci
 - TASK-0025 đã được Owner xác nhận hoàn thành; gameplay acceptance Weather vẫn NOT RUN.
 - RAID-01: audit + deterministic harness hoàn tất, 71 PASS / 0 FAIL.
 - RAID-02: code + static/sandbox test hoàn tất theo báo cáo, 28 PASS / 0 FAIL / 0 SKIP; live GAS/Supabase/API/browser/gameplay/concurrency NOT RUN.
-- Branch: `feature/raid-01-audit-tests`, diverged from main: 2 commits ahead / 7 behind, chưa merge/deploy.
+- Branch: `feature/raid-01-audit-tests`, diverged from main after progress-documentation commits; sync/rebase before PR, chưa merge/deploy.
 - Migration `vercel-app/supabase/raid-independence-migration.sql` chưa có bằng chứng đã chạy trên Supabase thật.
 - RAID-03 chưa bắt đầu; không tự chuyển bước trước Owner review.
