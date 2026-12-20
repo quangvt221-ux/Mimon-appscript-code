@@ -13,8 +13,8 @@
 
 ## Latest implementation evidence — 2026-12-20
 
-- RAID-01 report: [RAID-01-AUDIT-REPORT.md](RAID-01-AUDIT-REPORT.md); deterministic harness **71 PASS / 0 FAIL**.
-- RAID-02 report: [RAID-02-INDEPENDENCE-REPORT.md](RAID-02-INDEPENDENCE-REPORT.md); static/sandbox suite **28 PASS / 0 FAIL / 0 SKIP**.
+- RAID-01 report: [RAID-01-AUDIT-REPORT.md](https://github.com/quangvt221-ux/Mimon-appscript-code/blob/feature/raid-01-audit-tests/docs/tasks/RAID-01-AUDIT-REPORT.md); deterministic harness **71 PASS / 0 FAIL**.
+- RAID-02 report: [RAID-02-INDEPENDENCE-REPORT.md](https://github.com/quangvt221-ux/Mimon-appscript-code/blob/feature/raid-01-audit-tests/docs/tasks/RAID-02-INDEPENDENCE-REPORT.md); static/sandbox suite **28 PASS / 0 FAIL / 0 SKIP**.
 - The branch is 2 commits ahead of main and includes runtime/client/SQL changes for RAID-02. Live GAS, Supabase, Vercel API, browser, gameplay and concurrency tests remain NOT RUN. The SQL migration is not confirmed applied.
 - Do not merge/deploy until Owner review and live validation. RAID-03 has not started.
 
