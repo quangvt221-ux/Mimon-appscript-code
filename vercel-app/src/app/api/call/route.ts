@@ -1312,7 +1312,10 @@ export async function POST(request: NextRequest) {
       const learned = new Set(String(state.learned || '').split(/[,;\s]+/).filter(Boolean));
       const inPool = (catalog.movePool?.[entry.minimon_id] || []).includes(moveId);
       if (!freeMoves.has(moveId) && !learned.has(moveId) && !inPool) throw new Error(`${species.ten} không thể học ${move.ten}.`);
-      if (!freeMoves.has(moveId) && !learned.has(moveId) && Number(entry.level) < Number(move.lvr || 0)) throw new Error(`Cần đạt Lv${move.lvr} để học ${move.ten}.`);
+      const needLevel = catalog.hasMovesheet
+        ? Number(catalog.moveLearnLevels?.[entry.minimon_id]?.[moveId] || 0)
+        : Number(move.lvr || 0);
+      if (!freeMoves.has(moveId) && !learned.has(moveId) && Number(entry.level) < needLevel) throw new Error(`Cần đạt Lv${needLevel} để học ${move.ten}.`);
       const training = catalog.trainingCfg || { learnCost: { MV: 200 } };
       const prefix = moveId.slice(0, 2).toUpperCase();
       const cost = freeMoves.has(moveId) || learned.has(moveId) ? 0 : Number(training.learnCost?.[prefix] ?? training.learnCost?.MV ?? 200);
