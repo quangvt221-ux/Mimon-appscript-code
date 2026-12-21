@@ -1318,7 +1318,14 @@ export async function POST(request: NextRequest) {
       if (!freeMoves.has(moveId) && !learned.has(moveId) && Number(entry.level) < needLevel) throw new Error(`Cần đạt Lv${needLevel} để học ${move.ten}.`);
       const training = catalog.trainingCfg || { learnCost: { MV: 200 } };
       const prefix = moveId.slice(0, 2).toUpperCase();
-      const cost = freeMoves.has(moveId) || learned.has(moveId) ? 0 : Number(training.learnCost?.[prefix] ?? training.learnCost?.MV ?? 200);
+      let cost = 0;
+      if (!freeMoves.has(moveId) && !learned.has(moveId)) {
+        if (catalog.hasMovesheet && needLevel > 0) {
+          const rate = Number(training.learnCost?.perLevel || 0);
+          if (!(Number.isFinite(rate) && rate > 0)) throw new Error('Chưa cấu hình Movecostperlevel trong sheet Config.');
+          cost = Math.round(needLevel * rate);
+        } else cost = Number(training.learnCost?.[prefix] ?? training.learnCost?.MV ?? 200);
+      }
       const newGold = cost ? await changeGold(db, session.player_id, -cost, 'Học chiêu') : null;
       if (cost) learned.add(moveId);
       const updatedState = { ...state, [slot === 1 ? 'move1' : 'move2']: moveId, learned: [...learned].join(','), curPp1: null, curPp2: null, curPpAt: 0 };
