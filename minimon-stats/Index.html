@@ -754,27 +754,53 @@ function viewGroups(v) {
   S.M.list.forEach(function (m) { var k = m.types.join('/'); var c = combos[k] || (combos[k] = { k: k, types: m.types, n: 0, pw: [] }); c.n++; });
   forms.forEach(function (f) { var c = combos[f.mon.types.join('/')]; if (c) c.pw.push(f.idx); });
   var cr = Object.keys(combos).map(function (k) { var c = combos[k]; c.s = TMg.score(c.types); c.p = c.pw.length ? mean(c.pw) : null; return c; }).sort(function (a, b) { return b.s - a.s; });
-  // Bảng 18x18 song hệ
+// Bảng số Minimon theo hệ: Minimon song hệ được tính cho CẢ HAI hệ; không phân biệt hệ chính / hệ phụ
   var rarSet = { Common: 1, Rare: 1, Ultra: 1, Legend: 1 };
   S.M.list.forEach(function (m) { if (m.rarity) rarSet[m.rarity] = 1; });
   var rarOpts = [''].concat(Object.keys(rarSet));
-  var dRar = U.dualRar || '';
-  var mat = {}, matNames = {}, rowTot = {};
-  E.TYPES.forEach(function (r) { mat[r] = {}; matNames[r] = {}; rowTot[r] = 0; E.TYPES.forEach(function (c) { mat[r][c] = 0; matNames[r][c] = []; }); });
-  S.M.list.forEach(function (m) {
-    if (dRar && (m.rarity || 'Common') !== dRar) return;
-    var t1 = m.types[0], t2 = m.types[1] || t1;
-    if (mat[t1] && mat[t1][t2] !== undefined) { mat[t1][t2]++; matNames[t1][t2].push(m.ten || m.id); rowTot[t1]++; }
+  var dRar = U.dualRar || '', tySort = U.tySort || 'few';
+  var pool = S.M.list.filter(function (m) { return !dRar || (m.rarity || 'Common') === dRar; });
+  var mvCnt = {};
+  E.TYPES.forEach(function (t) { mvCnt[t] = 0; });
+  Object.keys(S.M.moves).forEach(function (id) { var h = S.M.moves[id].he; if (mvCnt[h] !== undefined) mvCnt[h]++; });
+  var ts = {}, pairs = {}, only = {}, canon = {};
+  E.TYPES.forEach(function (t) { canon[t.toLowerCase()] = t; });
+  E.TYPES.forEach(function (t) { ts[t] = { t: t, all: 0, single: 0, dual: 0, names: [] }; });
+  pool.forEach(function (m) {
+    var set = (m.types || []).map(function (t) { return canon[String(t).toLowerCase()]; }).filter(function (t, i, a) { return t && a.indexOf(t) === i; });
+    set.forEach(function (t) { var r = ts[t]; r.all++; r.names.push(m.ten || m.id); if (set.length === 1) r.single++; else r.dual++; });
+    if (set.length === 1) (only[set[0]] = only[set[0]] || []).push(m.ten || m.id);
+    if (set.length === 2) { var pk = set.slice().sort().join('/'); (pairs[pk] = pairs[pk] || []).push(m.ten || m.id); }
   });
-  html += '<div class="panel" style="margin-top:12px"><div class="bar" style="margin-bottom:8px"><h4 style="margin:0">Bảng thống kê song hệ (18 × 18)</h4><span class="sp"></span><label class="hint">Độ hiếm</label><select id="dualRar">' + rarOpts.map(function (r) { return '<option value="' + esc(r) + '"' + (dRar === r ? ' selected' : '') + '>' + esc(r || 'Tất cả') + '</option>'; }).join('') + '</select></div>';
-  html += '<div class="tw" style="max-height:none"><table class="mini"><thead><tr><th class="l">Hệ 1 \\ Hệ 2</th>' + E.TYPES.map(function (t) { return '<th title="' + esc(TVN[t] || t) + '">' + esc((TVN[t] || t).slice(0, 4)) + '</th>'; }).join('') + '<th>Tổng</th></tr></thead><tbody>';
+  var tRows = E.TYPES.map(function (t) { return ts[t]; }), tAvg = tRows.reduce(function (s, r) { return s + r.all; }, 0) / (tRows.length || 1);
+  var tMax = Math.max.apply(null, tRows.map(function (r) { return r.all; }).concat([1]));
+  if (tySort === 'few') tRows.sort(function (x, y) { return x.all - y.all || E.TYPES.indexOf(x.t) - E.TYPES.indexOf(y.t); });
+  else if (tySort === 'many') tRows.sort(function (x, y) { return y.all - x.all || E.TYPES.indexOf(x.t) - E.TYPES.indexOf(y.t); });
+  html += '<div class="panel" style="margin-top:12px"><div class="bar" style="margin-bottom:8px"><h4 style="margin:0">Số Minimon theo hệ (không phân biệt hệ chính / hệ phụ)</h4><span class="sp"></span>' +
+    '<label class="hint">Sắp xếp</label><select id="tySort"><option value="few"' + (tySort === 'few' ? ' selected' : '') + '>Ít Minimon nhất trước</option><option value="many"' + (tySort === 'many' ? ' selected' : '') + '>Nhiều nhất trước</option><option value="type"' + (tySort === 'type' ? ' selected' : '') + '>Theo thứ tự hệ</option></select>' +
+    '<label class="hint">Độ hiếm</label><select id="dualRar">' + rarOpts.map(function (r) { return '<option value="' + esc(r) + '"' + (dRar === r ? ' selected' : '') + '>' + esc(r || 'Tất cả') + '</option>'; }).join('') + '</select></div>';
+  html += '<div class="hint" style="margin-bottom:8px">Tổng ' + pool.length + ' Minimon. Minimon song hệ (vd. Lửa/Nước) được đếm cho cả Lửa và Nước nên tổng các hệ lớn hơn số Minimon. Trung bình mỗi hệ: <b>' + nf(tAvg, 1) + '</b> Minimon. Hệ có ít Minimon hơn mức trung bình là chỗ còn nhiều đất để sáng tạo.</div>';
+  html += '<div class="tw" style="max-height:none"><table><thead><tr><th class="l">Hệ</th><th>Số Minimon có hệ này</th><th class="l" style="min-width:140px"></th><th>Đơn hệ</th><th>Song hệ</th><th>% Minimon</th><th>So với TB</th><th>Số Move hệ này</th><th class="l">Gợi ý</th></tr></thead><tbody>' + tRows.map(function (r) {
+    var diff = r.all - tAvg, lvl = r.all < tAvg * 0.7 ? 'few' : r.all > tAvg * 1.3 ? 'many' : 'mid';
+    var tip = lvl === 'few' ? 'Ít Minimon: nên ưu tiên' : lvl === 'many' ? 'Đã nhiều' : 'Vừa';
+    var col = lvl === 'few' ? 'var(--ok)' : lvl === 'many' ? 'var(--faint)' : 'inherit';
+    return '<tr style="cursor:default"><td class="l">' + tpChips([r.t]) + '</td><td class="n" title="' + esc(r.names.join(', ')) + '"><b>' + r.all + '</b></td>' +
+      '<td><div style="height:8px;background:var(--line2);border-radius:4px"><i style="display:block;height:8px;border-radius:4px;width:' + (r.all / tMax * 100) + '%;background:' + (TCOL[r.t] || 'var(--accent)') + '"></i></div></td>' +
+      '<td class="n">' + r.single + '</td><td class="n">' + r.dual + '</td><td class="n">' + (pool.length ? nf(r.all / pool.length * 100, 1) : '0') + '%</td>' +
+      '<td class="n" style="color:' + col + '">' + (diff > 0 ? '+' : '') + nf(diff, 1) + '</td><td class="n">' + mvCnt[r.t] + '</td><td class="l" style="color:' + col + ';font-weight:' + (lvl === 'few' ? '700' : '400') + '">' + tip + '</td></tr>';
+  }).join('') + '</tbody></table></div></div>';
+  // Ma trận đối xứng: ô (A,B) = (B,A) = số Minimon có đúng hai hệ A và B, không phân biệt thứ tự
+  html += '<div class="panel" style="margin-top:12px"><h4>Tổ hợp hệ (đối xứng, không phân biệt thứ tự)</h4><div class="tw" style="max-height:none"><table class="mini"><thead><tr><th class="l">Hệ</th>' + E.TYPES.map(function (t) { return '<th title="' + esc(TVN[t] || t) + '">' + esc((TVN[t] || t).slice(0, 4)) + '</th>'; }).join('') + '<th>Tổng</th></tr></thead><tbody>';
   E.TYPES.forEach(function (r) {
     html += '<tr style="cursor:default"><td class="l"><b>' + esc(TVN[r] || r) + '</b></td>' + E.TYPES.map(function (c) {
-      var n = mat[r][c], ns = matNames[r][c];
+      var ns, n;
+      if (r === c) { ns = only[r] || []; n = ns.length; } else { ns = pairs[[r, c].sort().join('/')] || []; n = ns.length; }
       return '<td class="n" style="' + (n ? 'font-weight:700;background:var(--accent-bg);color:var(--accent)' : 'color:var(--faint)') + '" title="' + esc(ns.join(', ')) + '">' + (n || '·') + '</td>';
-    }).join('') + '<td class="n"><b>' + rowTot[r] + '</b></td></tr>';
+    }).join('') + '<td class="n"><b>' + ts[r].all + '</b></td></tr>';
   });
-  html += '</tbody></table></div><div class="hint" style="margin-top:6px">Ô đường chéo là Minimon đơn hệ. Rê chuột vào ô để xem tên Minimon.</div></div>';
+  html += '</tbody></table></div><div class="hint" style="margin-top:6px">Đường chéo = Minimon đơn hệ. Ô (Lửa, Nước) và ô (Nước, Lửa) là cùng một tổ hợp. Cột «Tổng» = mọi Minimon có hệ đó (đơn hệ + song hệ). Rê chuột vào ô để xem tên Minimon.</div>';
+  var emptyPairs = []; for (var ei = 0; ei < E.TYPES.length; ei++) for (var ej = ei + 1; ej < E.TYPES.length; ej++) if (!(pairs[[E.TYPES[ei], E.TYPES[ej]].sort().join('/')] || []).length) emptyPairs.push([E.TYPES[ei], E.TYPES[ej]]);
+  html += '<details style="margin-top:8px"><summary class="hint" style="cursor:pointer">Tổ hợp song hệ chưa có Minimon nào: <b>' + emptyPairs.length + '</b> / ' + (E.TYPES.length * (E.TYPES.length - 1) / 2) + ' (bấm để xem)</summary><div class="chips" style="margin-top:6px">' + emptyPairs.map(function (p) { return '<span class="chip static">' + tpChips(p) + '</span>'; }).join('') + '</div></details></div>';
   html += '<div class="panel" style="margin-top:12px"><h4>Điểm hệ theo tổ hợp hệ (−100…+100)</h4><div class="hint" style="margin-bottom:6px">Mỗi hệ tấn công A đóng góp (1 − hệ số A lên hệ này) × số move hệ A × số Minimon có hệ A. Cộng 18 hệ rồi chia ' + (S.T.norm === 'two' ? 'riêng cho phía dương và phía âm' : 'một hệ số chung (' + nf(TMg.coef, 0) + ')') + '. Chỉnh cách đếm ở tab «Chỉnh thử &amp; công thức».</div><div class="tw" style="max-height:340px"><table><thead><tr><th class="l">Hệ</th><th>Số Minimon</th><th>Điểm hệ</th><th></th><th>Sức mạnh TB các dạng</th></tr></thead><tbody>' + cr.map(function (c) {
     var w = Math.abs(c.s);
     return '<tr style="cursor:default"><td class="l">' + tpChips(c.types) + '</td><td class="n">' + c.n + '</td><td class="n" style="font-weight:700;color:' + (c.s > 0 ? 'var(--ok)' : c.s < 0 ? 'var(--op)' : 'inherit') + '">' + sg(c.s, 0) + '</td><td style="width:180px"><div style="height:8px;position:relative;background:var(--line2);border-radius:4px"><i style="position:absolute;top:0;bottom:0;' + (c.s >= 0 ? 'left:50%' : 'right:50%') + ';width:' + (w / 2) + '%;background:' + (c.s >= 0 ? 'var(--ok)' : 'var(--op)') + ';border-radius:4px"></i></div></td><td class="n">' + (c.p == null ? '–' : nf(c.p, 0)) + '</td></tr>';
@@ -782,6 +808,7 @@ function viewGroups(v) {
   v.innerHTML = html;
   $('#gb', v).onchange = function (e) { U.gBy = e.target.value; save(); render(); };
   if ($('#dualRar', v)) $('#dualRar', v).onchange = function (e) { U.dualRar = e.target.value; save(); render(); };
+  if ($('#tySort', v)) $('#tySort', v).onchange = function (e) { U.tySort = e.target.value; save(); render(); };
 }
 
 /* ---------------- TAB: THỐNG KÊ MOVE ---------------- */
