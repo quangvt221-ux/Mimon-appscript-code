@@ -173,11 +173,14 @@ var RaidCombat = (function () {
    */
   function encounter(o) {
     var lv = creepLevel(o.party, o.maxLevel); if (lv === null) return { skipped: 'Không còn Minimon nào sống.' };
+    if (typeof o.levelOffset === 'number') lv = Math.max(1, Math.min(Math.max(1, o.maxLevel || 1), Math.round(teamLevelReference(o.party)) + Math.round(o.levelOffset)));   /* RAID-05: Event Catalog đưa levelOffset riêng (thay cho −2 cố định) */
+    var rate = typeof o.statRate === 'number' && o.statRate > 0 ? o.statRate : 1;
     var pool = eligibleSpecies(o.species, { types: o.env.types, rarities: APPROVED.creepRarities });
     if (!pool.length) return { skipped: 'Không có loài Creep hợp lệ cho môi trường ' + o.env.name + '.' };
     var count = Math.max(1, Math.round(o.count || 1)), foes = [], warnings = [], i;
     for (i = 0; i < count; i++) {
       var sp = pool[Math.floor(o.rng.next() * pool.length)], st = o.scale(sp, lv);
+      if (rate !== 1) { ['hp', 'atk', 'def', 'satk', 'sdef'].forEach(function (k) { st[k] = Math.max(1, Math.round(st[k] * rate)); }); }   /* RAID-05: enemyStatRate nhân HP/ATK/DEF/SATK/SDEF; SPE/crit giữ nguyên (giả định, chờ Owner) */
       var built = buildUnit({ id: 'foe' + i, name: sp.ten || sp.id, level: lv, species: sp, hp: st.hp, maxHp: st.hp, stats: { atk: st.atk, def: st.def, satk: st.satk, sdef: st.sdef, spe: st.spe, crit: st.crit },
         moveIds: [sp.move1, sp.move2].filter(Boolean), moveById: o.moveById });
       built.unit.speciesId = sp.id; warnings = warnings.concat(built.warnings); foes.push(built.unit);

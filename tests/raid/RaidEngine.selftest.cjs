@@ -200,9 +200,10 @@ TARGETS.forEach((T) => {
     const s = F.legacySheets({ config: [['key', 'value'], ['lootKeepOnWipe', '0,5'], ['eventIntervalSec', ' 30 ']] });
     const d = E.parseSheets(s); assert.equal(d.cfg.lootKeepOnWipe, 0.5); assert.equal(d.cfg.eventIntervalSec, 30);
   });
-  test(P + 'EDGE [KNOWN_GAP] empty event pool throws TypeError instead of a controlled error', () => {
+  test(P + 'EDGE [RESOLVED RAID-05] empty event pool no longer throws: every step is a quiet "nothing" step', () => {
     const d = E.parseSheets({ config: [], events: [], items: [], enemies: [] });
-    assert.throws(() => E.run(d, F.opts('empty', { durationSec: 600 })), TypeError);
+    const r = E.run(d, F.opts('empty', { durationSec: 600 }));
+    assert.ok(r.log.length > 0 && r.log.every((l) => l.type === 'nothing'));
   });
   test(P + 'EDGE empty squad wipes at step 1 without throwing', () => {
     const r = E.run(data(), F.opts('nosquad', { squad: [] }));

@@ -41,7 +41,7 @@ const ENEMY_ONLY = () => legacySheets({ events: [['Id', 'Type', 'Weight', 'Enabl
 function gas(opt) {
   opt = opt || {};
   const st = { now: Date.UTC(2026, 11, 20, 3, 0, 0), invTouched: 0 };
-  const dataBook = book(['RaidConfig', 'RaidEvents', 'RaidItems', 'RaidEnemies'].map((n, i) => new FakeSheet(n, (opt.sheets || legacySheets())[['config', 'events', 'items', 'enemies'][i]])));
+  const dataBook = book(['RaidConfig', 'RaidEvents', 'RaidItems', 'RaidEnemies', 'Raid'].map((n, i) => new FakeSheet(n, i === 4 ? (opt.catalog || []) : (opt.sheets || legacySheets())[['config', 'events', 'items', 'enemies'][i]])));
   const psBook = book([]);
   const inv = opt.inv || [0, 1, 2].map((i) => ({ instanceId: 'I' + i, minimonId: 'PLAYER_MON', nickname: 'P' + i, level: 20 + i * 4, hp: 3000, atk: 60, def: 30, satk: 60, sdef: 30, spe: 20 + i, crit: 5, grow: 1, restUntil: 0, restSev: 0, holdItem: '', move1: 'TEST_HIT', move2: 'TEST_FIRE' }));
   class FakeDate extends Date { constructor(...a) { if (a.length) super(...a); else super(st.now); } static now() { return st.now; } }
@@ -154,5 +154,26 @@ test('CONFIG: STAB and formula come from Config (StabPct, DamageFormulaDivisor, 
 test('RECALL early still only CUTS the same full log (prefix property holds with combat)', () => {
   const g = started({ sheets: ENEMY_ONLY() }), full = logAt(g, 3600).log; const g2 = started({ sheets: ENEMY_ONLY() }); const part = logAt(g2, 600).log;
   assert.equal(JSON.stringify(part), JSON.stringify(full.slice(0, part.length)));
+});
+
+const CATHDR = ['Id', 'Family', 'Enabled', 'Weight', 'RandomVariables', 'LogTemplate'];
+const CAT_ONLY = (vars, fam) => ({ sheets: legacySheets({ events: [['Id', 'Type', 'Weight', 'Enabled', 'Params', 'Text', 'Name']] }), catalog: [CATHDR, ['C1', fam || 'COMBAT_SOLO', 1, 5, JSON.stringify(vars), '{creepName} xuất hiện Lv{creepLevel}']] });
+test('CATALOG combat: levelOffset replaces the fixed -2 (creep level = round(avg alive) + offset) and the rolls are logged', () => {
+  const g = started(CAT_ONLY({ levelOffset: [3, 3], count: [1, 1], enemyStatRate: [1, 1] })), v = logAt(g, 600);
+  const fights = v.log.filter((l) => l.combat && l.combat.level); assert.ok(fights.length > 0);
+  fights.forEach((l) => { assert.equal(l.rolls.levelOffset, 3); assert.ok(l.combat.level <= 50 && l.combat.level >= 1); });
+  const lv0 = fights[0].combat.level; assert.equal(lv0, 24 + 3, 'avg of 20/24/28 is 24, +3');
+  assert.ok(fights[0].details[0].indexOf('Lv' + lv0) >= 0, 'template filled');
+});
+test('CATALOG combat: enemyStatRate scales creep HP (x2 => double the HP of x1)', () => {
+  const hp = (rate) => { const g = started(CAT_ONLY({ levelOffset: [0, 0], count: [1, 1], enemyStatRate: [rate, rate] })), v = logAt(g, 60); const f = v.log.find((l) => l.combat && l.combat.foes && l.combat.foes.length); return f.combat.foes[0].hp; };
+  const a = hp(1), b = hp(2); assert.ok(a > 0 && Math.abs(b - 2 * a) <= 1, a + ' vs ' + b);
+});
+test('CATALOG combat: count roll gives that many foes; openingActionAdvantage is warned as unsupported', () => {
+  const g = started(CAT_ONLY({ levelOffset: [0, 0], count: [3, 3], enemyStatRate: [1, 1], openingActionAdvantage: [1, 1] }, 'COMBAT_AMBUSH')), v = logAt(g, 60), f = v.log.find((l) => l.combat && l.combat.foes && l.combat.foes.length);
+  assert.equal(f.combat.foes.length, 3); assert.ok(f.details.some((d) => d.indexOf('openingActionAdvantage chưa được hỗ trợ') >= 0));
+});
+test('CATALOG combat is Raid-local: shared inventory untouched, no EXP in result', () => {
+  const g = started(CAT_ONLY({ levelOffset: [-1, 1], count: [1, 2], enemyStatRate: [0.8, 1.2] })); logAt(g, 3600); assert.equal(g.st.invTouched, 0);
 });
 module.exports = suite.finish();

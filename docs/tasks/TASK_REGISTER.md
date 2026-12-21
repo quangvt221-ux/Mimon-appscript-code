@@ -104,3 +104,4 @@ Dùng [TASK_TEMPLATE.md](TASK_TEMPLATE.md). Không tạo mã mới cho cùng m�
 - 21/12/2026: RAID-04 đợt 2 xong trên GAS (combat thật nối vào Raid; Vercel chưa nối). 32+13 test mới PASS, các bộ cũ PASS. Báo cáo RAID-04-REPORT.md. Chờ Owner test thủ công GAS và 3 câu hỏi (hồi máu, DoHiem=Creep, Vercel). RAID-05 chưa bắt đầu.
 
 - 21/12/2026: RAID-04 đợt 3: Owner chốt hồi 10% HP sau combat, DoHiem=Creep không vào pool, thưởng giữ công thức cũ tới RAID-06. Đã code + test (Wiring 15, Engine 71, Combat 32, Settlement 30, Independence 28, SQL 80 PASS). NOT RUN: GAS thật/Vercel/Supabase/trình duyệt. RAID-05 chưa bắt đầu.
+- 21/12/2026: RAID-05 xong code (adapter Event Catalog GAS+Vercel, script JSONL→TSV, mọi event tắt/không weight). 32+4 test mới PASS, bộ cũ PASS. Báo cáo RAID-05-REPORT.md. Chờ Owner test thủ công GAS. RAID-06 chưa bắt đầu.

@@ -23,7 +23,7 @@ function raidData_() {
   return memo_('raidd', CACHE_TTL, function () {
     var ss = getSS_();
     function g(n) { var sh = ss.getSheetByName(n); return sh && sh.getLastRow() >= 1 ? sh.getDataRange().getValues() : []; }
-    return RaidEngine.parseSheets({ config: g('RaidConfig'), events: g('RaidEvents'), items: g('RaidItems'), enemies: g('RaidEnemies') });
+    return RaidEngine.parseSheets({ config: g('RaidConfig'), events: g('RaidEvents'), items: g('RaidItems'), enemies: g('RaidEnemies'), catalog: g('Raid') });
   });
 }
 function raidCfg_() {
@@ -75,7 +75,7 @@ function raidCombatCtx_() {
   function scale(sp, lv) { return rpgScaled({ hp: sp.hp_base, atk: sp.atk_base, def: sp.def_base, satk: sp.satk_base, sdef: sp.sdef_base, spe: sp.spe_base, crit: sp.crit_base, grow: sp.grow }, lv); }
   return { postCombatHealPct: A.postCombatHealPct, encounter: function (a) {
     var pol = Object.assign({}, base, { maxRounds: a.maxRounds });
-    return RaidCombat.encounter({ party: a.party, species: species, moveById: moves, tackle: moves.MV000 || null, chart: chart, env: RaidCombat.environmentAt(a.step, a.steps), count: a.count,
+    return RaidCombat.encounter({ party: a.party, species: species, moveById: moves, tackle: moves.MV000 || null, chart: chart, env: RaidCombat.environmentAt(a.step, a.steps), count: a.count, levelOffset: a.levelOffset, statRate: a.statRate,
       maxLevel: CFG.MAX_LEVEL, scale: scale, policy: pol, rng: a.rng, deps: deps });
   } };
 }
