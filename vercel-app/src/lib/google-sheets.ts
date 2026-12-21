@@ -246,13 +246,18 @@ function buildCatalog(sheets: Record<string, unknown[][]>) {
     .filter((entry) => validSpecies.has(entry.from) && speciesIds.has(entry.to));
 
   const movePool: Record<string, string[]> = {};
+  const moveLearnLevels: Record<string, Record<string, number>> = {};
   const matrix = sheets.Movesheet || [];
-  if (matrix.length >= 3 && matrix[1].length >= 3) {
+  const hasMovesheet = matrix.length >= 3 && matrix[1].length >= 3;
+  if (hasMovesheet) {
     for (let col = 2; col < matrix[1].length; col++) {
       const monId = text(matrix[1][col]); if (!monId) continue;
       for (let row = 2; row < matrix.length; row++) {
-        if (text(matrix[row][col]).toLowerCase() !== 'x') continue;
-        const moveId = text(matrix[row][1]); if (moveId) (movePool[monId] ||= []).push(moveId);
+        const mark = text(matrix[row][col]).toLowerCase();
+        const moveId = text(matrix[row][1]);
+        if (!moveId || (mark !== 'x' && !/^[1-9][0-9]*$/.test(mark))) continue;
+        (movePool[monId] ||= []).push(moveId);
+        if (/^[1-9][0-9]*$/.test(mark)) (moveLearnLevels[monId] ||= {})[moveId] = Number(mark);
       }
     }
   }
@@ -452,7 +457,7 @@ function buildCatalog(sheets: Record<string, unknown[][]>) {
 
   const hubFlag = text(config.HubEnable, '1').trim().toLowerCase();
   const hubEnabled = !['0', 'false', 'off', 'no', 'tat', 'tắt'].includes(hubFlag);
-  return { minimon, moves, typeChart: chart, stages, items, evolutions, movePool, assets, assetDuo, rpgCfg, rpgData: rpgData(), tsCfg, tsStages, tdCfg, tdStages, stageModeCfg,
+  return { minimon, moves, typeChart: chart, stages, items, evolutions, movePool, moveLearnLevels, hasMovesheet, assets, assetDuo, rpgCfg, rpgData: rpgData(), tsCfg, tsStages, tdCfg, tdStages, stageModeCfg,
     hubEnabled, dungeonCfg, arenaCfg, summonStatRate: (() => { const v = number(config.SummonStatRate, 0.5); return v > 0 ? v : 0.5; })(), battleRewardCfg: { ...battleRewardCfg, rarityMul, levelBonus: levelBonusCfg }, trainingCfg, trainingRoomCfg, evolutionCfg, gachaCfg, endlessCfg, globalChampionCfg, actionCfg, raidData, raidCfg,
     assetCfg: { server: ['github', 'lh3', 'drive'].includes(duoServer) ? duoServer : 'github', mode: text(config.AssetMode).toLowerCase(),
       base: text(config.AssetGithubBase), timeoutMs: Math.max(1000, number(config.AssetTimeoutMs, 6000)) },
