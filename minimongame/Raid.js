@@ -73,7 +73,7 @@ function raidCombatCtx_() {
     formula: { divisor: div, levelCoefficient: coef }, pickMove: hooks.pickMove, pickTarget: hooks.pickTarget, order: hooks.order };
   var deps = { processRequest: function (rq, df, h) { return damageCoreProcessRequest(rq, df, h); } };
   function scale(sp, lv) { return rpgScaled({ hp: sp.hp_base, atk: sp.atk_base, def: sp.def_base, satk: sp.satk_base, sdef: sp.sdef_base, spe: sp.spe_base, crit: sp.crit_base, grow: sp.grow }, lv); }
-  return { encounter: function (a) {
+  return { postCombatHealPct: A.postCombatHealPct, encounter: function (a) {
     var pol = Object.assign({}, base, { maxRounds: a.maxRounds });
     return RaidCombat.encounter({ party: a.party, species: species, moveById: moves, tackle: moves.MV000 || null, chart: chart, env: RaidCombat.environmentAt(a.step, a.steps), count: a.count,
       maxLevel: CFG.MAX_LEVEL, scale: scale, policy: pol, rng: a.rng, deps: deps });

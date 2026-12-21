@@ -4,7 +4,7 @@
  *  RaidEngine.parseSheets({config, events, items, enemies})  mảng 2D, dòng 1 là header
  *  RaidEngine.run(data, {seed, squad:[{id,name,level,maxHp,atk,def, types?,stats?,moves?}], durationSec, elapsedSec, autoRecallHpPct, recallSec, combat?})
  *  RAID-04: nếu truyền `combat` ({encounter(args)}) và MỌI thành viên có stats+moves (snapshot mới) thì sự kiện `enemy` đánh bằng Minimon/Move thật qua RaidCombat;
- *  không thì chạy luật cũ (run đã bắt đầu trước RAID-04, hoặc nền tảng chưa nối combat). Hồi máu tự động theo bước bị tắt trong chế độ combat (Owner: chỉ hồi qua Event).
+ *  không thì chạy luật cũ (run đã bắt đầu trước RAID-04, hoặc nền tảng chưa nối combat). Hồi máu tự động theo bước bị tắt trong chế độ combat; thay bằng hồi 10% HP tối đa cho mỗi con còn sống sau mỗi trận (Owner 21/12) và các Event hồi máu.
  *  RaidEngine.probabilities(data)  bảng xác suất từng sự kiện
  * ===================================================================== */
 var RaidEngine = (function () {
@@ -92,6 +92,8 @@ var RaidEngine = (function () {
     var r = S.combat.encounter({ party: party, count: count, step: S.step, steps: S.steps, rng: S.rng, maxRounds: c.maxRounds });
     if (r.skipped) return { text: r.skipped, details: [], combat: { skipped: r.skipped } };
     r.battle.party.forEach(function (u, i) { S.squad[i].hp = u.hp; });
+    var healPct = num(S.combat.postCombatHealPct, 0), healed = [];   /* Owner 21/12: mỗi con CÒN SỐNG hồi 10% HP tối đa sau mỗi trận (kẹp ở HP tối đa) */
+    S.squad.forEach(function (u, i) { var h = 0; if (u.hp > 0 && healPct > 0) { h = Math.min(u.maxHp - u.hp, Math.round(u.maxHp * healPct / 100)); u.hp += h; } healed.push(h); });
     var names = {}; r.foes.forEach(function (f) { names[f.name] = (names[f.name] || 0) + 1; });
     var enemyName = Object.keys(names).map(function (n) { return names[n] > 1 ? n + ' ×' + names[n] : n; }).join(', '), lv = r.level, b = r.battle;
     var det = [r.env.name + ' · ' + enemyName + ' Lv' + lv, b.rounds + ' hiệp'], died = [], dealt = 0, taken = 0;
@@ -99,8 +101,9 @@ var RaidEngine = (function () {
     det.push('Gây ' + dealt + ' sát thương · nhận ' + taken);
     b.party.forEach(function (u, i) { var before = party[i].hp; if (before > 0 && u.hp <= 0) died.push(S.squad[i].name); });
     died.forEach(function (n2) { det.push('💀 ' + n2 + ' gục'); });
+    if (healed.some(function (h) { return h > 0; })) det.push('💚 Nghỉ sau trận: ' + healed.reduce(function (a, h) { return a + h; }, 0) + ' HP (' + healPct + '% mỗi con còn sống)');
     r.warnings.concat(b.log.reduce(function (acc, a) { return acc.concat(a.warnings || []); }, [])).slice(0, 3).forEach(function (w) { det.push('⚠ ' + w); });
-    var combat = { env: r.env.id, level: lv, outcome: b.outcome, rounds: b.rounds, foes: r.foes.map(function (f) { return { id: f.id, name: f.name, sid: f.speciesId, hp: f.maxHp }; }),
+    var combat = { env: r.env.id, level: lv, outcome: b.outcome, rounds: b.rounds, heal: healed, foes: r.foes.map(function (f) { return { id: f.id, name: f.name, sid: f.speciesId, hp: f.maxHp }; }),
       acts: b.log.filter(function (a) { return a.target !== null; }).map(function (a) { return [a.round, a.actor, a.target, a.moveId, a.hit ? 1 : 0, a.crit ? 1 : 0, a.typeMult, a.damage, a.hpAfter]; }) };
     if (b.outcome === 'win') {
       var lm = buffMul(S, 'loot'), gold = Math.round(c.goldPerLv * lv * count * lm);

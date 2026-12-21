@@ -16,7 +16,7 @@ var RaidCombat = (function () {
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
 
   /* Giá trị Owner đã duyệt 21/12/2026 (TASK-0024 §13.4-13.5). Giá trị khác (STAB, công thức) đọc từ Config do Raid.js truyền vào. */
-  var APPROVED = { critBasePct: 5, critMultiplier: 1.5, varianceMin: 0.85, varianceMax: 1, creepLevelOffset: -2, creepRarities: ['Common', 'Rare'], maxStepsEnv: 3 };
+  var APPROVED = { critBasePct: 5, critMultiplier: 1.5, varianceMin: 0.85, varianceMax: 1, creepLevelOffset: -2, creepRarities: ['Common', 'Rare'], maxStepsEnv: 3, postCombatHealPct: 10 };
   /* Môi trường -> hệ Creep (Owner cung cấp). Tên hệ theo TYPES trong game. Owner ghi "lửa" hai lần ở Rừng; đã gộp. */
   var ENVIRONMENTS = [
     { id: 'forest', name: 'Rừng', types: ['Grass', 'Bug', 'Poison', 'Normal', 'Fire', 'Fighting', 'Psychic', 'Steel'] },

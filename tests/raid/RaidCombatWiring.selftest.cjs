@@ -99,10 +99,32 @@ test('CREEP LEVEL on the first fight = round(average alive level) - 2', () => {
   const g = started({ sheets: ENEMY_ONLY() }), l = logAt(g, 3600).log.find((x) => x.combat && x.combat.foes);
   assert.equal(l.combat.level, Math.round((20 + 24 + 28) / 3) - 2);
 });
-test('HP is Raid-local and never regenerates by itself in combat mode (non-increasing across enemy-only events)', () => {
-  const g = started({ sheets: ENEMY_ONLY() }), v = logAt(g, 3600); let prev = null;
-  v.log.forEach((l) => { if (prev) l.hp.forEach((h, i) => assert.ok(h <= prev[i], 'hp rose at step ' + l.step)); prev = l.hp; });
-  assert.equal(g.st.invTouched, 0);
+test('HP is Raid-local: after each fight every SURVIVOR heals 10% of max HP (capped), the fallen do not; nothing else heals', () => {
+  const g = started({ sheets: ENEMY_ONLY() }), v = logAt(g, 3600), max = v.squad.map((u) => u.maxHp), ids = v.squad.map((u) => u.id); let prev = max.slice(), checked = 0;
+  v.log.forEach((l) => {
+    if (l.combat && l.combat.acts) {
+      const exp = prev.slice(); l.combat.acts.forEach((a) => { const i = ids.indexOf(a[2]); if (i >= 0) exp[i] = a[8]; });
+      exp.forEach((h, i) => { if (h > 0) exp[i] = Math.min(max[i], h + Math.round(max[i] * 0.1)); });
+      assert.deepEqual(l.hp, exp, 'step ' + l.step); checked++;
+    }
+    prev = l.hp;
+  });
+  assert.ok(checked > 10); assert.equal(g.st.invTouched, 0);
+});
+test('HEAL amount is exactly 10% of max HP when NOT capped (not 20%/50%, not 0)', () => {
+  const g = started({ sheets: ENEMY_ONLY(), inv: [0, 1, 2].map((i) => ({ instanceId: 'I' + i, minimonId: 'PLAYER_MON', nickname: 'P' + i, level: 20, hp: 400, atk: 60, def: 5, satk: 60, sdef: 5, spe: 20 + i, crit: 5, grow: 1, move1: 'TEST_HIT', move2: '' })) });
+  const v = logAt(g, 3600), max = v.squad.map((u) => u.maxHp), ids = v.squad.map((u) => u.id); let partial = 0;
+  v.log.forEach((l) => { if (l.combat && l.combat.acts && l.combat.heal) {
+    const after = max.map(() => null); l.combat.acts.forEach((a) => { const i = ids.indexOf(a[2]); if (i >= 0) after[i] = a[8]; });
+    l.combat.heal.forEach((h, i) => { if (after[i] !== null && after[i] > 0 && after[i] + Math.round(max[i] * 0.1) <= max[i]) { assert.equal(h, Math.round(max[i] * 0.1), 'step ' + l.step); partial++; } });
+  } });
+  assert.ok(partial > 0, 'fixture never produced an uncapped heal');
+});
+test('HEAL does not revive: a member who is down stays at 0 after the post-fight heal', () => {
+  const g = started({ sheets: ENEMY_ONLY(), inv: [0, 1, 2].map((i) => ({ instanceId: 'I' + i, minimonId: 'PLAYER_MON', nickname: 'P' + i, level: 20, hp: 60, atk: 60, def: 5, satk: 60, sdef: 5, spe: 20 + i, crit: 5, grow: 1, move1: 'TEST_HIT', move2: '' })) });
+  const v = logAt(g, 3600); let sawDown = false, prev = null;
+  v.log.forEach((l) => { if (prev) l.hp.forEach((h, i) => { if (prev[i] === 0) { assert.equal(h, 0, 'revived at step ' + l.step); sawDown = true; } }); prev = l.hp; });
+  assert.ok(sawDown, 'fixture never produced a fallen member');
 });
 test('WIN pays Gold by the existing RaidConfig formula using the creep level; no EXP anywhere', () => {
   const g = started({ sheets: ENEMY_ONLY() }), v = logAt(g, 3600);
