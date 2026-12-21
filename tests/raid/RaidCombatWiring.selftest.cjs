@@ -176,4 +176,18 @@ test('CATALOG combat: count roll gives that many foes; openingActionAdvantage is
 test('CATALOG combat is Raid-local: shared inventory untouched, no EXP in result', () => {
   const g = started(CAT_ONLY({ levelOffset: [-1, 1], count: [1, 2], enemyStatRate: [0.8, 1.2] })); logAt(g, 3600); assert.equal(g.st.invTouched, 0);
 });
+
+const TWOLEG = () => ({ sheets: legacySheets({ config: [['key', 'value'], ['eventIntervalSec', '120'], ['maxDurationSec', '28800'], ['twoLeg', '1']], events: [['Id', 'Type', 'Weight', 'Enabled', 'Params', 'Text', 'Name'], ['T_ENEMY', 'enemy', '10', 1, 'count=1', '', 'Enemy']] }) });
+test('TWO-LEG GAS: raidInfo exposes twoLeg + outbound list; raidStart accepts only 2x listed minutes', () => {
+  const g = gas(TWOLEG()); const info = g.call('raidInfo', 't', 0); assert.equal(info.cfg.twoLeg, true); assert.equal(JSON.stringify(info.cfg.outboundMin), '[10,20,30,40,50,60]');
+  ['1000', 7200 + 120, 3601, 0].forEach((d) => { const r = g.call('raidStart', 't', ['I0', 'I1', 'I2'], Number(d), 0); assert.equal(r.success, false, 'accepted ' + d); assert.match(r.message, /Thời lượng không hợp lệ/); });
+  assert.equal(g.call('raidStart', 't', ['I0', 'I1', 'I2'], 7200, 0).success, true);
+});
+test('TWO-LEG GAS: combat environment goes Rừng→Cầu→Hang on the way out and Hang→Cầu→Rừng on the way back, with equal event counts', () => {
+  const g = gas(Object.assign(TWOLEG(), { inv: [0, 1, 2].map((i) => ({ instanceId: 'I' + i, minimonId: 'PLAYER_MON', nickname: 'P' + i, level: 20, hp: 9000, atk: 60, def: 5, satk: 60, sdef: 5, spe: 20 + i, crit: 5, grow: 1, move1: 'TEST_HIT', move2: '' })) }));
+  g.st.now = Date.UTC(2026, 11, 20, 3, 0, 0); assert.equal(g.call('raidStart', 't', ['I0', 'I1', 'I2'], 3600, 0).success, true);
+  const v = logAt(g, 3600), out = v.log.filter((l) => l.leg === 'out'), back = v.log.filter((l) => l.leg === 'return'); assert.equal(out.length, 15); assert.equal(back.length, 15);
+  const collapse = (a) => a.map((l) => l.combat && l.combat.env).filter(Boolean).filter((e, i, x) => i === 0 || x[i - 1] !== e).join('>');
+  assert.equal(collapse(out), 'forest>bridge>cave'); assert.equal(collapse(back), 'cave>bridge>forest');
+});
 module.exports = suite.finish();

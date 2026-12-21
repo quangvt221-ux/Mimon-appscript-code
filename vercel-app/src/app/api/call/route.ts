@@ -972,7 +972,11 @@ export async function POST(request: NextRequest) {
           atk: Math.max(1, Math.round((stats.atk + stats.satk) / 2 * Number(cfg.atkMul || 1))),
           def: Math.max(0, Math.round((stats.def + stats.sdef) / 2 * Number(cfg.defMul || 1))) };
       });
-      const durationSec = Math.round(Math.max(Number(cfg.minSec || 600), Math.min(Number(cfg.maxSec || 28800), Number(args[2]) || Number(cfg.minSec || 600))));
+      let durationSec: number;
+      if (cfg.twoLeg) {   // RAID-06: chỉ nhận mốc lượt đi trong danh sách; tổng = đi + về (về = đi)
+        durationSec = Math.round(Number(args[2]) || 0);
+        if (!(cfg.outboundMin || []).map((m: number) => m * 120).includes(durationSec)) throw new Error('Thời lượng không hợp lệ. Chọn một trong: ' + (cfg.outboundMin || []).join(', ') + ' phút (lượt đi).');
+      } else durationSec = Math.round(Math.max(Number(cfg.minSec || 600), Math.min(Number(cfg.maxSec || 28800), Number(args[2]) || Number(cfg.minSec || 600))));
       const autoPct = Math.round(Math.max(0, Math.min(90, Number(args[3]) || 0)));
       const runId = crypto.randomUUID(), seed = crypto.randomUUID();
       const { error: startError } = await db.rpc('raid_start_once', { p_player_id: session.player_id, p_run_id: runId, p_seed: seed,

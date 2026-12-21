@@ -30,7 +30,7 @@ function raidCfg_() {
   var m = configRaw_(), d = raidData_();
   function n(k, dv, mn) { var v = parseFloat(String(m[k] === undefined ? '' : m[k]).replace(',', '.')); return isFinite(v) && v >= mn ? v : dv; }
   return { on: n('RaidEnable', 1, 0) > 0, minSec: n('RaidMinSec', 600, 60), maxSec: d.cfg.maxDurationSec, squad: Math.max(1, Math.round(n('RaidSquad', 3, 1))), hpMul: n('RaidHpMul', 1, 0.01), atkMul: n('RaidAtkMul', 1, 0.01), defMul: n('RaidDefMul', 1, 0.01),
-    intervalSec: d.cfg.eventIntervalSec, keepOnWipe: d.cfg.lootKeepOnWipe };
+    intervalSec: d.cfg.eventIntervalSec, keepOnWipe: d.cfg.lootKeepOnWipe, twoLeg: num_(d.cfg.twoLeg, 0) !== 0, outboundMin: String(d.cfg.outboundMinutes || '').split(',').map(function (x) { return parseInt(x, 10); }).filter(function (x) { return x > 0; }) };
 }
 function raidRows_(pid) {
   var sh = raidSheet_(RAID_SHEET, RAID_HEAD), last = sh.getLastRow(), key = String(pid).trim().toLowerCase(), out = [];
@@ -75,7 +75,7 @@ function raidCombatCtx_() {
   function scale(sp, lv) { return rpgScaled({ hp: sp.hp_base, atk: sp.atk_base, def: sp.def_base, satk: sp.satk_base, sdef: sp.sdef_base, spe: sp.spe_base, crit: sp.crit_base, grow: sp.grow }, lv); }
   return { postCombatHealPct: A.postCombatHealPct, encounter: function (a) {
     var pol = Object.assign({}, base, { maxRounds: a.maxRounds });
-    return RaidCombat.encounter({ party: a.party, species: species, moveById: moves, tackle: moves.MV000 || null, chart: chart, env: RaidCombat.environmentAt(a.step, a.steps), count: a.count, levelOffset: a.levelOffset, statRate: a.statRate,
+    return RaidCombat.encounter({ party: a.party, species: species, moveById: moves, tackle: moves.MV000 || null, chart: chart, env: RaidCombat.environmentAt(a.step, a.steps, a.twoLeg), count: a.count, levelOffset: a.levelOffset, statRate: a.statRate,
       maxLevel: CFG.MAX_LEVEL, scale: scale, policy: pol, rng: a.rng, deps: deps });
   } };
 }
@@ -111,7 +111,12 @@ function raidStart(token, iids, durationSec, autoPct) {
       if (ids.length !== need) throw new Error('Hãy chọn đúng ' + need + ' Minimon cho chuyến raid.');
       var day = raidDayKey_(), used = raidUsedToday_(pid, day);
       ids.forEach(function (id) { if (used.indexOf(id) >= 0) { var u0 = byId[id]; throw new Error((u0 && (u0.nickname || u0.minimonId) || 'Minimon') + ' đã raid hôm nay, hãy chọn Minimon khác.'); } });
-      var dur = Math.round(clamp_(num_(durationSec, c.minSec), c.minSec, c.maxSec)), pct = Math.round(clamp_(num_(autoPct, 0), 0, 90)), monMap = {};
+      var dur;
+      if (c.twoLeg) {   /* RAID-06: chỉ nhận mốc chuyến đi trong danh sách, tổng = đi + về (về = đi) */
+        dur = Math.round(num_(durationSec, 0));
+        if (c.outboundMin.map(function (m) { return m * 120; }).indexOf(dur) < 0) throw new Error('Thời lượng không hợp lệ. Chọn một trong: ' + c.outboundMin.join(', ') + ' phút (lượt đi).');
+      } else dur = Math.round(clamp_(num_(durationSec, c.minSec), c.minSec, c.maxSec));
+      var pct = Math.round(clamp_(num_(autoPct, 0), 0, 90)), monMap = {};
       mons.forEach(function (m) { monMap[m.id] = m; });
       var mvById = {}; moveList_().forEach(function (m) { mvById[m.id] = m; });
       var squad = ids.map(function (id) {

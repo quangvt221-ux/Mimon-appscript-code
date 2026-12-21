@@ -10,7 +10,7 @@
 var RaidEngine = (function () {
   var DEF = { eventIntervalSec: 60, maxDurationSec: 28800, lootKeepOnWipe: 0.5, enemyWeightNumerator: 10, enemyMinLv: 5, enemyMaxLv: 30,
     hpBase: 150, hpPerLv: 45, atkBase: 30, atkPerLv: 5, defBase: 20, defPerLv: 2, damageVariance: 0.15, defFactor: 0.5, regenPctPerStep: 0.01, maxRounds: 12,
-    goldPerLv: 6, expPerLv: 8, dropChance: 0.35, defaultDropPool: 'drop', catalogBuffAllow: '' };
+    goldPerLv: 6, expPerLv: 8, dropChance: 0.35, defaultDropPool: 'drop', catalogBuffAllow: '', twoLeg: 0, outboundMinutes: '10,20,30,40,50,60' };
 
   function num(v, d) { if (v === '' || v === null || v === undefined) return d; var x = parseFloat(String(v).replace(',', '.')); return isFinite(x) ? x : d; }
   function str(v) { return v === null || v === undefined ? '' : String(v).trim(); }
@@ -95,7 +95,7 @@ var RaidEngine = (function () {
   function combatEnemy(S, ev, opt) {
     opt = opt || {}; var c = S.data.cfg, p = ev.params, count = Math.max(1, Math.round(num(opt.count, num(p.count, 1))));
     var party = S.squad.map(function (u) { return { id: u.id, name: u.name, level: u.level, types: u.types, stats: u.stats, moves: u.moves, hp: u.hp, maxHp: u.maxHp }; });
-    var r = S.combat.encounter({ party: party, count: count, step: S.step, steps: S.steps, rng: S.rng, maxRounds: c.maxRounds, levelOffset: opt.levelOffset, statRate: opt.statRate });
+    var r = S.combat.encounter({ party: party, count: count, step: S.step, steps: S.steps, twoLeg: S.twoLeg, rng: S.rng, maxRounds: c.maxRounds, levelOffset: opt.levelOffset, statRate: opt.statRate });
     if (r.skipped) return { text: r.skipped, details: [], combat: { skipped: r.skipped } };
     r.battle.party.forEach(function (u, i) { S.squad[i].hp = u.hp; });
     var healPct = num(S.combat.postCombatHealPct, 0), healed = [];   /* Owner 21/12: mỗi con CÒN SỐNG hồi 10% HP tối đa sau mỗi trận (kẹp ở HP tối đa) */
@@ -268,11 +268,12 @@ var RaidEngine = (function () {
   function copyLoot(l) { var o = {}; Object.keys(l).forEach(function (k) { o[k] = { name: l[k].name, qty: l[k].qty }; }); return o; }
   /** Mô phỏng toàn bộ raid (đến khi kết thúc tự nhiên) và ghi lại ảnh chụp từng bước. */
   function simulate(data, o) {
-    var c = data.cfg, interval = Math.max(1, c.eventIntervalSec), duration = Math.min(Math.max(1, num(o.durationSec, c.maxDurationSec)), c.maxDurationSec), steps = Math.floor(duration / interval);
+    var c = data.cfg, interval = Math.max(1, c.eventIntervalSec), duration = Math.min(Math.max(1, num(o.durationSec, c.maxDurationSec)), c.maxDurationSec), twoLeg = num(c.twoLeg, 0) !== 0,
+      steps = twoLeg ? 2 * Math.floor(duration / 2 / interval) : Math.floor(duration / interval);   /* RAID-06: lượt đi = lượt về = đúng số sự kiện bằng nhau */
     var S = { data: data, rng: rngNew(o.seed), squad: o.squad.map(function (u) { var mh = Math.max(1, num(u.maxHp, 100)); return { id: u.id, name: u.name || u.id, level: u.level, maxHp: mh, hp: mh, atk: num(u.atk, 10), def: num(u.def, 0), types: u.types, stats: u.stats, moves: u.moves }; }),
       buffs: [], loot: {}, stats: { kills: 0, fled: 0, events: 0 } }, pool = expand(data), snaps = [], reason = 'time', endStep = steps, i;
     var thr = Math.max(0, num(o.autoRecallHpPct, 0));
-    S.combat = o.combat || null; S.steps = steps;
+    S.combat = o.combat || null; S.steps = steps; S.twoLeg = twoLeg;
     S.combatOk = !!S.combat && S.squad.length > 0 && S.squad.every(function (u) { return u.stats && u.moves && u.moves.length; });
     for (i = 1; i <= steps; i++) {
       S.step = i;
@@ -280,7 +281,7 @@ var RaidEngine = (function () {
       S.stats.events++;
       S.buffs.forEach(function (b) { if (b.fresh) b.fresh = false; else b.steps--; }); S.buffs = S.buffs.filter(function (b) { return b.steps > 0; });
       if (!S.combatOk) S.squad.forEach(function (u) { if (u.hp > 0) u.hp = Math.min(u.maxHp, u.hp + u.maxHp * c.regenPctPerStep); });
-      snaps.push({ step: i, t: i * interval, type: ev.type, eventId: ev.id, text: r.text, details: r.details, combat: r.combat || null, rolls: r.rolls || null, hp: hpNames(S), loot: copyLoot(S.loot), kills: S.stats.kills, fled: S.stats.fled, alive: alive(S).length,
+      snaps.push({ step: i, t: i * interval, type: ev.type, eventId: ev.id, text: r.text, details: r.details, combat: r.combat || null, rolls: r.rolls || null, leg: twoLeg ? (i <= steps / 2 ? 'out' : 'return') : null, hp: hpNames(S), loot: copyLoot(S.loot), kills: S.stats.kills, fled: S.stats.fled, alive: alive(S).length,
         squad: S.squad.map(function (u) { return Math.round(u.hp); }) });
       var tot = 0, mx = 0; S.squad.forEach(function (u) { tot += u.hp; mx += u.maxHp; });
       if (!alive(S).length) { reason = 'wipe'; endStep = i; break; }
@@ -303,7 +304,7 @@ var RaidEngine = (function () {
       loot = kept; lost = true;
     }
     var lootMap = {}, lootList = []; Object.keys(loot).forEach(function (k) { if (loot[k].qty > 0) { lootMap[k] = loot[k].qty; lootList.push({ id: k, name: loot[k].name, qty: loot[k].qty }); } });
-    return { status: ended ? 'ended' : 'running', endReason: ended ? reason : null, returnAtSec: ended ? endAt : null, plannedEndSec: naturalAt, log: sim.snaps.slice(0, cut).map(function (s) { var o = { step: s.step, t: s.t, type: s.type, eventId: s.eventId, text: s.text, details: s.details, combat: s.combat, hp: s.hp }; if (s.rolls) o.rolls = s.rolls; return o; }),   /* rolls chỉ có ở event Catalog (RAID-05); event cũ giữ nguyên hình dạng log */
+    return { status: ended ? 'ended' : 'running', endReason: ended ? reason : null, returnAtSec: ended ? endAt : null, plannedEndSec: naturalAt, log: sim.snaps.slice(0, cut).map(function (s) { var o = { step: s.step, t: s.t, type: s.type, eventId: s.eventId, text: s.text, details: s.details, combat: s.combat, hp: s.hp }; if (s.rolls) o.rolls = s.rolls; if (s.leg) o.leg = s.leg; return o; }),   /* rolls chỉ có ở event Catalog (RAID-05); event cũ giữ nguyên hình dạng log */
       loot: lootMap, lootList: lootList, squad: o.squad.map(function (u, k) { var mh = Math.max(1, num(u.maxHp, 100)); return { id: u.id, name: u.name || u.id, maxHp: mh, hp: Math.min(mh, hpNow[k]), alive: hpNow[k] > 0 }; }),
       stats: { steps: cut, kills: snap ? snap.kills : 0, fled: snap ? snap.fled : 0, durationSec: sim.duration, intervalSec: interval }, lostOnWipe: lost };
   }

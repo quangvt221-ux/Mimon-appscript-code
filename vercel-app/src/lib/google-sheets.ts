@@ -332,7 +332,8 @@ function buildCatalog(sheets: Record<string, unknown[][]>) {
   const raidCfg = { on: cfgNum('RaidEnable', 1) > 0, minSec: cfgNum('RaidMinSec', 600, 60), maxSec: raidData.cfg.maxDurationSec,
     squad: Math.max(1, Math.round(cfgNum('RaidSquad', 3, 1))), hpMul: cfgNum('RaidHpMul', 1, 0.01),
     atkMul: cfgNum('RaidAtkMul', 1, 0.01), defMul: cfgNum('RaidDefMul', 1, 0.01),
-    intervalSec: raidData.cfg.eventIntervalSec, keepOnWipe: raidData.cfg.lootKeepOnWipe };
+    intervalSec: raidData.cfg.eventIntervalSec, keepOnWipe: raidData.cfg.lootKeepOnWipe,
+    twoLeg: Number(raidData.cfg.twoLeg || 0) !== 0, outboundMin: String(raidData.cfg.outboundMinutes || '').split(',').map((x: string) => parseInt(x, 10)).filter((x: number) => x > 0) as number[] };
   const trainingRoomCfg = { base: cfgNum('TrainRoomBase', 500), step: cfgNum('TrainRoomStep', 200), speed: cfgNum('TrainRoomSpeed', 2, 1),
     itemPct: Math.min(100, cfgNum('TrainRoomItemPct', 40)), maxHours: cfgNum('TrainRoomMaxHours', 24, 1),
     goldMin: Math.round(cfgNum('TrainRoomGoldMin', 3)), goldMax: Math.round(cfgNum('TrainRoomGoldMax', 8)),

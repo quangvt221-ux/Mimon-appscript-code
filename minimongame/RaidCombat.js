@@ -157,7 +157,12 @@ var RaidCombat = (function () {
     };
   }
   /** Môi trường theo thời gian chuyến đi: chia đều 3 phần (Rừng, Cầu, Hang). step 1..steps theo kế hoạch (không phụ thuộc gọi về sớm). */
-  function environmentAt(step, steps) {
+  function environmentAt(step, steps, twoLeg) {
+    if (twoLeg) {   /* RAID-06: lượt đi Rừng→Cầu→Hang, lượt về Hang→Cầu→Rừng, mỗi lượt chia đều theo thời gian */
+      var half = Math.max(1, steps / 2), s = Math.max(0, step - 1),   /* step của engine đếm từ 1 */
+ n2 = ENVIRONMENTS.length, back = s >= half, k = Math.floor((back ? s - half : s) * n2 / half);
+      k = Math.max(0, Math.min(n2 - 1, k)); return ENVIRONMENTS[back ? n2 - 1 - k : k];
+    }
     var n = ENVIRONMENTS.length, i = Math.floor((Math.max(1, step) - 1) * n / Math.max(1, steps));
     return ENVIRONMENTS[Math.max(0, Math.min(n - 1, i))];
   }

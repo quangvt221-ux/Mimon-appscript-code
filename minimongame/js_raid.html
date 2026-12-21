@@ -320,10 +320,11 @@ function raidDraw(){
   if(!a){
     if(!RAID.dur){RAID.dur=Math.min(c.maxSec,Math.max(c.minSec,3600))}
     var need=Math.min(c.squad,S.inv.length),selectedWhy=RAID.sel.map(function(id){var it=S.inv.filter(function(x){return String(x.iid)===String(id)})[0];return raidMonReason(it)}).filter(Boolean)[0]||'',canStart=RAID.sel.length===need&&!selectedWhy;
-    var presets=[1800,3600,7200,14400,28800].filter(function(x){return x>=c.minSec&&x<=c.maxSec});if(presets.indexOf(c.maxSec)<0)presets.push(c.maxSec);
+    var presets=c.twoLeg?(c.outboundMin||[]).map(function(m){return m*120}):[1800,3600,7200,14400,28800].filter(function(x){return x>=c.minSec&&x<=c.maxSec});if(!c.twoLeg&&presets.indexOf(c.maxSec)<0)presets.push(c.maxSec);
+    if(c.twoLeg&&presets.indexOf(RAID.dur)<0)RAID.dur=presets[0]||RAID.dur;
     h='<div class="panel"><div class="rd-hero"><div><h2 style="margin:0">🧭 Raid thám hiểm</h2><div class="muted small">Gửi '+need+' Minimon đi thám hiểm chạy ngầm. Cứ '+Math.round(c.intervalSec/60*10)/10+' phút xảy ra 1 sự kiện: đánh quái, nhặt đồ, bẫy, suối hồi máu... Đóng game vẫn chạy, quay lại xem nhật ký và nhận thưởng.</div></div></div>'+
       '<h3 style="margin:14px 0 4px">1. Chọn đội ('+RAID.sel.length+'/'+need+')</h3><div class="rd-sel">'+raidMonCards()+'</div>'+
-      '<h3 style="margin:10px 0 4px">2. Thời lượng</h3><div class="rd-opts">'+presets.map(function(x){return '<button class="btn small'+(RAID.dur===x?' on':'')+'" data-rdur="'+x+'">'+raidDur(x*1000)+'</button>'}).join('')+'</div>'+
+      '<h3 style="margin:10px 0 4px">2. Thời lượng</h3><div class="rd-opts">'+presets.map(function(x){return '<button class="btn small'+(RAID.dur===x?' on':'')+'" data-rdur="'+x+'">'+(c.twoLeg?'Đi '+raidDur(x*500)+' · về '+raidDur(x*500):raidDur(x*1000))+'</button>'}).join('')+'</div>'+
       '<h3 style="margin:10px 0 4px">3. Tự về khi tổng máu còn dưới</h3><div class="rd-opts">'+[0,20,30,40,50].map(function(x){return '<button class="btn small'+(RAID.auto===x?' on':'')+'" data-rauto="'+x+'">'+(x?x+'%':'Tắt')+'</button>'}).join('')+'</div>'+
       '<p class="muted small">Đi lâu mà không đặt ngưỡng tự về thì rất dễ cả đội gục. Gục hết thì chỉ giữ '+Math.round(c.keepOnWipe*100)+'% chiến lợi phẩm. Con đã gục không đánh tiếp trong chuyến. Mỗi Minimon chỉ raid 1 lần mỗi ngày (đổi ngày lúc 0h giờ Việt Nam), kể cả khi gọi về sớm.</p>'+
       '<button class="btn pri rd-go" data-rstart="1"'+(canStart?'':' disabled')+(selectedWhy?' title="'+esc(selectedWhy)+'"':'')+'>Bắt đầu thám hiểm</button></div>';
