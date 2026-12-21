@@ -55,8 +55,8 @@ function trDraw(){
   h+='<div class="trsec">Chiêu cơ bản (đặt lại miễn phí)</div>'+(freeIds.map(function(id){return trRow(id,it,'free')}).join('')||'<div class="small muted">Không có.</div>');
   if(learnedIds.length)h+='<div class="trsec">Đã học</div>'+learnedIds.map(function(id){return trRow(id,it,'learned')}).join('');
   h+='<div class="trsec">Move pool (học 1 lần, sau đó đổi tự do)</div>'+(pool.map(function(id){return trRow(id,it,'pool')}).join('')||'<div class="small muted">'+(((S.movePool||{})[it.sid]||[]).length?'Đã học hết các chiêu trong pool.':'Minimon này chưa có chiêu nào trong Move pool.')+'</div>');
-  var pm=TR.pick&&S.rawMoves[TR.pick],pickCost=pm?trPickCost(it,TR.pick):0,shortGold=!!pm&&S.coins<pickCost,lockTitle=busyReason||(shortGold?'Không đủ xu — cần '+pickCost+', hiện có '+S.coins+'.':'');
-  h+='<div class="trfoot">'+(pm?'<span class="small">Chọn: <b>'+esc(pm.ten)+'</b> · thay vào:</span><button class="btn pri small" data-trslot="1"'+(TR.busy||shortGold||!!busyReason?' disabled':'')+(lockTitle?' title="'+esc(lockTitle)+'"':'')+'>Ô 1 ('+esc((S.rawMoves[it.move1]||{}).ten||'-')+')</button><button class="btn pri small" data-trslot="2"'+(TR.busy||shortGold||!!busyReason?' disabled':'')+(lockTitle?' title="'+esc(lockTitle)+'"':'')+'>Ô 2 ('+esc((S.rawMoves[it.move2]||{}).ten||'-')+')</button>':'<span class="small muted">Chọn một chiêu ở trên để học hoặc đặt vào ô chiêu.</span>')+(busyReason?'<span class="small muted">🔒 '+esc(busyReason)+'</span>':'')+'<span class="msg" id="tr-msg"></span></div>';
+  var pm=TR.pick&&S.rawMoves[TR.pick],pickCost=pm?trPickCost(it,TR.pick):0,configCost=!!pm&&pickCost<0,shortGold=!!pm&&!configCost&&S.coins<pickCost,lockTitle=busyReason||(configCost?'Chưa cấu hình Movecostperlevel trong Config.':(shortGold?'Không đủ xu — cần '+pickCost+', hiện có '+S.coins+'.':''));
+  h+='<div class="trfoot">'+(pm?'<span class="small">Chọn: <b>'+esc(pm.ten)+'</b> · thay vào:</span><button class="btn pri small" data-trslot="1"'+(TR.busy||configCost||shortGold||!!busyReason?' disabled':'')+(lockTitle?' title="'+esc(lockTitle)+'"':'')+'>Ô 1 ('+esc((S.rawMoves[it.move1]||{}).ten||'-')+')</button><button class="btn pri small" data-trslot="2"'+(TR.busy||shortGold||!!busyReason?' disabled':'')+(lockTitle?' title="'+esc(lockTitle)+'"':'')+'>Ô 2 ('+esc((S.rawMoves[it.move2]||{}).ten||'-')+')</button>':'<span class="small muted">Chọn một chiêu ở trên để học hoặc đặt vào ô chiêu.</span>')+(busyReason?'<span class="small muted">🔒 '+esc(busyReason)+'</span>':'')+'<span class="msg" id="tr-msg"></span></div>';
   box.innerHTML=h;
 }
 function trIvBody(it){
@@ -115,7 +115,7 @@ document.addEventListener('click',function(e){
   if(t.dataset.trtab){TR.tab=t.dataset.trtab;trDraw();return}
   if(t.dataset.trivgo){trIvDo();return}
 
-  if(t.dataset.trpick){if(t.dataset.lock){var id=t.dataset.trpick;toast(t.dataset.lock==='busy'?(t.dataset.lockmsg||'Minimon đang bận.'):t.dataset.lock==='gold'?'Không đủ xu: cần '+trCost(id)+', hiện có '+S.coins+'.':'Chưa đủ level để học chiêu này.');return}TR.pick=t.dataset.trpick;trDraw();return}
+  if(t.dataset.trpick){if(t.dataset.lock){toast(t.dataset.lockmsg||'Chiêu này hiện chưa thể học.');return}TR.pick=t.dataset.trpick;trDraw();return}
   if(t.dataset.trslot){trDo(+t.dataset.trslot);return}
   if(t.dataset.trclose||(t.id==='tr-modal'&&e.target===t))trClose();
 });
