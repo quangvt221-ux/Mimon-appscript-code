@@ -169,7 +169,8 @@
   /* ---------------- Mô hình dữ liệu ---------------- */
   /* data = {cfg(thô), mons:[{id,ten,types,hp,atk,def,satk,sdef,spe,crit,grow,evoLev,move1,move2,range,price,rarity,size,...}],
              moves:{id:{...}}, evo:[{from,to,item}], chart:{Atk:{Def:mult}}, abilities:[], items:{} } */
-  function buildModel(data, overrides) {
+  function buildModel(data, overrides) { var M = buildModel0(data, overrides); M.movePool = data.movePool || {}; M.best = {}; return M; }
+  function buildModel0(data, overrides) {
     var M = { cfg: makeCfg(data.cfg), mons: {}, list: [], kids: {}, paths: [], chart: data.chart || {}, moves: {}, abilities: data.abilities || [], items: data.items || {}, raw: data };
     (data.mons || []).forEach(function (m0) {
       var m = copy(m0), ov = overrides && overrides[m.id];
@@ -389,7 +390,7 @@
   function emptySt() { return { burn: 0, poison: 0, para: 0, freeze: 0, sleep: 0, slow: 0, confuse: 0, silent: 0, fear: 0, blind: 0, taunt: 0 }; }
 
   /* Hồ sơ chiến đấu của 1 Minimon (chỉ phụ thuộc chỉ số + chiêu). N = số địch cùng lúc (chỉ tác động chiêu Double/AoE). */
-  function makeProfile(M, stats, mon, lv, opt) {
+  function makeProfile0(M, stats, mon, lv, opt) {
     opt = opt || {};
     var c = M.cfg, H = opt.horizon || 30, N = Math.max(1, opt.targets || 1);
     var u = {
@@ -418,7 +419,7 @@
         var toSelf = f.scopes.indexOf('self') >= 0 || f.scopes.indexOf('all') >= 0, toOpp = f.scopes.indexOf('target') >= 0 || f.scopes.indexOf('all') >= 0, toAli = f.scopes.indexOf('ali') >= 0;
         if (toAli && !toSelf && !toOpp) {
           var supUp = dur === Infinity ? 1 : uptime(cSelf, dur, p);
-          u.statusOff += supUp * (f.k === 'heal' ? (f.n || 30) / 100 : .25) * (mv.target === 'aoe' ? 1.5 : 1);
+          u.support = (u.support || 0) + supUp * (f.k === 'heal' ? (f.n || 30) / 100 : .25); u.statusOff += supUp * (f.k === 'heal' ? (f.n || 30) / 100 : .25) * (mv.target === 'aoe' ? 1.5 : 1);
         }
         if (f.k === 'fix') src.fix = f.n;
         else if (f.k === 'drain') src.drain += f.n / 100;
@@ -431,7 +432,7 @@
         else if (f.k === 'clone' || f.k === 'summon') {
           if (toSelf) {
             var cup = dur === Infinity ? 1 : uptime(cSelf, dur, p);
-            u.cloneDpsMul += (f.n != null ? f.n / 100 : (c.cloneDmg != null ? c.cloneDmg : .5)) * cup;
+            src.clonePct = f.n != null ? f.n / 100 : (c.cloneDmg != null ? c.cloneDmg : .5); u.cloneDpsMul += (f.n != null ? f.n / 100 : (c.cloneDmg != null ? c.cloneDmg : .5)) * cup;
             u.cloneEhpMul += (f.n != null ? f.n / 100 : (c.cloneHp != null ? c.cloneHp : .5)) * cup;
           }
         }
@@ -465,8 +466,8 @@
           else if (code === 'mirror') { if (toSelf) u.mirror = Math.min(.95, u.mirror + uptime(cSelf, dur, p)); }
           else if (code === 'hidden') { if (toSelf) u.hidden = Math.min(.9, u.hidden + uptime(cSelf, dur, p) * .5); }
           else if (code === 'armor') { if (toSelf) u.armorPS += (f.n / 100) / p; }
-          else if (code === 'reflect') { if (toSelf) u.reflectPS.push({ pct: f.n / 100, up: uptime(cSelf, dur, p) }); }
-          else if (code === 'thorn') { if (toSelf) u.reflectPS.push({ pct: (f.n == null ? FX_DEFN.thorn : f.n) / 100, up: uptime(cSelf, dur, p) }); }
+          else if (code === 'reflect') { if (toSelf) u.reflectPS.push({ k: 'reflect', pct: f.n / 100, up: uptime(cSelf, dur, p) }); }
+          else if (code === 'thorn') { if (toSelf) u.reflectPS.push({ k: 'thorn', pct: (f.n == null ? FX_DEFN.thorn : f.n) / 100, up: uptime(cSelf, dur, p) }); }
           else if (code === 'recharge') { if (toSelf) u.lostTime += (dur === Infinity ? 0 : dur) / p * .5; else stTmp.freeze = Math.min(1, stTmp.freeze + (dur || 2) * cOpp / p); }
           else if (code === 'flinch') { if (toOpp) stTmp.freeze = Math.min(1, stTmp.freeze + (dur || 1) * cOpp / p * .6); }
         }
@@ -482,6 +483,59 @@
     u.dotPS = u.oppSt.burn * .03 + u.oppSt.poison * .035;
     u.lostTime = clamp(u.lostTime, 0, .6);
     return u;
+  }
+
+  /* MBL_SCORE_V1: hệ số điểm POW / TANK */
+  var SCORE_DEF = { best: 1, buff: .8, burnPow: .25, poison: .25, reflect: 1, thorn: 1, shield: 1.2, debuff: .8, status: .5, recoil: 1 };
+  var SCORE = copy(SCORE_DEF);
+  try { var saved = JSON.parse(localStorage.getItem('mbl_score') || '{}'); Object.keys(SCORE).forEach(function (k) { if (isFinite(saved[k])) SCORE[k] = +saved[k]; }); } catch (e) { }
+  var ST_W = { freeze: 1.4, sleep: 1.4, fear: 1.1, para: 1, silent: .9, taunt: .8, slow: .7, confuse: .7, blind: .6, burn: .6 };
+
+  function scoreParts(P) {
+    var a = { buff: (P.selfCrit || 0) / 100, debuff: 0, reflect: 0, thorn: 0, status: 0 };
+    Object.keys(P.selfStg).forEach(function (k) { a.buff += Math.max(0, P.selfStg[k] - 1); });
+    Object.keys(P.oppStg).forEach(function (k) { a.debuff += Math.max(0, 1 - P.oppStg[k]); });
+    (P.reflectPS || []).forEach(function (r) { a[r.k || 'reflect'] += r.pct * r.up; });
+    Object.keys(ST_W).forEach(function (k) { a.status += (P.oppSt[k] || 0) * ST_W[k]; });
+    return a;
+  }
+  function rating(M, P, ref, tw, ps, F) {
+    var Q = copy(P);
+    Q.selfStg = emptyStg(); Q.oppStg = emptyStg(); Q.selfCrit = 0; Q.shield = 0; Q.reflectPS = []; Q.dotPS = 0; Q.statusOff = 0; Q.cloneDpsMul = 0; Q.src = P.src.map(function (s) { var n = copy(s); n.recoil = 0; return n; });
+    var r = ratingBase(M, Q, ref, tw, ps, F), a = scoreParts(P), base = r.off;
+    var refl = SCORE.reflect * a.reflect + SCORE.thorn * a.thorn;
+    var rec = 0, clone = 0;
+    P.src.forEach(function (s) {
+      if (!s.tackle) rec += s.recoil || 0;
+      if (s.clonePct) r.parts.forEach(function (p, i) { if (P.src[i] !== s) clone += s.clonePct * p.dps; });
+    });
+    r.off = clone + base * (1 + SCORE.buff * a.buff + SCORE.burnPow * (P.oppSt.burn || 0) + SCORE.poison * (P.oppSt.poison || 0) + refl + (P.support || 0));
+    r.ehp = r.ehp * (1 + SCORE.shield * (P.shield || 0) + SCORE.debuff * a.debuff + SCORE.status * a.status);
+    r.ehp *= Math.max(0, 1 - SCORE.recoil * rec); r.cloneDps = clone; r.reflectDps = base * refl; r.statusOffDps = base * (P.support || 0);
+    var x = F && F.wOff != null ? F.wOff : .5, y = F && F.wEhp != null ? F.wEhp : .5;
+    r.power = Math.pow(Math.max(r.off, 1e-9), x) * Math.pow(Math.max(r.ehp, 1e-9), y);
+    return r;
+  }
+
+  /* Chọn 2 chiêu cho POW cao nhất trong những chiêu học được */
+  function bestMoves(M, stats, mon, lv, opt, metric) {
+    if (!metric && M.best[mon.id]) return M.best[mon.id];
+    var ids = [];
+    (M.movePool[mon.id] || []).concat([mon.move1, mon.move2]).forEach(function (id) { if (id && id !== 'MV000' && M.moves[id] && ids.indexOf(id) < 0) ids.push(id); });
+    var ref = { hp: 1000, atk: stats.atk, def: stats.def, satk: stats.satk, sdef: stats.sdef, spe: stats.spe }, tw = {};
+    TYPES.forEach(function (t) { tw[t] = 1 / TYPES.length; });
+    function pow(a, b) { var m = copy(mon); m.move1 = a; m.move2 = b; var r = rating(M, makeProfile0(M, stats, m, lv, opt), ref, tw, .5, {}); return metric === 'tank' ? r.ehp + r.off * .001 : r.off; }
+    function top(list, val) { var best = null, v = -1; list.forEach(function (id) { var s = val(id); if (s > v) { v = s; best = id; } }); return best; }
+    var first = top(ids, function (id) { return pow(id, id); });
+    var second = top(ids.filter(function (id) { return id !== first; }), function (id) { return pow(first, id); });
+    if (second) first = top(ids.filter(function (id) { return id !== second; }), function (id) { return pow(id, second); });
+    var two = [first || mon.move1, second || first || mon.move2];
+    if (!metric) M.best[mon.id] = two;
+    return two;
+  }
+  function makeProfile(M, stats, mon, lv, opt) {
+    if (SCORE.best && M.movePool) { var two = bestMoves(M, stats, mon, lv, opt || {}); mon = copy(mon); mon.move1 = two[0]; mon.move2 = two[1]; }
+    return makeProfile0(M, stats, mon, lv, opt);
   }
 
   function catOk(e, s) {
@@ -567,7 +621,7 @@
 
   /* Chỉ số tổng hợp.  OFF = sát thương/giây lên mục tiêu chuẩn (hệ trung tính); BULK = HP hiệu dụng (HP / sát thương nhận theo
      DEF-SDEF và theo hệ phổ biến); POWER = căn(OFF x BULK) */
-  function rating(M, P, ref, tw, ps, F) {
+  function ratingBase(M, P, ref, tw, ps, F) {
     F = F || {};
     var rd = F.refDef > 0 ? F.refDef : 1;
     var c = P.cfg || {};
@@ -630,7 +684,7 @@
 
   var API = { KEYS: KEYS, typeModel: typeModel, TYPES: TYPES, makeCfg: makeCfg, buildModel: buildModel, statsForPath: statsForPath, evoLevels: evoLevels, lvGain: lvGain, lvMax: lvMax, freshStored: freshStored,
     evolveStored: evolveStored, evoFactor: evoFactor, scaledAt: scaledAt, simulate: simulate, danStep: danStep, clampDan: clampDan, abilityStat: abilityStat, abilityRuleOk: abilityRuleOk,
-    applyHoldAbility: applyHoldAbility, PAIRS: PAIRS, parseFx: parseFx, typeMult: typeMult, cdScale: cdScale, moveSpeed: moveSpeed, makeProfile: makeProfile, duel: duel, rates: rates,
+    applyHoldAbility: applyHoldAbility, PAIRS: PAIRS, parseFx: parseFx, typeMult: typeMult, cdScale: cdScale, moveSpeed: moveSpeed, makeProfile: makeProfile, SCORE: SCORE, SCORE_DEF: SCORE_DEF, pickMoves: bestMoves, duel: duel, rates: rates,
     rating: rating, typeWeights: typeWeights, physShare: physShare, defTypeAvg: defTypeAvg, TACKLE: TACKLE, tackleMove: tackleMove, f1: f1, num: num, clamp: clamp, uptime: uptime, stageAvg: stageAvg, pctVal: pctVal, growVal: growVal, reHits: reHits };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.MME = API;
 })(typeof self !== 'undefined' ? self : this);
