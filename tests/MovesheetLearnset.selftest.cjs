@@ -14,16 +14,15 @@ function makeSheet(values) {
 }
 function makeContext(sheets) {
   const ss = { getSheetByName: (name) => sheets[name] || null };
-  const context = {
-    getSS_: () => ss,
-    str_: (value, fallback = '') => {
-      const text = value == null ? '' : String(value).trim();
-      return text || fallback;
-    },
-    Logger: { log() {} },
-  };
+  const context = { Logger: { log() {} } };
   vm.createContext(context);
   vm.runInContext(source, context, { filename: 'Code.js' });
+  // Override Apps Script spreadsheet helpers after loading the production source.
+  context.getSS_ = () => ss;
+  context.str_ = (value, fallback = '') => {
+    const text = value == null ? '' : String(value).trim();
+    return text || fallback;
+  };
   return context;
 }
 
