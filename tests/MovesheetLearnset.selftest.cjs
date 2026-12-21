@@ -5,6 +5,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const source = fs.readFileSync(path.join(__dirname, '../minimongame/Code.js'), 'utf8');
+const trainingSource = fs.readFileSync(path.join(__dirname, '../minimongame/Training.js'), 'utf8');
 function makeSheet(values) {
   return {
     getLastRow: () => values.length,
@@ -63,4 +64,17 @@ const legacyLearnset = legacy.moveLearnsetRead_();
 assert.deepEqual(Array.from(legacyPool.M001), ['MV007', 'MV008']);
 assert.equal(legacyLearnset.hasMovesheet, false);
 assert.deepEqual(Object.keys(legacyLearnset.levels), []);
-console.log('MovesheetLearnset self-test: PASS');
+// Exercise the production pricing helper, not a duplicated test formula.
+const trainingContext = { isFinite, Number, Math, Error };
+vm.createContext(trainingContext);
+const helperStart = trainingSource.indexOf('function learnCostOf_(');
+const helperEnd = trainingSource.indexOf('function learnedSet_(', helperStart);
+assert.ok(helperStart >= 0 && helperEnd > helperStart, 'pricing helper source exists');
+vm.runInContext(trainingSource.slice(helperStart, helperEnd), trainingContext);
+const fixedCosts = { MV: 200, SM: 600, UL: 1500, perLevel: 50 };
+assert.equal(trainingContext.learnCostForMove_('MV002', 0, true, fixedCosts), 200, 'x uses fixed Config price');
+assert.equal(trainingContext.learnCostForMove_('MV002', 6, true, fixedCosts), 300, 'numeric Movesheet level uses level × multiplier');
+assert.equal(trainingContext.learnCostForMove_('SM002', 8, true, fixedCosts), 400, 'numeric cost is independent of move ID prefix');
+assert.equal(trainingContext.learnCostForMove_('MV002', 8, false, fixedCosts), 200, 'legacy fallback keeps fixed price');
+assert.throws(() => trainingContext.learnCostForMove_('MV002', 6, true, { ...fixedCosts, perLevel: 0 }), /Movecostperlevel/);
+console.log('MovesheetLearnset + move pricing self-test: PASS');
