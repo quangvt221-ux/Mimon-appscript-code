@@ -12,7 +12,7 @@ A positive integer in a Movesheet cell is the minimum Minimon level required to 
 - `Evolution`: ancestry used to determine inherited basic moves.
 - `Movesheet`: per-species move eligibility and required level; authoritative when present.
 - `Move`: combat definition. `LvR` is legacy fallback only when Movesheet is absent.
-- `Config`: existing one-time learn cost configuration.
+- `Config`: `LearnCostMV`, `LearnCostSM`, `LearnCostUL` are fixed prices for `x`; `Movecostperlevel` is the multiplier for numeric Movesheet cells.
 - Player inventory state: two equipped slots and persistent `Learned` move IDs.
 
 ## Movesheet cell contract
@@ -35,7 +35,7 @@ Only positive whole numbers are valid gates. Decimal, negative, and arbitrary te
 4. Check membership in the species move pool (x or positive integer).
 5. If Movesheet exists, apply the per-species numeric level gate. If absent, retain legacy Move.LvR behavior.
 6. A move already in the instance's Learned list can be re-equipped without a second charge or a new level gate.
-7. For a newly learned non-basic move, charge the existing Config cost once, persist the ID in Learned, and equip it in the requested slot.
+7. For a newly learned non-basic move, charge once and persist the ID in Learned: `x` uses the fixed price selected by move-ID prefix (`LearnCostMV/SM/UL`, other prefixes use MV); a positive integer Movesheet cell costs `required level × Movecostperlevel`. Round the result to a whole coin. If the multiplier is missing/zero, reject the numeric move with a Config error rather than making it free.
 8. Preserve the existing PP reset after changing a move slot.
 
 Reaching the required level changes eligibility only. It must not write to Learned or either equipped slot.
@@ -51,6 +51,7 @@ Existing Learned IDs remain attached to the Minimon instance. The new species ge
 - Expose `hasMovesheet` to distinguish authoritative Movesheet from legacy fallback.
 - GAS and Vercel server paths must enforce the same gate.
 - Client lock/display is informative; server validation is authoritative.
+- `learnCost` exposes fixed MV/SM/UL prices plus `perLevel`; GAS and Vercel use the same pricing rule.
 - No spreadsheet values are migrated or rewritten by this code change.
 
 ## Touched files
@@ -68,6 +69,7 @@ Existing Learned IDs remain attached to the Minimon instance. The new species ge
 - Numeric cells are listed as eligible moves but remain locked below their required level.
 - At/above the required level the player may choose the move; no automatic learning occurs.
 - x is eligible at any level; b/y remain free; blank/0 is not permitted.
+- `x` retains fixed Config prices; numeric cells cost required level × `Movecostperlevel`.
 - One-time cost, Learned persistence, free re-equip, two slots, and PP reset are unchanged.
 - Legacy Move Pool + Move.LvR behavior applies only when Movesheet is absent.
 - GAS and Vercel agree.
