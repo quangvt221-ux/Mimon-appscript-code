@@ -284,7 +284,7 @@ function simBuildDock(){
       simFld('','<div id="sim-rl-msg">Dùng sau khi sửa link ảnh / Cols-Rows-FPS trong sheet Asset, AssetDuo hoặc Stage. Game đọc lại sheet (bỏ bộ nhớ đệm máy chủ), xóa ảnh đã tải rồi tải lại.</div>','wide')+
     '</div>'+
     '<div class="simpane simdmg-pane" data-pane="log">'+simDamageLogHtml()+'</div></div>';
-  $('#dock details').forEach(function(x){x.open=true});
+  $$('#dock details').forEach(function(x){x.open=true});
   simLabels();simInfo();simV2Info();simTlInfo();simStInfo();simAbInfos();simDamageLogRender();
 }
 function simAbInfos(){[['a','abA'],['al','abAl'],['d','abD']].forEach(function(p){var e=$('#sim-abi-'+p[0]);if(e)e.innerHTML=simAbInfoHtml(SIM[p[1]])})}
