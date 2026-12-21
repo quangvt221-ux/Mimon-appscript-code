@@ -50,6 +50,8 @@
 | [TASK-0023](TASK-0023.md) | Hoàn thiện Dungeon | READY — khảo sát mode | Chưa giao | #52 |
 | [TASK-0024](TASK-0024.md) | Hoàn thiện Raid | RAID-01 audit + harness hoàn tất (71 PASS); RAID-02 code + sandbox (28 PASS) + SQL trên PostgreSQL/PGlite (30 kiểm tra PASS) hoàn tất; GAS/Supabase/Vercel/browser/đồng thời NOT RUN, chờ Owner review. RAID-03 chưa bắt đầu | Claude1 — RAID-01/02; branch `feature/raid-01-audit-tests` | #53 |
 | [TASK-0025](TASK-0025.md) | Weather System | COMPLETE theo xác nhận Owner; gameplay acceptance vẫn NOT RUN | Claude1 / Owner xác nhận | #56 |
+| [TASK-0026](TASK-0026.md) | Raid: animation sự kiện bằng Canvas (task phụ của TASK-0024) | PLANNED — chưa bắt đầu | Claude / Owner | chưa tạo |
+| [TASK-0027](TASK-0027.md) | Raid: nâng cấp hình ảnh, asset pixel nhẹ gộp atlas (task phụ của TASK-0024) | PLANNED — chưa bắt đầu | Claude / Owner | chưa tạo |
 
 ## Quy tắc AI được giao lần cuối
 
