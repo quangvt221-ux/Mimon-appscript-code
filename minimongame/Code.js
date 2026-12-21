@@ -85,7 +85,7 @@ function jsonOutput_(data) {
 function gameCatalog_() {
   return run_(function () {
     var mons = minimonList_();
-    return { success: true, catalog: { minimon: mons, moves: moveList_(), typeChart: typeChart_(), stages: stageList_(), items: itemList_(), evolutions: evoList_(mons), movePool: movePoolMap_(), assets: assetMap_(), assetDuo: assetDuoRows_(), assetCfg: assetDuoCfg_() } };
+    return { success: true, catalog: { minimon: mons, moves: moveList_(), typeChart: typeChart_(), stages: stageList_(), items: itemList_(), evolutions: evoList_(mons), movePool: movePoolMap_(), moveLearnLevels: moveLearnsetMap_().levels, hasMovesheet: moveLearnsetMap_().hasMovesheet, assets: assetMap_(), assetDuo: assetDuoRows_(), assetCfg: assetDuoCfg_() } };
   });
 }
 
@@ -402,8 +402,8 @@ function minimonRead_() {
 }
 
 /** Move học được của từng Minimon (không gồm chiêu cơ bản và chiêu của bản tiến hóa trước, Gallery tự lấy).
- *  Ưu tiên sheet "Movesheet" (bảng tích chọn): cột B = Move ID, dòng 2 = Minimon ID (từ cột C), ô giao nhau = "x" là học được
- *  ("b" = chiêu cơ bản, "y" = học từ bản tiến hóa trước do hàm setupMovesheet điền, không tính vào đây).
+ *  Ưu tiên sheet "Movesheet": ô x = được học không khóa cấp; số nguyên dương = chỉ đủ điều kiện khi Minimon đạt level đó.
+ *  ("b" = chiêu cơ bản, "y" = chiêu cơ bản kế thừa; không tính vào move pool vì freeMoves_ xử lý riêng).
  *  Không có Movesheet thì dùng sheet cũ "Move Pool" (cột 1 = ID Minimon, cột 2 = danh sách Move ID). */
 function movePoolRead_() {
   var out = {};
@@ -414,7 +414,8 @@ function movePoolRead_() {
       for (var c = 2; c < v[1].length; c++) {
         var mid = str_(v[1][c]); if (!mid) continue;
         for (var r = 2; r < v.length; r++) {
-          if (String(v[r][c]).trim().toLowerCase() !== 'x') continue;
+          var mark = String(v[r][c] == null ? '' : v[r][c]).trim().toLowerCase();
+          if (mark !== 'x' && !/^[1-9][0-9]*$/.test(mark)) continue;
           var mv = str_(v[r][1]); if (!mv) continue;
           var list = out[mid] || (out[mid] = []); if (list.indexOf(mv) < 0) list.push(mv);
         }
@@ -1058,3 +1059,24 @@ function stageList_() { return memo_('stage_builtin_v2', CACHE_TTL, stageRead_);
 function itemList_() { return memo_('item', CACHE_TTL, itemRead_); }
 function evoTable_() { return memo_('evot', CACHE_TTL, evoTableRead_); }
 function movePoolMap_() { return memo_('mpool', CACHE_TTL, movePoolRead_); }
+function moveLearnsetRead_() {
+  var levels = {}, hasMovesheet = false;
+  try {
+    var ss = getSS_(), ms = ss.getSheetByName('Movesheet');
+    if (!ms || ms.getLastRow() < 3 || ms.getLastColumn() < 3) return { hasMovesheet: false, levels: levels };
+    hasMovesheet = true;
+    var v = ms.getRange(1, 1, ms.getLastRow(), ms.getLastColumn()).getValues();
+    for (var c = 2; c < v[1].length; c++) {
+      var monId = str_(v[1][c]); if (!monId) continue;
+      for (var r = 2; r < v.length; r++) {
+        var raw = String(v[r][c] == null ? '' : v[r][c]).trim();
+        if (!/^[1-9][0-9]*$/.test(raw)) continue;
+        var moveId = str_(v[r][1]); if (!moveId) continue;
+        var row = levels[monId] || (levels[monId] = {});
+        row[moveId] = Number(raw);
+      }
+    }
+  } catch (e) {}
+  return { hasMovesheet: hasMovesheet, levels: levels };
+}
+function moveLearnsetMap_() { return memo_('mlearn', CACHE_TTL, moveLearnsetRead_); }
