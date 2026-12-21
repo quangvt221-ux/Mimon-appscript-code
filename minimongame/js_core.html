@@ -207,7 +207,7 @@ function applyBoot(r){
       wx:st.weather||'',wxOn:st.weatherOn>0?st.weatherOn:10,wxOff:st.weatherOff>=0?st.weatherOff:10};
   });
   S.inv=r.inventory.map(mapInst);S.team=r.team||[];
-  S.evos=r.evolutions||[];S.movePool=r.movePool||{};S.learnCost=r.learnCost||null;S.ivCost=r.ivCost==null?500:r.ivCost;S.danCfg=r.danCfg||null;S.weather=r.weather||null;abSet(r.abilities);S.trainingIids=r.trainingIids||[];S.gcIids=r.gcIids||[];S.raidIids=r.raidIids||[];S.hubIids=r.hubIids||[];S.legacyBusyIids=(!r.trainingIids&&!r.gcIids&&!r.raidIids)?(r.roomIids||[]):[];S.roomIids=r.roomIids||[];syncMinimonBusyIds();if(S.trainingIids.length&&typeof roomBgSync==='function')setTimeout(roomBgSync,2500);S.evoBonus=(r.evoBonus==null?.1:r.evoBonus);
+  S.evos=r.evolutions||[];S.movePool=r.movePool||{};S.moveLearnLevels=r.moveLearnLevels||{};S.hasMovesheet=r.hasMovesheet===true;S.learnCost=r.learnCost||null;S.ivCost=r.ivCost==null?500:r.ivCost;S.danCfg=r.danCfg||null;S.weather=r.weather||null;abSet(r.abilities);S.trainingIids=r.trainingIids||[];S.gcIids=r.gcIids||[];S.raidIids=r.raidIids||[];S.hubIids=r.hubIids||[];S.legacyBusyIids=(!r.trainingIids&&!r.gcIids&&!r.raidIids)?(r.roomIids||[]):[];S.roomIids=r.roomIids||[];syncMinimonBusyIds();if(S.trainingIids.length&&typeof roomBgSync==='function')setTimeout(roomBgSync,2500);S.evoBonus=(r.evoBonus==null?.1:r.evoBonus);
   S.items=r.items||[];S.myItems=r.myItems||{};S.cfg=r.cfg||S.cfg;S.off=(r.serverNow||Date.now())-Date.now();
   setTypeIcons(r.typeIcons);
   var mt=$('[data-v="manage"]');if(mt)mt.hidden=!r.player.admin;
