@@ -4,6 +4,18 @@
 
 Cho phép ChatGPT, Claude và Antigravity làm việc song song mà không ghi đè code, làm lệch luật chơi hoặc trộn lẫn GAS với Vercel.
 
+## 1A. Ngoại lệ theo chỉ đạo Owner: một branch duy nhất
+
+Đối với TASK-0024 Raid, Owner yêu cầu chỉ dùng một branch. Quy tắc này ghi đè quy trình tạo branch/worktree riêng ở các mục dưới:
+
+- Branch duy nhất: `feature/raid-01-audit-tests`.
+- Dùng branch này xuyên suốt RAID-01, RAID-02, RAID-03 và các vòng QA/fix; không tạo branch con hoặc branch mới cho từng gói.
+- Không tách PR theo RAID-xx. Chỉ tạo một PR tổng khi Owner yêu cầu.
+- Khi `main` có commit mới, đồng bộ `origin/main` vào branch hiện có; không đổi tên branch, không reset hard, không force-push.
+- Các gói RAID là giai đoạn trong TASK-0024, không phải TASK độc lập.
+- Trước mỗi gói mới, ghi yêu cầu vào TASK-0024 và cập nhật TASK_REGISTER. Sau mỗi gói, ghi báo cáo, commit và test evidence tại cùng hồ sơ; Issue #53 là luồng trao đổi.
+- Nếu có conflict, dừng và báo Owner; không tự tạo nhánh khác để né conflict.
+
 ## 2. Phân loại nhiệm vụ
 
 ### A. Nhiệm vụ phân tích

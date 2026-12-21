@@ -2,7 +2,10 @@
 
 > **Một công việc độc lập = một mã TASK.** Các bước khảo sát, triển khai theo mode, kiểm thử và sửa lỗi con được ghi trong mục tiêu của task, không tạo mã task riêng.
 >
-> Snapshot: cập nhật 17/12/2026 sau PR #55 merge vào `main` và Vercel Production READY. TASK-0017–TASK-0024 tiếp tục theo dõi nghiệm thu từng mode; hotfix không tự đóng các task lớn.
+> Snapshot: cập nhật 20/12/2026 sau khi Owner xác nhận TASK-0025 hoàn thành và Claude1 báo cáo RAID-01/RAID-02. TASK-0017–TASK-0024 tiếp tục theo dõi nghiệm thu từng mode; code trên branch không đồng nghĩa đã merge/deploy hoặc Owner nghiệm thu.
+
+
+> **Quy tắc branch theo Owner (TASK-0024):** chỉ dùng `feature/raid-01-audit-tests` xuyên suốt Raid; không tạo branch/worktree phụ cho RAID-02/03. Mọi yêu cầu và tiến độ phải cập nhật trong `docs/tasks/TASK-0024.md` trước/sau khi thực hiện; Issue #53 dùng để bàn giao mốc quan trọng.
 
 ## Quy ước trạng thái
 
@@ -45,8 +48,8 @@
 | [TASK-0021](TASK-0021.md) | Hoàn thiện Static / TS | READY — xác minh kiến trúc trước | Chưa giao | #50 |
 | [TASK-0022](TASK-0022.md) | Hoàn thiện Tower Defense (TD) | READY — khảo sát mode | Chưa giao | #51 |
 | [TASK-0023](TASK-0023.md) | Hoàn thiện Dungeon | READY — khảo sát mode | Chưa giao | #52 |
-| [TASK-0024](TASK-0024.md) | Hoàn thiện Raid | READY — khảo sát mode | Chưa giao | #53 |
-| [TASK-0025](TASK-0025.md) | Weather System | IN PROGRESS — discovery/read-only | Chưa giao | #56 |
+| [TASK-0024](TASK-0024.md) | Hoàn thiện Raid | RAID-01 audit + harness hoàn tất (71 PASS); RAID-02 code + sandbox tests hoàn tất (28 PASS), chờ kiểm thử GAS/Supabase/browser và Owner nghiệm thu | Claude1 — RAID-01/02; branch `feature/raid-01-audit-tests` | #53 |
+| [TASK-0025](TASK-0025.md) | Weather System | COMPLETE theo xác nhận Owner; gameplay acceptance vẫn NOT RUN | Claude1 / Owner xác nhận | #56 |
 
 ## Quy tắc AI được giao lần cuối
 
@@ -81,3 +84,12 @@ Dùng [TASK_TEMPLATE.md](TASK_TEMPLATE.md). Không tạo mã mới cho cùng m�
 - Phạm vi: Arena pool fallback và đội hình; quy tắc khóa Minimon theo Phòng tập/Trung tâm nhận thưởng; RPG rarity pool theo tầng; animation xe/khói; bỏ caption trùng khi tải Phòng huấn luyện; bỏ khóa chéo RPG/Global Champion đối với Dungeon; màu/pattern attack range; animation nhận thưởng Dungeon.
 - Trạng thái task: code đã merge/deploy; **gameplay QA NOT RUN / chờ Owner kiểm tra**. Không đánh dấu TASK-0017 hoặc TASK-0023 hoàn thành tổng thể.
 - Không có bằng chứng deploy GAS trong release này.
+
+
+## Raid progress update — 2026-12-20
+
+- TASK-0025 đã được Owner xác nhận hoàn thành; dependency gate cho Raid được gỡ. Xem [TASK-0025](TASK-0025.md).
+- Claude1 đã hoàn tất RAID-01 audit + deterministic harness: `tests/raid/RaidEngine.selftest.cjs` **71 PASS / 0 FAIL**; báo cáo tại [RAID-01-AUDIT-REPORT.md](https://github.com/quangvt221-ux/Mimon-appscript-code/blob/feature/raid-01-audit-tests/docs/tasks/RAID-01-AUDIT-REPORT.md).
+- Branch `feature/raid-01-audit-tests` hiện có trên GitHub, so với `main` hiện đã diverged; `main` có các commit cập nhật hồ sơ tiến độ sau base của branch. Cần đồng bộ/rebase trước PR. Branch chứa thêm báo cáo và thay đổi RAID-02; không phải chỉ riêng RAID-01.
+- RAID-02 có báo cáo **28 PASS / 0 FAIL / 0 SKIP** cho static/sandbox tests; GAS thật, Supabase thật, API/browser/gameplay và test đồng thời vẫn **NOT RUN**. Migration SQL chưa được xác nhận đã chạy.
+- Không merge/deploy branch. TASK-0024 vẫn IN PROGRESS; chưa nghiệm thu Raid tổng thể.
