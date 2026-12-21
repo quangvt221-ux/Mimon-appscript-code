@@ -32,6 +32,13 @@ Read `MOVESHEET_LEARNSET_ARCHITECTURE.md` for the full contract.
 
 Implementation adds positive-integer parsing, per-species `moveLearnLevels`, and a `hasMovesheet` flag. It preserves `movePool` as an ID array for existing consumers. GAS Training UI and Gallery display species-specific unlock levels. Both server endpoints use Movesheet when present and Move.LvR only for legacy fallback.
 
+## Pricing rule added
+
+- `x`: unchanged fixed price by move ID prefix from Config (`LearnCostMV`, `LearnCostSM`, `LearnCostUL`; other prefixes use MV).
+- Positive integer: `required Movesheet level × Config.Movecostperlevel`, rounded to whole coins.
+- `Movecostperlevel` is seeded as `0` only as a setup placeholder. Set a positive value in Config before numeric Movesheet moves can be purchased; server rejects the purchase if it is missing/zero, preventing accidental free learning.
+- Already learned and basic/inherited moves remain free. The charge is still once per Minimon.
+
 ## Regression matrix
 
 | Scenario | Expected |
@@ -44,6 +51,9 @@ Implementation adds positive-integer parsing, per-species `moveLearnLevels`, and
 | x cell | Eligible at any level |
 | b/y cell | Free basic/inherited move |
 | blank/0 | Reject unless already learned/basic/inherited |
+| Numeric Movesheet cell | Charge = required level × `Movecostperlevel` |
+| x cell | Existing fixed Config price by move-ID prefix |
+| Missing/zero `Movecostperlevel` | Reject numeric move with Config error; do not silently grant it free |
 | Already learned move | Re-equip free; no second charge |
 | Movesheet absent | Legacy Move Pool + Move.LvR fallback |
 | Evolution | Existing Learned IDs retained; no auto-learning |
