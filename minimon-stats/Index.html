@@ -931,14 +931,21 @@ function viewDuel(v) {
       '<div class="duel-unit"><div class="duel-unit-info"><div class="duel-unit-name"><span>'+esc(fname(A.r))+'</span><span>Lv '+lA+'</span></div><div class="duel-hp"><i style="width:'+hpA+'%"></i></div></div>'+iconHTML(A.r.mon)+'<div class="duel-shadow"></div></div>'+
       '<div class="duel-unit right"><div class="duel-unit-info"><div class="duel-unit-name"><span>'+esc(fname(B.r))+'</span><span>Lv '+lB+'</span></div><div class="duel-hp"><i style="width:'+hpB+'%"></i></div></div>'+iconHTML(B.r.mon)+'<div class="duel-shadow"></div></div>'+
       '</div></div>'+
-      '<div class="duel-result"><div><div class="hint">DỰ ĐOÁN THEO MÔ HÌNH SÁT THƯƠNG</div><strong>'+esc(win==='A'?fname(A.r):fname(B.r))+' thắng · '+nf(wp*100,0)+'%</strong><div class="hint">'+(isFinite(tW)?'Hạ đối thủ sau ~'+(tW>300?'hơn 5 phút':nf(tW,0)+'s')+', còn khoảng '+nf(left*100,0)+'% máu.':'Không bên nào hạ được bên kia.')+'</div></div><button class="btn sm" id="dSw">⇄ Đổi bên</button></div>'+
+      '<div class="duel-result"><div><div class="hint">DỰ ĐOÁN THEO MÔ HÌNH SÁT THƯƠNG</div><strong>'+esc(win==='A'?fname(A.r):fname(B.r))+' thắng · '+nf(wp*100,0)+'%</strong><div class="hint">'+(isFinite(tW)?'Hạ đối thủ sau ~'+(tW>300?'hơn 5 phút':nf(tW,0)+'s')+', còn khoảng '+nf(left*100,0)+'% máu.':'Không bên nào hạ được bên kia.')+'</div></div><button class="btn sm" id="dSw">⇄ Đổi bên</button><button class="btn sm" id="dArena">'+(LAB.duelArena===false?'⚔ Arena thật':'Xem dạng tĩnh')+'</button></div>'+
       '<div class="duel-stats">'+side('ĐỘI XANH · A',A,d.rAB,d.dotB,hpA,'')+side('ĐỘI ĐỎ · B',B,d.rBA,d.dotA,hpB,'')+'</div>';
     paintIcons(out);
+    $('#dSw',out).onclick=function(){var t=U.dA;U.dA=U.dB;U.dB=t;t=$('#lA').value;$('#lA').value=$('#lB').value;$('#lB').value=t;show();};
+    var stage=out.querySelector('.duel-stage');
+    $('#dArena',out).onclick=function(){LAB.duelArena=LAB.duelArena===false;show();};
+    if(LAB.duelArena!==false)mblScriptUrl(function(base){
+      if(!base||!stage.isConnected)return;
+      var box=document.createElement('div');stage.replaceWith(box);
+      mblArena(box,mblRunUrl(base,'cast='+encodeURIComponent(A.r.mon.id)+'&target='+encodeURIComponent(B.r.mon.id)),function(){LAB.duelArena=false;show();});
+    });
   }
   $('#dA',v).onchange=function(e){U.dA=e.target.value;show();};
   $('#dB',v).onchange=function(e){U.dB=e.target.value;show();};
   $('#lA',v).onchange=show;$('#lB',v).onchange=show;
-  $('#dSw',v).onclick=function(){var t=U.dA;U.dA=U.dB;U.dB=t;t=$('#lA').value;$('#lA').value=$('#lB').value;$('#lB').value=t;show();};
   show();
 }
 
@@ -1301,6 +1308,22 @@ function boot() {
   else if (window.__DATA__) ok(window.__DATA__); else fail('Không có google.script (đang chạy ngoài Apps Script).');
 }
 /* ===== VFX Lab = simulator thật của game (Gallery > Mô phỏng chiêu). Trang này chỉ chọn Minimon/Move/VfxTl rồi mở trang mô phỏng. ===== */
+/* ---- Nhúng arena thật (Runtime) ngay trong tab ---- */
+function mblScriptUrl(cb){
+  if(LAB.scriptUrl){cb(LAB.scriptUrl);return;}
+  if(typeof google==='undefined'||!google.script){cb('');return;}
+  google.script.run.withSuccessHandler(function(u){LAB.scriptUrl=u||'';cb(LAB.scriptUrl);})
+    .withFailureHandler(function(){cb('');}).getScriptUrl();
+}
+function mblRunUrl(base,params){return base+(base.indexOf('?')<0?'?':'&')+'runtime=1&'+params;}
+function mblArena(box,url,onClose){
+  box.innerHTML='<div style="display:flex;gap:8px;align-items:center;justify-content:flex-end;margin:10px 0 6px"><a class="btn sm" target="_blank" rel="noopener">Mở tab mới ↗</a><button class="btn sm" data-a="reload">↻ Nạp lại</button><button class="btn sm" data-a="close">✕ Đóng</button></div><iframe title="Arena" allow="autoplay; fullscreen" allowfullscreen style="display:block;width:100%;height:78vh;min-height:520px;border:1px solid #34445a;border-radius:12px;background:#0d1420"></iframe>';
+  var f=box.querySelector('iframe');f.src=url;
+  box.querySelector('a').href=url;
+  box.querySelector('[data-a="reload"]').onclick=function(){f.src=url;};
+  box.querySelector('[data-a="close"]').onclick=function(){box.innerHTML='';if(onClose)onClose();};
+}
+
 function viewVfxGame(root){
  var mons=S.data.mons.slice().sort(function(a,b){return a.ten.localeCompare(b.ten,'vi');});
  var moves=S.data.moves||{},moveIds=Object.keys(moves).sort();
@@ -1337,6 +1360,7 @@ function viewVfxGame(root){
   PRESETS.map(function(p,i){return '<button class="btn sm" data-preset="'+i+'">'+esc(p[0])+'</button>';}).join('')+
   '<button class="btn sm" id="vg-reset">↺ Lấy lại từ Sheet</button><button class="btn sm" id="vg-copy">Sao chép VfxTl</button></div></div>'+
  '<div class="labbar" style="margin-top:12px"><a class="btn pri" id="vg-open" target="_blank" rel="noopener" style="opacity:.5;pointer-events:none">⚔ Mở VFX Lab (simulator game)</a><span class="hint" id="vg-msg">Đang lấy địa chỉ web app…</span></div>'+
+ '<div id="vg-frame"></div>'+
  '<div class="hint" style="margin-top:8px">Cú pháp: <code>Vai=MãHiệuỨng(bắt đầu-kết thúc)</code>; vai C (tại người tung), P (đạn bay), R (vệt), T (tại mục tiêu), G (nền đất); <code>Dame=(tick)</code>, <code>Effect=(tick)</code>; CastTime chia 10 tick. Trong simulator, tab <b>🎬 VFX V2</b> có thêm khung Timeline để chỉnh tiếp.</div></div>';
  function url(){
   var p=['runtime=1','cast='+encodeURIComponent(LAB.tlCast),'target='+encodeURIComponent(LAB.tlTarget),'move='+encodeURIComponent(LAB.tlMove)];
@@ -1348,7 +1372,7 @@ function viewVfxGame(root){
  function refreshLink(){
   var a=$('#vg-open'),m=$('#vg-msg');if(!a)return;
   if(!LAB.scriptUrl){a.style.opacity='.5';a.style.pointerEvents='none';return;}
-  a.href=url();a.style.opacity='';a.style.pointerEvents='';if(m)m.textContent='Mở ở tab mới. Mã VfxTl hiện tại sẽ được áp cho lần chạy này.';
+  a.href=url();a.style.opacity='';a.style.pointerEvents='';if(m)m.textContent='Mở ngay bên dưới. Đổi mã hoặc CastTime thì bấm lại nút để áp dụng.';
  }
  if(LAB.scriptUrl===undefined&&typeof google!=='undefined'&&google.script){
   LAB.scriptUrl=null;
@@ -1356,6 +1380,9 @@ function viewVfxGame(root){
    .withFailureHandler(function(e){LAB.scriptUrl='';if($('#vg-msg'))$('#vg-msg').textContent='Lỗi lấy địa chỉ: '+(e&&e.message||e);}).getScriptUrl();
  } else if(LAB.scriptUrl){refreshLink();}
  else if(LAB.scriptUrl===''){ $('#vg-msg').textContent='Không lấy được địa chỉ web app. Hãy triển khai web app rồi tải lại trang.'; }
+ function openFrame(){if(!LAB.scriptUrl)return;LAB.vgOpen=true;mblArena($('#vg-frame'),url(),function(){LAB.vgOpen=false;});}
+ $('#vg-open').onclick=function(e){e.preventDefault();openFrame();};
+ if(LAB.vgOpen)openFrame();
  function setOpts(){var c=$('#vg-cast'),t=$('#vg-target');if(c)c.innerHTML=monOpts(LAB.tlCast);if(t)t.innerHTML=monOpts(LAB.tlTarget);}
  $('#vg-q').oninput=function(){LAB.tlMonQ=this.value;setOpts();};
  $('#vg-cast').onchange=function(){LAB.tlCast=this.value;refreshLink();};
