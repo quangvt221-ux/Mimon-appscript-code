@@ -41,6 +41,9 @@ Không tự ý đổi tên, di chuyển hoặc chia tách repository. Cần ki�
 - `docs/tasks/TASK-0017.md`–`TASK-0024.md`: task riêng cho Arena, 1vs1, Global Champion, RPG, Static/TS, TD, Dungeon và Raid.
 - `AI_MANAGEMENT/PROJECT_DECISION_LOG.md`: quyết định đóng task Damage System và chuyển sang hoàn thiện từng mode.
 - `AI_MANAGEMENT/CURRENT_HANDOFF.md`: trạng thái hiện tại và hướng dẫn tiếp tục công việc.
+- `docs/MOVESHEET_LEARNSET_ARCHITECTURE.md`: quy tắc nguồn dữ liệu Movesheet, ký hiệu b/y/x/số cấp, contract GAS/Vercel.
+- `docs/MOVESHEET_LEARNSET_HANDOFF.md`: bàn giao implementation, các file đã sửa và test cases.
+- `tests/MovesheetLearnset.selftest.cjs`: regression self-test cho parser Movesheet và legacy fallback.
 
 ## 4. Cách cài đặt
 
