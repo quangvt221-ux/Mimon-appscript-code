@@ -219,6 +219,8 @@ function bootstrap(token) {
       evoBonus: evoBonus_(),
       evoHeri: evoHeriCfg_(),
       movePool: movePoolMap_(),
+      moveLearnLevels: moveLearnsetMap_().levels,
+      hasMovesheet: moveLearnsetMap_().hasMovesheet,
       learnCost: learnCosts_(),
       roomIids: busyIids, trainingIids: trainingIids, gcIids: gcLocks, raidIids: raidLocks, hubIids: hubLocks,
       ivCost: Math.max(0, Math.round(num_(configGet_('IvChangeCost'), 500))),
