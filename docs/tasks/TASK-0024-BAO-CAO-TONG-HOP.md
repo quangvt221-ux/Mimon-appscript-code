@@ -1,0 +1,53 @@
+# BÁO CÁO TỔNG HỢP TASK-0024 — Raid (RAID-01 → RAID-08)
+
+Ngày lập: 22/12/2026 · Issue #53 · Branch duy nhất `feature/raid-01-audit-tests` (đã đồng bộ `origin/main@62702df` bằng merge; chưa merge vào main, chưa PR, chưa deploy GAS/Vercel).
+**Trạng thái:** IN PROGRESS — code và test tự động xong cho RAID-01…08; **chưa nghiệm thu**. Lý do: chưa test trên GAS thật, chưa có số cân bằng của Owner, Owner chưa duyệt.
+
+## 1. Kết quả theo giai đoạn
+| Giai đoạn | Nội dung | Kết quả chính | Báo cáo chi tiết |
+|---|---|---|---|
+| RAID-01 | Audit source + bộ test nền | Engine tất định, log tính lại từ seed; 71 test nền | RAID-01-AUDIT-REPORT.md |
+| RAID-02 | Tách Raid khỏi khóa liên mode | Raid không bị Training Room/Hub/Global Champion/mode khác chặn; luật riêng: 1 chuyến Active/người | RAID-02-INDEPENDENCE-REPORT.md |
+| RAID-03 | Snapshot, HP riêng, thưởng, thanh toán | Snapshot bất biến; HP chỉ của Raid; **không XP/level/chỉ số/nghỉ**; chỉ Xu + vật phẩm, nhận ở màn Raid; 1 lượt/ngày/Minimon (ngày giờ VN 00:00, mất lượt khi bắt đầu); GAS + Vercel + SQL | RAID-03-SETTLEMENT-REPORT.md |
+| RAID-04 | Combat bằng Minimon và Move thật | `RaidCombat.js`: Damage Core qua adapter riêng (Core không đổi); Minimon dùng 2 Move đang mang, Creep dùng Move cơ bản; Creep thật theo hệ môi trường + độ hiếm Common/Rare; level Creep = TB level sống − 2; crit 5% + chỉ số, STAB, accuracy, biến thiên 0.85–1.0; Minimon đánh máu thấp nhất, Creep đánh máu cao nhất; sau mỗi trận mỗi con sống hồi 10% HP tối đa; gục toàn đội → giữ thưởng theo `lootKeepOnWipe`. **Chỉ nối GAS** | RAID-04-REPORT.md, RAID-04-COMBAT-DESIGN.md |
+| RAID-05 | Kết nối Event Catalog 200 sự kiện | Script JSONL→TSV (tab `Raid`), adapter 10 họ sự kiện (GAS + Vercel); **mọi event TẮT, không trọng số** (Owner chốt); hazard không làm gục; buff chỉ ghi log tới khi Owner duyệt allowlist | RAID-05-REPORT.md |
+| RAID-06 | Lịch đi/về, độ khó, cân bằng | Lịch đi/về (`twoLeg`, mặc định tắt): đi 10–60 phút, về = đi, 120 giây/sự kiện, môi trường đi xuôi/về ngược, số sự kiện đối xứng; công cụ mô phỏng `RaidSim` (chỉ đọc). **Độ khó/thưởng/trọng số: chưa làm — chờ số của Owner** | RAID-06-REPORT.md |
+| RAID-07 | Canvas, sprite, animation, playback | Sân khấu phát lại Event Log: combat từng đòn, sprite Creep thật, 10 họ Catalog, quay đầu lượt về; chỉ đọc log | RAID-07-REPORT.md |
+| RAID-08 | QA tổng thể | E2E toàn trình (9), đo hiệu năng tham khảo, sweep toàn bộ test sau merge main, đối chiếu Definition of Done, checklist thủ công | RAID-08-QA-REPORT.md |
+| TASK-0026 (phụ) | Animation sự kiện bằng canvas | 200 sự kiện đều có cảnh (xem báo cáo riêng) | TASK-0026-BAO-CAO.md |
+| TASK-0027 (phụ) | Nâng cấp ảnh, asset pixel gộp atlas | PLANNED — chưa bắt đầu | TASK-0027.md |
+
+## 2. Bằng chứng kiểm thử (sandbox/giả lập — KHÔNG phải game thật)
+| Bộ | Kết quả |
+|---|---|
+| RaidEngine 71 · RaidIndependence 28 · RaidSettlement 30 | PASS |
+| RaidCombat 32 · RaidCombatWiring 21 · RaidCatalog 32 · RaidSchedule 10 · RaidSim 7 · **RaidE2E 9** | PASS |
+| UI Chromium (sprite/asset giả) RaidStage.ui | **23 PASS** |
+| SQL (PGlite, không phải Supabase) | 80 PASS (4 biến thể × 20 kiểm tra) |
+| Chéo mode: DamageCore 57/57 (2 bản) · OtherModesDamageRegression 10/10 · WeatherRegression | PASS |
+| `tsc --noEmit` · `node --check` · hai bản engine giống hệt byte | PASS |
+| Damage Core so với main | không đổi (0 dòng diff) |
+| Mutation (cố ý làm sai để thử test) | hàng chục lần qua các giai đoạn; mọi lần có ý nghĩa đều bị test phát hiện |
+**Lỗi sẵn có ngoài phạm vi Raid:** `tests/ArenaDamageRegression.selftest.cjs` FAIL trên cả main (file test gọi `check()` thiếu tham số điều kiện).
+**Hiệu năng (tham khảo, Node):** chuyến xấu nhất 8 giờ × 60 giây = 480 sự kiện có combat: ~71 ms tính log, ~404 KB payload lần đầu (các lần poll sau chỉ gửi phần mới). Tốc độ thật trên GAS chưa đo.
+
+## 3. NOT RUN (chưa kiểm chứng)
+- GAS thật với Sheet thật, Move/loài thật; giao diện trong game thật (asset Adv*/sprite Minimon thật); điện thoại/màn hình hẹp; hiệu năng thật.
+- Vercel + Supabase thật: migration SQL RAID-02/03 chưa chạy ở đâu (Owner bỏ test Vercel/Supabase, chỉ test GAS); combat/Catalog chưa nối ở Vercel; đọc tab `Raid` mới trên Vercel chưa thử.
+- Đồng thời/tranh chấp nhiều người dùng; chạy mô phỏng cân bằng với dữ liệu thật.
+
+## 4. Quyết định Owner đã chốt (tóm tắt)
+Raid không bị giới hạn bởi mode khác; HP chỉ dùng cho RPG; run mới chỉ bắt đầu khi đã nhận thưởng; nhận thưởng ở màn Raid; sửa GAS + Vercel cùng lúc; 1 lượt/ngày/Minimon, giờ VN, mất lượt khi bắt đầu, Minimon hết lượt làm mờ; chỉ test thủ công trên GAS; Damage Core qua adapter riêng; Minimon dùng 2 Move mang theo, Creep dùng Move cơ bản; crit 5% + chỉ số; Minimon đánh máu thấp/Creep đánh máu cao; hồ sơ 3 môi trường Rừng→Cầu→Hang; hồi 10% sau combat; loài `DoHiem=Creep` không vào pool; thưởng giữ công thức cũ tới khi cân bằng; Catalog nạp nguyên nhưng TẮT; lịch dùng đề xuất catalog; Owner tự điền số cân bằng (Claude chỉ làm công cụ mô phỏng); animation sự kiện làm trước bằng canvas (TASK-0026); nâng cấp ảnh là task riêng, nghiêng về asset pixel gộp atlas (TASK-0027).
+
+## 5. Rủi ro và việc còn mở
+1. Bước rủi ro lớn nhất: **chạy GAS thật** (checklist ở RAID-08-QA-REPORT.md §4).
+2. **Cân bằng:** trọng số event, độ khó, thưởng, buff allowlist, số Xu/vật phẩm — chờ Owner (dùng `RaidSim` để tham khảo).
+3. Đổi `twoLeg`/`eventIntervalSec`/Sheet khi có chuyến Active sẽ tính lại chuyến đó.
+4. Chưa quyết: hòa HP khi chọn mục tiêu (đang chọn con đầu); `RaidAtkMul/DefMul` không còn tác dụng trong combat; Move True/Fixed chưa hỗ trợ; gọi về sớm không mất thời gian quay về; xác nhận rõ Xu/vật phẩm cộng thẳng khi nhận ở màn Raid.
+5. Vercel: tạo tab `Raid` trước khi dùng (thiếu tab có thể làm lỗi đọc Sheets hàng loạt); chạy migration khi muốn dùng Vercel.
+
+## 6. Việc Owner cần làm để đi tới nghiệm thu
+1. Dán file lên GAS và test thủ công theo checklist (RAID-08-QA-REPORT.md §4), gửi kết quả PASS/FAIL từng bước.
+2. Cung cấp/duyệt số cân bằng (Weight/Enabled tab `Raid`, RaidConfig).
+3. Trả lời các điểm mở ở mục 5; quyết định có làm Vercel không.
+4. Xem bằng chứng và nghiệm thu rõ ràng; chỉ khi đó TASK-0024 mới chuyển COMPLETE.

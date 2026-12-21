@@ -111,3 +111,4 @@ Dùng [TASK_TEMPLATE.md](TASK_TEMPLATE.md). Không tạo mã mới cho cùng m�
 - 21/12/2026: RAID-07 xong sân khấu phát lại log (combat từng đòn, sprite Creep thật, 10 họ Catalog, đi/về). 18 test UI Chromium (asset giả) PASS. Chưa test game thật; chưa có animation riêng 200 event. Báo cáo RAID-07-REPORT.md. RAID-08 chưa bắt đầu.
 - 22/12/2026: RAID-08 QA tổng thể: toàn bộ test PASS sau merge main (E2E 9 mới); NOT RUN: GAS/Vercel/Supabase thật. Báo cáo RAID-08-QA-REPORT.md. TASK-0024 vẫn IN PROGRESS chờ test thật + số cân bằng + Owner nghiệm thu. Đã tạo TASK-0026/0027 (PLANNED).
 - 22/12/2026: TASK-0026 code xong: 100 variant → 25 motif canvas, 200 sự kiện đều có cảnh; UI Chromium 23 PASS (asset giả). NOT RUN: game thật/di động. TASK-0027 vẫn PLANNED.
+- 22/12/2026: Đã lập báo cáo tổng hợp TASK-0024 (TASK-0024-BAO-CAO-TONG-HOP.md) và báo cáo TASK-0026 (TASK-0026-BAO-CAO.md).
