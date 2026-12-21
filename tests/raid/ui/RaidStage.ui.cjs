@@ -90,5 +90,35 @@ const inkRatio = (page) => page.evaluate(() => { const c = document.querySelecto
     await settle(page, 30000); ok(await page.evaluate(() => RS._st().homeDone === true), 'two-leg end: arrives home (short arrival)');
     ok(errs.length === 0, 'two-leg run: no page errors ' + errs.join('|')); await page.close(); }
 
+
+  // 5. TASK-0026: every one of the 200 catalog events resolves to a canvas motif; all 200 scenes play without error; each motif actually draws pixels
+  { const map = fs.readFileSync(path.join(root, 'docs/tasks/RAID-EVENT-ANIMATION-MAP.jsonl'), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
+    const { page, errs } = await boot(browser, cfgOne);
+    const res = await page.evaluate((m) => m.map((r) => { const v = RS._vfx.of(r.id); return v ? [r.id, v.variant, v.m] : [r.id, null, null]; }), map);
+    ok(res.every((r) => r[1]) && new Set(res.map((r) => r[0])).size === 200, 'task-0026: all 200 event ids resolve to a variant');
+    ok(res.every((r, i) => r[1] === map[i].variant), 'task-0026: resolved variant equals the animation map variant for every event');
+    const motifs = await page.evaluate(() => RS._vfx.motifs); ok(res.every((r) => motifs.includes(r[2])), 'task-0026: every variant maps to an implemented motif (' + motifs.length + ' motifs)');
+    // draw each motif directly over a blank stage and check pixels changed
+    const blank = await page.evaluate(({ a, motifs }) => {
+      RS.attach(document.getElementById('host')); RS.sync(a, []); const c = document.querySelector('.rd-stage canvas');
+      return null; }, { a: A(), motifs });
+    const drawn = await page.evaluate((motifs) => {
+      const out = {}, c = document.querySelector('.rd-stage canvas'), g = c.getContext('2d'); RS.halt();
+      for (const m of motifs) { const v = Object.entries(RS._vfx.variants).find(([k, d]) => d[0] === m); if (!v) { out[m] = -1; continue; }
+        let best = 0; for (const p of [0.25, 0.5, 0.75]) { RS._vfx.probe({ variant: v[0], m, c: v[1][1], k: v[1][2] || 0, x: 300 }, p); const d = g.getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 20) n++; best = Math.max(best, n); }
+        out[m] = best; }
+      return out; }, motifs);
+    const weak = Object.entries(drawn).filter(([k, d]) => d < 60); ok(weak.length === 0, 'task-0026: every motif changes the canvas (' + (weak.length ? 'WEAK: ' + JSON.stringify(weak) : Object.keys(drawn).length + ' motifs drawn') + ')');
+    // gallery screenshot of a few motifs
+    for (const m of ['fall', 'chest', 'ring', 'flash', 'door', 'path']) await page.evaluate((m) => { const st = RS._st(); const v = Object.entries(RS._vfx.variants).find(([k, d]) => d[0] === m); st.vfx = { variant: v[0], m, c: v[1][1], k: v[1][2] || 0, life: 60, t0: st.t - 1.4, x: 300 }; }, m).then(() => page.waitForTimeout(150)).then(() => page.screenshot({ path: path.join(OUT, 'raid-vfx-' + m + '.png') }));
+    // play all 200 scenes through the real sync path
+    const logs = []; const fams = {}; map.forEach((r) => { fams[r.family] = 1; });
+    let played = 0, bad = 0;
+    await page.evaluate(({ a }) => { RS.sync(Object.assign({}, a, { id: 'all200' }), []); }, { a: A() }); await page.waitForTimeout(60);
+    for (let i = 0; i < map.length; i++) { const r = map[i]; logs.push(entry(i + 1, { eventId: r.id, text: r.name, hp: [400, 400, 400], details: [], leg: 'out', rolls: { success: true } }));
+      await page.evaluate(({ a, l }) => { RS.sync(Object.assign({}, a, { id: 'all200', durationSec: 40000 }), l); }, { a: A(), l: logs }); await settle(page, 20000); played++; }
+    ok(played === 200 && errs.length === 0, 'task-0026: all 200 scenes played through sync, page errors: ' + errs.length + (errs[0] ? ' ' + errs[0] : ''));
+    await page.close(); }
+
   await browser.close(); console.log(`\n[RaidStage.ui] ${pass} PASS / ${fail} FAIL`); process.exit(fail ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(2); });

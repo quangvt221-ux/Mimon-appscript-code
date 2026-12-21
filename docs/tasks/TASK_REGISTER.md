@@ -50,7 +50,7 @@
 | [TASK-0023](TASK-0023.md) | Hoàn thiện Dungeon | READY — khảo sát mode | Chưa giao | #52 |
 | [TASK-0024](TASK-0024.md) | Hoàn thiện Raid | RAID-01 audit + harness hoàn tất (71 PASS); RAID-02 code + sandbox (28 PASS) + SQL trên PostgreSQL/PGlite (30 kiểm tra PASS) hoàn tất; GAS/Supabase/Vercel/browser/đồng thời NOT RUN, chờ Owner review. RAID-03 chưa bắt đầu | Claude1 — RAID-01/02; branch `feature/raid-01-audit-tests` | #53 |
 | [TASK-0025](TASK-0025.md) | Weather System | COMPLETE theo xác nhận Owner; gameplay acceptance vẫn NOT RUN | Claude1 / Owner xác nhận | #56 |
-| [TASK-0026](TASK-0026.md) | Raid: animation sự kiện bằng Canvas (task phụ của TASK-0024) | PLANNED — chưa bắt đầu | Claude / Owner | chưa tạo |
+| [TASK-0026](TASK-0026.md) | Raid: animation sự kiện bằng Canvas (task phụ của TASK-0024) | CODE XONG 22/12 — chờ Owner test GAS | Claude / Owner | chưa tạo |
 | [TASK-0027](TASK-0027.md) | Raid: nâng cấp hình ảnh, asset pixel nhẹ gộp atlas (task phụ của TASK-0024) | PLANNED — chưa bắt đầu | Claude / Owner | chưa tạo |
 
 ## Quy tắc AI được giao lần cuối
@@ -110,3 +110,4 @@ Dùng [TASK_TEMPLATE.md](TASK_TEMPLATE.md). Không tạo mã mới cho cùng m�
 - 21/12/2026: RAID-06 đợt 1: lịch đi/về (twoLeg, mặc định tắt) + công cụ mô phỏng RaidSim. 17 test mới PASS, bộ cũ PASS. Độ khó/thưởng/trọng số chờ số của Owner. Báo cáo RAID-06-REPORT.md. RAID-07 chưa bắt đầu.
 - 21/12/2026: RAID-07 xong sân khấu phát lại log (combat từng đòn, sprite Creep thật, 10 họ Catalog, đi/về). 18 test UI Chromium (asset giả) PASS. Chưa test game thật; chưa có animation riêng 200 event. Báo cáo RAID-07-REPORT.md. RAID-08 chưa bắt đầu.
 - 22/12/2026: RAID-08 QA tổng thể: toàn bộ test PASS sau merge main (E2E 9 mới); NOT RUN: GAS/Vercel/Supabase thật. Báo cáo RAID-08-QA-REPORT.md. TASK-0024 vẫn IN PROGRESS chờ test thật + số cân bằng + Owner nghiệm thu. Đã tạo TASK-0026/0027 (PLANNED).
+- 22/12/2026: TASK-0026 code xong: 100 variant → 25 motif canvas, 200 sự kiện đều có cảnh; UI Chromium 23 PASS (asset giả). NOT RUN: game thật/di động. TASK-0027 vẫn PLANNED.
