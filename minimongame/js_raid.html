@@ -97,8 +97,13 @@ var RS=(function(){
     ST.foes.forEach(function(f,k){var s=Math.min(1,(t-f.t0)/.4),sc=f.die?Math.max(0,1-(t-f.td)/.5):1+(1-s)*-.8;if(sc<=0)return;
       ctx.save();ctx.globalAlpha=f.die?sc:Math.min(1,s*1.5);ctx.translate(f.x+(f.hit&&t-f.hit<.25?Math.sin(t*60)*5:0),GY-6);ctx.scale(sc,sc);
       ctx.fillStyle='rgba(0,0,0,.28)';ctx.beginPath();ctx.ellipse(0,6,28,6,0,0,6.3);ctx.fill();
-      ctx.font='60px system-ui,"Apple Color Emoji","Segoe UI Emoji",sans-serif';ctx.textAlign='center';ctx.fillText(f.e,0,-4);
-      if(k===0&&!f.die){ctx.fillStyle='rgba(0,0,0,.6)';ctx.fillRect(-28,10,56,6);ctx.fillStyle='#e0524c';ctx.fillRect(-28,10,56*ST.foeHp,6);ctx.fillStyle='#fff';ctx.font='800 11px system-ui,sans-serif';ctx.fillText('Lv'+(ST.foeLv||'?'),0,-66)}
+      var fi=null;try{fi=f.sp?spriteFor(f.sp):null}catch(e0){}
+      if(fi&&fi.naturalWidth){   /* RAID-07: Creep thật từ log (combat.foes[].sid) dùng sprite Minimon thật, cắt khung như Minimon của người chơi */
+        var fsp=f.sp,fnc=Math.max(1,fsp.sheetCols||4),fnr=Math.max(1,fsp.sheetRows||6),fk=fi.naturalWidth/(fnc*(fsp.frameW||256))||1,ffw=(fsp.frameW||256)*fk,ffh=(fsp.frameH||256)*fk,ffps=Math.max(1,fsp.animFps||8),frow=f.atk&&t-f.atk<.4?3:f.hit&&t-f.hit<.34?4:0,ffr=frow===3?Math.min(fnc-1,Math.floor((t-f.atk)/.4*fnc)):frow===4?Math.min(fnc-1,Math.floor((t-f.hit)/.34*fnc)):(RM?0:Math.floor(t*ffps*.6)%fnc);
+        ctx.save();if(ST.dir>0)ctx.scale(-1,1);if(f.atk&&t-f.atk<.35)ctx.translate(-Math.sin((t-f.atk)/.35*Math.PI)*22,0);ctx.drawImage(fi,ffr*ffw,Math.min(fnr-1,frow)*ffh,ffw,ffh,-39,-72,78,78);ctx.restore()}
+      else{ctx.font='60px system-ui,"Apple Color Emoji","Segoe UI Emoji",sans-serif';ctx.textAlign='center';ctx.fillText(f.e,0,-4)}
+      if(f.max&&!f.die){var fp=Math.max(0,f.hp/f.max);ctx.fillStyle='rgba(0,0,0,.6)';ctx.fillRect(-28,10,56,6);ctx.fillStyle='#e0524c';ctx.fillRect(-28,10,56*fp,6);ctx.fillStyle='#fff';ctx.font='800 11px system-ui,sans-serif';ctx.textAlign='center';ctx.fillText('Lv'+(ST.foeLv||'?'),0,-80)}
+      else if(!f.max&&k===0&&!f.die){ctx.fillStyle='rgba(0,0,0,.6)';ctx.fillRect(-28,10,56,6);ctx.fillStyle='#e0524c';ctx.fillRect(-28,10,56*ST.foeHp,6);ctx.fillStyle='#fff';ctx.font='800 11px system-ui,sans-serif';ctx.fillText('Lv'+(ST.foeLv||'?'),0,-66)}
       ctx.restore()});
     for(var i=ST.us.length-1;i>=0;i--)mon(ST.us[i],i,t);
     props(1);
@@ -153,7 +158,11 @@ var RS=(function(){
     var done=function(){if(my!==tok)return;ST.busy=false;var q=ST.q;ST.q=null;if(q)play(q);else{ST.walk=ST.mode==='run';hudBase()}};
     job().then(done,done)}
   function hudBase(){if(!ST||!ST.a||ST.mode!=='run')return;hud(BI[ST.bio].name+' · '+ST.seen+' sự kiện')}
-  function areaOf(a,e){var p=e&&a.durationSec?e.t/a.durationSec:0;return AREAS[p<1/3?0:p<2/3?1:2]}
+  function stepsOf(a){var c=(typeof RAID!=='undefined'&&RAID.info&&RAID.info.cfg)||{},iv=Math.max(1,c.intervalSec||60);return c.twoLeg?2*Math.floor(a.durationSec/2/iv):Math.floor(a.durationSec/iv)}
+  /* RAID-07: môi trường đọc từ log. Có `leg` (lịch đi/về): đi Rừng→Cầu→Hang, về Hang→Cầu→Rừng, chia đều theo số sự kiện mỗi lượt (cùng công thức RaidCombat.environmentAt). Không có leg: như cũ, chia ba theo thời gian. */
+  function areaOf(a,e){
+    if(e&&e.leg){var n=stepsOf(a),half=Math.max(1,n/2),k0=Math.max(0,e.step-1),back=e.leg==='return',k=Math.max(0,Math.min(2,Math.floor((back?k0-half:k0)*3/half)));return AREAS[back?2-k:k]}
+    var p=e&&a.durationSec?e.t/a.durationSec:0;return AREAS[p<1/3?0:p<2/3?1:2]}
   function fogFoe(name){for(var i=0;i<FOE.length;i++)if(FOE[i][0].test(name))return FOE[i][1];return '👹'}
   function parseEnemy(e){var d=e.details||[],m=/^(.*?)(?: ×(\d+))? Lv(\d+)/.exec(d[0]||''),o={name:m?m[1]:'Quái hoang',count:m&&m[2]?+m[2]:1,lv:m?+m[3]:0,dealt:0,flee:false,win:false,gold:0},g=/Gây (\d+)/.exec(d[1]||'');
     if(g)o.dealt=+g[1];d.forEach(function(s){if(/bỏ chạy/.test(s))o.flee=true;var x=/^\+(\d+) xu/.exec(s);if(x){o.win=true;o.gold=+x[1]}});return o}
@@ -191,16 +200,67 @@ var RS=(function(){
     for(var j=0;j<ST.us.length;j++)if(pv[j]<=0&&nv[j]>0){var u=ST.us[j];ST.fx.push({k:'pillar',x:u.x,y:GY,t0:ST.t,life:1.4});u.hp=nv[j];pop('🌟',u.x,'#fff3a0',GY-90)}
     ban(e.text);await wt(1500)}
   async function sNothing(e){if(e.text){ban(e.text);await wt(1500)}}
-  var SC={enemy:sEnemy,item:sItem,damage:sDamage,heal:sHeal,buff:sBuff,lose_loot:sLose,revive:sRevive,nothing:sNothing};
 
+  /* ---------- RAID-07: cảnh đọc từ Event Log (không tung RNG, không tính sát thương, không đổi HP thật — chỉ phát lại số liệu đã có trong log) ---------- */
+  var FAM_PROP={REST:['♨️','⛲','🏕️','🌿'],HAZARD:['⚠️','🪨','🌩️','🔥'],TREASURE:['📦','🧰','💎','🏺'],MYSTERY:['🗿','📜','🔮','❓'],BUFF:['🧙','✨','🔱','🌟'],ROUTE:['🪧','🌉','🧭','🥾']};
+  var FAM_HUD={REST:'💚 Nơi nghỉ chân',HAZARD:'⚠️ Hiểm họa',TREASURE:'🎁 Kho báu',MYSTERY:'❓ Bí ẩn',BUFF:'✨ Trợ lực',ROUTE:'🧭 Ngã rẽ'};
+  function famOf(id){var m=/^([A-Z]+(?:_[A-Z]+)?)_\d+$/.exec(String(id||''));if(!m)return '';var f=m[1];return /^COMBAT_/.test(f)?f:f.replace(/_.*/,'')}
+  function hashId(id){var h=0,i;for(i=0;i<id.length;i++)h=(h*31+id.charCodeAt(i))>>>0;return h}
+  function actorIdx(a,id){var sq=a.squad||[],i;for(i=0;i<sq.length;i++)if(String(sq[i].id)===String(id))return i;return -1}
+  async function sCombat(e,pv,nv){
+    var c=e.combat,a=ST.a,foes=c.foes||[],acts=c.acts||[],x=fx(),n=Math.min(4,foes.length)||1;
+    ST.walk=false;hud('⚠️ '+(e.eventId&&/AMBUSH/.test(e.eventId)?'Phục kích!':'Có Minimon hoang dã!'));
+    ST.amb={x:x,v:ST.bio==='cave'?2:Math.floor(Math.random()*2),a:1,shake:false};ban(e.text||'Minimon hoang dã xuất hiện!');await wt(450);ST.amb.shake=true;await wt(500);ST.amb.shake=false;
+    ST.foes=foes.slice(0,4).map(function(f,k){var sp=null;try{sp=f.sid?getSp(f.sid):null}catch(x0){}return {x:x+k*34-(n-1)*17,e:fogFoe(f.name||''),sp:sp,t0:ST.t,hp:f.hp,max:f.hp,name:f.name}});
+    ST.foeLv=c.level;burst(x,GY-40);if(ST.amb)ST.amb.a=.3;ban((foes[0]&&foes[0].name||'Creep')+(foes.length>1?' ×'+foes.length:'')+' Lv'+c.level);await wt(600);
+    var step=Math.max(140,Math.min(420,Math.round(2600/Math.max(1,acts.length))));
+    for(var i=0;i<acts.length;i++){var A=acts[i],hit=A[4],crit=A[5],mult=A[6],dmg=A[7],after=A[8],foeAtk=String(A[1]).indexOf('foe')===0,fi=foeAtk?+String(A[1]).slice(3):-1,ti=String(A[2]).indexOf('foe')===0?+String(A[2]).slice(3):-1;
+      var au=foeAtk?null:ST.us[actorIdx(a,A[1])],tu=ti<0?ST.us[actorIdx(a,A[2])]:null,tf=ti>=0?ST.foes[ti]:null;
+      if(au)uAtk(au,ST.t);else if(ST.foes[fi])ST.foes[fi].atk=ST.t;
+      await wt(Math.round(step*.45));
+      var tx=tu?tu.x:tf?tf.x:x;
+      if(!hit){pop('Trượt',tx,'#cfd6e4',GY-80)}
+      else if(mult===0){pop('Miễn nhiễm',tx,'#cfd6e4',GY-80)}
+      else{burst(tx,GY-45);pop((crit?'💥 ':'')+'-'+dmg+(mult>1?' ↑':mult<1?' ↓':''),tx,crit?'#ffb347':mult>1?'#ff8a5b':'#ffd34e',GY-85);
+        if(tu){uHit(tu,ST.t);ST.flash=.5;tu.hp=after}
+        if(tf){tf.hit=ST.t;tf.hp=after;if(after<=0){tf.die=1;tf.td=ST.t}}}
+      await wt(Math.round(step*.55))}
+    var gold=0;(e.details||[]).forEach(function(d){var m=/^\+(\d+) xu/.exec(d);if(m)gold=+m[1]});
+    if(c.outcome==='win'){ST.foes.forEach(function(f){if(!f.die){f.die=1;f.td=ST.t}});pop('+'+gold+' 🪙',x,'#ffd34e',GY-90);ban('Hạ gục! +'+gold+' xu')}
+    else if(c.outcome==='wipe')ban('Cả đội bị đánh gục!');
+    else{ST.foes.forEach(function(f){f.die=1;f.td=ST.t});ban((foes[0]&&foes[0].name||'Creep')+' bỏ chạy!')}
+    await wt(700);
+    (c.heal||[]).forEach(function(h,j){if(h>0&&ST.us[j]){pop('+'+h,ST.us[j].x,'#4fd67b',GY-85)}});setHp(nv);await wt(800);ST.foes=[];if(ST.amb)ST.amb.a=0;await wt(250);ST.amb=null}
+  async function sTemplate(e,pv,nv,fam){
+    var props=FAM_PROP[fam]||['❔'],g=props[hashId(String(e.eventId))%props.length],xx=fx()-20;
+    ST.walk=false;hud(FAM_HUD[fam]||'✨ Sự kiện');ST.prop={e:g,x:xx,a:1,glow:fam==='REST'||fam==='BUFF'||fam==='TREASURE'||fam==='MYSTERY'};
+    if(fam==='ROUTE'){ST.prop=null;ban(e.text||'Ngã rẽ');await wt(1600);return}
+    await wt(750);ban(e.text||'');
+    var dmg=false,j;for(j=0;j<ST.us.length;j++){var d=Math.round(nv[j]-pv[j]);if(d<0)dmg=true}
+    if(dmg){ST.flash=.9}
+    for(j=0;j<ST.us.length;j++){var dd=Math.round(nv[j]-pv[j]),u=ST.us[j];if(dd<0){uHit(u,ST.t);burst(u.x,GY-40);pop(''+dd,u.x,'#ff6b6b',GY-85);u.hp=nv[j]}else if(dd>0){pop('+'+dd,u.x,'#4fd67b',GY-85);u.hp=nv[j]}}
+    (e.details||[]).forEach(function(t){var m=/^\+(\d+) xu/.exec(t);if(m)pop('+'+m[1]+' 🪙',xx,'#ffd34e',GY-100);else if(/^🎁/.test(t))pop('🎁',xx+16,'#fff',GY-112);else if(/^🛡/.test(t))pop('🛡',xx-16,'#9bd1ff',GY-112)});
+    if(fam==='MYSTERY'&&e.rolls){ST.prop.e=e.rolls.success?'✨':'💨'}
+    if(fam==='BUFF')pop('✨',xx,'#c9a6ff',GY-90);
+    await wt(1500);ST.prop=null}
+  async function sCatalog(e,pv,nv){
+    var fam=famOf(e.eventId);
+    if(/^COMBAT_/.test(fam)){if(e.combat&&e.combat.acts&&!e.combat.skipped)return sCombat(e,pv,nv);ban(e.text||'');await wt(1200);return}
+    return sTemplate(e,pv,nv,fam)}
+  async function sEnemyLog(e,pv,nv){return e.combat&&e.combat.acts&&!e.combat.skipped?sCombat(e,pv,nv):sEnemy(e,pv,nv)}
+  var SC={enemy:sEnemyLog,item:sItem,damage:sDamage,heal:sHeal,buff:sBuff,lose_loot:sLose,revive:sRevive,nothing:sNothing,catalog:sCatalog};
+
+  async function turnBack(){ST.walk=false;setFade(true,'Quay đầu về trạm');await wt(600);ST.dir=-1;ST.lx=Math.min(W*.5,260);ST.us.forEach(function(u,i){u.x=ST.lx+i*58});ST.wx=Math.max(ST.wx,820);await wt(450);setFade(false);await wt(350);ST.walk=true}
   async function changeBiome(to){ST.walk=false;setFade(true,BI[to].name);await wt(500);ST.bio=to;prefetch(to);await wt(500);setFade(false);await wt(450);ban(BI[to].name);await wt(700);ban('');ST.walk=true}
-  async function goHome(wipe){
+  async function goHome(wipe,short){
     ST.walk=false;ST.us.forEach(function(u){u.st='idle'});setHp(ST.fin);
     if(wipe){hud('💀 Cả đội gục');ban('Cả đội đã gục...');await wt(1800);ban('')}
+    if(short){ST.bio='forest';prefetch('forest');ST.dir=-1;ST.lx=Math.min(W*.5,260);ST.us.forEach(function(u,i){u.x=ST.lx+i*58});ST.walk=true;ST.spd=170;hud('🏠 Về tới trạm');var my0=tok;while(ST.wx>0&&my0===tok){await wt(40)}}   /* lịch đi/về: lượt về đã diễn ra bằng sự kiện thật, chỉ cần bước vào trạm */
+    else{
     setFade(true,'Trên đường về...');await wt(600);
     ST.bio='forest';prefetch('forest');ST.wx=820;ST.dir=-1;ST.lx=Math.min(W*.5,260);ST.us.forEach(function(u,i){u.x=ST.lx+i*58;if(wipe)u.hp=Math.max(0,u.hp)});await wt(500);setFade(false);await wt(500);
     hud('🏠 Đang về trạm');ST.walk=true;ST.spd=170;
-    var my=tok;while(ST.wx>0&&my===tok){await wt(40)}
+    var my=tok;while(ST.wx>0&&my===tok){await wt(40)}}
     ST.wx=0;ST.walk=false;ST.spd=90;ST.lx=40;await wt(1100);
     for(var i=0;i<ST.us.length;i++){ST.us[i].a=0;await wt(250)}
     ST.dir=1;ST.homeDone=true;ST.mode='home';ST.wx=0;ST.lx=Math.min(W*.4,200);ST.us.forEach(function(u,i){u.x=ST.lx-i*58;u.a=1});hud('✅ Đã về trạm');ban('Đã về trạm')}
@@ -236,9 +296,9 @@ var RS=(function(){
     var jobs=[];
     if(log.length>ST.seen&&ST.mode==='run'){
       var e=log[log.length-1],pv=ST.us.map(function(u){return u.hp}),nv=e.hp||pv,area=areaOf(a,e),f=SC[e.type]||sNothing;ST.seen=log.length;ST.fin=nv.slice();
-      jobs.push(async function(){if(area!==ST.bio)await changeBiome(area);await f(e,pv,nv);setHp(nv)});
+      jobs.push(async function(){if(e.leg==='return'&&ST.dir>0)await turnBack();if(area!==ST.bio)await changeBiome(area);await f(e,pv,nv);setHp(nv)});
     }else if(log.length>ST.seen){ST.seen=log.length;if(log[log.length-1].hp)ST.fin=log[log.length-1].hp.slice()}
-    if(a.status==='ended'&&ST.mode==='run'){ST.mode='going';var wipe=a.endReason==='wipe';jobs.push(function(){return goHome(wipe)})}
+    if(a.status==='ended'&&ST.mode==='run'){ST.mode='going';var wipe=a.endReason==='wipe';var two=!!(typeof RAID!=='undefined'&&RAID.info&&RAID.info.cfg&&RAID.info.cfg.twoLeg);jobs.push(function(){return goHome(wipe,two&&a.endReason==='time')})}
     if(jobs.length)play(async function(){for(var i=0;i<jobs.length;i++)await jobs[i]()});
     start()}
   function destroy(){halt();ST=null;if(wrap&&wrap.parentNode)wrap.parentNode.removeChild(wrap)}
@@ -248,7 +308,7 @@ var RS=(function(){
 <script>
 /* ---------- Auto Raid: gửi đội đi thám hiểm chạy ngầm, xem log, gọi về, nhận thưởng ---------- */
 var RAID={info:null,act:null,log:[],sel:[],dur:0,auto:30,tick:null,poll:null,busy:false,open:{}};
-var RAID_IC={enemy:'⚔️',item:'🎁',heal:'💚',damage:'💥',buff:'✨',lose_loot:'📉',revive:'🌟',nothing:'💤'};
+var RAID_IC={catalog:'🧭',enemy:'⚔️',item:'🎁',heal:'💚',damage:'💥',buff:'✨',lose_loot:'📉',revive:'🌟',nothing:'💤'};
 var RAID_WHY={time:'Hết thời lượng',recall:'Đã gọi về',auto_recall:'Tự về do máu thấp',wipe:'Cả đội gục'};
 (function(){
   var st=document.createElement('style');
