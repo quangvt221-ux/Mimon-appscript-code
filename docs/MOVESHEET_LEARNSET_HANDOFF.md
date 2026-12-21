@@ -51,7 +51,7 @@ Implementation adds positive-integer parsing, per-species `moveLearnLevels`, and
 ## Verification status
 
 - GitHub source writes: completed; changed blobs fetched again after commit.
-- Automated self-test: added as `tests/MovesheetLearnset.selftest.cjs` (commit `771965811545f6f7602e07b05f9f4bfdced05e56`); syntax check PASS, execution pending.
+- Automated self-test: added as `tests/MovesheetLearnset.selftest.cjs` (commit `771965811545f6f7602e07b05f9f4bfdced05e56`); syntax check PASS, committed test-file execution pending. The production Movesheet parser functions were separately extracted from the committed Code.js and exercised with 12 assertions: 12/12 PASS, plus legacy Move Pool fallback PASS. GAS JS and embedded client scripts (6 files) passed syntax parsing.
 - GAS runtime/gameplay: NOT RUN.
 - Vercel build/runtime: NOT RUN.
 - GAS / Vercel deployment: NOT RUN.
