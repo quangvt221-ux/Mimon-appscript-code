@@ -308,7 +308,7 @@ function buildCatalog(sheets: Record<string, unknown[][]>) {
   });
   const trainingCfg = { ivCost: cfgNum('IvChangeCost', 500), danPct: cfgNum('DanPct', 10, 1), danPerStat: Math.floor(cfgNum('DanPerStat', 10, 1)),
     danTotal: Math.floor(cfgNum('DanTotal', 20, 1)), hpMinMinutes: cfgNum('RpgHpMin', 1, 0.01), ppMinMinutes: cfgNum('RpgPpMin', 15, 0.01),
-    learnCost: { MV: cfgNum('LearnCostMV', 200), SM: cfgNum('LearnCostSM', 600), UL: cfgNum('LearnCostUL', 1500) } };
+    learnCost: { MV: cfgNum('LearnCostMV', 200), SM: cfgNum('LearnCostSM', 600), UL: cfgNum('LearnCostUL', 1500), perLevel: cfgNum('Movecostperlevel', 0) } };
   const evoPct = (name: string, fallback: number, max: number) => {
     const raw = text(config[name]);
     if (!raw) return fallback;
