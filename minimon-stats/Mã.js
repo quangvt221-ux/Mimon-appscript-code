@@ -18,13 +18,15 @@ var SHEET_ID = '1Ql9KiPPXTg1Fq5542O3d7vOiSieX_od49AWSRY99mr0';
 var START_LEVEL = 5;      // level Minimon lúc nhận (CFG.START_LEVEL của game)
 var MAX_LEVEL = 50;       // level tối đa (CFG.MAX_LEVEL của game)
 var CACHE_SEC = 300;
-var CACHE_KEY = 'mbl_data_v2';
+var CACHE_KEY = 'mbl_data_v3';
 
 function include(name) { return HtmlService.createHtmlOutputFromFile(name).getContent(); }
 
 function doGet(e) {
   if (e && e.parameter && e.parameter.runtime === '1') {
-    return HtmlService.createTemplateFromFile('RuntimeLab').evaluate()
+    var rt = HtmlService.createTemplateFromFile('RuntimeLab');
+    rt.params = JSON.stringify(e.parameter || {}).replace(/</g, '\u003c');
+    return rt.evaluate()
       .setTitle('Minimon Arena Runtime Lab')
       .addMetaTag('viewport', 'width=device-width, initial-scale=1')
       .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
@@ -36,6 +38,9 @@ function doGet(e) {
     .addMetaTag('viewport', 'width=device-width, initial-scale=1')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }
+
+/** URL /exec của web app (VFX Lab dùng để mở trang mô phỏng ở tab mới). */
+function getScriptUrl() { return ScriptApp.getService().getUrl(); }
 
 /** Gọi từ giao diện. force = true bỏ qua bộ đệm. */
 function getData(force) {
@@ -100,6 +105,74 @@ function githubRaw_(url, base) {
   return m ? 'https://raw.githubusercontent.com/' + m[1] + '/' + m[2] + '/' + encodeURI(m[3]) : url;
 }
 
+/* ---------- bản ghi "dạng game" cho VFX Lab: khớp Code.js (minimonList_/moveList_) của game chính ---------- */
+function gScale_(v) {
+  if (v === '' || v == null) return 1;
+  if (typeof v === 'number') return isFinite(v) ? (v >= 10 ? v / 100 : v) : 1;
+  var s = String(v).trim(), pc = s.indexOf('%') >= 0;
+  s = s.replace('%', '').replace(',', '.');
+  var n = Number(s);
+  if (!isFinite(n)) return 1;
+  return (pc || n >= 10) ? n / 100 : n;
+}
+function gTypes_(v) {
+  var out = [];
+  String(v == null ? '' : v).split(/[\/,;|\s]+/).forEach(function (t) {
+    t = t.trim(); if (!t) return;
+    t = t.charAt(0).toUpperCase() + t.slice(1).toLowerCase();
+    if (out.indexOf(t) < 0 && out.length < 2) out.push(t);
+  });
+  return out.length ? out : ['Normal'];
+}
+function gSafeId_(v) {
+  var s = str_(v); if (!s) return '';
+  if (/^https?:\/\//i.test(s)) { var m = s.match(/\/d\/([A-Za-z0-9_-]+)/) || s.match(/[?&]id=([A-Za-z0-9_-]+)/); return m ? m[1] : ''; }
+  return s.replace(/[^A-Za-z0-9_-]/g, '');
+}
+function gFxRef_(v) {
+  var s = str_(v), n = 6, m = s.match(/:(\d{1,3})$/);
+  if (m) { n = Math.max(1, +m[1]); s = s.slice(0, m.index).trim(); }
+  return { id: gSafeId_(s), frames: n };
+}
+function gVfxCode_(v) { return str_(v).replace(/[^A-Za-z0-9_.\/\-:@~#*+{}\[\]&]/g, '').substring(0, 160); }
+function gVfxMode_(v) { var s = str_(v).toLowerCase().replace(/\s+/g, ''); return (s === 'tl' || s === 'timeline') ? 'tl' : ''; }
+function gVfxTl_(v) { return str_(v).replace(/[^A-Za-z0-9.\/\-:@~#*+{}\[\]&>(),=_|;]/g, '').substring(0, 600); }
+function gVfxFlow_(v) { return str_(v).replace(/[^A-Za-z0-9.\/\-:@~#*+{}\[\]&>(),=_|]/g, '').substring(0, 400); }
+
+function gMon_(r) {
+  var ts = gTypes_(r.he), sid = gSafeId_(r.spritesheetid);
+  return {
+    id: str_(r.id), ten: str_(r.ten), he: ts[0], he2: ts[1] || '', iconId: str_(r.iconid),
+    hp_base: num_(r.hpbase, 450), atk_base: num_(r.atkbase, 40), def_base: num_(r.defbase, 40),
+    satk_base: num_(r.satkbase, num_(r.atkbase, 40)), sdef_base: num_(r.sdefbase, num_(r.defbase, 40)),
+    spe_base: num_(r.spebase, 40), crit_base: num_(r.critbase, 5), grow: num_(r.grow, 7), evoLev: num_(r.evolev, 0),
+    move1: str_(r.move1), move2: str_(r.move2), range_basic: num_(r.rangebasic, 50), gia: num_(r.giamua, 100),
+    doHiem: str_(r.dohiem) || 'Common', moTa: str_(r.mota),
+    spriteSheetId: sid, spriteSheetUrl: sid ? 'https://drive.google.com/uc?export=view&id=' + sid : '',
+    sizeScale: Math.max(0.3, Math.min(4, gScale_(r.sizescale) || 1)),
+    animFps: num_(r.animfps, 8), frameW: num_(r.framew, 256), frameH: num_(r.frameh, 256),
+    sheetCols: num_(r.sheetcols, 4), sheetRows: num_(r.sheetrows, 6),
+    stateRows: { front: 0, side: 1, back: 2, attack: 3, hurt: 4, die: 5 }
+  };
+}
+function gMove_(r) {
+  var cast = gFxRef_(r.castfxid), proj = gFxRef_(r.projfxid);
+  return {
+    id: str_(r.id), ten: str_(r.ten), he: gTypes_(r.he)[0], power: num_(r.power, 0), accuracy: num_(r.accuracy, 100),
+    category: str_(r.category) || 'Physical', range: num_(r.range, 50), cooldown: num_(r.cooldown, 3),
+    pp: num_(r.pp, 20), priority: num_(r.priority, 0), effect: str_(r.effect), target: str_(r.target) || 'Single', moTa: str_(r.mota),
+    fxSheetId: gSafeId_(r.fxsheetid), fxFrames: Math.max(1, num_(r.fxframes, 6)),
+    fxFrameW: Math.max(16, num_(r.fxframew, 128)), fxFrameH: Math.max(16, num_(r.fxframeh, 128)),
+    castFxId: cast.id, castFxFrames: cast.frames, projFxId: proj.id, projFxFrames: proj.frames,
+    castTime: (r.casttime === '' || r.casttime == null) ? null : num_(r.casttime, 0),
+    lvr: Math.max(0, num_(r.lvr, 0)),
+    vfxCast: gVfxCode_(r.vfxcast), vfxProj: gVfxCode_(r.vfxproj), vfxHit: gVfxCode_(r.vfxhit), vfxFlow: gVfxFlow_(r.vfxflow),
+    vfxMode: gVfxMode_(r.vfxmode), vfxTl: gVfxTl_(r.vfxtl),
+    srange: str_(r.staticrange),
+    actionType: str_(r.actiontype).toLowerCase(), actionSpeed: Math.max(0, num_(r.actionspeed, 0)), actionRadius: Math.max(0, num_(r.actionradius, 0))
+  };
+}
+
 /* ---------- đọc toàn bộ ---------- */
 function readAll_() {
   var ss = SpreadsheetApp.openById(SHEET_ID);
@@ -118,7 +191,8 @@ function readAll_() {
       move1: str_(r.move1), move2: str_(r.move2), range: num_(r.rangebasic, 0),
       price: num_(r.giamua, 0), rarity: str_(r.dohiem) || 'Common', size: str_(r.sizescale),
       icon: str_(r.iconid) || (sheetId ? sheetId + '#' + Math.max(1, Math.floor(num_(r.sheetcols, 4))) + 'x' + Math.max(1, Math.floor(num_(r.sheetrows, 6))) + ':1.1' : ''),
-      spriteSheetId: sheetId, sheetCols: Math.max(1, Math.floor(num_(r.sheetcols, 0))), sheetRows: Math.max(1, Math.floor(num_(r.sheetrows, 0)))
+      spriteSheetId: sheetId, sheetCols: Math.max(1, Math.floor(num_(r.sheetcols, 0))), sheetRows: Math.max(1, Math.floor(num_(r.sheetrows, 0))),
+      g: gMon_(r)
     };
   }).filter(function (m) { return m.id; });
 
@@ -127,7 +201,7 @@ function readAll_() {
     var id = str_(r.id); if (!id || moves[id]) return;
     moves[id] = {
       id: id, ten: str_(r.ten), he: str_(r.he), power: num_(r.power, 0), acc: num_(r.accuracy, 100), cat: str_(r.category) || 'Physical',
-      range: num_(r.range, 0), cd: num_(r.cooldown, 8), effect: str_(r.effect), target: str_(r.target).toLowerCase() || 'single', castT: num_(r.casttime, 0), vfxMode: str_(r.vfxmode).toLowerCase(), vfxTl: str_(r.vfxtl), icon: str_(r.iconid)
+      range: num_(r.range, 0), cd: num_(r.cooldown, 8), effect: str_(r.effect), target: str_(r.target).toLowerCase() || 'single', castT: num_(r.casttime, 0), vfxMode: str_(r.vfxmode).toLowerCase(), vfxTl: str_(r.vfxtl), icon: str_(r.iconid), g: gMove_(r)
     };
   });
 
