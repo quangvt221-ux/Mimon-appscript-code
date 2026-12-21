@@ -129,16 +129,24 @@
 <?!= include('Runtime_js_draw'); ?>
 <?!= include('Runtime_js_action'); ?>
 <?!= include('Runtime_js_events'); ?>
+<?!= include('Runtime_js_duel'); ?>
 <script>
 window.MBL_RUNTIME_EXTERNAL_BOOT=true;
+window.MBL_PARAMS=<?!= params ?>;
 (function(){
+  var booted=false;
+  /* Dự phòng khi dữ liệu cache cũ chưa có bản ghi dạng game (.g) */
+  function legacyMon(m){return {id:m.id,ten:m.ten,he:(m.types&&m.types[0])||'Normal',he2:(m.types&&m.types[1])||'',iconId:m.icon||'',hp_base:m.hp,atk_base:m.atk,def_base:m.def,satk_base:m.satk,sdef_base:m.sdef,spe_base:m.spe,crit_base:m.crit,grow:m.grow,evoLev:m.evoLev||0,move1:m.move1||'',move2:m.move2||'',range_basic:m.range||50,gia:m.price||100,doHiem:m.rarity||'Common',moTa:'',spriteSheetId:m.spriteSheetId||'',spriteSheetUrl:'',sizeScale:1,animFps:8,frameW:256,frameH:256,sheetCols:m.sheetCols||4,sheetRows:m.sheetRows||6,stateRows:{front:0,side:1,back:2,attack:3,hurt:4,die:5}};}
+  function legacyMove(m){return {id:m.id,ten:m.ten,he:m.he,power:m.power,accuracy:m.acc,category:m.cat,range:m.range,cooldown:m.cd,effect:m.effect,target:m.target,vfxMode:m.vfxMode,vfxTl:m.vfxTl,castTime:m.castT||null};}
   function initRuntime(d){
+    if(d&&d.data&&!d.mons)d=Object.assign({},d.data,{cast:d.cast,target:d.target,move:d.move,tl:d.tl,ct:d.ct});
     if(!d||!d.mons||!d.moves){toast('Dữ liệu mô phỏng không hợp lệ.');return;}
+    if(booted)return;booted=true;
     S.demo=true;S.token='LAB';S.player={admin:false};S.coins=0;S.cfg=d.cfg||{};
-    S.minimon=d.mons.map(function(m){return {id:m.id,ten:m.ten,he:(m.types&&m.types[0])||'Normal',he2:(m.types&&m.types[1])||'',hp_base:m.hp,atk_base:m.atk,def_base:m.def,satk_base:m.satk,sdef_base:m.sdef,spe_base:m.spe,crit_base:m.crit,grow:m.grow,evoLev:m.evoLev||0,move1:m.move1||'',move2:m.move2||'',range_basic:m.range||0,spriteSheetId:m.spriteSheetId||'',sheetCols:m.sheetCols||0,sheetRows:m.sheetRows||0,rarity:m.rarity||'Common',sizeScale:m.size||''};});
+    S.minimon=d.mons.map(function(m){return m.g||legacyMon(m);});
     SPMAP={};S.minimon.forEach(function(m){SPMAP[m.id]=m;});
-    MOVES={};Object.keys(d.moves).forEach(function(id){var m=d.moves[id];MOVES[id]={id:id,name:m.ten||id,type:m.he||'Normal',cat:m.cat||'Physical',power:+m.power||0,acc:m.acc==null?100:+m.acc,range:+m.range||0,cd:+m.cd||8,effect:m.effect||'',fx:parseFx(m.effect||''),target:String(m.target||'single').toLowerCase(),vfxTl:m.vfxTl||'',vfxMode:m.vfxMode||'',icon:m.icon||''};});
-    CHART=d.chart||{};S.rawMoves=d.moves||{};S.items=[];S.myItems={};S.inv=[];S.team=[];
+    MOVES={};S.rawMoves={};Object.keys(d.moves).forEach(function(id){var m=d.moves[id].g||legacyMove(d.moves[id]);S.rawMoves[id]=m;MOVES[id]={tags:m.tags||[],name:m.ten,type:m.he,cat:m.category,power:m.power,range:m.range,cd:m.cooldown,effect:m.effect,acc:(m.accuracy===undefined||m.accuracy===null)?100:m.accuracy,fx:parseFx(m.effect),target:String(m.target||'Single').trim().toLowerCase(),id:m.id,fxId:m.fxSheetId||'',fxN:m.fxFrames||6,fxW:m.fxFrameW||128,fxH:m.fxFrameH||128,vfxC:m.vfxCast||'',vfxP:m.vfxProj||'',vfxH:m.vfxHit||'',vfxFlow:m.vfxFlow||'',vfxMode:m.vfxMode||'',vfxTl:m.vfxTl||'',castId:m.castFxId||'',castN:m.castFxFrames||6,projId:m.projFxId||'',projN:m.projFxFrames||6,castT:(m.castTime==null?null:m.castTime),actionType:String(m.actionType||'').toLowerCase(),actionSpeed:Math.max(0,Number(m.actionSpeed)||0),actionRadius:Math.max(0,Number(m.actionRadius)||0)};});
+    CHART=d.chart||{};S.evos=d.evo||[];S.movePool=d.movePool||{};S.items=[];S.myItems={};S.inv=[];S.team=[];
     S.abil={};abSet((d.abilities||[]).map(function(a){return {id:a.id,ten:a.ten,mota:a.mota,effect:a.effect};}));
     S.weather=d.weather||[];S.assets=d.assets||{};setAssets(d.assets||{});
     var duo=[];Object.keys(d.assets||{}).forEach(function(k){var src=(d.assets[k]||{}).src||'';var did=(String(src).match(/(?:\/d\/|[?&]id=)([A-Za-z0-9_-]{15,})/)||[])[1];duo.push([k,did||'',did?'':src,did||'']);});
@@ -149,10 +157,18 @@ window.MBL_RUNTIME_EXTERNAL_BOOT=true;
     SIM.mv=d.move&&MOVES[d.move]?d.move:(SPMAP[SIM.a]&&SPMAP[SIM.a].move1)||Object.keys(MOVES)[0];
     SIM.stage='LAB';SIM.auto=false;SIM.loop=false;SIM.nd=1;SIM.na=0;
     if(!SIM.mv||!SIM.a||!SIM.d){toast('Thiếu Minimon hoặc Move để mô phỏng.');return;}
+    if(d.tl!=null&&String(d.tl)!==''&&MOVES[SIM.mv]){MOVES[SIM.mv].vfxTl=String(d.tl);MOVES[SIM.mv].vfxMode='tl';}
+    if(d.ct!=null&&String(d.ct)!==''&&MOVES[SIM.mv]&&isFinite(+d.ct)){MOVES[SIM.mv].castT=+d.ct;}
     var login=$('#login'),loader=$('#loader');if(login)login.hidden=true;if(loader)loader.hidden=true;
     simOpen();
   }
   window.addEventListener('message',function(e){if(e.data&&e.data.type==='MBL_RUNTIME_INIT')initRuntime(e.data);});
-  var oldClose=simClose;simClose=function(){oldClose();parent.postMessage({type:'MBL_RUNTIME_CLOSE'},'*');};
+  /* Tự lấy dữ liệu từ máy chủ (không cần trang cha): ?runtime=1&cast=..&target=..&move=..&tl=..&ct=.. */
+  var P=window.MBL_PARAMS||{};
+  if(P.runtime==='1'&&window.google&&google.script&&google.script.run){
+    google.script.run.withSuccessHandler(function(d){d=d||{};d.cast=P.cast;d.target=P.target;d.move=P.move;d.tl=P.tl;d.ct=P.ct;initRuntime(d);})
+      .withFailureHandler(function(e){toast('Không tải được dữ liệu: '+((e&&e.message)||e));}).getData(false);
+  }
+  var oldClose=simClose;simClose=function(){oldClose();try{parent.postMessage({type:'MBL_RUNTIME_CLOSE'},'*');}catch(e){}try{if(window.opener)window.close();}catch(e){}};
 })();
 </script>

@@ -1,0 +1,48 @@
+<script>
+(function(){
+  var D=null,mkA=simMkMe,mkB=simMkEnemy,brain=simBrain,revive=simRevive,tickSim=simTick,open=simOpen;
+  function setup(u,c){
+    var as=(u.ab&&u.ab.stat)||{};
+    ['atk','def','satk','sdef','spe','crit'].forEach(function(k){u[k]=k==='crit'?c.st[k]+(as[k]||0):c.st[k]*(1+(as[k]||0)/100);});
+    u.lv=c.lv;u.maxhp=u.hp=Math.round(c.st.hp*(1+(as.hp||0)/100));u.moves=c.moves;u.mcd=[0,0];u.stn=c.stn;u.duel=true;return u;
+  }
+  simMkMe=function(){var u=mkA();if(D){u=setup(u,D.a);D.ua=u;D.done=false;}return u;};
+  simMkEnemy=function(k){var u=mkB(k);if(D){u=setup(u,D.b);D.ub=u;}return u;};
+  simRevive=function(u){if(!u.duel)revive(u);};
+  simBrain=function(u,dt,foes,mode){
+    if(!u.duel)return brain(u,dt,foes,mode);
+    tick(u,dt);if(!alive(u)||fearRun(u,dt))return;
+    if(u.lock>0){u.lock-=dt;return;}
+    u.state='idle';var en=nearest(u,foes);if(!en)return;
+    var best=-1,score=0;
+    for(var i=0;i<2;i++){var mv=MOVES[u.moves[i]];if(!mv||u.mcd[i]>0||u.silentT>0)continue;
+      if(isSelfMove(mv)){castSelf(u,i);return;}
+      var s=mv.power>0?mv.power*typeMult(mv.type,en.type,en.type2):5;if(s>score){score=s;best=i;}}
+    var e=edge(u,en);
+    if(best>=0&&e<=mvReach(u,MOVES[u.moves[best]])){cast(u,en,best);return;}
+    if(u.stn==='snipe'||u.stn==='mage'){kiteAI(u,en,dt,u.stn);return;}
+    if(e<=u.range){setFace(u,en.x-u.x,en.y-u.y);if(u.cd<=0)tackle(u,en);return;}
+    moveToward(u,en.x,en.y,dt,chaseMul(u));
+  };
+  function banner(text){
+    var old=document.getElementById('mbl-end');if(old)old.remove();if(!text)return;
+    var d=document.createElement('div');d.id='mbl-end';d.style.cssText='position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);z-index:60;background:#111b2be8;border:1px solid #5ad1ff;border-radius:14px;padding:18px 26px;text-align:center;color:#fff;font-size:20px';
+    d.textContent=text;var b=document.createElement('button');b.className='btn pri';b.textContent='Đấu lại';b.style.cssText='display:block;margin:12px auto 0';b.onclick=run;d.appendChild(b);document.body.appendChild(d);
+  }
+  function run(){
+    banner('');SIM.auto=true;SIM.loop=false;SIM.mode='die';SIM.nd=1;SIM.na=0;SIM.pos={};simPlay();
+    if(D.wx){if(wxRules()[D.wx])weatherStart(B.units[0],{wx:D.wx,time:999});else weatherSet(D.wx,{dur:999,i:1});}
+  }
+  simTick=function(dt){
+    tickSim(dt);
+    if(!D||D.done||!D.ua||!D.ub||(D.ua.hp>0&&D.ub.hp>0))return;
+    D.done=true;var a=D.ua.hp>0,b=D.ub.hp>0,w=a?D.ua:D.ub;
+    banner(a||b?(a?'A':'B')+' thắng: '+w.name+' (còn '+Math.ceil(w.hp/w.maxhp*100)+'% máu, '+Math.round(B.t-B.simT0)+' giây)':'Hòa: cả hai cùng gục');
+  };
+  simOpen=function(){
+    var c=null;try{c=JSON.parse((window.MBL_PARAMS||{}).duel||'null');}catch(e){}
+    if(c){SIM.a=c.a.id;SIM.d=c.b.id;SIM.mv=c.a.moves[0];SIM.abA=c.a.ab;SIM.abD=c.b.ab;}
+    open();if(c&&B){D=c;run();}
+  };
+})();
+</script>

@@ -204,6 +204,30 @@ tbody tr:hover td,tbody tr.sel td{background:#20364a}
 @media(max-width:760px){.duel-toolbar{grid-template-columns:1fr}.duel-vs{text-align:center;padding:0}.duel-stage{min-height:330px}.duel-combatants{inset:70px 2% 18px;gap:2%}.duel-unit .ico{width:100px;height:100px}.duel-stats{grid-template-columns:1fr}.duel-side .kv{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 </style>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;800&display=swap" rel="stylesheet">
+<style id="mbl-ui">
+body{font:15px/1.55 'Be Vietnam Pro','Segoe UI',sans-serif}
+.btn,.btn.sm,select,input[type=number],input[type=text],input[type=search]{font-size:15px;min-height:40px;padding:7px 14px}
+.tabs button{font-size:16px;padding:12px 18px}
+table,.mini th,.mini td{font-size:14px}th{font-size:13px}th,td{padding:9px 11px}
+th,.card>h3,.kv small,.edit label,.dan b,.duel-pick label{text-transform:none;letter-spacing:0;font-size:13px}
+.ico{width:44px;height:44px}.nm small{font-size:13px}.chip,.tp,.flag{font-size:13px}.hint,.row>label,.labbar label{font-size:13.5px}
+.layout{grid-template-columns:minmax(0,1fr)}
+.side{flex-direction:row;flex-wrap:wrap;position:static;max-height:none;overflow:visible;order:0}
+.card{position:relative}
+.card>h3,.labcard>h4{cursor:pointer;user-select:none;margin:0}
+.card>h3{font-size:15px;padding:11px 16px;border:0;border-radius:var(--r);gap:10px}
+.card>h3:after,.labcard>h4:after{content:' ▾';color:var(--accent)}
+.card>.bd{display:none;position:absolute;top:calc(100% + 6px);left:0;z-index:40;width:min(400px,92vw);max-height:65vh;overflow:auto;background:var(--panel);border:1px solid var(--accent);border-radius:var(--r);box-shadow:0 14px 34px #0009}
+.card.mbl-open>.bd{display:block}
+.labcard:not(.mbl-open)>:not(h4){display:none!important}
+.mbl-fold{display:none!important}
+.mbl-filter{margin:0 0 10px}
+.mbl-q{width:24px;height:24px;border-radius:50%;border:1px solid var(--accent);background:transparent;color:var(--accent);font-weight:800;cursor:help}
+.mbl-note{display:none}
+#mbl-pop{position:fixed;z-index:300;max-width:min(420px,92vw);max-height:60vh;overflow:auto;background:#0b1019;border:1px solid var(--accent);border-radius:10px;padding:10px 14px;font-size:14px}
+@media(max-width:600px){.card>.bd{position:fixed;top:auto;left:8px;right:8px;bottom:8px;width:auto}}
+</style>
 </head>
 <body>
 <header class="top">
@@ -328,8 +352,8 @@ function typeModel() {
 var METRICS = {
   idx: { l: 'Điểm sức mạnh (100 = trung vị)', g: function (f) { return f.idx; }, d: 0 },
   win: { l: 'Tỉ lệ thắng vòng tròn (%)', g: function (f) { return f.win; }, d: 0 },
-  offI: { l: 'Sát thương/giây (OFF, 100 = trung vị)', g: function (f) { return f.offI; }, d: 0 },
-  ehpI: { l: 'HP hiệu dụng (EHP, 100 = trung vị)', g: function (f) { return f.ehpI; }, d: 0 },
+  offI: { l: 'Sát thương/giây (POW, 100 = trung vị)', g: function (f) { return f.offI; }, d: 0 },
+  ehpI: { l: 'HP hiệu dụng (TANK, 100 = trung vị)', g: function (f) { return f.ehpI; }, d: 0 },
   ts: { l: 'Điểm hệ (−100…+100, cao = phòng thủ tốt)', g: function (f) { return f.ts; }, d: 0, abs: true },
   bst: { l: 'Tổng chỉ số (HP/10 + 5 chỉ số)', g: function (f) { return f.bst; }, d: 0 },
   hp: { l: 'HP', g: function (f) { return f.final.hp; }, d: 0 }, atk: { l: 'ATK', g: function (f) { return f.final.atk; }, d: 0 }, def: { l: 'DEF', g: function (f) { return f.final.def; }, d: 0 },
@@ -499,7 +523,7 @@ function render() {
   if (window.MBL_LAB_RAF) { cancelAnimationFrame(window.MBL_LAB_RAF); window.MBL_LAB_RAF = 0; }
   if (window.MBL_VFX_STOP) window.MBL_VFX_STOP();
   if (!S.R) { v.innerHTML = ''; return; }
-  var fn = { bal: viewBal, sc: viewScatter, lv: viewLevels, evo: viewEvo, grp: viewGroups, mv: viewMoves, duel: viewDuel, chg: viewChg, anim: viewAnim, vfx: viewVfx }[S.U.tab] || viewBal;
+  var fn = { bal: viewBal, sc: viewScatter, lv: viewLevels, evo: viewEvo, grp: viewGroups, mv: viewMoves, duel: viewDuel, chg: viewChg, anim: viewAnim, vfx: viewVfxGame }[S.U.tab] || viewBal;
   v.innerHTML = ''; fn(v);
   paintIcons(v);
   $('#stat').textContent = S.R.forms.length + ' dạng · ' + Object.keys(S.M.mons).length + ' Minimon · ' + S.R.ms + ' ms';
@@ -513,7 +537,7 @@ var COLS = [
   { k: 'types', l: 'Hệ', cls: 'l', ns: 1 },
   { k: 'hp', l: 'HP', g: function (f) { return f.final.hp; }, bar: 1 }, { k: 'atk', l: 'ATK', g: function (f) { return f.final.atk; }, bar: 1, d: 0 }, { k: 'def', l: 'DEF', g: function (f) { return f.final.def; }, bar: 1 },
   { k: 'satk', l: 'SATK', g: function (f) { return f.final.satk; }, bar: 1 }, { k: 'sdef', l: 'SDEF', g: function (f) { return f.final.sdef; }, bar: 1 }, { k: 'spe', l: 'SPE', g: function (f) { return f.final.spe; }, bar: 1 }, { k: 'crit', l: 'CRIT', g: function (f) { return f.final.crit; }, d: 1 },
-  { k: 'offI', l: 'OFF', g: function (f) { return f.offI; }, bar: 1 }, { k: 'ehpI', l: 'EHP', g: function (f) { return f.ehpI; }, bar: 1 }, { k: 'ts', l: 'Điểm hệ', g: function (f) { return f.ts; }, tsc: 1 },
+  { k: 'offI', l: 'POW', g: function (f) { return f.offI; }, bar: 1 }, { k: 'ehpI', l: 'TANK', g: function (f) { return f.ehpI; }, bar: 1 }, { k: 'ts', l: 'Điểm hệ', g: function (f) { return f.ts; }, tsc: 1 },
   { k: 'idx', l: 'Sức mạnh', g: function (f) { return f.idx; }, strong: 1 }, { k: 'win', l: 'Thắng %', g: function (f) { return f.win; }, strong: 1 },
   { k: 'dl', l: 'Lệch vs nhóm', g: function (f) { return f.dl; }, sign: 1 }, { k: 'flag', l: 'Đánh giá', cls: 'l', ns: 1 }
 ];
@@ -556,7 +580,7 @@ function viewBal(v) {
   html += '<div class="tw"><table><thead><tr>' + COLS.map(function (c) { return '<th data-k="' + c.k + '" class="' + (c.cls || '') + (c.k === sk ? ' on' : '') + '">' + c.l + (c.k === sk ? '<span class="ar">' + (sd > 0 ? '▲' : '▼') + '</span>' : '') + '</th>'; }).join('') + '</tr></thead><tbody>';
   rows.forEach(function (f) {
     html += '<tr data-k="' + esc(f.key) + '" class="' + (S.sel === f.key ? 'sel' : '') + '">' + COLS.map(function (c) {
-      if (c.k === 'nm') return '<td class="l nm">' + iconHTML(f.mon) + '<span><b>' + esc(fname(f)) + '</b><small>' + (f.stage > 1 ? f.chain.slice(0, -1).map(function (m) { return esc(m.ten); }).join(' › ') + ' › ' : '') + esc(f.mon.id) + ' · ' + esc(f.mon.rarity) + ' · ' + (f.cap ? 'Chưa đủ điều kiện tiến hóa tiếp ở level này' : 'Dừng tiến hóa tại dạng này') + '</small></span></td>';
+      if (c.k === 'nm') return '<td class="l nm">' + iconHTML(f.mon) + '<span><b>' + esc(fname(f)) + '</b><small>' + (f.stage > 1 ? f.chain.slice(0, -1).map(function (m) { return esc(m.ten); }).join(' › ') + ' › ' : '') + esc(f.mon.id) + ' · ' + esc(f.mon.rarity) + '</small></span></td>';
       if (c.k === 'types') return '<td class="l">' + tpChips(f.mon.types) + '</td>';
       if (c.k === 'tier') return '<td class="n" style="text-align:center"><span class="chip static">' + f.tier + '</span></td>';
       if (c.k === 'ts') return '<td class="n" style="color:' + (f.ts > 0 ? 'var(--ok)' : f.ts < 0 ? 'var(--op)' : 'inherit') + ';font-weight:600">' + sg(f.ts, 0) + '</td>';
@@ -589,7 +613,7 @@ function viewScatter(v) {
   function opt(sel) { return keys.map(function (k) { return '<option value="' + k + '"' + (sel === k ? ' selected' : '') + '>' + METRICS[k].l + '</option>'; }).join(''); }
   var html = '<div class="bar"><label class="hint">Trục X</label><select id="xm">' + opt(U.xM) + '</select><label class="hint">Trục Y</label><select id="ym">' + opt(U.yM) + '</select>' +
     '<label class="hint">Tô màu</label><select id="cb"><option value="flag"' + (U.colorBy === 'flag' ? ' selected' : '') + '>Đánh giá</option><option value="type"' + (U.colorBy === 'type' ? ' selected' : '') + '>Hệ chính</option><option value="stage"' + (U.colorBy === 'stage' ? ' selected' : '') + '>Cấp</option></select></div>';
-  html += '<div class="panel sc" id="scBox"></div><div class="hint">Mỗi chấm là một dạng Minimon ở level ' + S.P.lv + '. Chấm xa nhóm là ứng viên cần cân bằng. Với OFF × EHP, các đường cong nét đứt nối các điểm có cùng sức mạnh. Bấm vào chấm để mở chi tiết.</div>';
+  html += '<div class="panel sc" id="scBox"></div><div class="hint">Mỗi chấm là một dạng Minimon ở level ' + S.P.lv + '. Chấm xa nhóm là ứng viên cần cân bằng. Với POW × TANK, các đường cong nét đứt nối các điểm có cùng sức mạnh. Bấm vào chấm để mở chi tiết.</div>';
   v.innerHTML = html;
   var xm = METRICS[U.xM], ym = METRICS[U.yM];
   var W = 900, H = 520, ml = 56, mr = 18, mt = 14, mb = 44;
@@ -643,7 +667,7 @@ function levelData() {
 }
 function viewLevels(v) {
   var U = S.U, M = S.M, forms = S.R.forms, lines = U.lines.filter(function (k) { return M.paths.some(function (p) { return p.key === k; }); });
-  var html = '<div class="bar"><label class="hint">Chỉ tiêu</label><select id="lm"><option value="idx"' + (U.lvMetric === 'idx' ? ' selected' : '') + '>Sức mạnh tương đối (100 = trung vị mỗi level)</option><option value="bst"' + (U.lvMetric === 'bst' ? ' selected' : '') + '>Tổng chỉ số (tuyệt đối)</option><option value="offI"' + (U.lvMetric === 'offI' ? ' selected' : '') + '>OFF tương đối</option><option value="ehpI"' + (U.lvMetric === 'ehpI' ? ' selected' : '') + '>EHP tương đối</option><option value="hp"' + (U.lvMetric === 'hp' ? ' selected' : '') + '>HP</option><option value="atk"' + (U.lvMetric === 'atk' ? ' selected' : '') + '>ATK</option></select>' +
+  var html = '<div class="bar"><label class="hint">Chỉ tiêu</label><select id="lm"><option value="idx"' + (U.lvMetric === 'idx' ? ' selected' : '') + '>Sức mạnh tương đối (100 = trung vị mỗi level)</option><option value="bst"' + (U.lvMetric === 'bst' ? ' selected' : '') + '>Tổng chỉ số (tuyệt đối)</option><option value="offI"' + (U.lvMetric === 'offI' ? ' selected' : '') + '>POW tương đối</option><option value="ehpI"' + (U.lvMetric === 'ehpI' ? ' selected' : '') + '>TANK tương đối</option><option value="hp"' + (U.lvMetric === 'hp' ? ' selected' : '') + '>HP</option><option value="atk"' + (U.lvMetric === 'atk' ? ' selected' : '') + '>ATK</option></select>' +
     '<input type="search" id="lq" list="lnames" placeholder="Thêm Minimon (gõ tên)…" style="width:200px"><datalist id="lnames">' + forms.map(function (f) { return '<option value="' + esc(f.key) + '">' + esc(f.chain.map(function (m) { return m.ten; }).join(' › ')) + '</option>'; }).join('') + '</datalist>' +
     '<button class="btn sm" id="lTop">+ 3 mạnh nhất</button><button class="btn sm" id="lBot">+ 3 yếu nhất</button><button class="btn sm" id="lClr">Xóa hết</button></div>';
   html += '<div class="chips" id="lchips" style="margin-bottom:8px">' + lines.map(function (k) { var p = M.paths.filter(function (x) { return x.key === k; })[0]; return '<span class="chip on" data-rm="' + esc(k) + '">' + esc(p.ids.map(function (id) { return M.mons[id].ten; }).join(' › ')) + ' ✕</span>'; }).join('') + '</div>';
@@ -741,7 +765,7 @@ function viewGroups(v) {
   });
   svg += '</svg>';
   html += '<div class="panel sc"><h4>Sức mạnh trung bình theo nhóm (thanh đậm = trung bình, vạch mờ = thấp nhất…cao nhất, nét đứt = trung vị toàn game 100)</h4>' + svg + '</div>';
-  html += '<div class="tw" style="max-height:none"><table><thead><tr><th class="l">Nhóm</th><th>Số dạng</th><th>Sức mạnh TB</th><th>Trung vị</th><th>Thấp nhất</th><th>Cao nhất</th><th>OFF TB</th><th>EHP TB</th><th>Thắng % TB</th><th class="l">Mạnh nhất</th><th class="l">Yếu nhất</th></tr></thead><tbody>' + rows.map(function (r) {
+  html += '<div class="tw" style="max-height:none"><table><thead><tr><th class="l">Nhóm</th><th>Số dạng</th><th>Sức mạnh TB</th><th>Trung vị</th><th>Thấp nhất</th><th>Cao nhất</th><th>POW TB</th><th>TANK TB</th><th>Thắng % TB</th><th class="l">Mạnh nhất</th><th class="l">Yếu nhất</th></tr></thead><tbody>' + rows.map(function (r) {
     var fl = r.m - 100 > S.U.t2 ? 'op' : r.m - 100 > S.U.t1 ? 'hi' : r.m - 100 < -S.U.t2 ? 'xx' : r.m - 100 < -S.U.t1 ? 'lo' : 'ok';
     return '<tr style="cursor:default"><td class="l"><b>' + esc(TVN[r.k] || r.k) + '</b></td><td class="n">' + r.n + '</td><td class="n" style="color:' + FCOL[fl] + ';font-weight:700">' + nf(r.m, 0) + '</td><td class="n">' + nf(r.md, 0) + '</td><td class="n">' + nf(r.lo, 0) + '</td><td class="n">' + nf(r.hi, 0) + '</td><td class="n">' + nf(r.off, 0) + '</td><td class="n">' + nf(r.ehp, 0) + '</td><td class="n">' + nf(r.win, 0) + '</td><td class="l nm">' + iconHTML(r.best.mon) + '<span>' + esc(fname(r.best)) + ' ' + nf(r.best.idx, 0) + '</span></td><td class="l nm">' + iconHTML(r.worst.mon) + '<span>' + esc(fname(r.worst)) + ' ' + nf(r.worst.idx, 0) + '</span></td></tr>';
   }).join('') + '</tbody></table></div>';
@@ -754,27 +778,53 @@ function viewGroups(v) {
   S.M.list.forEach(function (m) { var k = m.types.join('/'); var c = combos[k] || (combos[k] = { k: k, types: m.types, n: 0, pw: [] }); c.n++; });
   forms.forEach(function (f) { var c = combos[f.mon.types.join('/')]; if (c) c.pw.push(f.idx); });
   var cr = Object.keys(combos).map(function (k) { var c = combos[k]; c.s = TMg.score(c.types); c.p = c.pw.length ? mean(c.pw) : null; return c; }).sort(function (a, b) { return b.s - a.s; });
-  // Bảng 18x18 song hệ
+// Bảng số Minimon theo hệ: Minimon song hệ được tính cho CẢ HAI hệ; không phân biệt hệ chính / hệ phụ
   var rarSet = { Common: 1, Rare: 1, Ultra: 1, Legend: 1 };
   S.M.list.forEach(function (m) { if (m.rarity) rarSet[m.rarity] = 1; });
   var rarOpts = [''].concat(Object.keys(rarSet));
-  var dRar = U.dualRar || '';
-  var mat = {}, matNames = {}, rowTot = {};
-  E.TYPES.forEach(function (r) { mat[r] = {}; matNames[r] = {}; rowTot[r] = 0; E.TYPES.forEach(function (c) { mat[r][c] = 0; matNames[r][c] = []; }); });
-  S.M.list.forEach(function (m) {
-    if (dRar && (m.rarity || 'Common') !== dRar) return;
-    var t1 = m.types[0], t2 = m.types[1] || t1;
-    if (mat[t1] && mat[t1][t2] !== undefined) { mat[t1][t2]++; matNames[t1][t2].push(m.ten || m.id); rowTot[t1]++; }
+  var dRar = U.dualRar || '', tySort = U.tySort || 'few';
+  var pool = S.M.list.filter(function (m) { return !dRar || (m.rarity || 'Common') === dRar; });
+  var mvCnt = {};
+  E.TYPES.forEach(function (t) { mvCnt[t] = 0; });
+  Object.keys(S.M.moves).forEach(function (id) { var h = S.M.moves[id].he; if (mvCnt[h] !== undefined) mvCnt[h]++; });
+  var ts = {}, pairs = {}, only = {}, canon = {};
+  E.TYPES.forEach(function (t) { canon[t.toLowerCase()] = t; });
+  E.TYPES.forEach(function (t) { ts[t] = { t: t, all: 0, single: 0, dual: 0, names: [] }; });
+  pool.forEach(function (m) {
+    var set = (m.types || []).map(function (t) { return canon[String(t).toLowerCase()]; }).filter(function (t, i, a) { return t && a.indexOf(t) === i; });
+    set.forEach(function (t) { var r = ts[t]; r.all++; r.names.push(m.ten || m.id); if (set.length === 1) r.single++; else r.dual++; });
+    if (set.length === 1) (only[set[0]] = only[set[0]] || []).push(m.ten || m.id);
+    if (set.length === 2) { var pk = set.slice().sort().join('/'); (pairs[pk] = pairs[pk] || []).push(m.ten || m.id); }
   });
-  html += '<div class="panel" style="margin-top:12px"><div class="bar" style="margin-bottom:8px"><h4 style="margin:0">Bảng thống kê song hệ (18 × 18)</h4><span class="sp"></span><label class="hint">Độ hiếm</label><select id="dualRar">' + rarOpts.map(function (r) { return '<option value="' + esc(r) + '"' + (dRar === r ? ' selected' : '') + '>' + esc(r || 'Tất cả') + '</option>'; }).join('') + '</select></div>';
-  html += '<div class="tw" style="max-height:none"><table class="mini"><thead><tr><th class="l">Hệ 1 \\ Hệ 2</th>' + E.TYPES.map(function (t) { return '<th title="' + esc(TVN[t] || t) + '">' + esc((TVN[t] || t).slice(0, 4)) + '</th>'; }).join('') + '<th>Tổng</th></tr></thead><tbody>';
+  var tRows = E.TYPES.map(function (t) { return ts[t]; }), tAvg = tRows.reduce(function (s, r) { return s + r.all; }, 0) / (tRows.length || 1);
+  var tMax = Math.max.apply(null, tRows.map(function (r) { return r.all; }).concat([1]));
+  if (tySort === 'few') tRows.sort(function (x, y) { return x.all - y.all || E.TYPES.indexOf(x.t) - E.TYPES.indexOf(y.t); });
+  else if (tySort === 'many') tRows.sort(function (x, y) { return y.all - x.all || E.TYPES.indexOf(x.t) - E.TYPES.indexOf(y.t); });
+  html += '<div class="panel" style="margin-top:12px"><div class="bar" style="margin-bottom:8px"><h4 style="margin:0">Số Minimon theo hệ (không phân biệt hệ chính / hệ phụ)</h4><span class="sp"></span>' +
+    '<label class="hint">Sắp xếp</label><select id="tySort"><option value="few"' + (tySort === 'few' ? ' selected' : '') + '>Ít Minimon nhất trước</option><option value="many"' + (tySort === 'many' ? ' selected' : '') + '>Nhiều nhất trước</option><option value="type"' + (tySort === 'type' ? ' selected' : '') + '>Theo thứ tự hệ</option></select>' +
+    '<label class="hint">Độ hiếm</label><select id="dualRar">' + rarOpts.map(function (r) { return '<option value="' + esc(r) + '"' + (dRar === r ? ' selected' : '') + '>' + esc(r || 'Tất cả') + '</option>'; }).join('') + '</select></div>';
+  html += '<div class="hint" style="margin-bottom:8px">Tổng ' + pool.length + ' Minimon. Minimon song hệ (vd. Lửa/Nước) được đếm cho cả Lửa và Nước nên tổng các hệ lớn hơn số Minimon. Trung bình mỗi hệ: <b>' + nf(tAvg, 1) + '</b> Minimon. Hệ có ít Minimon hơn mức trung bình là chỗ còn nhiều đất để sáng tạo.</div>';
+  html += '<div class="tw" style="max-height:none"><table><thead><tr><th class="l">Hệ</th><th>Số Minimon có hệ này</th><th class="l" style="min-width:140px"></th><th>Đơn hệ</th><th>Song hệ</th><th>% Minimon</th><th>So với TB</th><th>Số Move hệ này</th><th class="l">Gợi ý</th></tr></thead><tbody>' + tRows.map(function (r) {
+    var diff = r.all - tAvg, lvl = r.all < tAvg * 0.7 ? 'few' : r.all > tAvg * 1.3 ? 'many' : 'mid';
+    var tip = lvl === 'few' ? 'Ít Minimon: nên ưu tiên' : lvl === 'many' ? 'Đã nhiều' : 'Vừa';
+    var col = lvl === 'few' ? 'var(--ok)' : lvl === 'many' ? 'var(--faint)' : 'inherit';
+    return '<tr style="cursor:default"><td class="l">' + tpChips([r.t]) + '</td><td class="n" title="' + esc(r.names.join(', ')) + '"><b>' + r.all + '</b></td>' +
+      '<td><div style="height:8px;background:var(--line2);border-radius:4px"><i style="display:block;height:8px;border-radius:4px;width:' + (r.all / tMax * 100) + '%;background:' + (TCOL[r.t] || 'var(--accent)') + '"></i></div></td>' +
+      '<td class="n">' + r.single + '</td><td class="n">' + r.dual + '</td><td class="n">' + (pool.length ? nf(r.all / pool.length * 100, 1) : '0') + '%</td>' +
+      '<td class="n" style="color:' + col + '">' + (diff > 0 ? '+' : '') + nf(diff, 1) + '</td><td class="n">' + mvCnt[r.t] + '</td><td class="l" style="color:' + col + ';font-weight:' + (lvl === 'few' ? '700' : '400') + '">' + tip + '</td></tr>';
+  }).join('') + '</tbody></table></div></div>';
+  // Ma trận đối xứng: ô (A,B) = (B,A) = số Minimon có đúng hai hệ A và B, không phân biệt thứ tự
+  html += '<div class="panel" style="margin-top:12px"><h4>Tổ hợp hệ (đối xứng, không phân biệt thứ tự)</h4><div class="tw" style="max-height:none"><table class="mini"><thead><tr><th class="l">Hệ</th>' + E.TYPES.map(function (t) { return '<th title="' + esc(TVN[t] || t) + '">' + esc((TVN[t] || t).slice(0, 4)) + '</th>'; }).join('') + '<th>Tổng</th></tr></thead><tbody>';
   E.TYPES.forEach(function (r) {
     html += '<tr style="cursor:default"><td class="l"><b>' + esc(TVN[r] || r) + '</b></td>' + E.TYPES.map(function (c) {
-      var n = mat[r][c], ns = matNames[r][c];
+      var ns, n;
+      if (r === c) { ns = only[r] || []; n = ns.length; } else { ns = pairs[[r, c].sort().join('/')] || []; n = ns.length; }
       return '<td class="n" style="' + (n ? 'font-weight:700;background:var(--accent-bg);color:var(--accent)' : 'color:var(--faint)') + '" title="' + esc(ns.join(', ')) + '">' + (n || '·') + '</td>';
-    }).join('') + '<td class="n"><b>' + rowTot[r] + '</b></td></tr>';
+    }).join('') + '<td class="n"><b>' + ts[r].all + '</b></td></tr>';
   });
-  html += '</tbody></table></div><div class="hint" style="margin-top:6px">Ô đường chéo là Minimon đơn hệ. Rê chuột vào ô để xem tên Minimon.</div></div>';
+  html += '</tbody></table></div><div class="hint" style="margin-top:6px">Đường chéo = Minimon đơn hệ. Ô (Lửa, Nước) và ô (Nước, Lửa) là cùng một tổ hợp. Cột «Tổng» = mọi Minimon có hệ đó (đơn hệ + song hệ). Rê chuột vào ô để xem tên Minimon.</div>';
+  var emptyPairs = []; for (var ei = 0; ei < E.TYPES.length; ei++) for (var ej = ei + 1; ej < E.TYPES.length; ej++) if (!(pairs[[E.TYPES[ei], E.TYPES[ej]].sort().join('/')] || []).length) emptyPairs.push([E.TYPES[ei], E.TYPES[ej]]);
+  html += '<details style="margin-top:8px"><summary class="hint" style="cursor:pointer">Tổ hợp song hệ chưa có Minimon nào: <b>' + emptyPairs.length + '</b> / ' + (E.TYPES.length * (E.TYPES.length - 1) / 2) + ' (bấm để xem)</summary><div class="chips" style="margin-top:6px">' + emptyPairs.map(function (p) { return '<span class="chip static">' + tpChips(p) + '</span>'; }).join('') + '</div></details></div>';
   html += '<div class="panel" style="margin-top:12px"><h4>Điểm hệ theo tổ hợp hệ (−100…+100)</h4><div class="hint" style="margin-bottom:6px">Mỗi hệ tấn công A đóng góp (1 − hệ số A lên hệ này) × số move hệ A × số Minimon có hệ A. Cộng 18 hệ rồi chia ' + (S.T.norm === 'two' ? 'riêng cho phía dương và phía âm' : 'một hệ số chung (' + nf(TMg.coef, 0) + ')') + '. Chỉnh cách đếm ở tab «Chỉnh thử &amp; công thức».</div><div class="tw" style="max-height:340px"><table><thead><tr><th class="l">Hệ</th><th>Số Minimon</th><th>Điểm hệ</th><th></th><th>Sức mạnh TB các dạng</th></tr></thead><tbody>' + cr.map(function (c) {
     var w = Math.abs(c.s);
     return '<tr style="cursor:default"><td class="l">' + tpChips(c.types) + '</td><td class="n">' + c.n + '</td><td class="n" style="font-weight:700;color:' + (c.s > 0 ? 'var(--ok)' : c.s < 0 ? 'var(--op)' : 'inherit') + '">' + sg(c.s, 0) + '</td><td style="width:180px"><div style="height:8px;position:relative;background:var(--line2);border-radius:4px"><i style="position:absolute;top:0;bottom:0;' + (c.s >= 0 ? 'left:50%' : 'right:50%') + ';width:' + (w / 2) + '%;background:' + (c.s >= 0 ? 'var(--ok)' : 'var(--op)') + ';border-radius:4px"></i></div></td><td class="n">' + (c.p == null ? '–' : nf(c.p, 0)) + '</td></tr>';
@@ -782,6 +832,7 @@ function viewGroups(v) {
   v.innerHTML = html;
   $('#gb', v).onchange = function (e) { U.gBy = e.target.value; save(); render(); };
   if ($('#dualRar', v)) $('#dualRar', v).onchange = function (e) { U.dualRar = e.target.value; save(); render(); };
+  if ($('#tySort', v)) $('#tySort', v).onchange = function (e) { U.tySort = e.target.value; save(); render(); };
 }
 
 /* ---------------- TAB: THỐNG KÊ MOVE ---------------- */
@@ -870,7 +921,77 @@ function viewMoves(v) {
 }
 
 /* ---------------- TAB: ĐỐI ĐẦU ---------------- */
-function viewDuel(v) {
+/* ---- Đối đầu: hai Minimon độc lập trong arena ---- */
+function mblDuelPanel(root){
+  var M=S.M,ids=Object.keys(M.mons),C={};try{C=JSON.parse(localStorage.getItem('mbl_duel2')||'{}');}catch(e){}
+  C.a=C.a||{id:ids[0],lv:S.P.lv};C.b=C.b||{id:ids[1]||ids[0],lv:S.P.lv};
+  var box=document.createElement('div');box.className='panel';root.insertBefore(box,root.firstChild);
+  function opts(list,val){return list.map(function(o){return '<option value="'+esc(o[0])+'"'+(o[0]===val?' selected':'')+'>'+esc(o[1])+'</option>';}).join('');}
+  function sel(s,k,label,list,val){return '<div class="row"><label>'+label+'</label><select class="grow" data-s="'+s+'" data-k="'+k+'">'+opts(list,val)+'</select></div>';}
+  function pool(c){var m=M.mons[c.id],out=[];((S.data.movePool||{})[c.id]||[]).concat([m.move1,m.move2]).forEach(function(i){if(M.moves[i]&&i!=='MV000'&&out.indexOf(i)<0)out.push(i);});return out;}
+  function side(s){
+    var c=C[s];if(!M.mons[c.id])c.id=ids[0];
+    var mv=pool(c),list=mv.map(function(i){var m=S.data.moves[i]||{};return [i,m.ten||m.name||i];}),iv=[['','—']].concat(E.KEYS.map(function(k){return [k,k.toUpperCase()];}));
+    if(mv.indexOf(c.m1)<0)c.m1=mv[0];if(mv.indexOf(c.m2)<0)c.m2=mv[1]||mv[0];
+    return '<div><h4>Bên '+s.toUpperCase()+'</h4><div class="row"><label>Tìm tên</label><input type="search" class="grow" data-find="'+s+'" placeholder="Gõ tên hoặc mã…"></div>'+sel(s,'id','Minimon',ids.map(function(i){return [i,M.mons[i].ten+' ('+i+')'];}),c.id)+
+      '<div class="row"><label>Level</label><input type="number" min="1" max="'+S.data.maxLevel+'" data-s="'+s+'" data-k="lv" value="'+c.lv+'"></div>'+
+      '<div class="row"><button class="btn sm" data-pick="pow" data-side="'+s+'">Chiêu POW cao nhất</button><button class="btn sm" data-pick="tank" data-side="'+s+'">Chiêu TANK cao nhất</button></div>'+sel(s,'m1','Chiêu 1',list,c.m1)+sel(s,'m2','Chiêu 2',list,c.m2)+
+      sel(s,'ab','Ability',[['','Không']].concat(M.abilities.map(function(a){return [a.id,a.ten||a.id];})),c.ab||'')+
+      sel(s,'iv1','IV 1',iv,c.iv1||'')+sel(s,'iv2','IV 2',iv,c.iv2||'')+
+      '<div class="row"><label>Đan</label><span class="grow">'+E.KEYS.map(function(k){return '<label class="hint">'+k.toUpperCase()+' <input type="number" min="0" style="width:64px" data-s="'+s+'" data-k="dan_'+k+'" value="'+(c['dan_'+k]||0)+'"></label> ';}).join('')+'</span></div>'+
+      sel(s,'stn','Phong cách',[['near','Gần'],['snipe','Tỉa'],['mage','Phép']],c.stn||'near')+'</div>';
+  }
+  function draw(){
+    var wx=[['','Không']].concat((S.data.weather||[]).map(function(w){return [w.code,w.name||w.code];}));
+    box.innerHTML='<div class="row" style="justify-content:space-between"><h4 style="margin:0">Đấu thật trong arena</h4><button class="btn sm" data-a="fold">'+(C.fold?'Mở ▾':'Thu gọn ▴')+'</button></div><div data-a="body"'+(C.fold?' hidden':'')+'><div class="grid2">'+side('a')+side('b')+'</div>'+sel('x','wx','Thời tiết',wx,C.wx||'')+'<button class="btn pri" data-a="go">⚔ Bắt đầu đấu</button><div data-a="msg"></div></div><div data-a="frame"></div>';
+  }
+  function plain(t){return String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d');}
+  box.addEventListener('input',function(e){
+    var s=e.target.dataset.find;if(!s)return;var q=plain(e.target.value);
+    var hit=ids.filter(function(i){return plain(M.mons[i].ten+' '+i).indexOf(q)>=0;}),el=box.querySelector('select[data-s="'+s+'"][data-k="id"]');
+    el.innerHTML=opts(hit.map(function(i){return [i,M.mons[i].ten+' ('+i+')'];}),C[s].id);
+    if(hit.length&&hit.indexOf(C[s].id)<0)el.options[0].selected=false,el.selectedIndex=-1;
+  });
+  box.addEventListener('keydown',function(e){
+    var s=e.target.dataset.find;if(!s||e.key!=='Enter')return;var el=box.querySelector('select[data-s="'+s+'"][data-k="id"]');
+    if(el.options.length){C[s].id=el.options[0].value;draw();}
+  });
+  box.addEventListener('click',function(e){
+    var t=e.target.closest('button');if(!t)return;
+    if(t.dataset.a==='fold'){C.fold=!C.fold;box.querySelector('[data-a="body"]').hidden=C.fold;t.textContent=C.fold?'Mở ▾':'Thu gọn ▴';}
+    else if(t.dataset.pick){var c=C[t.dataset.side],b=build(c);if(!b){box.querySelector('[data-a="msg"]').textContent='Level chưa đủ cho dạng này.';return;}
+      var two=E.pickMoves(M,b.st,M.mons[c.id],b.lv,{},t.dataset.pick);c.m1=two[0];c.m2=two[1];draw();}
+    else return;
+    try{localStorage.setItem('mbl_duel2',JSON.stringify(C));}catch(x){}
+  });
+  function build(c){
+    var path=M.paths.filter(function(p){return p.ids[p.ids.length-1]===c.id;})[0];if(!path)return null;
+    var P=Pm(S.P),dan={};E.KEYS.forEach(function(k){dan[k]=+c['dan_'+k]||0;});
+    P.lv=clamp(+c.lv||1,S.P.start,S.data.maxLevel);P.ivMode='pick';P.iv=[c.iv1,c.iv2].filter(Boolean);P.dan=dan;P.ab='-';P.hold='';
+    var r=E.statsForPath(M,path,P);if(!r)return null;
+    var st={};E.KEYS.forEach(function(k){st[k]=Math.round(r.final[k]*10)/10;});
+    return {id:c.id,lv:P.lv,moves:[c.m1,c.m2===c.m1?'':c.m2],ab:c.ab||'',stn:c.stn||'near',st:st};
+  }
+  box.addEventListener('change',function(e){
+    var s=e.target.dataset.s,k=e.target.dataset.k;if(!k)return;
+    if(s==='x')C.wx=e.target.value;else C[s][k]=e.target.value;
+    try{localStorage.setItem('mbl_duel2',JSON.stringify(C));}catch(x){}
+    if(k==='id')draw();
+  });
+  box.addEventListener('click',function(e){
+    if(!e.target.closest('[data-a="go"]'))return;
+    var msg=box.querySelector('[data-a="msg"]'),a=build(C.a),b=build(C.b);
+    if(!a||!b||!a.moves[0]||!b.moves[0]){msg.textContent='Bên '+(!a||!a.moves[0]?'A':'B')+': level chưa đủ để có dạng này, hoặc chưa có chiêu.';return;}
+    msg.textContent='Đang mở arena…';
+    mblScriptUrl(function(base){
+      if(!base){msg.textContent='Chưa lấy được địa chỉ web app. Hãy mở app bằng link đã triển khai.';return;}
+      msg.textContent='';mblArena(box.querySelector('[data-a="frame"]'),mblRunUrl(base,'cast='+encodeURIComponent(a.id)+'&target='+encodeURIComponent(b.id)+'&duel='+encodeURIComponent(JSON.stringify({a:a,b:b,wx:C.wx||''}))));
+    });
+  });
+  draw();
+}
+function viewDuel(v){viewDuelBase(v);mblDuelPanel(v);}
+function viewDuelBase(v) {
   var U=S.U,M=S.M,forms=S.R.forms;
   if(!U.dA||!M.paths.some(function(p){return p.key===U.dA}))U.dA=forms[0]&&forms[0].key;
   if(!U.dB||!M.paths.some(function(p){return p.key===U.dB}))U.dB=forms[1]&&forms[1].key||U.dA;
@@ -904,14 +1025,21 @@ function viewDuel(v) {
       '<div class="duel-unit"><div class="duel-unit-info"><div class="duel-unit-name"><span>'+esc(fname(A.r))+'</span><span>Lv '+lA+'</span></div><div class="duel-hp"><i style="width:'+hpA+'%"></i></div></div>'+iconHTML(A.r.mon)+'<div class="duel-shadow"></div></div>'+
       '<div class="duel-unit right"><div class="duel-unit-info"><div class="duel-unit-name"><span>'+esc(fname(B.r))+'</span><span>Lv '+lB+'</span></div><div class="duel-hp"><i style="width:'+hpB+'%"></i></div></div>'+iconHTML(B.r.mon)+'<div class="duel-shadow"></div></div>'+
       '</div></div>'+
-      '<div class="duel-result"><div><div class="hint">DỰ ĐOÁN THEO MÔ HÌNH SÁT THƯƠNG</div><strong>'+esc(win==='A'?fname(A.r):fname(B.r))+' thắng · '+nf(wp*100,0)+'%</strong><div class="hint">'+(isFinite(tW)?'Hạ đối thủ sau ~'+(tW>300?'hơn 5 phút':nf(tW,0)+'s')+', còn khoảng '+nf(left*100,0)+'% máu.':'Không bên nào hạ được bên kia.')+'</div></div><button class="btn sm" id="dSw">⇄ Đổi bên</button></div>'+
+      '<div class="duel-result"><div><div class="hint">DỰ ĐOÁN THEO MÔ HÌNH SÁT THƯƠNG</div><strong>'+esc(win==='A'?fname(A.r):fname(B.r))+' thắng · '+nf(wp*100,0)+'%</strong><div class="hint">'+(isFinite(tW)?'Hạ đối thủ sau ~'+(tW>300?'hơn 5 phút':nf(tW,0)+'s')+', còn khoảng '+nf(left*100,0)+'% máu.':'Không bên nào hạ được bên kia.')+'</div></div><button class="btn sm" id="dSw">⇄ Đổi bên</button><button class="btn sm" id="dArena" style="display:none">'+(LAB.duelArena!==true?'⚔ Arena thật':'Xem dạng tĩnh')+'</button></div>'+
       '<div class="duel-stats">'+side('ĐỘI XANH · A',A,d.rAB,d.dotB,hpA,'')+side('ĐỘI ĐỎ · B',B,d.rBA,d.dotA,hpB,'')+'</div>';
     paintIcons(out);
+    $('#dSw',out).onclick=function(){var t=U.dA;U.dA=U.dB;U.dB=t;t=$('#lA').value;$('#lA').value=$('#lB').value;$('#lB').value=t;show();};
+    var stage=out.querySelector('.duel-stage');
+    $('#dArena',out).onclick=function(){LAB.duelArena=!LAB.duelArena;show();};
+    if(LAB.duelArena===true)mblScriptUrl(function(base){
+      if(!base||!stage.isConnected)return;
+      var box=document.createElement('div');stage.replaceWith(box);
+      mblArena(box,mblRunUrl(base,'cast='+encodeURIComponent(A.r.mon.id)+'&target='+encodeURIComponent(B.r.mon.id)),function(){LAB.duelArena=false;show();});
+    });
   }
   $('#dA',v).onchange=function(e){U.dA=e.target.value;show();};
   $('#dB',v).onchange=function(e){U.dB=e.target.value;show();};
   $('#lA',v).onchange=show;$('#lB',v).onchange=show;
-  $('#dSw',v).onclick=function(){var t=U.dA;U.dA=U.dB;U.dB=t;t=$('#lA').value;$('#lA').value=$('#lB').value;$('#lB').value=t;show();};
   show();
 }
 
@@ -927,19 +1055,19 @@ function tackleInfo() {
 function formulaHTML() {
   var F = S.F, T = S.T, TM = typeModel(), tw = S.R ? S.R.tw : {};
   var h = '<div class="panel"><h4>Công thức đánh giá (tùy biến) <button class="btn sm" id="fRst" style="margin-left:8px">Mặc định</button> <button class="btn sm" id="fHow">ⓘ Cách tính</button></h4>' +
-    '<div class="hint" style="margin-bottom:8px">Sức mạnh = OFF<sup>a</sup> × EHP<sup>b</sup>. OFF là sát thương/giây lên mục tiêu chuẩn; EHP là lượng sát thương thật sự phải gánh để hạ Minimon. Mọi thay đổi áp dụng ngay cho bảng xếp hạng, biểu đồ và vòng tròn đấu.</div><div class="grid2"><div>' +
-    fNum('wOff', 'a: số mũ OFF', 0, 3, .05, '0,5 = trung bình nhân (mặc định)') + fNum('wEhp', 'b: số mũ EHP', 0, 3, .05, 'tăng b để coi trọng độ trâu') +
+    '<div class="hint" style="margin-bottom:8px">Sức mạnh = POW<sup>a</sup> × TANK<sup>b</sup>. POW là sát thương/giây lên mục tiêu chuẩn; TANK là lượng sát thương thật sự phải gánh để hạ Minimon. Mọi thay đổi áp dụng ngay cho bảng xếp hạng, biểu đồ và vòng tròn đấu.</div><div class="grid2"><div>' +
+    fNum('wOff', 'a: số mũ POW', 0, 3, .05, '0,5 = trung bình nhân (mặc định)') + fNum('wEhp', 'b: số mũ TANK', 0, 3, .05, 'tăng b để coi trọng độ trâu') +
     (function () { var ti = tackleInfo(); return '<div class="hint" style="margin:6px 0 2px"><b>Tackle</b> đang dùng: Power ' + ti.power + ', chính xác ' + ti.acc + '%, hệ ' + esc(ti.he) + ', chu kỳ ' + ti.sec + 's' + (ti.fromSheet ? ' (Power/chính xác lấy từ dòng MV000 của sheet Move, chu kỳ từ Config ArenaTackleSec)' : ' (sheet Move không có MV000: dùng mặc định 40/100)') + '. Để trống ô dưới = theo Sheet.</div>'; })() +
     fOpt('tackleP', 'Power Tackle (ghi đè)', String(tackleInfo().sheetP), 'bỏ trống = Sheet') + fOpt('tackleAcc', 'Chính xác Tackle % (ghi đè)', String(tackleInfo().sheetAcc), 'bỏ trống = Sheet') + fOpt('tackleSec', 'Chu kỳ Tackle s (ghi đè)', String(tackleInfo().sheetSec), 'bỏ trống = Config') +
     fNum('tackleW', 'Trọng số Tackle', 0, 2, .05, '1 = như game; 0 = bỏ Tackle (chỉ tính chiêu)') + fNum('ctrlW', 'Trọng số khống chế', 0, 3, .1, 'đóng băng, ngủ, tê, chậm, rối loạn') +
-    fNum('sustainW', 'Trọng số hồi/hút/giáp', 0, 3, .1, 'heal, drain, armor') + fNum('sustainH', 'Thời lượng tính hồi (s)', 5, 120, 5, 'hồi trong bấy nhiêu giây được cộng vào EHP') +
+    fNum('sustainW', 'Trọng số hồi/hút/giáp', 0, 3, .1, 'heal, drain, armor') + fNum('sustainH', 'Thời lượng tính hồi (s)', 5, 120, 5, 'hồi trong bấy nhiêu giây được cộng vào TANK') +
     fNum('avgCrit', 'Crit bình quân đối thủ (%)', 0, 100, 1, 'trống = theo Config AvgCritRate') + fNum('critDmg', 'Sát thương Crit thêm (%)', 0, 300, 5, 'trống = theo Config CritDmgBonus (50%)') +
     fNum('avgAcc', 'Chính xác đối thủ (%)', 1, 200, 1, 'trống = theo Config AvgAccRate (100%)') + fNum('avgEva', 'Né tránh đối thủ (%)', 0, 90, 1, 'trống = theo Config AvgEvaRate (0%)') +
     fOpt('cloneDmg', 'Tỉ lệ dame Clone/Summon (%)', '50', 'bỏ trống = theo Config CloneDmgRatio (50%)') +
     '</div><div>' +
     '<div class="row"><label style="flex-basis:190px">Tỉ lệ sát thương vật lý</label><input type="checkbox" data-fk="physAuto"' + (F.physAuto ? ' checked' : '') + '> tự đo từ game (' + nf((S.R ? S.R.ps : .6) * 100, 0) + '%)<input type="number" data-fk="physVal" min="0.1" max="0.95" step="0.05" value="' + F.physVal + '" style="width:70px"' + (F.physAuto ? ' disabled' : '') + '></div>' +
     '<div class="row"><label style="flex-basis:190px">Trọng số hệ tấn công</label><select data-fk="typeAuto" data-bool="1"><option value="1"' + (F.typeAuto ? ' selected' : '') + '>Theo mức dùng thật</option><option value="0"' + (!F.typeAuto ? ' selected' : '') + '>Đều nhau (18 hệ)</option></select></div>' +
-    fNum('refDef', 'Phòng thủ mục tiêu chuẩn ×', 0.3, 3, .1, 'chỉ đổi thang OFF, không đổi thứ hạng') + fNum('winK', 'Độ dốc thắng/thua', 1, 6, .5, '2 = định luật bình phương') +
+    fNum('refDef', 'Phòng thủ mục tiêu chuẩn ×', 0.3, 3, .1, 'chỉ đổi thang POW, không đổi thứ hạng') + fNum('winK', 'Độ dốc thắng/thua', 1, 6, .5, '2 = định luật bình phương') +
     fNum('wType', 'Cộng điểm hệ vào sức mạnh', 0, 1, .05, 'sức mạnh × (1 + w × điểm hệ/100); 0 = tắt') +
     '</div></div>' +
     '<h4 style="margin-top:12px">Điểm hệ</h4><div class="row"><label style="flex-basis:190px">Đếm move hệ A</label><select data-tk="moveCount"><option value="dmg"' + (T.moveCount === 'dmg' ? ' selected' : '') + '>Chỉ move gây sát thương (Power &gt; 0)</option><option value="all"' + (T.moveCount === 'all' ? ' selected' : '') + '>Mọi move của hệ đó</option></select></div>' +
@@ -982,6 +1110,7 @@ function viewChg(v) {
     $('#rst', v).onclick = function () { S.ov = {}; rebuildModel(); };
   }
 }
+window.mblRecompute = function () { if (S.M) { S.M.best = {}; S.LC = null; recompute(); } };
 function rebuildModel() { S.M = E.buildModel(S.data, S.ov); S.LC = null; save(); recompute(); }
 
 /* ---------------- NGĂN CHI TIẾT ---------------- */
@@ -992,13 +1121,13 @@ function drawer(key) {
   var me = METRICS[S.U.metric] || METRICS.idx;
   var need = f.gMed && me.g(f) > 0 ? f.gMed / me.g(f) : 1, scaleP = need;
   var html = '<div class="hd">' + iconHTML(m, 'lg') + '<div><h2>' + esc(fname(f)) + ' <small style="font-weight:400;color:var(--faint)">' + esc(m.id) + '</small> <button class="btn sm" style="margin-left:8px" onclick="window.MBL.showMonMovesModal(window.MBL.S.R.forms.filter(function(x){return x.key===window.MBL.S.sel;})[0])">Xem Move học được</button></h2><div>' + tpChips(m.types) + ' <span class="chip static">' + esc(m.rarity) + '</span> <span class="chip static" title="Số lần tiến hóa tối thiểu + 1">Cấp ' + f.tier + '</span> ' + flagChip(f.flag) + '</div><div class="hint" style="margin-top:4px">' + lineName(M, f) + '</div></div><button class="x" id="dx">×</button></div><div class="bdy">';
-  html += '<div class="kv"><div><small>Sức mạnh</small><b>' + nf(f.idx, 0) + '</b></div><div><small>Thắng vòng tròn</small><b>' + nf(f.win, 0) + '%</b></div><div><small>OFF</small><b>' + nf(f.offI, 0) + '</b></div><div><small>EHP</small><b>' + nf(f.ehpI, 0) + '</b></div><div><small>Hỗ trợ (Status)</small><b>+' + nf(f.R.statusOffDps || 0, 1) + '</b></div><div><small>Hạng trong nhóm</small><b>' + rank + '/' + grp.length + '</b></div><div><small>Lệch vs nhóm</small><b style="color:' + FCOL[f.flag] + '">' + dlTxt(f) + '</b></div><div><small>Cấp</small><b>' + f.tier + '</b></div><div><small>Điểm hệ</small><b style="color:' + (f.ts > 0 ? 'var(--ok)' : f.ts < 0 ? 'var(--op)' : 'inherit') + '">' + sg(f.ts, 0) + '</b></div></div>';
+  html += '<div class="kv"><div><small>Sức mạnh</small><b>' + nf(f.idx, 0) + '</b></div><div><small>Thắng vòng tròn</small><b>' + nf(f.win, 0) + '%</b></div><div><small>POW</small><b>' + nf(f.offI, 0) + '</b></div><div><small>TANK</small><b>' + nf(f.ehpI, 0) + '</b></div><div><small>Hỗ trợ (Status)</small><b>+' + nf(f.R.statusOffDps || 0, 1) + '</b></div><div><small>Hạng trong nhóm</small><b>' + rank + '/' + grp.length + '</b></div><div><small>Lệch vs nhóm</small><b style="color:' + FCOL[f.flag] + '">' + dlTxt(f) + '</b></div><div><small>Cấp</small><b>' + f.tier + '</b></div><div><small>Điểm hệ</small><b style="color:' + (f.ts > 0 ? 'var(--ok)' : f.ts < 0 ? 'var(--op)' : 'inherit') + '">' + sg(f.ts, 0) + '</b></div></div>';
   // đề xuất
   var g = (f.dl > S.U.t1 || f.dl < -S.U.t1) && !me.abs;
   if (g) {
     var fac = f.dl > 0 ? 1 / (1 + f.dl / 100) : 1 / (1 + f.dl / 100);   // hệ số nhân cần để về trung vị (xấp xỉ theo chỉ tiêu chọn)
     var s2 = Math.pow(fac, 2), s23 = Math.pow(fac, 2 / 3);
-    html += '<div class="panel"><h4>Gợi ý cân bằng (' + esc(me.l) + ' lệch ' + sg(f.dl, 0) + '% so với trung vị nhóm)</h4><div class="hint">Sức mạnh ≈ √(OFF × EHP) nên muốn đổi sức mạnh ×' + nf(fac, 2) + ' cần OFF×EHP đổi ×' + nf(s2, 2) + '. Chọn một trong các cách (áp ở chỉ số <b>gốc</b>):<br>• Chỉ ATK/SATK (chiêu chính) ×' + nf(s2, 2) + '<br>• Chỉ HP ×' + nf(s2, 2) + '<br>• Cân đối: HP, DEF, SDEF ×' + nf(s23, 2) + ' (hoặc ATK, HP ×' + nf(fac, 2) + ')</div><div class="row" style="margin-top:6px"><button class="btn sm" id="sgHp">Thử: HP ×' + nf(s2, 2) + '</button><button class="btn sm" id="sgAtk">Thử: ATK, SATK ×' + nf(s2, 2) + '</button><button class="btn sm" id="sgAll">Thử: ATK, HP ×' + nf(fac, 2) + '</button></div></div>';
+    html += '<div class="panel"><h4>Gợi ý cân bằng (' + esc(me.l) + ' lệch ' + sg(f.dl, 0) + '% so với trung vị nhóm)</h4><div class="hint">Sức mạnh ≈ √(POW × TANK) nên muốn đổi sức mạnh ×' + nf(fac, 2) + ' cần POW×TANK đổi ×' + nf(s2, 2) + '. Chọn một trong các cách (áp ở chỉ số <b>gốc</b>):<br>• Chỉ ATK/SATK (chiêu chính) ×' + nf(s2, 2) + '<br>• Chỉ HP ×' + nf(s2, 2) + '<br>• Cân đối: HP, DEF, SDEF ×' + nf(s23, 2) + ' (hoặc ATK, HP ×' + nf(fac, 2) + ')</div><div class="row" style="margin-top:6px"><button class="btn sm" id="sgHp">Thử: HP ×' + nf(s2, 2) + '</button><button class="btn sm" id="sgAtk">Thử: ATK, SATK ×' + nf(s2, 2) + '</button><button class="btn sm" id="sgAll">Thử: ATK, HP ×' + nf(fac, 2) + '</button></div></div>';
   }
   // chỉ số theo giai đoạn tiến hóa
   var st = f.stages;
@@ -1050,19 +1179,19 @@ function showHow() {
   var f = R.forms.filter(function (x) { return x.key === S.sel; })[0] || R.forms.slice().sort(function (a, b) { return b.idx - a.idx; })[0];
   var rr = f.R, p = f.prof, tAvgTop = E.TYPES.slice().sort(function (a, b) { return (R.tw[b] || 0) - (R.tw[a] || 0); }).slice(0, 4).map(function (t) { return (TVN[t] || t) + ' ' + nf((R.tw[t] || 0) * 100, 0) + '%'; }).join(', ');
   var h = '<div class="box"><div class="row"><h3 style="margin:0">Cách tính sức mạnh</h3><button class="x" id="mx">×</button></div>' +
-    '<div class="formula"><b>OFF</b> (sát thương/giây)\n= Σ cho Tackle và 2 chiêu: [sát thương một lượt] × [số lượt mỗi giây]  (+ bỏng/độc % máu của mục tiêu chuẩn)\nsát thương một lượt = (ATK|SATK × Power ÷ DEF|SDEF của mục tiêu chuẩn) × (0,8 + 0,05 × Lv) × STAB × (1 + 0,5 × tỉ lệ chí mạng) × 0,925 × độ chính xác\nsố lượt mỗi giây = 1 ÷ (Cooldown × hệ số tốc độ của SPE). Tackle: Power ' + tackleInfo().power + ', chính xác ' + tackleInfo().acc + '%, chu kỳ ' + tackleInfo().sec + 's. Mục tiêu chuẩn: hệ trung tính (hệ số 1), DEF/SDEF = trung vị các dạng đang xét × ' + F.refDef + '.\n\n' +
-    '<b>EHP</b> (HP hiệu dụng) = lượng sát thương "gốc" phải gây để hạ Minimon, đã tính phòng thủ:\nEHP = HP ÷ (p ÷ DEF + (1 − p) ÷ SDEF) ÷ hệ_số_hệ_trung_bình ÷ (1 − khiên) × hồi_phục\n• p = tỉ lệ sát thương vật lý trong game = ' + nf(R.ps * 100, 0) + '%' + (F.physAuto ? ' (tự đo từ mọi đòn Tackle và chiêu)' : ' (nhập tay)') + '\n• hệ_số_hệ_trung_bình = Σ trọng số hệ A × hệ số A lên hệ của Minimon (' + (F.typeAuto ? 'trọng số theo mức dùng thật: ' + tAvgTop + '…' : 'đều nhau 18 hệ') + ')\n• khiên = % thời gian miễn sát thương (Protect, Wood Shield…)\n• hồi_phục = 1 + (hồi %HP/giây + giáp + hút máu) × ' + F.sustainH + 's × ' + F.sustainW + '\n\n' +
-    '<b>Sức mạnh</b> = OFF^' + F.wOff + ' × EHP^' + F.wEhp + (F.wType > 0 ? ' × (1 + ' + F.wType + ' × điểm hệ/100)' : '') + '; số hiển thị chia cho trung vị rồi nhân 100.\n<b>Thắng %</b> = đấu 1-1 với mọi dạng khác (có hệ khắc, chiêu và hiệu ứng của cả hai): thời gian hạ nhau tA, tB → xác suất = tB^' + F.winK + ' ÷ (tA^' + F.winK + ' + tB^' + F.winK + '), lấy trung bình.\n<b>Điểm hệ</b> = Σ 18 hệ A của (1 − hệ số A lên Minimon) × số move hệ A × số Minimon có hệ A, chia hệ số chuẩn hóa, ra −100…+100.\n<b>Cấp</b> = số lần tiến hóa tối thiểu cần để đạt được + 1 (không cần tiến hóa = cấp 1).</div>' +
+    '<div class="formula"><b>POW</b> (sát thương/giây)\n= Σ cho Tackle và 2 chiêu: [sát thương một lượt] × [số lượt mỗi giây]  (+ bỏng/độc % máu của mục tiêu chuẩn)\nsát thương một lượt = (ATK|SATK × Power ÷ DEF|SDEF của mục tiêu chuẩn) × (0,8 + 0,05 × Lv) × STAB × (1 + 0,5 × tỉ lệ chí mạng) × 0,925 × độ chính xác\nsố lượt mỗi giây = 1 ÷ (Cooldown × hệ số tốc độ của SPE). Tackle: Power ' + tackleInfo().power + ', chính xác ' + tackleInfo().acc + '%, chu kỳ ' + tackleInfo().sec + 's. Mục tiêu chuẩn: hệ trung tính (hệ số 1), DEF/SDEF = trung vị các dạng đang xét × ' + F.refDef + '.\n\n' +
+    '<b>TANK</b> (HP hiệu dụng) = lượng sát thương "gốc" phải gây để hạ Minimon, đã tính phòng thủ:\nEHP = HP ÷ (p ÷ DEF + (1 − p) ÷ SDEF) ÷ hệ_số_hệ_trung_bình ÷ (1 − khiên) × hồi_phục\n• p = tỉ lệ sát thương vật lý trong game = ' + nf(R.ps * 100, 0) + '%' + (F.physAuto ? ' (tự đo từ mọi đòn Tackle và chiêu)' : ' (nhập tay)') + '\n• hệ_số_hệ_trung_bình = Σ trọng số hệ A × hệ số A lên hệ của Minimon (' + (F.typeAuto ? 'trọng số theo mức dùng thật: ' + tAvgTop + '…' : 'đều nhau 18 hệ') + ')\n• khiên = % thời gian miễn sát thương (Protect, Wood Shield…)\n• hồi_phục = 1 + (hồi %HP/giây + giáp + hút máu) × ' + F.sustainH + 's × ' + F.sustainW + '\n\n' +
+    '<b>Sức mạnh</b> = POW^' + F.wOff + ' × TANK^' + F.wEhp + (F.wType > 0 ? ' × (1 + ' + F.wType + ' × điểm hệ/100)' : '') + '; số hiển thị chia cho trung vị rồi nhân 100.\n<b>Thắng %</b> = đấu 1-1 với mọi dạng khác (có hệ khắc, chiêu và hiệu ứng của cả hai): thời gian hạ nhau tA, tB → xác suất = tB^' + F.winK + ' ÷ (tA^' + F.winK + ' + tB^' + F.winK + '), lấy trung bình.\n<b>Điểm hệ</b> = Σ 18 hệ A của (1 − hệ số A lên Minimon) × số move hệ A × số Minimon có hệ A, chia hệ số chuẩn hóa, ra −100…+100.\n<b>Cấp</b> = số lần tiến hóa tối thiểu cần để đạt được + 1 (không cần tiến hóa = cấp 1).</div>' +
     '<h4 style="margin:12px 0 6px">Ví dụ: ' + esc(fname(f)) + ' (Lv ' + S.P.lv + ')</h4><table class="mini"><tbody>' +
     '<tr><td class="l">HP / ATK / DEF / SATK / SDEF / SPE</td><td class="l n">' + nf(p.hp) + ' / ' + nf(p.atk) + ' / ' + nf(p.def) + ' / ' + nf(p.satk) + ' / ' + nf(p.sdef) + ' / ' + nf(p.spe) + '</td></tr>' +
-    '<tr><td class="l">OFF (sát thương/giây lên mục tiêu chuẩn)</td><td class="l n">' + nf(rr.off, 1) + ' → chỉ số ' + nf(f.offI, 0) + ' (trung vị = ' + nf(R.mo, 1) + ')</td></tr>' +
+    '<tr><td class="l">POW (sát thương/giây lên mục tiêu chuẩn)</td><td class="l n">' + nf(rr.off, 1) + ' → chỉ số ' + nf(f.offI, 0) + ' (trung vị = ' + nf(R.mo, 1) + ')</td></tr>' +
     '<tr><td class="l">Gánh sát thương quy đổi p/DEF + (1−p)/SDEF</td><td class="l n">' + (rr.dm * 1000).toFixed(2) + ' ×10⁻³</td></tr>' +
     '<tr><td class="l">Hệ số hệ trung bình</td><td class="l n">×' + nf(rr.typeAvg, 2) + '</td></tr>' +
     '<tr><td class="l">Khiên / hồi phục</td><td class="l n">' + nf(p.shield * 100, 0) + '% / ×' + nf(rr.sustain, 2) + '</td></tr>' +
-    '<tr><td class="l">EHP (đơn vị tùy ý, chỉ có nghĩa khi so tỉ lệ)</td><td class="l n">' + nf(rr.ehp, 0) + ' → chỉ số ' + nf(f.ehpI, 0) + ' (trung vị = ' + nf(R.me, 0) + ')</td></tr>' +
+    '<tr><td class="l">TANK (đơn vị tùy ý, chỉ có nghĩa khi so tỉ lệ)</td><td class="l n">' + nf(rr.ehp, 0) + ' → chỉ số ' + nf(f.ehpI, 0) + ' (trung vị = ' + nf(R.me, 0) + ')</td></tr>' +
     (rr.reflectDps > 0 ? '<tr><td class="l">Phản sát thương (Reflect DPS)</td><td class="l n">' + nf(rr.reflectDps, 1) + ' HP/s</td></tr>' : '') +
     (rr.cloneDps > 0 ? '<tr><td class="l">Clone / Summon DPS</td><td class="l n">' + nf(rr.cloneDps, 1) + ' HP/s</td></tr>' : '') +
-    (rr.statusOffDps > 0 ? '<tr><td class="l">Hỗ trợ / Status (quy đổi vào OFF)</td><td class="l n">+' + nf(rr.statusOffDps, 1) + ' HP/s</td></tr>' : '') +
+    (rr.statusOffDps > 0 ? '<tr><td class="l">Hỗ trợ / Status (quy đổi vào POW)</td><td class="l n">+' + nf(rr.statusOffDps, 1) + ' HP/s</td></tr>' : '') +
     (rr.pHitOnP < 1 ? '<tr><td class="l">Tỷ lệ địch đánh trúng (sau né/acc)</td><td class="l n">' + nf(rr.pHitOnP * 100, 1) + '%</td></tr>' : '') +
     '<tr><td class="l">Sức mạnh</td><td class="l n"><b>' + nf(f.idx, 0) + '</b></td></tr></tbody></table>' +
     '<div class="hint" style="margin-top:8px">Đổi các thông số ở tab «Chỉnh thử &amp; công thức».</div></div>';
@@ -1273,6 +1402,93 @@ function boot() {
   if (typeof google !== 'undefined' && google.script) google.script.run.withSuccessHandler(ok).withFailureHandler(fail).getData(false);
   else if (window.__DATA__) ok(window.__DATA__); else fail('Không có google.script (đang chạy ngoài Apps Script).');
 }
+/* ===== VFX Lab = simulator thật của game (Gallery > Mô phỏng chiêu). Trang này chỉ chọn Minimon/Move/VfxTl rồi mở trang mô phỏng. ===== */
+/* ---- Nhúng arena thật (Runtime) ngay trong tab ---- */
+function mblScriptUrl(cb){
+  if(LAB.scriptUrl){cb(LAB.scriptUrl);return;}
+  if(typeof google==='undefined'||!google.script){cb('');return;}
+  google.script.run.withSuccessHandler(function(u){LAB.scriptUrl=u||'';cb(LAB.scriptUrl);})
+    .withFailureHandler(function(){cb('');}).getScriptUrl();
+}
+function mblRunUrl(base,params){return base+(base.indexOf('?')<0?'?':'&')+'runtime=1&'+params;}
+function mblArena(box,url,onClose){
+  box.innerHTML='<div style="display:flex;gap:8px;align-items:center;justify-content:flex-end;margin:10px 0 6px"><a class="btn sm" target="_blank" rel="noopener">Mở tab mới ↗</a><button class="btn sm" data-a="reload">↻ Nạp lại</button><button class="btn sm" data-a="close">✕ Đóng</button></div><iframe title="Arena" allow="autoplay; fullscreen" allowfullscreen style="display:block;width:100%;height:78vh;min-height:520px;border:1px solid #34445a;border-radius:12px;background:#0d1420"></iframe>';
+  var f=box.querySelector('iframe');f.src=url;
+  box.querySelector('a').href=url;
+  box.querySelector('[data-a="reload"]').onclick=function(){f.src=url;};
+  box.querySelector('[data-a="close"]').onclick=function(){box.innerHTML='';if(onClose)onClose();};
+}
+
+function viewVfxGame(root){
+ var mons=S.data.mons.slice().sort(function(a,b){return a.ten.localeCompare(b.ten,'vi');});
+ var moves=S.data.moves||{},moveIds=Object.keys(moves).sort();
+ if(!LAB.tlCast&&mons.length)LAB.tlCast=mons[0].id;
+ if(!LAB.tlTarget&&mons.length)LAB.tlTarget=(mons[1]||mons[0]).id;
+ if(!LAB.tlMove&&moveIds.length)LAB.tlMove=moveIds[0];
+ if(LAB.tlCt==null)LAB.tlCt='';
+ var mv=moves[LAB.tlMove]||{},g=mv.g||{};
+ var sheetTl=g.vfxTl||mv.vfxTl||'',sheetCt=(g.castTime==null?'':g.castTime);
+ var code=LAB.tlCode!==''?LAB.tlCode:sheetTl;
+ function monOpts(sel){
+  var q=String(LAB.tlMonQ||'').trim().toLocaleLowerCase('vi');
+  var list=mons.filter(function(m){return !q||(m.ten+' '+m.id).toLocaleLowerCase('vi').indexOf(q)>=0;});
+  if(sel&&!list.some(function(m){return m.id===sel;})){var cur=mons.filter(function(m){return m.id===sel;})[0];if(cur)list.unshift(cur);}
+  return list.map(function(m){return '<option value="'+esc(m.id)+'"'+(m.id===sel?' selected':'')+'>'+esc(m.id+' · '+m.ten+' · '+m.he)+'</option>';}).join('');
+ }
+ var moveOpts=moveIds.map(function(id){var m=moves[id];return '<option value="'+esc(id)+'"'+(id===LAB.tlMove?' selected':'')+'>'+esc(id+' · '+(m.ten||id)+' · '+(m.he||'')+' · '+(m.power>0?m.power:'Status'))+'</option>';}).join('');
+ var PRESETS=[
+  ['Mẫu đầy đủ','C=F107:1-10.1(0-2);P=F107:1-10.2/r(1-8);T=F107:1-10.3(6-9);G=F107:1-10.4/loop(8-12);Dame=(6);Effect=(7)'],
+  ['Chỉ đạn bay','P=F107:1-10.2/r(1-8);T=F107:1-10.3(8-10);Dame=(8)'],
+  ['Chỉ tại mục tiêu','T=F107:1-10.3(4-8);Dame=(6)']
+ ];
+ var info=function(k,v){return '<div><span class="hint">'+k+'</span> <b>'+esc(v===''||v==null?'—':v)+'</b></div>';};
+ root.innerHTML='<div class="panel"><h4>VFX Lab — chạy y hệt Gallery của game chính</h4>'+
+ '<div class="hint" style="margin-bottom:8px">Nút bên dưới mở <b>simulator thật của game</b> (đấu trường, Minimon cast/target, hiệu ứng, sát thương, tab VFX V2 + Timeline). Dữ liệu lấy từ Sheet qua cùng bộ đọc cột như game. VfxTl và CastTime nhập ở đây được áp tạm thời, <b>không ghi vào Sheet</b>.</div>'+
+ '<div class="labbar"><label>Tìm Minimon <input id="vg-q" type="search" placeholder="Tên hoặc mã…" value="'+esc(LAB.tlMonQ)+'"></label></div>'+
+ '<div class="labbar"><label>Minimon cast <select id="vg-cast">'+monOpts(LAB.tlCast)+'</select></label><label>Target <select id="vg-target">'+monOpts(LAB.tlTarget)+'</select></label></div>'+
+ '<div class="labbar"><label>Move <select id="vg-move">'+moveOpts+'</select></label></div>'+
+ '<div class="labcard" style="margin-top:10px"><h4>Dữ liệu VFX của Move trong Sheet</h4><div class="kv">'+
+  info('VfxMode',g.vfxMode)+info('CastTime',sheetCt)+info('VfxTl',sheetTl)+info('VfxCast',g.vfxCast)+info('VfxProj',g.vfxProj)+info('VfxHit',g.vfxHit)+info('VfxFlow',g.vfxFlow)+info('Range',g.range)+info('Cooldown',g.cooldown)+'</div></div>'+
+ '<div class="labcard" style="margin-top:10px"><h4>VfxTl (điền mã để thử)</h4>'+
+  '<textarea id="vg-code" rows="3" style="width:100%;font:12px/1.5 var(--mono);background:var(--panel2);border:1px solid var(--line);border-radius:7px;padding:8px" placeholder="C=mã(0-2);P=mã(1-8);T=mã(6-9);G=mã(8-12);Dame=(6);Effect=(7)">'+esc(code)+'</textarea>'+
+  '<div class="labbar"><label>CastTime (giây) <input id="vg-ct" type="number" min="0.2" step="0.1" style="width:90px" placeholder="'+esc(sheetCt===''?'1':sheetCt)+'" value="'+esc(LAB.tlCt)+'"></label>'+
+  PRESETS.map(function(p,i){return '<button class="btn sm" data-preset="'+i+'">'+esc(p[0])+'</button>';}).join('')+
+  '<button class="btn sm" id="vg-reset">↺ Lấy lại từ Sheet</button><button class="btn sm" id="vg-copy">Sao chép VfxTl</button></div></div>'+
+ '<div class="labbar" style="margin-top:12px"><a class="btn pri" id="vg-open" target="_blank" rel="noopener" style="opacity:.5;pointer-events:none">⚔ Mở VFX Lab (simulator game)</a><span class="hint" id="vg-msg">Đang lấy địa chỉ web app…</span></div>'+
+ '<div id="vg-frame"></div>'+
+ '<div class="hint" style="margin-top:8px">Cú pháp: <code>Vai=MãHiệuỨng(bắt đầu-kết thúc)</code>; vai C (tại người tung), P (đạn bay), R (vệt), T (tại mục tiêu), G (nền đất); <code>Dame=(tick)</code>, <code>Effect=(tick)</code>; CastTime chia 10 tick. Trong simulator, tab <b>🎬 VFX V2</b> có thêm khung Timeline để chỉnh tiếp.</div></div>';
+ function url(){
+  var p=['runtime=1','cast='+encodeURIComponent(LAB.tlCast),'target='+encodeURIComponent(LAB.tlTarget),'move='+encodeURIComponent(LAB.tlMove)];
+  var cur=($('#vg-code')||{}).value||'';
+  if(cur.trim()!==String(sheetTl).trim())p.push('tl='+encodeURIComponent(cur.trim()));
+  var ct=String(LAB.tlCt||'').trim();if(ct!==''&&isFinite(+ct))p.push('ct='+encodeURIComponent(ct));
+  return LAB.scriptUrl+(LAB.scriptUrl.indexOf('?')<0?'?':'&')+p.join('&');
+ }
+ function refreshLink(){
+  var a=$('#vg-open'),m=$('#vg-msg');if(!a)return;
+  if(!LAB.scriptUrl){a.style.opacity='.5';a.style.pointerEvents='none';return;}
+  a.href=url();a.style.opacity='';a.style.pointerEvents='';if(m)m.textContent='Mở ngay bên dưới. Đổi mã hoặc CastTime thì bấm lại nút để áp dụng.';
+ }
+ if(LAB.scriptUrl===undefined&&typeof google!=='undefined'&&google.script){
+  LAB.scriptUrl=null;
+  google.script.run.withSuccessHandler(function(u){LAB.scriptUrl=u||'';refreshLink();if(!u&&$('#vg-msg'))$('#vg-msg').textContent='Không lấy được địa chỉ web app. Hãy triển khai web app rồi tải lại trang.';})
+   .withFailureHandler(function(e){LAB.scriptUrl='';if($('#vg-msg'))$('#vg-msg').textContent='Lỗi lấy địa chỉ: '+(e&&e.message||e);}).getScriptUrl();
+ } else if(LAB.scriptUrl){refreshLink();}
+ else if(LAB.scriptUrl===''){ $('#vg-msg').textContent='Không lấy được địa chỉ web app. Hãy triển khai web app rồi tải lại trang.'; }
+ function openFrame(){if(!LAB.scriptUrl)return;LAB.vgOpen=true;mblArena($('#vg-frame'),url(),function(){LAB.vgOpen=false;});}
+ $('#vg-open').onclick=function(e){e.preventDefault();openFrame();};
+ if(LAB.vgOpen)openFrame();
+ function setOpts(){var c=$('#vg-cast'),t=$('#vg-target');if(c)c.innerHTML=monOpts(LAB.tlCast);if(t)t.innerHTML=monOpts(LAB.tlTarget);}
+ $('#vg-q').oninput=function(){LAB.tlMonQ=this.value;setOpts();};
+ $('#vg-cast').onchange=function(){LAB.tlCast=this.value;refreshLink();};
+ $('#vg-target').onchange=function(){LAB.tlTarget=this.value;refreshLink();};
+ $('#vg-move').onchange=function(){LAB.tlMove=this.value;LAB.tlCode='';LAB.tlCt='';render();};
+ $('#vg-code').oninput=function(){LAB.tlCode=this.value;refreshLink();};
+ $('#vg-ct').oninput=function(){LAB.tlCt=this.value;refreshLink();};
+ Array.prototype.forEach.call(root.querySelectorAll('[data-preset]'),function(b){b.onclick=function(){LAB.tlCode=PRESETS[+b.getAttribute('data-preset')][1];render();};});
+ $('#vg-reset').onclick=function(){LAB.tlCode='';LAB.tlCt='';render();};
+ $('#vg-copy').onclick=function(){var v=$('#vg-code').value;try{navigator.clipboard.writeText(v);}catch(e){var ta=$('#vg-code');ta.select();try{document.execCommand('copy');}catch(e2){}}};
+}
 window.MBL = { S: S, analyze: analyze, applyFlags: applyFlags, init: init, boot: boot, render: render, drawer: drawer, showMonMovesModal: showMonMovesModal };
 document.addEventListener('DOMContentLoaded', function () {
   load();
@@ -1320,6 +1536,61 @@ var MBL_RUNTIME_URL = <?!= JSON.stringify(runtimeUrl) ?>;
   window.addEventListener('message',function(e){
     if(e.data&&e.data.type==='MBL_RUNTIME_CLOSE')closeRuntime();
   });
+})();
+</script>
+<script>
+(function(){
+  var openCard='',openFilter={},openLab={},queued=false;
+  var pop=document.createElement('div');pop.id='mbl-pop';pop.hidden=true;pop.setAttribute('role','tooltip');document.body.appendChild(pop);
+  function all(q){return Array.prototype.slice.call(document.querySelectorAll(q));}
+  function key(h){return (h.firstChild&&h.firstChild.textContent||h.textContent).trim();}
+  function asButton(h,fn){h.tabIndex=0;h.setAttribute('role','button');h.onclick=fn;h.onkeydown=function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();fn();}};}
+  function sync(){all('.side .card').forEach(function(c){var h=c.querySelector('h3');if(h){var on=key(h)===openCard;c.classList.toggle('mbl-open',on);h.setAttribute('aria-expanded',on);}});}
+  function enhance(){
+    queued=false;
+    all('.side .card>h3').forEach(function(h){if(h.onclick)return;asButton(h,function(){openCard=openCard===key(h)?'':key(h);sync();});});
+    sync();
+    all('#view .labcard>h4').forEach(function(h){if(h.onclick)return;var k=key(h);h.parentNode.classList.toggle('mbl-open',!!openLab[k]);asButton(h,function(){openLab[k]=h.parentNode.classList.toggle('mbl-open');});});
+    var on=document.querySelector('#tabs button.on'),tab=on?on.textContent:'';
+    all('#view .bar').forEach(function(bar,i){
+      if(bar.dataset.mbl)return;bar.dataset.mbl=1;var k=tab+i,b=document.createElement('button');b.className='btn mbl-filter';
+      function paint(){bar.classList.toggle('mbl-fold',!openFilter[k]);b.textContent=openFilter[k]?'Ẩn bộ lọc ▴':'Bộ lọc ▾';b.setAttribute('aria-expanded',!!openFilter[k]);}
+      b.onclick=function(){openFilter[k]=!openFilter[k];paint();};bar.parentNode.insertBefore(b,bar);paint();
+    });
+    all('.hint,.warn').forEach(function(el){
+      if(el.dataset.mbl||el.id||el.closest('.duel-result,.kv,label')||el.querySelector('input,select,button,[id]'))return;
+      if(el.textContent.trim().length<=(el.classList.contains('warn')?150:50))return;
+      el.dataset.mbl=1;var n=document.createElement('span');n.className='mbl-note';while(el.firstChild)n.appendChild(el.firstChild);
+      var q=document.createElement('button');q.type='button';q.className='mbl-q';q.textContent='?';q.setAttribute('aria-label',n.textContent);
+      el.classList.remove('warn');el.appendChild(q);el.appendChild(n);
+    });
+  }
+  function show(q){pop.innerHTML=q.nextSibling.innerHTML;pop.hidden=false;var r=q.getBoundingClientRect();pop.style.left=Math.max(8,Math.min(r.left,innerWidth-pop.offsetWidth-8))+'px';pop.style.top=(r.bottom+pop.offsetHeight+8<innerHeight?r.bottom+6:Math.max(8,r.top-pop.offsetHeight-6))+'px';}
+  ['mouseover','focusin','click'].forEach(function(t){document.addEventListener(t,function(e){var q=e.target.closest&&e.target.closest('.mbl-q');if(q)show(q);else if(t==='click')pop.hidden=true;},true);});
+  ['mouseout','focusout'].forEach(function(t){document.addEventListener(t,function(e){if(e.target.closest&&e.target.closest('.mbl-q'))pop.hidden=true;},true);});
+  document.addEventListener('click',function(e){if(openCard&&!e.target.closest('.side .card')){openCard='';sync();}},true);
+  document.addEventListener('keydown',function(e){if(e.key==='Escape'){openCard='';pop.hidden=true;sync();}});
+  new MutationObserver(function(){if(!queued){queued=true;requestAnimationFrame(enhance);}}).observe(document.body,{childList:true,subtree:true});
+  enhance();
+})();
+</script>
+<script>
+(function(){
+  var rows=[['buff','POW: tăng chỉ số'],['burnPow','POW: burn'],['poison','POW: poison'],['reflect','POW: reflect'],['thorn','POW: thorn'],['shield','TANK: shield'],['debuff','TANK: giảm chỉ số địch'],['status','TANK: trạng thái (gồm burn)'],['recoil','TANK: trừ do recoil']];
+  function store(){try{localStorage.setItem('mbl_score',JSON.stringify(MME.SCORE));}catch(e){}if(window.mblRecompute)window.mblRecompute();}
+  function add(){
+    var side=document.getElementById('side');if(!side||!side.firstChild||document.getElementById('mbl-score'))return;
+    var c=document.createElement('div');c.className='card';c.id='mbl-score';
+    c.innerHTML='<h3>Điểm POW · TANK</h3><div class="bd"><div class="row"><label style="flex:1">Dùng 2 chiêu mạnh nhất học được</label><input type="checkbox" data-k="best"></div>'+
+      rows.map(function(r){return '<div class="row"><label style="flex:1">'+r[1]+'</label><input type="number" min="0" max="5" step="0.05" style="width:90px" data-k="'+r[0]+'"></div>';}).join('')+
+      '<div class="hint">Hệ số 1 nghĩa là +100% điểm khi hiệu ứng đạt 100% (ví dụ burn luôn duy trì). Đặt 0 để bỏ qua.</div><button class="btn sm">Về mặc định</button></div>';
+    side.appendChild(c);
+    function fill(){Array.prototype.forEach.call(c.querySelectorAll('[data-k]'),function(i){if(i.type==='checkbox')i.checked=!!MME.SCORE[i.dataset.k];else i.value=MME.SCORE[i.dataset.k];});}
+    fill();
+    c.addEventListener('change',function(e){var k=e.target.dataset.k;if(!k)return;var v=e.target.type==='checkbox'?+e.target.checked:parseFloat(e.target.value);if(isFinite(v)&&v>=0)MME.SCORE[k]=v;fill();store();});
+    c.querySelector('button').onclick=function(){Object.assign(MME.SCORE,MME.SCORE_DEF);fill();store();};
+  }
+  new MutationObserver(add).observe(document.body,{childList:true,subtree:true});add();
 })();
 </script>
 </body>
