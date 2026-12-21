@@ -51,7 +51,7 @@ Implementation adds positive-integer parsing, per-species `moveLearnLevels`, and
 ## Verification status
 
 - GitHub source writes: completed; changed blobs fetched again after commit.
-- Automated self-test: added as `tests/MovesheetLearnset.selftest.cjs`; execution still pending.
+- Automated self-test: added as `tests/MovesheetLearnset.selftest.cjs` (commit `771965811545f6f7602e07b05f9f4bfdced05e56`); syntax check PASS, execution pending.
 - GAS runtime/gameplay: NOT RUN.
 - Vercel build/runtime: NOT RUN.
 - GAS / Vercel deployment: NOT RUN.
