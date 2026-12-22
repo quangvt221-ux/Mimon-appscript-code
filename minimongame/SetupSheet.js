@@ -180,7 +180,7 @@ function setupAllSheets() {
   migratePlayerSheet_(p);
   seedRows_(ensureSheet_(ss, 'Minimon', HEADERS.Minimon, log), SEED_MINIMON, log, 'Minimon', HEADERS.Minimon, true);
   seedRows_(ensureSheet_(ss, 'Move', HEADERS.Move, log), SEED_MOVES, log, 'Move', null, true);
-  if (!ss.getSheetByName('Movesheet') && !ss.getSheetByName('Move Pool') && !ss.getSheetByName('MovePool') && !ss.getSheetByName('Move_Pool')) {
+  if (!ss.getSheetByName('Learn') && !ss.getSheetByName('Movesheet') && !ss.getSheetByName('Move Pool') && !ss.getSheetByName('MovePool') && !ss.getSheetByName('Move_Pool')) {
     var mp = ensureSheet_(ss, 'Move Pool', ['MinimonID', 'Moves'], log);
     mp.getRange(2, 1, 3, 2).setValues([['M001', 'MV003, MV005'], ['M002', 'MV001, MV009'], ['M003', 'MV002, MV011']]);
     log.push('Move Pool: đã tạo sheet mẫu (cột 1 = ID Minimon, cột 2 = các Move ID có thể học, cách nhau dấu phẩy).');
@@ -193,7 +193,7 @@ function setupAllSheets() {
   seedRows_(ensureSheet_(ss, 'PhongHuanLuyen', HEADERS.PhongHuanLuyen, log), [['R1', 'Phòng tập cơ bản', '', '', 'Phòng mặc định. Dán ID ảnh nền vào ImageId, ảnh bia tập vào BiaId.']], log, 'PhongHuanLuyen', null, true);
   ensureSheet_(ps, 'PhongNguoiChoi', HEADERS.PhongNguoiChoi, log);
   ensureSheet_(ss, 'Asset', HEADERS.Asset, log);
-  seedRows_(ensureSheet_(ss, 'Config', HEADERS.Config, log), [['TypeIconsId', ''], ['TypeIconsCols', 6], ['TypeIconsRows', 3], ['TypeIconsOrder', ''], ['EvoBonus', '10%'], ['GrowHp', ''], ['GrowOff', ''], ['GrowSpe', ''], ['LvBonusMul', 1], ['EvoRecover', 0.5], ['EvoRecoverSpe', 0.75], ['EvoRecoverCrit', 1], ['RpgEliteGrow', 7], ['RpgBossGrow', 8], ['RpgFirstCreepFloors', 1], ['RpgNoBossFloors', 2], ['ArenaCreepOff', -3], ['ArenaBossTop', 2], ['ArenaBossOff', 0], ['ArenaStageStep', 1], ['TdMonChance', 0.3], ['TdMonCap', 7], ['TdCarHp', 60], ['TdCarStat', 50], ['TdCarSpe', 40], ['TdCarGrow', 3], ['TdCarSpeed', 0.9], ['TdCarTd', 0.5], ['ArenaLvRamp', 0], ['ArenaSpeRef', 50], ['ArenaSpeTop', 430], ['ArenaSpeMinCd', 0.6], ['ArenaSpeMaxCd', 1.6], ['ArenaMoveRef', 110], ['ArenaMoveMin', 60], ['ArenaMoveMax', 170], ['ArenaMeleeRange', 25], ['ArenaChaseMul', 1.25], ['ArenaKiteMul', 0.7], ['ArenaKiteCap', 0.85], ['ArenaKiteSec', 2], ['ArenaKiteRest', 1.5], ['XPcharge', 200], ['LearnCostMV', 200], ['LearnCostSM', 600], ['LearnCostUL', 1500], ['IvChangeCost', 500], ['StabPct', 20], ['DanPct', 10], ['DanPerStat', 10], ['DanTotal', 20], ['TrainRoomBase', 500], ['TrainRoomStep', 200], ['TrainRoomSpeed', 2], ['TrainRoomItemPct', 40], ['TrainRoomMaxHours', 24], ['TrainRoomGoldMin', 3], ['TrainRoomGoldMax', 8], ['TsCooldownMin', 60], ['TsHpMul', 1], ['TsDmgMul', 3], ['RoomMaxLevel', 5], ['RoomUpBase', 400], ['RoomUpStep', 400], ['RoomUpSpeed', 0.5], ['RoomUpItemPct', 5], ['RoomUpGold', 25], ['RoomUpHours', 6], ['RoomSlot3Level', 5], ['XpBase', 100], ['XpGrowth', 30], ['KillXpBase', 20], ['KillXpGrowth', 25], ['KillGoldBase', 8], ['KillGoldPerLv', 2.5], ['KillBossMul', 5], ['KillRarityMul', 'Creep:1,Common:1,Uncommon:1.25,Rare:1.5,Epic:2,Legendary:3'], ['RoomXpMul', 0.4], ['RoomSyncMin', 10], ['RoomGoldMul', 0.4], ['FurnPrice', 1500], ['FurnPct', 10], ['RobotHp', 195000], ['RobotSpdMin', 0.8], ['RobotSpdMax', 1.25], ['RoomXpHour', 40], ['RoomUpRobotPrice', 20], ['RoomUpRobotHp', 20], ['RoomUpRobotGold', 20], ['RoomUpXp', 20], ['RobotDmgPerPower', 0.1], ['RobotPrice', 100], ['RobotGoldMin', 150], ['RobotGoldMax', 200], ['RobotXp', 400], ['ArenaTackleSec', 0.9], ['ArenaFoeTackleSec', 1], ['ArenaMoveCdMul', 0.6], ['ActionTackleSec', 1.5], ['ActionMoveCdMul', 0.35], ['PushMul', 2], ['RpgDoorMons', 4], ['RpgTreasurePct', 15], ['RpgTreasureGold', 3], ['RpgTreasureXp', 20], ['TsXpKillWeight', 1], ['TsBoss', 1], ['TsBossLvAdd', 3], ['TsBossHpMul', 4], ['TsBossGoldMul', 4], ['TsSpawnMinDist', 3], ['TsStepDiv', 10], ['TsTileSheet', ''], ['TsCdSec', 5], ['TsWaveHeal', 20], ['TsMaxTurns', 40], ['TsEnemyMul', 0.5], ['TsRewardMul', 1], ['RpgDropStart', 50], ['RpgDropStep', 10], ['LvBonusStartLv', 20], ['LvBonusStep', 10], ['LvBonusHpMul', 10], ['RpgMinHp', 30], ['RpgHpMin', 1], ['RpgPpMin', 15], ['RpgGoldBase', 10], ['RpgGoldStep', 4], ['RpgFoeLvOffset', -2], ['RpgFleeMax', 20], ['RpgFleeSafe', 0], ['RpgDmgMul', 2], ['RpgHealMul', 2], ['RpgBgId', ''], ['VfxSheetId', ''], ['VfxTypeMap', 'Fire=F101.1,Water=F101.2,Rock=F101.3,Flying=F101.4,Electric=F101.5,Ice=F101.6']], log, 'Config');
+  seedRows_(ensureSheet_(ss, 'Config', HEADERS.Config, log), [['TypeIconsId', ''], ['TypeIconsCols', 6], ['TypeIconsRows', 3], ['TypeIconsOrder', ''], ['EvoBonus', '10%'], ['GrowHp', ''], ['GrowOff', ''], ['GrowSpe', ''], ['LvBonusMul', 1], ['EvoRecover', 0.5], ['EvoRecoverSpe', 0.75], ['EvoRecoverCrit', 1], ['RpgEliteGrow', 7], ['RpgBossGrow', 8], ['RpgFirstCreepFloors', 1], ['RpgNoBossFloors', 2], ['ArenaCreepOff', -3], ['ArenaBossTop', 2], ['ArenaBossOff', 0], ['ArenaStageStep', 1], ['TdMonChance', 0.3], ['TdMonCap', 7], ['TdCarHp', 60], ['TdCarStat', 50], ['TdCarSpe', 40], ['TdCarGrow', 3], ['TdCarSpeed', 0.9], ['TdCarTd', 0.5], ['ArenaLvRamp', 0], ['ArenaSpeRef', 50], ['ArenaSpeTop', 430], ['ArenaSpeMinCd', 0.6], ['ArenaSpeMaxCd', 1.6], ['ArenaMoveRef', 110], ['ArenaMoveMin', 60], ['ArenaMoveMax', 170], ['ArenaMeleeRange', 25], ['ArenaChaseMul', 1.25], ['ArenaKiteMul', 0.7], ['ArenaKiteCap', 0.85], ['ArenaKiteSec', 2], ['ArenaKiteRest', 1.5], ['XPcharge', 200], ['LearnCostMV', 200], ['LearnCostSM', 600], ['LearnCostUL', 1500], ['Movecostperlevel', 0], ['IvChangeCost', 500], ['StabPct', 20], ['DanPct', 10], ['DanPerStat', 10], ['DanTotal', 20], ['TrainRoomBase', 500], ['TrainRoomStep', 200], ['TrainRoomSpeed', 2], ['TrainRoomItemPct', 40], ['TrainRoomMaxHours', 24], ['TrainRoomGoldMin', 3], ['TrainRoomGoldMax', 8], ['TsCooldownMin', 60], ['TsHpMul', 1], ['TsDmgMul', 3], ['RoomMaxLevel', 5], ['RoomUpBase', 400], ['RoomUpStep', 400], ['RoomUpSpeed', 0.5], ['RoomUpItemPct', 5], ['RoomUpGold', 25], ['RoomUpHours', 6], ['RoomSlot3Level', 5], ['XpBase', 100], ['XpGrowth', 30], ['KillXpBase', 20], ['KillXpGrowth', 25], ['KillGoldBase', 8], ['KillGoldPerLv', 2.5], ['KillBossMul', 5], ['KillRarityMul', 'Creep:1,Common:1,Uncommon:1.25,Rare:1.5,Epic:2,Legendary:3'], ['RoomXpMul', 0.4], ['RoomSyncMin', 10], ['RoomGoldMul', 0.4], ['FurnPrice', 1500], ['FurnPct', 10], ['RobotHp', 195000], ['RobotSpdMin', 0.8], ['RobotSpdMax', 1.25], ['RoomXpHour', 40], ['RoomUpRobotPrice', 20], ['RoomUpRobotHp', 20], ['RoomUpRobotGold', 20], ['RoomUpXp', 20], ['RobotDmgPerPower', 0.1], ['RobotPrice', 100], ['RobotGoldMin', 150], ['RobotGoldMax', 200], ['RobotXp', 400], ['ArenaTackleSec', 0.9], ['ArenaFoeTackleSec', 1], ['ArenaMoveCdMul', 0.6], ['ActionTackleSec', 1.5], ['ActionMoveCdMul', 0.35], ['PushMul', 2], ['RpgDoorMons', 4], ['RpgTreasurePct', 15], ['RpgTreasureGold', 3], ['RpgTreasureXp', 20], ['TsXpKillWeight', 1], ['TsBoss', 1], ['TsBossLvAdd', 3], ['TsBossHpMul', 4], ['TsBossGoldMul', 4], ['TsSpawnMinDist', 3], ['TsStepDiv', 10], ['TsTileSheet', ''], ['TsCdSec', 5], ['TsWaveHeal', 20], ['TsMaxTurns', 40], ['TsEnemyMul', 0.5], ['TsRewardMul', 1], ['RpgDropStart', 50], ['RpgDropStep', 10], ['LvBonusStartLv', 20], ['LvBonusStep', 10], ['LvBonusHpMul', 10], ['RpgMinHp', 30], ['RpgHpMin', 1], ['RpgPpMin', 15], ['RpgGoldBase', 10], ['RpgGoldStep', 4], ['RpgFoeLvOffset', -2], ['RpgFleeMax', 20], ['RpgFleeSafe', 0], ['RpgDmgMul', 2], ['RpgHealMul', 2], ['RpgBgId', ''], ['VfxSheetId', ''], ['VfxTypeMap', 'Fire=F101.1,Water=F101.2,Rock=F101.3,Flying=F101.4,Electric=F101.5,Ice=F101.6']], log, 'Config');
   seedRows_(ensureSheet_(ss, 'Config', HEADERS.Config, log), [['DungeonDayCap', 6000], ['DungeonDailyRunLimit', 10], ['DungeonDailyMinimonLimit', 1]], log, 'Dungeon Config', null, false);
   ensureSheet_(ss, 'Evolution', HEADERS.Evolution, log);
   ensureSheet_(ps, 'KhoNguoiChoi', HEADERS.KhoNguoiChoi, log);
@@ -379,91 +379,6 @@ function migrateSpecialStats_(ss, log) {
  *    - lần đầu (chưa có sheet) tự chuyển dữ liệu từ sheet cũ "Move Pool" sang thành ô x
  * ==================================================================================================== */
 function setupMovesheet() {
-  var ss = getSS_(), log = [], sh = ss.getSheetByName('Movesheet'), fresh = !sh;
-  if (!sh) sh = ss.insertSheet('Movesheet');
-  var mons = minimonList_(), moves = moveList_(), evo = evoTable_(), monMap = {};
-  mons.forEach(function (m) { monMap[m.id] = m; });
+  throw new Error('Movesheet đã được thay thế bằng sheet Learn. Không chạy setupMovesheet() vì hàm này có thể tái tạo ma trận cũ. Hãy biên tập Learn trực tiếp; dữ liệu basic/inherited được derive từ Minimon + Evolution.');
 
-  // 1) đọc bố cục hiện có
-  var R = Math.max(sh.getLastRow(), 2), C = Math.max(sh.getLastColumn(), 2), v = sh.getRange(1, 1, R, C).getValues();
-  var monIds = [], moveIds = [], cell = {};                 // cell['moveId|monId'] = chữ trong ô
-  for (var c = 2; c < C; c++) { var mid = str_(v[1][c]); if (mid && monIds.indexOf(mid) < 0) monIds.push(mid); }
-  for (var r = 2; r < R; r++) { var vid = str_(v[r][1]); if (vid && moveIds.indexOf(vid) < 0) moveIds.push(vid); }
-  for (r = 2; r < R; r++) for (c = 2; c < C; c++) {
-    var mv0 = str_(v[r][1]), mn0 = str_(v[1][c]), t = String(v[r][c]).trim().toLowerCase();
-    if (mv0 && mn0 && t) cell[mv0 + '|' + mn0] = t;
-  }
-
-  // 2) quét thêm Minimon / Move chưa có
-  var addMon = 0, addMove = 0;
-  mons.forEach(function (m) { if (monIds.indexOf(m.id) < 0) { monIds.push(m.id); addMon++; } });
-  moves.forEach(function (m) { if (moveIds.indexOf(m.id) < 0) { moveIds.push(m.id); addMove++; } });
-
-  // 3) lần đầu: nhập dữ liệu từ sheet cũ "Move Pool"
-  var imported = 0;
-  if (fresh) {
-    var old = ss.getSheetByName('Move Pool') || ss.getSheetByName('MovePool') || ss.getSheetByName('Move_Pool');
-    if (old && old.getLastRow() >= 2) old.getRange(2, 1, old.getLastRow() - 1, 2).getValues().forEach(function (row) {
-      var mn = str_(row[0]); if (!mn) return;
-      String(row[1] == null ? '' : row[1]).split(/[,;|\s]+/).forEach(function (mvid) {
-        mvid = mvid.trim(); if (!mvid) return;
-        if (moveIds.indexOf(mvid) < 0) moveIds.push(mvid);
-        if (monIds.indexOf(mn) < 0) monIds.push(mn);
-        if (!cell[mvid + '|' + mn]) { cell[mvid + '|' + mn] = 'x'; imported++; }
-      });
-    });
-  }
-
-  // 4) tính lại b và y
-  Object.keys(cell).forEach(function (k) { if (cell[k] === 'b' || cell[k] === 'y') delete cell[k]; });
-  var nb = 0, ny = 0;
-  monIds.forEach(function (mn) {
-    var m = monMap[mn]; if (!m) return;
-    [m.move1, m.move2].forEach(function (mvid) {
-      if (!mvid) return;
-      if (moveIds.indexOf(mvid) < 0) { moveIds.push(mvid); addMove++; }
-      cell[mvid + '|' + mn] = 'b'; nb++;
-    });
-    var cur = mn, guard = 0;
-    while (guard++ < 10) {                                  // đi ngược chuỗi tiến hóa: chiêu cơ bản của các bản trước = y
-      var par = evo.filter(function (e) { return e.to === cur; })[0]; if (!par) break;
-      var pm = monMap[par.from];
-      if (pm) [pm.move1, pm.move2].forEach(function (mvid) {
-        if (!mvid) return;
-        if (moveIds.indexOf(mvid) < 0) { moveIds.push(mvid); addMove++; }
-        var k = mvid + '|' + mn; if (!cell[k]) { cell[k] = 'y'; ny++; }
-      });
-      cur = par.from;
-    }
-  });
-
-  // 5) ghi lại toàn bộ bảng
-  var moveName = {}; moves.forEach(function (m) { moveName[m.id] = m.ten; });
-  var rows = moveIds.length + 2, cols = monIds.length + 2, out = [], i, j;
-  for (i = 0; i < rows; i++) { out.push([]); for (j = 0; j < cols; j++) out[i].push(''); }
-  out[0][0] = 'Tên chiêu \\ Minimon'; out[1][0] = 'Tên chiêu'; out[1][1] = 'Move ID \\ Minimon ID';
-  monIds.forEach(function (mn, jj) { out[0][jj + 2] = monMap[mn] ? monMap[mn].ten : '(không có trong sheet Minimon)'; out[1][jj + 2] = mn; });
-  moveIds.forEach(function (mvid, ii) {
-    out[ii + 2][0] = moveName[mvid] || '(không có trong sheet Move)'; out[ii + 2][1] = mvid;
-    monIds.forEach(function (mn, jj) { var t = cell[mvid + '|' + mn]; if (t) out[ii + 2][jj + 2] = t; });
-  });
-  sh.getRange(1, 1, Math.max(sh.getMaxRows(), rows), Math.max(sh.getMaxColumns(), cols)).clearContent();
-  if (sh.getMaxRows() < rows) sh.insertRowsAfter(sh.getMaxRows(), rows - sh.getMaxRows());
-  if (sh.getMaxColumns() < cols) sh.insertColumnsAfter(sh.getMaxColumns(), cols - sh.getMaxColumns());
-  sh.getRange(1, 1, rows, cols).setValues(out);
-  sh.setFrozenRows(2); sh.setFrozenColumns(2);
-  sh.getRange(1, 3, 1, cols - 2).setFontWeight('bold').setHorizontalAlignment('center').setWrap(true);
-  sh.getRange(2, 1, 1, cols).setFontWeight('bold').setBackground('#e8eef7');
-  sh.getRange(3, 1, rows - 2, 2).setBackground('#f5f7fb');
-  sh.getRange(3, 3, rows - 2, cols - 2).setHorizontalAlignment('center');
-  var rng = sh.getRange(3, 3, rows - 2, cols - 2);
-  sh.setConditionalFormatRules([
-    SpreadsheetApp.newConditionalFormatRule().whenTextEqualTo('x').setBackground('#b7e1cd').setRanges([rng]).build(),
-    SpreadsheetApp.newConditionalFormatRule().whenTextEqualTo('b').setBackground('#a4c2f4').setRanges([rng]).build(),
-    SpreadsheetApp.newConditionalFormatRule().whenTextEqualTo('y').setBackground('#ffe599').setRanges([rng]).build()
-  ]);
-  rng.setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(['x', 'b', 'y'], true).setAllowInvalid(true).build());
-  log.push('Movesheet: ' + moveIds.length + ' chiêu x ' + monIds.length + ' Minimon. Thêm ' + addMon + ' cột Minimon, ' + addMove + ' dòng Move' + (imported ? ', nhập ' + imported + ' ô x từ sheet Move Pool cũ' : '') + '. Ô b = ' + nb + ', ô y = ' + ny + '.');
-  Logger.log(log.join('\n'));
-  return log;
 }

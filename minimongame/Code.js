@@ -85,7 +85,7 @@ function jsonOutput_(data) {
 function gameCatalog_() {
   return run_(function () {
     var mons = minimonList_();
-    return { success: true, catalog: { minimon: mons, moves: moveList_(), typeChart: typeChart_(), stages: stageList_(), items: itemList_(), evolutions: evoList_(mons), movePool: movePoolMap_(), assets: assetMap_(), assetDuo: assetDuoRows_(), assetCfg: assetDuoCfg_() } };
+    return { success: true, catalog: { minimon: mons, moves: moveList_(), typeChart: typeChart_(), stages: stageList_(), items: itemList_(), evolutions: evoList_(mons), movePool: movePoolMap_(), moveLearnLevels: moveLearnsetMap_().levels, hasMovesheet: moveLearnsetMap_().hasMovesheet, assets: assetMap_(), assetDuo: assetDuoRows_(), assetCfg: assetDuoCfg_() } };
   });
 }
 
@@ -401,37 +401,84 @@ function minimonRead_() {
   return list;
 }
 
-/** Move học được của từng Minimon (không gồm chiêu cơ bản và chiêu của bản tiến hóa trước, Gallery tự lấy).
- *  Ưu tiên sheet "Movesheet" (bảng tích chọn): cột B = Move ID, dòng 2 = Minimon ID (từ cột C), ô giao nhau = "x" là học được
- *  ("b" = chiêu cơ bản, "y" = học từ bản tiến hóa trước do hàm setupMovesheet điền, không tính vào đây).
- *  Không có Movesheet thì dùng sheet cũ "Move Pool" (cột 1 = ID Minimon, cột 2 = danh sách Move ID). */
-function movePoolRead_() {
-  var out = {};
-  try {
-    var ss = getSS_(), ms = ss.getSheetByName('Movesheet');
-    if (ms && ms.getLastRow() >= 3 && ms.getLastColumn() >= 3) {
-      var v = ms.getRange(1, 1, ms.getLastRow(), ms.getLastColumn()).getValues();
-      for (var c = 2; c < v[1].length; c++) {
-        var mid = str_(v[1][c]); if (!mid) continue;
-        for (var r = 2; r < v.length; r++) {
-          if (String(v[r][c]).trim().toLowerCase() !== 'x') continue;
-          var mv = str_(v[r][1]); if (!mv) continue;
-          var list = out[mid] || (out[mid] = []); if (list.indexOf(mv) < 0) list.push(mv);
-        }
-      }
-      return out;
-    }
-    var sh = ss.getSheetByName('Move Pool') || ss.getSheetByName('MovePool') || ss.getSheetByName('Move_Pool');
-    if (!sh || sh.getLastRow() < 2) return out;
-    sh.getRange(2, 1, sh.getLastRow() - 1, 2).getValues().forEach(function (r) {
-      var id = str_(r[0]);
-      if (!id) return;
-      var list = out[id] || (out[id] = []);
-      String(r[1] == null ? '' : r[1]).split(/[,;|\s]+/).forEach(function (m) { m = m.trim(); if (m && list.indexOf(m) < 0) list.push(m); });
+/** Learn là nguồn chuẩn hóa quyền học. Hỗ trợ MinimonID=Any và MoveID=Any / hệ / Category. b/y được derive từ Minimon + Evolution, không đọc từ Learn. */
+function moveLearnDataRead_() {
+  var pool = {}, levels = {}, hasLearn = false;
+  var ss = getSS_(), sh = ss.getSheetByName('Learn');
+  if (sh) {
+    hasLearn = true;
+    var values = sh.getDataRange().getValues(), headers = values.length ? values[0] : [];
+    var ix = {};
+    headers.forEach(function (h, i) { ix[String(h || '').trim().toLowerCase()] = i; });
+    ['minimonid', 'moveid', 'learntype', 'requiredlevel'].forEach(function (k) {
+      if (ix[k] === undefined) throw new Error('Sheet Learn thiếu cột ' + k + '.');
     });
-  } catch (e) {}
-  return out;
+    var mons = minimonList_(), moves = moveList_(), monIds = mons.map(function (m) { return m.id; });
+    var byId = {}; moves.forEach(function (m) { byId[m.id] = m; });
+    var candidates = {};
+    for (var r = 1; r < values.length; r++) {
+      var row = values[r], sid = str_(row[ix.minimonid]), selector = str_(row[ix.moveid]);
+      var type = str_(row[ix.learntype]).toLowerCase(), rawLevel = row[ix.requiredlevel];
+      if (!sid || !selector) continue;
+      if (type === 'b' || type === 'y') continue; // basic/inherited are derived from Minimon + Evolution
+      var levelText = String(rawLevel == null ? '' : rawLevel).trim();
+      var level = /^[1-9][0-9]*$/.test(levelText) ? Number(levelText) : 0;
+      if (type !== 'x' && !level) continue;
+      if (type === 'x' && level) throw new Error('Learn dòng ' + (r + 1) + ': LearnType=x không được đồng thời có RequiredLevel.');
+      var species = sid.toLowerCase() === 'any' ? monIds : [sid];
+      if (sid.toLowerCase() !== 'any' && monIds.indexOf(sid) < 0) throw new Error('Learn dòng ' + (r + 1) + ': MinimonID không tồn tại: ' + sid);
+      var selectorLower = selector.toLowerCase(), matchedMoves = [];
+      if (selectorLower === 'any') matchedMoves = moves;
+      else if (byId[selector]) matchedMoves = [byId[selector]];
+      else {
+        matchedMoves = moves.filter(function (m) {
+          return String(m.he || '').toLowerCase() === selectorLower || String(m.category || '').toLowerCase() === selectorLower;
+        });
+        if (!matchedMoves.length) throw new Error('Learn dòng ' + (r + 1) + ': MoveID/hệ/Category không hợp lệ: ' + selector);
+      }
+      species.forEach(function (monId) {
+        matchedMoves.forEach(function (move) {
+          var key = monId + '|' + move.id, specificity = (sid.toLowerCase() === 'any' ? 0 : 2) + (selectorLower === 'any' ? 0 : (byId[selector] ? 2 : 1));
+          var prev = candidates[key];
+          if (!prev || specificity > prev.specificity) candidates[key] = { level: level, specificity: specificity, row: r + 1 };
+          else if (specificity === prev.specificity && prev.level !== level) throw new Error('Learn có quyền học xung đột cho ' + key + ' tại dòng ' + prev.row + ' và ' + (r + 1) + '.');
+        });
+      });
+    }
+    Object.keys(candidates).forEach(function (key) {
+      var parts = key.split('|'), monId = parts[0], moveId = parts[1], item = candidates[key];
+      (pool[monId] || (pool[monId] = [])).push(moveId);
+      if (item.level > 0) (levels[monId] || (levels[monId] = {}))[moveId] = item.level;
+    });
+    return { pool: pool, levels: levels, hasLearn: true };
+  }
+
+  // Chỉ tương thích workbook cũ khi Learn chưa được tạo.
+  var ms = ss.getSheetByName('Movesheet');
+  if (ms && ms.getLastRow() >= 3 && ms.getLastColumn() >= 3) {
+    var v = ms.getRange(1, 1, ms.getLastRow(), ms.getLastColumn()).getValues();
+    for (var c = 2; c < v[1].length; c++) {
+      var monId = str_(v[1][c]); if (!monId) continue;
+      for (var r2 = 2; r2 < v.length; r2++) {
+        var mark = String(v[r2][c] == null ? '' : v[r2][c]).trim().toLowerCase(), moveId = str_(v[r2][1]);
+        if (!moveId || (mark !== 'x' && !/^[1-9][0-9]*$/.test(mark))) continue;
+        (pool[monId] || (pool[monId] = [])).push(moveId);
+        if (/^[1-9][0-9]*$/.test(mark)) (levels[monId] || (levels[monId] = {}))[moveId] = Number(mark);
+      }
+    }
+    return { pool: pool, levels: levels, hasLearn: false, hasLegacyMatrix: true };
+  }
+  var legacy = ss.getSheetByName('Move Pool') || ss.getSheetByName('MovePool') || ss.getSheetByName('Move_Pool');
+  if (legacy && legacy.getLastRow() >= 2) legacy.getRange(2, 1, legacy.getLastRow() - 1, 2).getValues().forEach(function (row) {
+    var id = str_(row[0]); if (!id) return;
+    var list = pool[id] || (pool[id] = []);
+    String(row[1] == null ? '' : row[1]).split(/[,;|\\s]+/).forEach(function (m) { m = m.trim(); if (m && list.indexOf(m) < 0) list.push(m); });
+  });
+  return { pool: pool, levels: levels, hasLearn: false };
 }
+function movePoolRead_() { return moveLearnDataMap_().pool; }
+function moveLearnsetRead_() { var d = moveLearnDataMap_(); return { hasMovesheet: d.hasLearn || d.hasLegacyMatrix, hasLearn: d.hasLearn, levels: d.levels }; }
+function moveLearnDataMap_() { return memo_('learn_data_v1', CACHE_TTL, moveLearnDataRead_); }
 
 /** Sheet Move: đọc theo TÊN cột (kéo/chèn cột ở đâu cũng được). Thiếu tiêu đề thì dùng vị trí cũ. */
 var MOVE_LEGACY = { ID: 0, Ten: 1, He: 2, Power: 3, Accuracy: 4, Category: 5, Range: 6, Cooldown: 7, PP: 8, Priority: 9, Effect: 10, Target: 11, MoTa: 12, FxSheetId: 13, FxFrames: 14,
@@ -1058,3 +1105,5 @@ function stageList_() { return memo_('stage_builtin_v2', CACHE_TTL, stageRead_);
 function itemList_() { return memo_('item', CACHE_TTL, itemRead_); }
 function evoTable_() { return memo_('evot', CACHE_TTL, evoTableRead_); }
 function movePoolMap_() { return memo_('mpool', CACHE_TTL, movePoolRead_); }
+function moveLearnsetRead_() { var d = moveLearnDataMap_(); return { hasMovesheet: d.hasLearn || d.hasLegacyMatrix, hasLearn: d.hasLearn, levels: d.levels }; }
+function moveLearnsetMap_() { return memo_('mlearn', CACHE_TTL, moveLearnsetRead_); }

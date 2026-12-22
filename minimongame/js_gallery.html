@@ -86,10 +86,10 @@ function galScrollSel(){var on=document.querySelector('#gal-strip .gal-it.on');i
 /* ---------- Chi tiết ---------- */
 function galParent(id){var e=S.evos.filter(function(x){return x.to===id})[0];return e?e.from:null}
 function galKids(id){return S.evos.filter(function(x){return x.from===id})}
-function galMoveRow(id){
+function galMoveRow(id,needLv){
   var m=S.rawMoves[id];if(!m)return '<div class="gal-mv"><div class="r1"><b class="muted">'+esc(id)+'</b><span class="tag">chưa có trong sheet Move</span></div></div>';
   var cat={Physical:'Vật lý',Special:'Phép',Status:'Trạng thái'}[m.category]||m.category||'';
-  return '<div class="gal-mv"><div class="r1">'+chip(m.he)+'<b>'+esc(m.ten)+'</b><span class="tag">'+esc(cat)+'</span>'+(m.power?'<span class="tag">Sức mạnh '+m.power+'</span>':'')+'<span class="tag">Chính xác '+m.accuracy+'%</span>'+(m.pp?'<span class="tag">PP '+m.pp+'</span>':'')+(m.lvr?'<span class="tag">Cần Lv '+m.lvr+'</span>':'')+'</div>'+
+  return '<div class="gal-mv"><div class="r1">'+chip(m.he)+'<b>'+esc(m.ten)+'</b><span class="tag">'+esc(cat)+'</span>'+(m.power?'<span class="tag">Sức mạnh '+m.power+'</span>':'')+'<span class="tag">Chính xác '+m.accuracy+'%</span>'+(m.pp?'<span class="tag">PP '+m.pp+'</span>':'')+(Number(needLv)>0?'<span class="tag">Mở khóa Lv '+Number(needLv)+'</span>':(!S.hasMovesheet&&m.lvr?'<span class="tag">Cần Lv '+m.lvr+'</span>':''))+'</div>'+
     (m.moTa||m.effect?'<div class="d" title="'+esc(m.moTa||'')+'">'+esc(m.moTa||m.effect)+'</div>':'')+'</div>';
 }
 function galDetail(){
@@ -113,7 +113,7 @@ function galDetail(){
   var anc=[],cur=galParent(sp.id),guard=0;while(cur&&guard++<8){anc.push(cur);cur=galParent(cur)}
   anc.forEach(function(aid){var a=getSp(aid);if(!a)return;var part='';[a.move1,a.move2].forEach(function(id){if(id&&!shown[id]){shown[id]=1;part+=galMoveRow(id)}});if(part)mh+='<div class="gal-sec">Thừa hưởng từ '+esc(a.ten)+' (bản tiến hóa trước)</div>'+part});
   var pool=(S.movePool&&S.movePool[sp.id]||[]).filter(function(id){return !shown[id]});
-  if(pool.length)mh+='<div class="gal-sec">Move pool (có thể học)</div>'+pool.map(galMoveRow).join('');
+  if(pool.length)mh+='<div class="gal-sec">Move pool (có thể học)</div>'+pool.map(function(id){return galMoveRow(id,((S.moveLearnLevels||{})[sp.id]||{})[id]||0)}).join('');
   else mh+='<div class="gal-sec">Move pool</div><div class="small muted">Chưa có Move pool cho Minimon này.</div>';
   $('#gal-moves').innerHTML=mh;
   /* evolution */

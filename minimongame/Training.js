@@ -1,10 +1,12 @@
 /* =====================================================================
  *  HUẤN LUYỆN: dạy Minimon các Move trong Move Pool (xem movePoolMap_ trong Code.gs)
  *  - Mỗi Minimon có 2 ô chiêu (Move1, Move2). Học chiêu = đặt chiêu vào 1 trong 2 ô, thay chiêu đang có.
- *  - Chiêu được học: nằm trong sheet "Move Pool" của loài đó; Level Minimon >= cột LvR của sheet Move (0 = mọi cấp).
+ *  - Chiêu được học: Movesheet ghi x (không khóa cấp) hoặc số nguyên dương (chỉ đủ điều kiện từ cấp đó). Số không tự học chiêu.
+ *    Nếu không có Movesheet, tương thích sheet Move Pool cũ và LvR trong Move.
  *  - Chiêu cơ bản của loài và của các bản tiến hóa trước: luôn đặt lại được, miễn phí.
  *  - Chiêu trong Pool: trả xu MỘT LẦN cho mỗi Minimon (lưu ở cột Learned), sau đó đổi qua lại miễn phí.
- *  - Giá theo mã chiêu, đặt ở sheet Config: LearnCostMV (mã MV...), LearnCostSM (SM...), LearnCostUL (UL...). Mã khác mặc định giá MV.
+ *  - x: giá cố định theo mã chiêu trong Config (LearnCostMV/SM/UL; mã khác mặc định MV).
+ *  - Số nguyên dương trong Movesheet: giá = level mở khóa × Config.Movecostperlevel.
  *  KhoNguoiChoi: AC (cột 29) Learned = danh sách Move ID đã học, cách nhau dấu phẩy.
  * ===================================================================== */
 
@@ -12,11 +14,20 @@ var LEARN_COL = 29;
 
 function learnCosts_() {
   function n(k, d) { var v = parseFloat(String(configGet_(k)).replace(',', '.')); return isFinite(v) && v >= 0 ? Math.round(v) : d; }
-  return { MV: n('LearnCostMV', 200), SM: n('LearnCostSM', 600), UL: n('LearnCostUL', 1500) };
+  return { MV: n('LearnCostMV', 200), SM: n('LearnCostSM', 600), UL: n('LearnCostUL', 1500), perLevel: n('Movecostperlevel', 0) };
 }
 function learnCostOf_(moveId, costs) {
   var p = String(moveId).substr(0, 2).toUpperCase();
   return costs[p] !== undefined ? costs[p] : costs.MV;
+}
+/** Numeric Movesheet gates use level × Movecostperlevel; x and legacy pools keep fixed prices. */
+function learnCostForMove_(moveId, needLevel, hasMovesheet, costs) {
+  if (hasMovesheet && needLevel > 0) {
+    var rate = Number(costs && costs.perLevel);
+    if (!(isFinite(rate) && rate > 0)) throw new Error('Chưa cấu hình Movecostperlevel trong sheet Config.');
+    return Math.round(needLevel * rate);
+  }
+  return learnCostOf_(moveId, costs);
 }
 function learnedSet_(raw) {
   var o = {};
@@ -60,11 +71,14 @@ function learnMove(token, instanceId, moveId, slot) {
       var lv = num_(v[3], CFG.START_LEVEL), free = freeMoves_(sid, monMap), learned = learnedSet_(v[LEARN_COL - 1]);
       var pool = (movePoolMap_()[sid] || []), inPool = pool.indexOf(moveId) >= 0;
       if (!free[moveId] && !learned[moveId] && !inPool) throw new Error(sp.ten + ' không thể học ' + mv.ten + '.');
-      var needLv = mv.lvr || 0;
+      var learnset = moveLearnsetMap_();
+      var needLv = learnset.hasMovesheet
+        ? num_((learnset.levels[sid] || {})[moveId], 0)
+        : num_(mv.lvr, 0);
       if (!free[moveId] && !learned[moveId] && lv < needLv) throw new Error('Cần đạt Lv' + needLv + ' để học ' + mv.ten + ' (đang Lv' + lv + ').');
       var cost = 0, gold = null;
       if (!free[moveId] && !learned[moveId]) {
-        cost = learnCostOf_(moveId, learnCosts_());
+        cost = learnCostForMove_(moveId, needLv, learnset.hasMovesheet, learnCosts_());
         var p = getPlayer_(pid), have = num_(p.v[3], 0);
         if (have < cost) throw new Error('Không đủ xu: cần ' + cost + ', đang có ' + have + '.');
         gold = have - cost;
