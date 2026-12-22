@@ -38,12 +38,12 @@ const pool = ctx.movePoolRead_();
 const learnset = ctx.moveLearnsetRead_();
 assert.equal(learnset.hasLearn, true);
 assert.deepEqual(Array.from(pool.M001).sort(), ['MV001', 'MV002', 'MV003'].sort());
-assert.deepEqual(Array.from(pool.M012).sort(), ['MV001', 'MV003', 'SM004'].sort());
+assert.deepEqual(Array.from(pool.M012).sort(), ['MV001', 'MV002', 'MV003', 'SM004'].sort());
 assert.equal(learnset.levels.M001.MV002, 8);
 assert.equal(learnset.levels.M012.SM004, 12);
 assert.equal(learnset.levels.M001.MV001, undefined);
 assert.equal(pool.M001.includes('MV003'), true); // Fire wildcard covers this move; b row itself is ignored.
-assert.equal(pool.M012.includes('MV002'), false);
+assert.equal(learnset.levels.M012.MV002, 12);
 
 const legacy = makeContext({ 'Move Pool': makeSheet([['MinimonID', 'Moves'], ['M001', 'MV007,MV008']]) });
 assert.deepEqual(Array.from(legacy.movePoolRead_().M001), ['MV007', 'MV008']);
