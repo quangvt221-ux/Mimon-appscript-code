@@ -421,7 +421,9 @@ function moveLearnDataRead_() {
       var type = str_(row[ix.learntype]).toLowerCase(), rawLevel = row[ix.requiredlevel];
       if (!sid || !selector) continue;
       if (type === 'b' || type === 'y') continue; // basic/inherited are derived from Minimon + Evolution
+      if (type !== '' && type !== 'x') throw new Error('Learn dòng ' + (r + 1) + ': LearnType không hợp lệ: ' + type);
       var levelText = String(rawLevel == null ? '' : rawLevel).trim();
+      if (levelText && !/^(0|[1-9][0-9]*)$/.test(levelText)) throw new Error('Learn dòng ' + (r + 1) + ': RequiredLevel phải là số nguyên không âm.');
       var level = /^[1-9][0-9]*$/.test(levelText) ? Number(levelText) : 0;
       if (type !== 'x' && !level) continue;
       if (type === 'x' && level) throw new Error('Learn dòng ' + (r + 1) + ': LearnType=x không được đồng thời có RequiredLevel.');
