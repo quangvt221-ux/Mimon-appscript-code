@@ -7,7 +7,7 @@ const vm = require('node:vm');
 const source = fs.readFileSync(path.join(__dirname, '../minimongame/Code.js'), 'utf8');
 const trainingSource = fs.readFileSync(path.join(__dirname, '../minimongame/Training.js'), 'utf8');
 function makeSheet(values) {
-  return { getDataRange: () => ({ getValues: () => values }), getLastRow: () => values.length, getLastColumn: () => Math.max(...values.map((row) => row.length)) };
+  return { getDataRange: () => ({ getValues: () => values }), getLastRow: () => values.length, getLastColumn: () => Math.max(...values.map((row) => row.length)), getRange: (row, col, numRows, numCols) => ({ getValues: () => values.slice(row - 1, row - 1 + numRows).map((line) => line.slice(col - 1, col - 1 + numCols)) }) };
 }
 function makeContext(sheets) {
   const context = { Logger: { log() {} } };
