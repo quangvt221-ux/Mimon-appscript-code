@@ -1,4 +1,4 @@
-# TEST-20261222-001 — Learn Learnset Pricing Checks
+# TEST-20261222-001 — Learn Eligibility & Pricing Checks
 
 **Date:** 2026-12-22 | **Branch:** main
 
@@ -21,7 +21,7 @@ Pricing assertions: 4/4 PASS. Missing-coefficient rejection: PASS.
 
 ## Not covered
 
-- Full execution of `tests/LearnLearnset.selftest.cjs` remains pending (syntax checked only).
+- Full execution of `tests/MovesheetLearnset.selftest.cjs` remains pending. New Learn parser cases cover Any, element, Category, malformed rows and legacy fallback.
 - Vercel TypeScript build/runtime not run.
 - Browser gameplay, GAS deployment, Vercel deployment and live spreadsheet mutation not run.
 
