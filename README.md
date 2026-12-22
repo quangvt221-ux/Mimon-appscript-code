@@ -20,30 +20,25 @@ Không tự ý đổi tên, di chuyển hoặc chia tách repository. Cần ki�
 6. Không AI nào tự merge vào nhánh chính hoặc triển khai production khi chưa được chủ dự án duyệt.
 7. Đọc tài liệu và code hiện hữu trước khi đề xuất hoặc sửa đổi.
 
-## 3. Các tài liệu trong bộ này
+## 3. Cấu trúc tài liệu hiện hành
 
-- `AI_MANAGEMENT/AI_WORK_RULES.md`: quy tắc bắt buộc cho mọi AI.
-- `AI_MANAGEMENT/AI_TASK_BOARD.md`: bảng theo dõi nhiệm vụ.
-- `AI_MANAGEMENT/TASK_TEMPLATE.md`: mẫu giao việc.
-- `AI_MANAGEMENT/HANDOFF_REPORT_TEMPLATE.md`: mẫu báo cáo bàn giao.
-- `AI_MANAGEMENT/PULL_REQUEST_CHECKLIST.md`: checklist trước khi merge.
-- `AI_MANAGEMENT/PARALLEL_WORKFLOW.md`: quy trình phối hợp song song.
-- `DOCUMENTATION/PROJECT_MAP_TEMPLATE.md`: mẫu kiểm kê cấu trúc code và tài liệu.
-- `DOCUMENTATION/SHARED_ASSET_RULES.md`: quy tắc sử dụng repository asset.
-- `DOCUMENTATION/UI_INTERACTION_AND_AVAILABILITY_RULES.md`: chuẩn UI cho trạng thái nút bấm và Minimon không khả dụng; quy định điều kiện enable/disable, tooltip lý do, đồng bộ trạng thái và tiêu chí QA.
-- `DOCUMENTATION/UI_AVAILABILITY_AUDIT.md`: ma trận audit source theo mode, các thay đổi UI đã làm, kết quả syntax/harness và phần browser QA còn chờ cho GAS/Vercel.
-- `GAME_MECHANICS/ARENA_LEVEL_BALANCE_PROPOSAL.md`: phân tích công thức level creep/Boss hiện tại và các phương án cân bằng; tham khảo lịch sử đề xuất, không thay thế các quyết định đã chốt sau đó.
-- `GAME_MECHANICS/ARENA_GAMEPLAY_SPEC.md`: đặc tả Arena (Stage + Endless), đối chiếu code và QA gates.
-- `GAME_MECHANICS/ARENA_TYPE_POOL_SPEC.md`: đặc tả Type Pool weighted, cơ cấu Common/Rare/Ultra Boss của ba wave, chống trùng theo wave và quy tắc level creep/Boss đã được Owner duyệt.
-- `GAME_MECHANICS/DAMAGE_SYSTEM_COMPLETION.md`: tổng kết task Damage System đã được Owner khép lại sau PR #45; phân biệt source integration với gameplay QA.
-- `GAME_MECHANICS/12A_MOVE_EFFECT_GUIDE.md` và `12B_MOVE_EFFECT_CATALOG.md`: hướng dẫn và catalog MoveEffect; section 17 tổng hợp hp-/hpo-, Shield, Armor, Reflect, Thorn, True/Fixed Damage và các cơ chế liên quan.
-- `docs/tasks/TASK_REGISTER.md`: danh sách task chính thức; TASK-0017–TASK-0024 theo dõi hoàn thiện từng mode.
-- `docs/tasks/TASK-0017.md`–`TASK-0024.md`: task riêng cho Arena, 1vs1, Global Champion, RPG, Static/TS, TD, Dungeon và Raid.
-- `AI_MANAGEMENT/PROJECT_DECISION_LOG.md`: quyết định đóng task Damage System và chuyển sang hoàn thiện từng mode.
-- `AI_MANAGEMENT/CURRENT_HANDOFF.md`: trạng thái hiện tại và hướng dẫn tiếp tục công việc.
-- `docs/MOVESHEET_LEARNSET_ARCHITECTURE.md`: quy tắc nguồn dữ liệu Movesheet, ký hiệu b/y/x/số cấp, contract GAS/Vercel.
-- `docs/MOVESHEET_LEARNSET_HANDOFF.md`: bàn giao implementation, các file đã sửa và test cases.
-- `tests/MovesheetLearnset.selftest.cjs`: regression self-test cho parser Movesheet và legacy fallback.
+Tài liệu dự án được phân thành ba khu vực:
+
+- `project_humanread/`: tài liệu cho người đọc, người thiết kế và người vận hành nội dung.
+- `project_knowledge/`: kiến trúc và quy tắc nền tảng chính thức để AI/coder đọc trước khi sửa code.
+- `project_tracking/`: hồ sơ task, coding test, log, incident và release.
+
+Các tài liệu học chiêu được phân loại:
+
+| Khu vực | Tài liệu | Vai trò |
+|---|---|---|
+| Human Read | `project_humanread/05_MOVE_LEARNING.md` | Giải thích Movesheet và giá học cho người thiết kế |
+| Knowledge | `project_knowledge/05_MOVE_LEARNING.md` | Contract kiến trúc chính thức |
+| Tracking | `project_tracking/TASKS/MOVE-LEARNSET-001.md` | Tiến độ, commit, QA và việc còn lại |
+| Tracking | `project_tracking/CODING_TESTS/TEST-20261222-001-movesheet-pricing.md` | Bằng chứng kiểm tra kỹ thuật |
+| Tests | `tests/MovesheetLearnset.selftest.cjs` | Mã regression self-test |
+
+Không dùng tracking làm nguồn kiến trúc; không dùng humanread thay cho contract kỹ thuật. Khi sửa behavior, đọc Knowledge trước và kiểm tra Tracking để biết trạng thái triển khai.
 
 ## 4. Cách cài đặt
 
