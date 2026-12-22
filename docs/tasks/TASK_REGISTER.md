@@ -1,3 +1,7 @@
+# LEGACY TASK REGISTER — READ-ONLY SNAPSHOT
+
+> Superseded by `project_tracking/` for active work and `DONE/` for completed tasks. Do not use this file as the current task status source. Historical task descriptions remain for reference.
+
 # MINIMON BATTLE — TASK REGISTER
 
 > **Một công việc độc lập = một mã TASK.** Các bước khảo sát, triển khai theo mode, kiểm thử và sửa lỗi con được ghi trong mục tiêu của task, không tạo mã task riêng.
@@ -48,9 +52,9 @@
 | [TASK-0021](TASK-0021.md) | Hoàn thiện Static / TS | READY — xác minh kiến trúc trước | Chưa giao | #50 |
 | [TASK-0022](TASK-0022.md) | Hoàn thiện Tower Defense (TD) | READY — khảo sát mode | Chưa giao | #51 |
 | [TASK-0023](TASK-0023.md) | Hoàn thiện Dungeon | READY — khảo sát mode | Chưa giao | #52 |
-| [TASK-0024](TASK-0024.md) | Hoàn thiện Raid | TẠM CHẤP NHẬN phạm vi GAS theo xác nhận Owner 22/12; PR #64 đã merge main. Supabase RAID-03 migration + service_role grants đã áp dụng; Vercel post-migration smoke test còn chờ. Cân bằng/Catalog và test đồng thời/mobile còn mở | Claude / Owner | #53 |
+| TASK-0024 | Hoàn thiện Raid | DONE 22/12/2026 — Owner xác nhận GAS test thành công, Vercel tạm ổn; xem `DONE/TASK-0024-RAID.md` | Claude / Owner | #53 closed |
 | [TASK-0025](TASK-0025.md) | Weather System | COMPLETE theo xác nhận Owner; gameplay acceptance vẫn NOT RUN | Claude1 / Owner xác nhận | #56 |
-| [TASK-0026](TASK-0026.md) | Raid: animation sự kiện bằng Canvas (task phụ của TASK-0024) | COMPLETE — Owner xác nhận test GAS thành công 22/12; mobile/performance dài hạn chưa kiểm thử | Claude / Owner | chưa tạo |
+| TASK-0026 | Raid: animation sự kiện bằng Canvas (task phụ của TASK-0024) | DONE 22/12/2026 — xem `DONE/TASK-0026-RAID-CANVAS.md` | Claude / Owner | archived |
 | [TASK-0027](TASK-0027.md) | Raid: nâng cấp hình ảnh, asset pixel nhẹ gộp atlas (task phụ của TASK-0024) | PLANNED — chưa bắt đầu | Claude / Owner | chưa tạo |
 
 ## Quy tắc AI được giao lần cuối
