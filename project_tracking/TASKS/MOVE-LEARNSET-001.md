@@ -41,6 +41,9 @@ Out of scope: changing live Learn cells, selecting the live coefficient value, p
 ## Verification
 
 ### Passed
+- Executed the committed production GAS Learn parser against the live Learn/Move/Minimon snapshot: 1,713 eligible Minimon–Move pairs across 217 species; 1,702 numeric level gates; no invalid Move references in the expanded pool.
+- Production parser smoke assertions: MinimonID=Any, MoveID element, Category, exact level, legacy b/y ignored, invalid LearnType/RequiredLevel rejection — all PASS.
+- Production pricing helper assertions: x fixed price, numeric level price, legacy fixed price and missing coefficient rejection — all PASS.
 - GAS JS and embedded client scripts syntax checks.
 - Production pricing helper: x fixed price, level 6 × 50 = 300, level 8 × 50 = 400, legacy fixed-price fallback: 4/4.
 - Missing/zero coefficient rejection: PASS.
@@ -48,7 +51,7 @@ Out of scope: changing live Learn cells, selecting the live coefficient value, p
 
 ### Pending
 - Verify live Learn row coverage, wildcard expansion and exact GAS/Vercel parity against current workbook.
-- Run `node tests/MovesheetLearnset.selftest.cjs` from repository root.
+- Run `node tests/MovesheetLearnset.selftest.cjs` from repository root (the file has been updated, but the exact Node command has not yet been run in this environment).
 - Vercel TypeScript/build checks.
 - GAS gameplay QA: below-level rejection, exact-level purchase, no auto-learning, cost-once, free re-equip, evolution retention.
 - Vercel runtime/gameplay parity.
