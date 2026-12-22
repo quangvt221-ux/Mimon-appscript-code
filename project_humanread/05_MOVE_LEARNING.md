@@ -18,8 +18,8 @@ Các cột nhập liệu: `MinimonID`, `MoveID`, `LearnType`, `RequiredLevel`. K
 
 | Giá trị | Ý nghĩa | Điều kiện / giá |
 |---|---|---|
-| `b` | Chiêu cơ bản của loài hiện tại | Miễn phí |
-| `y` | Chiêu cơ bản kế thừa từ tổ tiên tiến hóa | Miễn phí |
+| `b` | Ký hiệu cũ cho chiêu cơ bản hiện tại; không cần nhập vào Learn | Hệ thống derive, miễn phí |
+| `y` | Ký hiệu cũ cho chiêu cơ bản kế thừa; không cần nhập vào Learn | Hệ thống derive, miễn phí |
 | `x` | Được phép học không cần cấp tối thiểu | Giá cố định theo nhóm mã chiêu trong Config |
 | Số nguyên dương N | Được phép học từ cấp N | Minimon phải đạt Lv N; giá N × Movecostperlevel |
 | Trống / `0` | Không được phép học | Không thể học theo Learn |
@@ -39,7 +39,7 @@ Ví dụ hệ số 50: Lv6 = 300 xu; Lv20 = 1.000 xu; Lv30 = 1.500 xu. Hệ số
 - Chiêu trả phí được ghi vào `Learned` một lần cho mỗi Minimon.
 - Đổi lại chiêu đã có trong `Learned` là miễn phí.
 - Đạt cấp không ghi `Learned`, không tự trang bị.
-- Tiến hóa giữ nguyên `Learned`; loài mới dùng sheet Learn riêng.
+- Tiến hóa giữ nguyên `Learned`; loài mới được đối chiếu với các dòng Learn phù hợp theo MinimonID/wildcard.
 - Chiêu cơ bản của loài hiện tại và tổ tiên tiếp tục được xử lý miễn phí.
 
 ## Nguyên tắc biên tập
