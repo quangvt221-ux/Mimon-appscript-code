@@ -21,9 +21,14 @@ Danh mục bản sao tham chiếu của các task đang mở trên GitHub Issues
 | TASK-0021 | Hoàn thiện chế độ Static / TS | [#50](https://github.com/quangvt221-ux/Mimon-appscript-code/issues/50) |
 | TASK-0022 | Hoàn thiện chế độ Tower Defense (TD) | [#51](https://github.com/quangvt221-ux/Mimon-appscript-code/issues/51) |
 | TASK-0023 | Hoàn thiện chế độ Dungeon | [#52](https://github.com/quangvt221-ux/Mimon-appscript-code/issues/52) |
-| TASK-0024 | Hoàn thiện chế độ Raid | [#53](https://github.com/quangvt221-ux/Mimon-appscript-code/issues/53) |
 | COMBAT-CRIT | Rebuild Critical Hit mechanics | [#44](https://github.com/quangvt221-ux/Mimon-appscript-code/issues/44) |
 
 ## Mẫu task mới
 
 Dùng `../templates/TASK_TEMPLATE.md` khi cần tạo task mirror hoặc task nội bộ mới. Với task đã có GitHub Issue, phải giữ liên kết tới issue gốc và không tạo luồng công việc song song gây nhầm lẫn.
+
+
+## Recently closed
+
+- TASK-0024 Raid — Owner accepted 2026-12-22; archive: `DONE/TASK-0024-RAID.md`.
+- TASK-0026 Raid Canvas Event Animation — Owner accepted 2026-12-22; archive: `DONE/TASK-0026-RAID-CANVAS.md`.
