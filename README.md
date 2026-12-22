@@ -32,11 +32,11 @@ Các tài liệu học chiêu được phân loại:
 
 | Khu vực | Tài liệu | Vai trò |
 |---|---|---|
-| Human Read | `project_humanread/05_MOVE_LEARNING.md` | Giải thích Movesheet và giá học cho người thiết kế |
-| Knowledge | `project_knowledge/05_MOVE_LEARNING.md` | Contract kiến trúc chính thức |
+| Human Read | `project_humanread/05_MOVE_LEARNING.md` | Giải thích sheet Learn, wildcard và giá học cho người thiết kế |
+| Knowledge | `project_knowledge/05_MOVE_LEARNING.md` | Contract kiến trúc chính thức cho Learn |
 | Tracking | `project_tracking/TASKS/MOVE-LEARNSET-001.md` | Tiến độ, commit, QA và việc còn lại |
 | Tracking | `project_tracking/CODING_TESTS/TEST-20261222-001-movesheet-pricing.md` | Bằng chứng kiểm tra kỹ thuật |
-| Tests | `tests/MovesheetLearnset.selftest.cjs` | Mã regression self-test |
+| Tests | `tests/LearnLearnset.selftest.cjs` | Mã regression self-test |
 
 Không dùng tracking làm nguồn kiến trúc; không dùng humanread thay cho contract kỹ thuật. Khi sửa behavior, đọc Knowledge trước và kiểm tra Tracking để biết trạng thái triển khai.
 
