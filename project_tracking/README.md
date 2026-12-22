@@ -4,7 +4,8 @@ Khu vực theo dõi công việc đang diễn ra của Minimon Battle: task, cod
 
 ## Cấu trúc
 
-- `TASKS/`: danh mục task và hồ sơ từng task.
+- `TASKS/`: danh mục task và hồ sơ từng task, gồm `MOVE-LEARNSET-001`.
+- `CODING_TESTS/`: có record `TEST-20261222-001-movesheet-pricing.md`.
 - `CODING_TESTS/`: kế hoạch, kết quả coding test, test kỹ thuật và bằng chứng.
 - `LOGS/`: nhật ký công việc, thay đổi, điều tra và phiên làm việc.
 - `INCIDENTS/`: lỗi nghiêm trọng, sự cố môi trường/dữ liệu và xử lý.
