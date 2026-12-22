@@ -1,7 +1,7 @@
 # TASK-0028 — Xây dựng bộ moveset hoàn chỉnh cho Minimon hiện tại
 
 **GitHub Issue:** [#65](https://github.com/quangvt221-ux/Mimon-appscript-code/issues/65)  
-**Status:** Ready — Phase A (Discovery & Code)  
+**Status:** In Progress — Phase A; normalized Learn reader migration committed, QA/build/runtime verification pending  
 **Created:** 22 December 2026  
 **Repository:** `quangvt221-ux/Mimon-appscript-code`
 
