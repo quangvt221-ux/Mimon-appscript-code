@@ -180,7 +180,7 @@ function setupAllSheets() {
   migratePlayerSheet_(p);
   seedRows_(ensureSheet_(ss, 'Minimon', HEADERS.Minimon, log), SEED_MINIMON, log, 'Minimon', HEADERS.Minimon, true);
   seedRows_(ensureSheet_(ss, 'Move', HEADERS.Move, log), SEED_MOVES, log, 'Move', null, true);
-  if (!ss.getSheetByName('Movesheet') && !ss.getSheetByName('Move Pool') && !ss.getSheetByName('MovePool') && !ss.getSheetByName('Move_Pool')) {
+  if (!ss.getSheetByName('Learn') && !ss.getSheetByName('Movesheet') && !ss.getSheetByName('Move Pool') && !ss.getSheetByName('MovePool') && !ss.getSheetByName('Move_Pool')) {
     var mp = ensureSheet_(ss, 'Move Pool', ['MinimonID', 'Moves'], log);
     mp.getRange(2, 1, 3, 2).setValues([['M001', 'MV003, MV005'], ['M002', 'MV001, MV009'], ['M003', 'MV002, MV011']]);
     log.push('Move Pool: đã tạo sheet mẫu (cột 1 = ID Minimon, cột 2 = các Move ID có thể học, cách nhau dấu phẩy).');
@@ -379,91 +379,6 @@ function migrateSpecialStats_(ss, log) {
  *    - lần đầu (chưa có sheet) tự chuyển dữ liệu từ sheet cũ "Move Pool" sang thành ô x
  * ==================================================================================================== */
 function setupMovesheet() {
-  var ss = getSS_(), log = [], sh = ss.getSheetByName('Movesheet'), fresh = !sh;
-  if (!sh) sh = ss.insertSheet('Movesheet');
-  var mons = minimonList_(), moves = moveList_(), evo = evoTable_(), monMap = {};
-  mons.forEach(function (m) { monMap[m.id] = m; });
+  throw new Error('Movesheet đã được thay thế bằng sheet Learn. Không chạy setupMovesheet() vì hàm này có thể tái tạo ma trận cũ. Hãy biên tập Learn trực tiếp; dữ liệu basic/inherited được derive từ Minimon + Evolution.');
 
-  // 1) đọc bố cục hiện có
-  var R = Math.max(sh.getLastRow(), 2), C = Math.max(sh.getLastColumn(), 2), v = sh.getRange(1, 1, R, C).getValues();
-  var monIds = [], moveIds = [], cell = {};                 // cell['moveId|monId'] = chữ trong ô
-  for (var c = 2; c < C; c++) { var mid = str_(v[1][c]); if (mid && monIds.indexOf(mid) < 0) monIds.push(mid); }
-  for (var r = 2; r < R; r++) { var vid = str_(v[r][1]); if (vid && moveIds.indexOf(vid) < 0) moveIds.push(vid); }
-  for (r = 2; r < R; r++) for (c = 2; c < C; c++) {
-    var mv0 = str_(v[r][1]), mn0 = str_(v[1][c]), t = String(v[r][c]).trim().toLowerCase();
-    if (mv0 && mn0 && t) cell[mv0 + '|' + mn0] = t;
-  }
-
-  // 2) quét thêm Minimon / Move chưa có
-  var addMon = 0, addMove = 0;
-  mons.forEach(function (m) { if (monIds.indexOf(m.id) < 0) { monIds.push(m.id); addMon++; } });
-  moves.forEach(function (m) { if (moveIds.indexOf(m.id) < 0) { moveIds.push(m.id); addMove++; } });
-
-  // 3) lần đầu: nhập dữ liệu từ sheet cũ "Move Pool"
-  var imported = 0;
-  if (fresh) {
-    var old = ss.getSheetByName('Move Pool') || ss.getSheetByName('MovePool') || ss.getSheetByName('Move_Pool');
-    if (old && old.getLastRow() >= 2) old.getRange(2, 1, old.getLastRow() - 1, 2).getValues().forEach(function (row) {
-      var mn = str_(row[0]); if (!mn) return;
-      String(row[1] == null ? '' : row[1]).split(/[,;|\s]+/).forEach(function (mvid) {
-        mvid = mvid.trim(); if (!mvid) return;
-        if (moveIds.indexOf(mvid) < 0) moveIds.push(mvid);
-        if (monIds.indexOf(mn) < 0) monIds.push(mn);
-        if (!cell[mvid + '|' + mn]) { cell[mvid + '|' + mn] = 'x'; imported++; }
-      });
-    });
-  }
-
-  // 4) tính lại b và y
-  Object.keys(cell).forEach(function (k) { if (cell[k] === 'b' || cell[k] === 'y') delete cell[k]; });
-  var nb = 0, ny = 0;
-  monIds.forEach(function (mn) {
-    var m = monMap[mn]; if (!m) return;
-    [m.move1, m.move2].forEach(function (mvid) {
-      if (!mvid) return;
-      if (moveIds.indexOf(mvid) < 0) { moveIds.push(mvid); addMove++; }
-      cell[mvid + '|' + mn] = 'b'; nb++;
-    });
-    var cur = mn, guard = 0;
-    while (guard++ < 10) {                                  // đi ngược chuỗi tiến hóa: chiêu cơ bản của các bản trước = y
-      var par = evo.filter(function (e) { return e.to === cur; })[0]; if (!par) break;
-      var pm = monMap[par.from];
-      if (pm) [pm.move1, pm.move2].forEach(function (mvid) {
-        if (!mvid) return;
-        if (moveIds.indexOf(mvid) < 0) { moveIds.push(mvid); addMove++; }
-        var k = mvid + '|' + mn; if (!cell[k]) { cell[k] = 'y'; ny++; }
-      });
-      cur = par.from;
-    }
-  });
-
-  // 5) ghi lại toàn bộ bảng
-  var moveName = {}; moves.forEach(function (m) { moveName[m.id] = m.ten; });
-  var rows = moveIds.length + 2, cols = monIds.length + 2, out = [], i, j;
-  for (i = 0; i < rows; i++) { out.push([]); for (j = 0; j < cols; j++) out[i].push(''); }
-  out[0][0] = 'Tên chiêu \\ Minimon'; out[1][0] = 'Tên chiêu'; out[1][1] = 'Move ID \\ Minimon ID';
-  monIds.forEach(function (mn, jj) { out[0][jj + 2] = monMap[mn] ? monMap[mn].ten : '(không có trong sheet Minimon)'; out[1][jj + 2] = mn; });
-  moveIds.forEach(function (mvid, ii) {
-    out[ii + 2][0] = moveName[mvid] || '(không có trong sheet Move)'; out[ii + 2][1] = mvid;
-    monIds.forEach(function (mn, jj) { var t = cell[mvid + '|' + mn]; if (t) out[ii + 2][jj + 2] = t; });
-  });
-  sh.getRange(1, 1, Math.max(sh.getMaxRows(), rows), Math.max(sh.getMaxColumns(), cols)).clearContent();
-  if (sh.getMaxRows() < rows) sh.insertRowsAfter(sh.getMaxRows(), rows - sh.getMaxRows());
-  if (sh.getMaxColumns() < cols) sh.insertColumnsAfter(sh.getMaxColumns(), cols - sh.getMaxColumns());
-  sh.getRange(1, 1, rows, cols).setValues(out);
-  sh.setFrozenRows(2); sh.setFrozenColumns(2);
-  sh.getRange(1, 3, 1, cols - 2).setFontWeight('bold').setHorizontalAlignment('center').setWrap(true);
-  sh.getRange(2, 1, 1, cols).setFontWeight('bold').setBackground('#e8eef7');
-  sh.getRange(3, 1, rows - 2, 2).setBackground('#f5f7fb');
-  sh.getRange(3, 3, rows - 2, cols - 2).setHorizontalAlignment('center');
-  var rng = sh.getRange(3, 3, rows - 2, cols - 2);
-  sh.setConditionalFormatRules([
-    SpreadsheetApp.newConditionalFormatRule().whenTextEqualTo('x').setBackground('#b7e1cd').setRanges([rng]).build(),
-    SpreadsheetApp.newConditionalFormatRule().whenTextEqualTo('b').setBackground('#a4c2f4').setRanges([rng]).build(),
-    SpreadsheetApp.newConditionalFormatRule().whenTextEqualTo('y').setBackground('#ffe599').setRanges([rng]).build()
-  ]);
-  rng.setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(['x', 'b', 'y'], true).setAllowInvalid(true).build());
-  log.push('Movesheet: ' + moveIds.length + ' chiêu x ' + monIds.length + ' Minimon. Thêm ' + addMon + ' cột Minimon, ' + addMove + ' dòng Move' + (imported ? ', nhập ' + imported + ' ô x từ sheet Move Pool cũ' : '') + '. Ô b = ' + nb + ', ô y = ' + ny + '.');
-  Logger.log(log.join('\n'));
-  return log;
 }
