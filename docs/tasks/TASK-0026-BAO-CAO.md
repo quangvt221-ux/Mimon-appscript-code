@@ -1,7 +1,7 @@
 # BÁO CÁO TASK-0026 — Raid: animation sự kiện bằng Canvas
 
 Ngày lập: 22/12/2026 · Task phụ của TASK-0024 · Branch `feature/raid-01-audit-tests` · Commit `1a7ad04`.
-**Trạng thái:** CODE XONG; **chưa test trong game thật** — chờ Owner xem trên GAS.
+**Trạng thái:** COMPLETE trong phạm vi Canvas và GAS; Owner xác nhận test GAS thành công, tạm chấp nhận hồ sơ ngày 22/12/2026. Mobile/performance dài hạn chưa kiểm thử.
 
 ## 1. Yêu cầu
 Owner (21–22/12/2026): làm animation riêng cho từng sự kiện **bằng vẽ canvas trước**, tách thành task phụ; sau đó "Làm cả task 26 nếu đơn giản". Nâng cấp ảnh (asset pixel gộp atlas) là TASK-0027, chưa làm.
@@ -37,3 +37,8 @@ Dán `js_raid.html` (cùng các file RAID-04…07 nếu chưa dán), `clearGameC
 
 ## 7. Cập nhật sau đồng bộ main (22/12/2026)
 Nhánh đã merge `main@dda39da` (commit `fbad714`). Phần animation không xung đột; `RaidStage.ui` chạy lại **23 PASS**. Vẫn chưa thử trong game thật.
+
+
+## 8. Owner xác nhận kiểm thử GAS — 22/12/2026
+
+Owner xác nhận test GAS thành công và tạm chấp nhận hồ sơ TASK-0026. Kết quả này bổ sung cho bộ UI Chromium Playwright 23 PASS / 0 FAIL ở §3. Không có bằng chứng kiểm thử Vercel hoặc mobile trong xác nhận này; TASK-0027 (pixel atlas) vẫn là task riêng, chưa bắt đầu.
