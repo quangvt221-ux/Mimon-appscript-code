@@ -6,7 +6,7 @@
 
 ## Goal and scope
 
-Implement per-species Learn eligibility and learning price with matching GAS/Vercel behavior. Numeric cells are minimum levels, not auto-learning. x uses fixed Config price; numeric N costs N × Movecostperlevel. Preserve derived free basic/inherited moves, one-time Learned persistence, free re-equip, two slots, PP reset and evolution retention.
+Implement per-species Learn eligibility and learning price with matching GAS/Vercel behavior. A blank LearnType plus positive integer RequiredLevel is a minimum-level gate, not auto-learning. x uses fixed Config price; numeric N costs N × Movecostperlevel. Preserve derived free basic/inherited moves, one-time Learned persistence, free re-equip, two slots, PP reset and evolution retention.
 
 Out of scope: changing live Learn cells, selecting the live coefficient value, player-data migration, GAS/Vercel deployment, and economy rebalance.
 
@@ -44,7 +44,7 @@ Out of scope: changing live Learn cells, selecting the live coefficient value, p
 - GAS JS and embedded client scripts syntax checks.
 - Production pricing helper: x fixed price, level 6 × 50 = 300, level 8 × 50 = 400, legacy fixed-price fallback: 4/4.
 - Missing/zero coefficient rejection: PASS.
-- Earlier matrix parser harness: 12/12 assertions; legacy Move Pool fallback PASS. New Learn parser test is pending execution.
+- Earlier matrix parser harness: 12/12 assertions; legacy Move Pool fallback PASS. New Learn parser test now covers MinimonID/MoveID Any, element/Category selectors, malformed values and legacy fallback; execution is pending.
 
 ### Pending
 - Verify live Learn row coverage, wildcard expansion and exact GAS/Vercel parity against current workbook.
