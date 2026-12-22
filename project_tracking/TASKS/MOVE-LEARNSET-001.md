@@ -1,42 +1,42 @@
-# MOVE-LEARNSET-001 — Movesheet Eligibility & Level-Based Learning Price
+# MOVE-LEARNSET-001 — Learn Eligibility & Level-Based Learning Price
 
 **Updated:** 22 December 2026  
-**Status:** In Review — source committed; full runtime/build/deployment verification pending  
+**Status:** In Progress — migration to normalized Learn sheet committed; full runtime/build/deployment verification pending  
 **Repository:** `quangvt221-ux/Mimon-appscript-code` | **Branch:** `main`
 
 ## Goal and scope
 
-Implement per-species Movesheet eligibility and learning price with matching GAS/Vercel behavior. Numeric cells are minimum levels, not auto-learning. x uses fixed Config price; numeric N costs N × Movecostperlevel. Preserve b/y free moves, one-time Learned persistence, free re-equip, two slots, PP reset and evolution retention.
+Implement per-species Learn eligibility and learning price with matching GAS/Vercel behavior. Numeric cells are minimum levels, not auto-learning. x uses fixed Config price; numeric N costs N × Movecostperlevel. Preserve b/y free moves, one-time Learned persistence, free re-equip, two slots, PP reset and evolution retention.
 
-Out of scope: changing live Movesheet cells, selecting the live coefficient value, player-data migration, GAS/Vercel deployment, and economy rebalance.
+Out of scope: changing live Learn cells, selecting the live coefficient value, player-data migration, GAS/Vercel deployment, and economy rebalance.
 
 ## Owner-confirmed rules
 
-1. b/y are current/inherited basic moves and free.
+1. Basic/inherited moves are derived from Minimon + Evolution; b/y rows are not required in Learn.
 2. x has no level gate and uses fixed price by Move ID prefix (LearnCostMV/SM/UL; other prefixes use MV).
 3. Positive integer N requires Minimon level >= N and costs N × Movecostperlevel, rounded to whole coins.
 4. Missing/zero/invalid coefficient rejects new numeric learning.
 5. Reaching level never auto-learns or equips.
 6. Learned moves re-equip free; charge once per Minimon.
-7. Movesheet authoritative when present; legacy Move Pool + Move.LvR only when absent.
+7. Learn authoritative when present; legacy Move Pool + Move.LvR only when absent.
 
 ## Source commits on main
 
 | Change | Commit |
 |---|---|
-| Movesheet parser/level map | `bc7e328ba8c73e9ece7e18a86cc2767cdb8c276b` |
-| GAS eligibility | `7ad2abbbca2aca12bd2888ce379f42b52a1c8812` |
+| Learn parser/level map | `bc7e328ba8c73e9ece7e18a86cc2767cdb8c276b` |
+| GAS Learn eligibility | `7ad2abbbca2aca12bd2888ce379f42b52a1c8812` |
 | GAS payload | `218c286a8b2832fd4d1eb81cb203e813f2e5d05a` |
 | Client state | `a57b5e583c8864f43cd0bad654ee09f14ed85aca` |
 | Training UI | `606bc7b70ca6e41be6b98df9c149ed4c484453d7` |
 | Gallery level display | `a62393f359e7617ce0a825b132880ab3961d81b0` |
-| Vercel catalog | `216ba285c2ecee4a23370bcd8396dff1f82023da` |
+| Vercel Learn catalog | `216ba285c2ecee4a23370bcd8396dff1f82023da` |
 | Vercel eligibility | `965e4546205079e43367ccecb2be430f8202f357` |
 | GAS price helper | `c45df5e5a003e9e390d5d7b20848f4345ee3a7c2` |
 | Training UI price | `f864468e1f46f14978d88d00193768ba896a1bab`, `c5643d0bbaa8b69fe28cffc2babc5bb6eb1ece13` |
 | Config seed | `cdb70dee189934d60581cb774c8ff718f78df299` |
 | Vercel Config/pricing | `bcda732aed2446c33c4f6035cbee946f27dae167`, `aa5d55b94cce3d24bef500fc64aa8bb67773f46a` |
-| Pricing self-test | `34a67d4a157f6a289d0b008b61d5897c335ca209` |
+| Learn parser + pricing self-test | `34a67d4a157f6a289d0b008b61d5897c335ca209` |
 
 ## Verification
 
@@ -44,10 +44,11 @@ Out of scope: changing live Movesheet cells, selecting the live coefficient valu
 - GAS JS and embedded client scripts syntax checks.
 - Production pricing helper: x fixed price, level 6 × 50 = 300, level 8 × 50 = 400, legacy fixed-price fallback: 4/4.
 - Missing/zero coefficient rejection: PASS.
-- Earlier Movesheet parser harness: 12/12 assertions; legacy Move Pool fallback PASS.
+- Earlier Learn parser harness: 12/12 assertions; legacy Move Pool fallback PASS.
 
 ### Pending
-- Run `node tests/MovesheetLearnset.selftest.cjs` from repository root.
+- Verify live Learn row coverage, wildcard expansion and exact GAS/Vercel parity against current workbook.
+- Run `node tests/LearnLearnset.selftest.cjs` from repository root.
 - Vercel TypeScript/build checks.
 - GAS gameplay QA: below-level rejection, exact-level purchase, no auto-learning, cost-once, free re-equip, evolution retention.
 - Vercel runtime/gameplay parity.
@@ -63,7 +64,7 @@ Out of scope: changing live Movesheet cells, selecting the live coefficient valu
 
 ## Related
 
-- Architecture: `project_knowledge/05_MOVE_LEARNING.md`.
+- Architecture: `project_knowledge/05_MOVE_LEARNING.md` (updated for Learn).
 - Human guide: `project_humanread/05_MOVE_LEARNING.md`.
 - Coding test: `project_tracking/CODING_TESTS/TEST-20261222-001-movesheet-pricing.md`.
-- Test source: `tests/MovesheetLearnset.selftest.cjs`.
+- Test source: `tests/LearnLearnset.selftest.cjs`.
