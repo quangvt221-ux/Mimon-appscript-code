@@ -4,7 +4,7 @@ import { tdParseMap } from './game-engines.generated.js';
 
 const SHEET_ID = process.env.GAME_SPREADSHEET_ID || '1Ql9KiPPXTg1Fq5542O3d7vOiSieX_od49AWSRY99mr0';
 const SCOPE = 'https://www.googleapis.com/auth/spreadsheets.readonly';
-const SHEETS = ['Config', 'Minimon', 'Move', 'TypeChart', 'Stage', 'Item', 'Evolution', 'Movesheet', 'Asset', 'AssetDuo', 'Ability', 'Weather', 'RaidConfig', 'RaidEvents', 'RaidItems', 'RaidEnemies', 'PhongHuanLuyen', 'TD', 'SpecialType'];
+const SHEETS = ['Config', 'Minimon', 'Move', 'TypeChart', 'Stage', 'Item', 'Evolution', 'Learn', 'Movesheet', 'Asset', 'AssetDuo', 'Ability', 'Weather', 'RaidConfig', 'RaidEvents', 'RaidItems', 'RaidEnemies', 'PhongHuanLuyen', 'TD', 'SpecialType'];
 const TYPES = ['Normal', 'Fire', 'Water', 'Electric', 'Grass', 'Ice', 'Fighting', 'Poison', 'Ground', 'Flying', 'Psychic', 'Bug', 'Rock', 'Ghost', 'Dragon', 'Dark', 'Steel', 'Fairy'];
 
 let tokenCache: { value: string; expiresAt: number } | null = null;
@@ -247,20 +247,50 @@ function buildCatalog(sheets: Record<string, unknown[][]>) {
 
   const movePool: Record<string, string[]> = {};
   const moveLearnLevels: Record<string, Record<string, number>> = {};
-  const matrix = sheets.Movesheet || [];
-  const hasMovesheet = matrix.length >= 3 && matrix[1].length >= 3;
-  if (hasMovesheet) {
-    for (let col = 2; col < matrix[1].length; col++) {
+  const hasLearn = (sheets.Learn || []).length > 0;
+  if (hasLearn) {
+    const speciesIds = new Set(minimon.map((mon) => mon.id));
+    const moveById = new Map(moves.map((move) => [move.id, move]));
+    const selected = new Map<string, { level: number; specificity: number; row: number }>();
+    records(sheets.Learn).forEach((row, index) => {
+      const sid = text(field(row, 'MinimonID')), selector = text(field(row, 'MoveID'));
+      const learnType = text(field(row, 'LearnType')).toLowerCase(), rawLevel = text(field(row, 'RequiredLevel'));
+      if (!sid || !selector || learnType === 'b' || learnType === 'y') return;
+      const level = /^[1-9][0-9]*$/.test(rawLevel) ? Number(rawLevel) : 0;
+      if (learnType !== 'x' && !level) return;
+      if (learnType === 'x' && level) throw new Error(`Learn dòng ${index + 2}: LearnType=x không được đồng thời có RequiredLevel.`);
+      const species = sid.toLowerCase() === 'any' ? minimon.map((mon) => mon.id) : [sid];
+      if (sid.toLowerCase() !== 'any' && !speciesIds.has(sid)) throw new Error(`Learn dòng ${index + 2}: MinimonID không tồn tại: ${sid}`);
+      const selectorLower = selector.toLowerCase(), exactMove = moveById.get(selector);
+      const matchedMoves = selectorLower === 'any' ? moves : exactMove ? [exactMove] :
+        moves.filter((move) => move.he.toLowerCase() === selectorLower || move.category.toLowerCase() === selectorLower);
+      if (!matchedMoves.length) throw new Error(`Learn dòng ${index + 2}: MoveID/hệ/Category không hợp lệ: ${selector}`);
+      const specificity = (sid.toLowerCase() === 'any' ? 0 : 2) + (selectorLower === 'any' ? 0 : exactMove ? 2 : 1);
+      species.forEach((monId) => matchedMoves.forEach((move) => {
+        const key = `${monId}|${move.id}`, previous = selected.get(key);
+        if (!previous || specificity > previous.specificity) selected.set(key, { level, specificity, row: index + 2 });
+        else if (specificity === previous.specificity && previous.level !== level) throw new Error(`Learn có quyền học xung đột cho ${key} tại dòng ${previous.row} và ${index + 2}.`);
+      }));
+    });
+    selected.forEach((entry, key) => {
+      const [monId, moveId] = key.split('|');
+      (movePool[monId] ||= []).push(moveId);
+      if (entry.level > 0) (moveLearnLevels[monId] ||= {})[moveId] = entry.level;
+    });
+  } else {
+    const matrix = sheets.Movesheet || [];
+    const hasMatrix = matrix.length >= 3 && matrix[1].length >= 3;
+    if (hasMatrix) for (let col = 2; col < matrix[1].length; col++) {
       const monId = text(matrix[1][col]); if (!monId) continue;
       for (let row = 2; row < matrix.length; row++) {
-        const mark = text(matrix[row][col]).toLowerCase();
-        const moveId = text(matrix[row][1]);
+        const mark = text(matrix[row][col]).toLowerCase(), moveId = text(matrix[row][1]);
         if (!moveId || (mark !== 'x' && !/^[1-9][0-9]*$/.test(mark))) continue;
         (movePool[monId] ||= []).push(moveId);
         if (/^[1-9][0-9]*$/.test(mark)) (moveLearnLevels[monId] ||= {})[moveId] = Number(mark);
       }
     }
   }
+  const hasMovesheet = hasLearn || (sheets.Movesheet || []).length >= 3;
 
   const abilities = records(sheets.Ability).filter((row) => text(field(row, 'ID'))).map((row) => ({ id: text(field(row, 'ID')),
     ten: text(field(row, 'Ten')), mota: text(field(row, 'MoTa')), effect: text(field(row, 'Effect')), rule: text(field(row, 'Rule')),
