@@ -15,9 +15,11 @@ Nguồn kiến trúc chính thức cho Learn eligibility, học chiêu, giá, pe
 
 ## 2. Learn row contract
 
-Columns A-D: `MinimonID`, `MoveID`, `LearnType`, `RequiredLevel`. Columns E-F are formula/display columns and must not be written by scripts. `MinimonID=Any` applies to every Minimon. `MoveID=Any` applies to every Move; a Move element (for example Fire/Water) or Category (`Physical`, `Special`, `Status`) applies to all matching moves. Exact species/move rules override broader wildcard rules. `b/y` rows are not required in Learn: basic and inherited moves are derived from Minimon + Evolution.
+Columns A-D: `MinimonID`, `MoveID`, `LearnType`, `RequiredLevel`. Columns E-F are formula/display columns and must not be written by scripts. `MinimonID=Any` applies to every Minimon. `MoveID=Any` applies to every Move; a Move element (for example Fire/Water) or Category (`Physical`, `Special`, `Status`) applies to all matching moves. Exact species/move rules override broader wildcard rules. `b/y` rows are not required in Learn: basic and inherited moves are derived from Minimon + Evolution. Any legacy b/y rows still present are ignored by the Learn reader.
 
 ## 3. LearnType and level contract
+
+For imported rows, a blank `LearnType` with a positive integer `RequiredLevel` is the numeric-level form. `LearnType=x` is the no-level-gate form. Blank/0 means no permission. `b/y` are legacy markers only and are ignored by the normalized reader.
 
 | Cell | Permission | Level gate | Price |
 |---|---|---|---|
