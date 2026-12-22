@@ -7,6 +7,7 @@ Tài liệu dành cho người thiết kế Move, VFX, Damage Core và Ability. 
 - 02_MOVE_VFX.md
 - 03_DAMAGE_CORE.md
 - 04_ABILITY_FUTURE.md
+- 05_MOVE_LEARNING.md — hướng dẫn Movesheet, điều kiện học và giá học.
 
 ## Ranh giới subsystem
 - Move Code: hành vi gameplay.
