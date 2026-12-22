@@ -71,3 +71,10 @@ Out of scope: changing live Learn cells, selecting the live coefficient value, p
 - Human guide: `project_humanread/05_MOVE_LEARNING.md`.
 - Coding test: `project_tracking/CODING_TESTS/TEST-20261222-001-movesheet-pricing.md`.
 - Test source: `tests/MovesheetLearnset.selftest.cjs`.
+
+
+## Blocking test failures reported by Owner — 22/12/2026
+
+- `tests/MovesheetLearnset.selftest.cjs`: FAIL on main — `legacy.getRange is not a function`. The legacy sheet mock is incomplete: production fallback calls `getRange()`, while the mock only implements `getDataRange()`. Fix the mock/fixture and rerun the full test.
+- `ArenaDamageRegression`: also FAILS on the current baseline; currently tracked as an independent pre-existing regression pending exact assertion/baseline comparison.
+- **Status remains In Progress / QA blocked.** Previous isolated parser and pricing smoke checks are not a substitute for the full repository test suite. Do not freeze or release until these failures are resolved or formally triaged with evidence.
