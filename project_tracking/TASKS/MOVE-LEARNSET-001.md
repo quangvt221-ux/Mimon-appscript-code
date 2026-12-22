@@ -6,7 +6,7 @@
 
 ## Goal and scope
 
-Implement per-species Learn eligibility and learning price with matching GAS/Vercel behavior. Numeric cells are minimum levels, not auto-learning. x uses fixed Config price; numeric N costs N × Movecostperlevel. Preserve b/y free moves, one-time Learned persistence, free re-equip, two slots, PP reset and evolution retention.
+Implement per-species Learn eligibility and learning price with matching GAS/Vercel behavior. Numeric cells are minimum levels, not auto-learning. x uses fixed Config price; numeric N costs N × Movecostperlevel. Preserve derived free basic/inherited moves, one-time Learned persistence, free re-equip, two slots, PP reset and evolution retention.
 
 Out of scope: changing live Learn cells, selecting the live coefficient value, player-data migration, GAS/Vercel deployment, and economy rebalance.
 
@@ -44,11 +44,11 @@ Out of scope: changing live Learn cells, selecting the live coefficient value, p
 - GAS JS and embedded client scripts syntax checks.
 - Production pricing helper: x fixed price, level 6 × 50 = 300, level 8 × 50 = 400, legacy fixed-price fallback: 4/4.
 - Missing/zero coefficient rejection: PASS.
-- Earlier Learn parser harness: 12/12 assertions; legacy Move Pool fallback PASS.
+- Earlier matrix parser harness: 12/12 assertions; legacy Move Pool fallback PASS. New Learn parser test is pending execution.
 
 ### Pending
 - Verify live Learn row coverage, wildcard expansion and exact GAS/Vercel parity against current workbook.
-- Run `node tests/LearnLearnset.selftest.cjs` from repository root.
+- Run `node tests/MovesheetLearnset.selftest.cjs` from repository root.
 - Vercel TypeScript/build checks.
 - GAS gameplay QA: below-level rejection, exact-level purchase, no auto-learning, cost-once, free re-equip, evolution retention.
 - Vercel runtime/gameplay parity.
@@ -67,4 +67,4 @@ Out of scope: changing live Learn cells, selecting the live coefficient value, p
 - Architecture: `project_knowledge/05_MOVE_LEARNING.md` (updated for Learn).
 - Human guide: `project_humanread/05_MOVE_LEARNING.md`.
 - Coding test: `project_tracking/CODING_TESTS/TEST-20261222-001-movesheet-pricing.md`.
-- Test source: `tests/LearnLearnset.selftest.cjs`.
+- Test source: `tests/MovesheetLearnset.selftest.cjs`.
