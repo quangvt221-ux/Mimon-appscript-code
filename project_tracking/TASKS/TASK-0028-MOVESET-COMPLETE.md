@@ -13,9 +13,9 @@ Xây dựng bộ moveset hoàn chỉnh cho toàn bộ Minimon đang có trong sn
 
 ### A1. Kiểm kê và truy vết
 
-- Inventory Minimon IDs, Move IDs, Evolution edges/lines và Movesheet hiện tại.
+- Inventory Minimon IDs, Move IDs, Evolution edges/lines và Learn hiện tại.
 - Tìm ID trùng, ID không tồn tại, reference mồ côi, Minimon chưa có moveset và Move chưa được phân loại.
-- Truy vết mọi consumer của Movesheet/movePool/moveLearnLevels: Training, Gallery, battle, AI, mode engines/adapters, GAS và Vercel.
+- Truy vết mọi consumer của Learn/movePool/moveLearnLevels: Training, Gallery, battle, AI, mode engines/adapters, GAS và Vercel.
 - Phân biệt rõ nguồn dữ liệu, derived data, client display và server authority.
 
 ### A2. Chốt contract
@@ -37,7 +37,7 @@ Không tự thêm điều kiện/mode support chưa có bằng chứng hoặc ch
 |---|---|---|---:|---|
 | ID loài | ID chiêu | loại quyền | cấp hoặc trống | ghi chú |
 
-Đây là schema đề xuất, chưa phải quyết định cuối cùng. Cần kiểm tra liệu basic/inherited moves nên được derive từ Minimon + Evolution thay vì nhập tay. Có thể cung cấp một sheet view dạng ma trận chỉ đọc/tự sinh để quan sát tổng quan; code nên đọc nguồn chuẩn hóa.
+Đây là schema hiện hành: `MinimonID`, `MoveID`, `LearnType`, `RequiredLevel`; E-F là công thức hiển thị, không được ghi đè. `Any` và selector theo hệ/Category được hỗ trợ. Cần kiểm tra liệu basic/inherited moves nên được derive từ Minimon + Evolution thay vì nhập tay. Có thể cung cấp một sheet view dạng ma trận chỉ đọc/tự sinh để quan sát tổng quan; code nên đọc nguồn chuẩn hóa.
 
 Yêu cầu: filter/sort dễ, data validation, duplicate detection, unknown-ID detection, dễ review diff và không làm chậm reader.
 
@@ -46,7 +46,7 @@ Yêu cầu: filter/sort dễ, data validation, duplicate detection, unknown-ID d
 | Khu vực | File / function | Hướng kiểm tra |
 |---|---|---|
 | GAS parser/catalog | `minimongame/Code.js`: `movePoolRead_`, `moveLearnsetRead_`, `movePoolMap_`, `moveLearnsetMap_`, `gameCatalog_` | Đọc contract mới, cache, fallback, validation |
-| GAS setup | `minimongame/SetupSheet.js`: `setupMovesheet()` | Tạo schema, migration/import, validation, view |
+| GAS setup | `minimongame/SetupSheet.js`: `setupLearn()` | Tạo schema, migration/import, validation, view |
 | Learning transaction | `minimongame/Training.js` | Giữ server-authoritative permission, level, price, Learned |
 | Payload | `minimongame/Players.js`, `minimongame/js_core.html` | Payload và client state |
 | UI | `minimongame/js_train.html`, `minimongame/js_gallery.html` | Training/Gallery display |
@@ -69,6 +69,8 @@ Chỉ sửa file có dependency đã được xác minh. Không refactor lan san
 
 ## Phase B — Biên tập data moveset (CODE FREEZE)
 
+Current data source is the normalized `Learn` tab. The old matrix is no longer the editing source. `Any` selectors cover all matching species/moves; basic/inherited move rows are derived and need not be stored.
+
 1. Chốt snapshot Minimon, Move và Evolution.
 2. Biên tập moveset cho từng Minimon theo Move catalog và rule Owner duyệt.
 3. Kiểm tra current/inherited basic moves, learnable moves, level gates và continuity theo evolution.
@@ -83,8 +85,8 @@ Chỉ sửa file có dependency đã được xác minh. Không refactor lan san
 - `y`: basic move kế thừa từ ancestor; free.
 - `x`: permission không khóa level; fixed Config price theo Move ID prefix.
 - Số nguyên dương N: eligible khi Minimon level >= N; không auto-learn/equip; price = N × `Config.Movecostperlevel`, làm tròn whole coin.
-- Blank/`0`: không có permission theo Movesheet.
-- Movesheet authoritative khi tồn tại; `Move.LvR` chỉ là legacy fallback khi Movesheet absent.
+- Blank/`0`: không có permission theo Learn.
+- Learn authoritative khi tồn tại; `Move.LvR` chỉ là legacy fallback khi Learn absent.
 - Learned moves re-equip free; giữ 2 slots, PP reset, one-time charge, Learned persistence và evolution retention.
 - Không tự đặt Move ID, move power/effect, level, mode support hoặc balance.
 
