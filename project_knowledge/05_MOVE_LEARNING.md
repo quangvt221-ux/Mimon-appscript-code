@@ -27,7 +27,7 @@ Columns A-D: `MinimonID`, `MoveID`, `LearnType`, `RequiredLevel`. Columns E-F ar
 | Positive integer N | Explicit permission | Current level >= N | N × Movecostperlevel |
 | Blank / `0` | No permission | N/A | Not learnable unless already learned/basic/inherited |
 
-Only positive whole numbers are valid numeric gates. Decimal, negative and arbitrary text values are invalid. `setupLearn()` may regenerate b/y from Minimon and Evolution; user-entered x/numeric marks must remain intact.
+Only positive whole numbers are valid numeric gates. Decimal, negative and arbitrary text values are invalid. Legacy `setupMovesheet()` is retired and must not be run. Learn is edited directly; b/y rows are not required.
 
 Numeric level means eligibility only. It never auto-learns, persists or equips a move.
 
@@ -63,7 +63,7 @@ Learned IDs remain attached to the Minimon instance. The evolved species uses it
 Both implementations expose/use:
 - `movePool[MinimonID]`: permitted IDs (x and positive integers), excluding b/y.
 - `moveLearnLevels[MinimonID][MoveID]`: numeric required level.
-- `hasLearn`: distinguishes authoritative Learn from legacy fallback.
+- `hasMovesheet` (compatibility payload field): true when Learn is present; the source is Learn, not the old matrix.
 - `learnCost.MV`, `learnCost.SM`, `learnCost.UL`, `learnCost.perLevel`.
 
 Both server endpoints independently enforce eligibility and calculate identical prices. UI must show the same price and lock when level, funds or numeric price configuration is invalid.
@@ -88,4 +88,4 @@ No player data migration or live workbook write is implied. SetupSheet seeding `
 
 ## 10. Implementation touchpoints
 
-GAS: `minimongame/Code.js`, `Training.js`, `Players.js`, `js_core.html`, `js_train.html`, `js_gallery.html`, `SetupSheet.js`. Vercel: `vercel-app/src/lib/google-sheets.ts`, `vercel-app/src/app/api/call/route.ts`. Test: `tests/LearnLearnset.selftest.cjs`.
+GAS: `minimongame/Code.js`, `Training.js`, `Players.js`, `js_core.html`, `js_train.html`, `js_gallery.html`, `SetupSheet.js`. Vercel: `vercel-app/src/lib/google-sheets.ts`, `vercel-app/src/app/api/call/route.ts`. Test: `tests/MovesheetLearnset.selftest.cjs`.
