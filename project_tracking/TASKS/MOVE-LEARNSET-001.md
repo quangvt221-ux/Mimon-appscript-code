@@ -78,3 +78,10 @@ Out of scope: changing live Learn cells, selecting the live coefficient value, p
 - `tests/MovesheetLearnset.selftest.cjs`: FAIL on main — `legacy.getRange is not a function`. The legacy sheet mock is incomplete: production fallback calls `getRange()`, while the mock only implements `getDataRange()`. Fix the mock/fixture and rerun the full test.
 - `ArenaDamageRegression`: also FAILS on the current baseline; currently tracked as an independent pre-existing regression pending exact assertion/baseline comparison.
 - **Status remains In Progress / QA blocked.** Previous isolated parser and pricing smoke checks are not a substitute for the full repository test suite. Do not freeze or release until these failures are resolved or formally triaged with evidence.
+
+
+## Follow-up fixes and re-check — 22/12/2026
+
+- Fixed `tests/MovesheetLearnset.selftest.cjs`: the legacy sheet mock now implements `getRange(row, col, numRows, numCols)` in addition to `getDataRange()`, matching the production fallback reader. Replayed the legacy fallback against the patched mock and confirmed it returns `MV007,MV008` as expected.
+- Re-evaluated all 10 assertions in `tests/ArenaDamageRegression.selftest.cjs` against the current `main` versions of `js_status.html`, `js_battle.html`, and `js_simfx.html`; all 10 conditions are true and all three embedded scripts parse. Therefore the reported Arena failure could not be reproduced from the current checked-in test/source snapshot; no Arena gameplay code was changed.
+- Limitation: the exact `node tests/...` commands were not executed because this environment could not clone the GitHub repository (network DNS unavailable). Treat these as source-level assertion rechecks, not a successful CI run. Owner/CI should run both Node commands on a checkout of the latest main.
