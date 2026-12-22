@@ -12,6 +12,7 @@ Kho tài liệu nền tảng và lịch sử đã được ổn định của Mi
 - 02_COMBAT_CORE.md
 - 03_UI_QA_RELEASE.md
 - 04_GAME_MODES.md
+- 05_MOVE_LEARNING.md — contract kiến trúc Movesheet, học chiêu, giá, persistence và GAS/Vercel parity.
 - OPERATIONS/CURRENT_HANDOFF.md
 - OPERATIONS/DECISION_LOG.md
 - OPERATIONS/AI_COLLABORATION_PROTOCOL.md
