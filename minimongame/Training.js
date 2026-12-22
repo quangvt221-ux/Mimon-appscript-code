@@ -20,7 +20,7 @@ function learnCostOf_(moveId, costs) {
   var p = String(moveId).substr(0, 2).toUpperCase();
   return costs[p] !== undefined ? costs[p] : costs.MV;
 }
-/** Numeric Movesheet gates use level × Movecostperlevel; x and legacy pools keep fixed prices. */
+/** Numeric Learn RequiredLevel gates use level × Movecostperlevel; x and legacy pools keep fixed prices. */
 function learnCostForMove_(moveId, needLevel, hasMovesheet, costs) {
   if (hasMovesheet && needLevel > 0) {
     var rate = Number(costs && costs.perLevel);

@@ -23,10 +23,10 @@ For imported rows, a blank `LearnType` with a positive integer `RequiredLevel` i
 
 | Cell | Permission | Level gate | Price |
 |---|---|---|---|
-| `b` | Current species basic move | None | Free |
-| `y` | Ancestor basic move | None | Free |
+| Legacy `b` | Current species basic move marker; ignored by Learn reader | Derived from Minimon | Free |
+| Legacy `y` | Ancestor basic move marker; ignored by Learn reader | Derived from Evolution | Free |
 | `x` | Explicit permission | None | Fixed Config price by Move ID prefix |
-| Positive integer N | Explicit permission | Current level >= N | N × Movecostperlevel |
+| Blank LearnType + positive integer N in RequiredLevel | Explicit permission | Current level >= N | N × Movecostperlevel |
 | Blank / `0` | No permission | N/A | Not learnable unless already learned/basic/inherited |
 
 Only positive whole numbers are valid numeric gates. Decimal, negative and arbitrary text values are invalid. Legacy `setupMovesheet()` is retired and must not be run. Learn is edited directly; b/y rows are not required.
