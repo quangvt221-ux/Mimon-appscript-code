@@ -12,7 +12,7 @@ Các cột nhập liệu: `MinimonID`, `MoveID`, `LearnType`, `RequiredLevel`. K
 - `MoveID=Any`: áp dụng cho mọi chiêu.
 - `MoveID` là tên hệ (Fire, Water...) hoặc Category (`Physical`, `Special`, `Status`): áp dụng cho mọi chiêu thuộc hệ/Category đó.
 - Quyền cụ thể theo Minimon/Move ưu tiên hơn wildcard rộng hơn.
-- Không cần nhập `b/y`; chiêu cơ bản và chiêu kế thừa được lấy từ Minimon + Evolution.
+- Không cần nhập `b/y`; nếu còn các dòng cũ thì reader bỏ qua, chiêu cơ bản và chiêu kế thừa được lấy từ Minimon + Evolution.
 
 ## LearnType / RequiredLevel
 
@@ -21,7 +21,7 @@ Các cột nhập liệu: `MinimonID`, `MoveID`, `LearnType`, `RequiredLevel`. K
 | `b` | Ký hiệu cũ cho chiêu cơ bản hiện tại; không cần nhập vào Learn | Hệ thống derive, miễn phí |
 | `y` | Ký hiệu cũ cho chiêu cơ bản kế thừa; không cần nhập vào Learn | Hệ thống derive, miễn phí |
 | `x` | Được phép học không cần cấp tối thiểu | Giá cố định theo nhóm mã chiêu trong Config |
-| Số nguyên dương N | Được phép học từ cấp N | Minimon phải đạt Lv N; giá N × Movecostperlevel |
+| Số nguyên dương N trong RequiredLevel (LearnType để trống) | Được phép học từ cấp N | Minimon phải đạt Lv N; giá N × Movecostperlevel |
 | Trống / `0` | Không được phép học | Không thể học theo Learn |
 
 **Số cấp không phải tự học.** Đạt cấp chỉ mở quyền lựa chọn; người chơi vẫn phải vào Phòng huấn luyện, chọn chiêu và xác nhận thay vào một trong hai ô chiêu.
@@ -46,7 +46,7 @@ Ví dụ hệ số 50: Lv6 = 300 xu; Lv20 = 1.000 xu; Lv30 = 1.500 xu. Hệ số
 
 1. Chỉ dùng số nguyên dương cho cấp mở khóa; không dùng số âm hoặc thập phân.
 2. Dùng `x` khi không có điều kiện cấp.
-3. Không dùng số thay cho `b/y`.
+3. Không tạo dòng `b/y` trong Learn; chiêu basic/inherited được derive từ Minimon + Evolution.
 4. Không chạy setupMovesheet cũ; biên tập trực tiếp trong Learn.
 5. Xác định cấp cho từng loài tiến hóa độc lập, không tự sao chép cấp giữa các cột.
 

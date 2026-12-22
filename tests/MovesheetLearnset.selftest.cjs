@@ -45,6 +45,18 @@ assert.equal(learnset.levels.M001.MV001, undefined);
 assert.equal(pool.M001.includes('MV003'), true); // Fire wildcard covers this move; b row itself is ignored.
 assert.equal(learnset.levels.M012.MV002, 12);
 
+const allMoves = makeContext({ Learn: makeSheet([
+  ['MinimonID', 'MoveID', 'LearnType', 'RequiredLevel'],
+  ['Any', 'Any', 'X', ''],
+]) });
+for (const id of ['M001', 'M012']) assert.deepEqual(Array.from(allMoves.movePoolRead_()[id]).sort(), ['MV001', 'MV002', 'MV003', 'SM004'].sort());
+assert.throws(() => makeContext({ Learn: makeSheet([
+  ['MinimonID', 'MoveID', 'LearnType', 'RequiredLevel'], ['M001', 'MV001', 'INVALID', ''],
+]) }).movePoolRead_(), /LearnType không hợp lệ/);
+assert.throws(() => makeContext({ Learn: makeSheet([
+  ['MinimonID', 'MoveID', 'LearnType', 'RequiredLevel'], ['M001', 'MV001', '', '1.5'],
+]) }).movePoolRead_(), /RequiredLevel phải là số nguyên/);
+
 const legacy = makeContext({ 'Move Pool': makeSheet([['MinimonID', 'Moves'], ['M001', 'MV007,MV008']]) });
 assert.deepEqual(Array.from(legacy.movePoolRead_().M001), ['MV007', 'MV008']);
 assert.equal(legacy.moveLearnsetRead_().hasLearn, false);

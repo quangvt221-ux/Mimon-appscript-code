@@ -235,7 +235,7 @@ function bootstrap(token) {
 
 function learnCosts_() {
   function n(k, d) { var v = parseFloat(String(configGet_(k)).replace(',', '.')); return isFinite(v) && v >= 0 ? Math.round(v) : d; }
-  return { MV: n('LearnCostMV', 200), SM: n('LearnCostSM', 600), UL: n('LearnCostUL', 1500) };
+  return { MV: n('LearnCostMV', 200), SM: n('LearnCostSM', 600), UL: n('LearnCostUL', 1500), perLevel: n('Movecostperlevel', 0) };
 }
 function learnCostOf_(moveId, costs) {
   var p = String(moveId).substr(0, 2).toUpperCase();

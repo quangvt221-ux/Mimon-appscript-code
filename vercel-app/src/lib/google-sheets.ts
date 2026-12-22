@@ -256,6 +256,8 @@ function buildCatalog(sheets: Record<string, unknown[][]>) {
       const sid = text(field(row, 'MinimonID')), selector = text(field(row, 'MoveID'));
       const learnType = text(field(row, 'LearnType')).toLowerCase(), rawLevel = text(field(row, 'RequiredLevel'));
       if (!sid || !selector || learnType === 'b' || learnType === 'y') return;
+      if (learnType !== '' && learnType !== 'x') throw new Error(`Learn dòng ${index + 2}: LearnType không hợp lệ: ${learnType}`);
+      if (rawLevel && !/^(0|[1-9][0-9]*)$/.test(rawLevel)) throw new Error(`Learn dòng ${index + 2}: RequiredLevel phải là số nguyên không âm.`);
       const level = /^[1-9][0-9]*$/.test(rawLevel) ? Number(rawLevel) : 0;
       if (learnType !== 'x' && !level) return;
       if (learnType === 'x' && level) throw new Error(`Learn dòng ${index + 2}: LearnType=x không được đồng thời có RequiredLevel.`);
