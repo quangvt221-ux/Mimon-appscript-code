@@ -37,7 +37,7 @@ Không tự thêm điều kiện/mode support chưa có bằng chứng hoặc ch
 |---|---|---|---:|---|
 | ID loài | ID chiêu | loại quyền | cấp hoặc trống | ghi chú |
 
-Đây là schema hiện hành: `MinimonID`, `MoveID`, `LearnType`, `RequiredLevel`; E-F là công thức hiển thị, không được ghi đè. `Any` và selector theo hệ/Category được hỗ trợ. Cần kiểm tra liệu basic/inherited moves nên được derive từ Minimon + Evolution thay vì nhập tay. Có thể cung cấp một sheet view dạng ma trận chỉ đọc/tự sinh để quan sát tổng quan; code nên đọc nguồn chuẩn hóa.
+Đây là schema hiện hành: `MinimonID`, `MoveID`, `LearnType`, `RequiredLevel`; E-F là công thức hiển thị, không được ghi đè. `Any` và selector theo hệ/Category được hỗ trợ. Basic/inherited moves are derived from Minimon + Evolution; do not add b/y rows to Learn. Có thể cung cấp một sheet view dạng ma trận chỉ đọc/tự sinh để quan sát tổng quan; code nên đọc nguồn chuẩn hóa.
 
 Yêu cầu: filter/sort dễ, data validation, duplicate detection, unknown-ID detection, dễ review diff và không làm chậm reader.
 
@@ -46,7 +46,7 @@ Yêu cầu: filter/sort dễ, data validation, duplicate detection, unknown-ID d
 | Khu vực | File / function | Hướng kiểm tra |
 |---|---|---|
 | GAS parser/catalog | `minimongame/Code.js`: `movePoolRead_`, `moveLearnsetRead_`, `movePoolMap_`, `moveLearnsetMap_`, `gameCatalog_` | Đọc contract mới, cache, fallback, validation |
-| GAS setup | `minimongame/SetupSheet.js`: `setupLearn()` | Tạo schema, migration/import, validation, view |
+| GAS setup | `minimongame/SetupSheet.js`: `setupAllSheets()` / retired `setupMovesheet()` | Ensure Learn is not overwritten; old matrix generator is disabled |
 | Learning transaction | `minimongame/Training.js` | Giữ server-authoritative permission, level, price, Learned |
 | Payload | `minimongame/Players.js`, `minimongame/js_core.html` | Payload và client state |
 | UI | `minimongame/js_train.html`, `minimongame/js_gallery.html` | Training/Gallery display |
@@ -81,12 +81,11 @@ Current data source is the normalized `Learn` tab. The old matrix is no longer t
 
 ## Rules đã được xác nhận — phải giữ
 
-- `b`: basic move của species hiện tại; free.
-- `y`: basic move kế thừa từ ancestor; free.
+- Basic move hiện tại và kế thừa được derive từ Minimon + Evolution; không cần dòng b/y trong Learn, đều miễn phí.
 - `x`: permission không khóa level; fixed Config price theo Move ID prefix.
 - Số nguyên dương N: eligible khi Minimon level >= N; không auto-learn/equip; price = N × `Config.Movecostperlevel`, làm tròn whole coin.
 - Blank/`0`: không có permission theo Learn.
-- Learn authoritative khi tồn tại; `Move.LvR` chỉ là legacy fallback khi Learn absent.
+- Learn authoritative; legacy Movesheet matrix / Move Pool and Move.LvR are fallback only when Learn is absent.
 - Learned moves re-equip free; giữ 2 slots, PP reset, one-time charge, Learned persistence và evolution retention.
 - Không tự đặt Move ID, move power/effect, level, mode support hoặc balance.
 
