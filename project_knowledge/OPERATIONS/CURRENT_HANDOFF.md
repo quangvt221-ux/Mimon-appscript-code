@@ -16,3 +16,12 @@ Không coi handoff là bằng chứng thay thế source hiện hành.
 - Basic/current and inherited moves are derived from Minimon + Evolution. Do not generate or restore b/y rows in Learn.
 - GAS and Vercel catalog readers were migrated to Learn. Old Movesheet matrix / Move Pool readers remain compatibility fallbacks only when Learn is absent. `setupMovesheet()` is retired and throws instead of rewriting the old matrix.
 - QA/build/runtime parity and deployment are still pending; do not claim production deployment from source commits alone.
+
+### Live Learn data audit — 22/12/2026
+
+- SheetDB snapshot: 1,428 Learn records; 215 Move records; 217 Minimon records.
+- LearnType counts: blank 1,055; b 236; y 126; x 11. Reader uses blank + positive RequiredLevel as numeric gate, x as no-level-gate permission, and ignores legacy b/y rows because basic/inherited moves are derived.
+- Four current global species rows use MinimonID=Any (MV000 level 0, MV014 level 10, MV047 level 12, MV038 level 10). No MoveID=Any row was present in the snapshot; code supports it, as well as element and Category selectors.
+- No duplicate MinimonID/MoveID pairs; no unknown Minimon/Move references among non-b/y rows; no malformed LearnType/RequiredLevel values found in the snapshot.
+- E-F formula columns were read only; no workbook write was performed during code migration.
+- Live data audit is not a substitute for executing the automated test, build, runtime parity or deployment checks.
