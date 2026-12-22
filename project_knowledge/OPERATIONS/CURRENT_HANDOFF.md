@@ -25,3 +25,5 @@ Không coi handoff là bằng chứng thay thế source hiện hành.
 - No duplicate MinimonID/MoveID pairs; no unknown Minimon/Move references among non-b/y rows; no malformed LearnType/RequiredLevel values found in the snapshot.
 - E-F formula columns were read only; no workbook write was performed during code migration.
 - Live data audit is not a substitute for executing the automated test, build, runtime parity or deployment checks.
+
+- Audit note: 5 legacy b/y rows do not match the current Minimon.Move1/Move2 or ancestor chain: rows 20 (M094/MV010), 21 (M095/MV010), 441 (M094/MV027), 442 (M095/MV027), and 753 (M048/MV051). The old runtime already derived free moves from Minimon + Evolution, so the new reader ignoring these rows preserves runtime behavior; these records were not deleted or changed. Owner review is recommended only if they were intended as extra free-move overrides.
