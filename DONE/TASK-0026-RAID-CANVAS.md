@@ -30,6 +30,5 @@
 ## Hồ sơ kỹ thuật tham chiếu
 
 - `docs/tasks/TASK-0026-BAO-CAO.md`
-- `docs/tasks/TASK-0026.md`
 - `docs/tasks/RAID-EVENT-ANIMATION-DESIGN.md`
 - `docs/tasks/RAID-EVENT-ANIMATION-MAP.jsonl`
