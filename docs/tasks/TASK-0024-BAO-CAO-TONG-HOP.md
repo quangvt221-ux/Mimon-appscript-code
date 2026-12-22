@@ -1,7 +1,18 @@
 # BÁO CÁO TỔNG HỢP TASK-0024 — Raid (RAID-01 → RAID-08)
 
-Ngày lập: 22/12/2026 · Issue #53 · Branch duy nhất `feature/raid-01-audit-tests` (đã đồng bộ `origin/main@62702df` bằng merge; chưa merge vào main, chưa PR, chưa deploy GAS/Vercel).
+Ngày lập: 22/12/2026 · **Cập nhật lần 2: 22/12/2026, sau đồng bộ main** · Issue #53 · Branch duy nhất `feature/raid-01-audit-tests` (đã đồng bộ `origin/main@dda39da` bằng merge; chưa merge vào main, chưa PR, chưa deploy GAS/Vercel).
 **Trạng thái:** IN PROGRESS — code và test tự động xong cho RAID-01…08; **chưa nghiệm thu**. Lý do: chưa test trên GAS thật, chưa có số cân bằng của Owner, Owner chưa duyệt.
+
+## 0. Điều chỉnh mới nhất (đồng bộ với main)
+| Mục | Nội dung |
+|---|---|
+| Phạm vi | Chỉ merge `main` → nhánh Raid. Không merge vào main, không deploy |
+| Khôi phục | Checkpoint `e0b5f6d` (nội dung trước khi merge) |
+| Commit sau đồng bộ | `fbad714`, tương ứng `main@dda39da` (22/12, lúc kiểm tra không còn commit nào chưa merge) |
+| Thay đổi lớn từ main | Nguồn học Move chuyển sang sheet `Learn`; giá học Move theo cấp; siết kiểm tra dòng `Learn`; tài liệu `project_knowledge`/`project_tracking`; TASK-0028 |
+| Xung đột | `js_core.html` (ghép tay: giữ `moveLearnLevels/hasMovesheet`, bỏ `raidIids`); `google-sheets.ts` (giữ cả `Learn` và `Raid`). `Players.js`, `route.ts` tự ghép. File Raid không xung đột |
+| Lưu ý | Yêu cầu đồng bộ nhận được bị cắt ở cuối mục C; `google-sheets.ts` được ghép theo cùng nguyên tắc — **cần Owner xác nhận** |
+| Task 27 | Đã nêu đề xuất (thử atlas pixel 32×32, khoảng 20 đạo cụ/VFX, giữ nền và sprite Minimon); **chờ Owner đồng ý**, chưa bắt đầu |
 
 ## 1. Kết quả theo giai đoạn
 | Giai đoạn | Nội dung | Kết quả chính | Báo cáo chi tiết |
@@ -28,7 +39,8 @@ Ngày lập: 22/12/2026 · Issue #53 · Branch duy nhất `feature/raid-01-audit
 | `tsc --noEmit` · `node --check` · hai bản engine giống hệt byte | PASS |
 | Damage Core so với main | không đổi (0 dòng diff) |
 | Mutation (cố ý làm sai để thử test) | hàng chục lần qua các giai đoạn; mọi lần có ý nghĩa đều bị test phát hiện |
-**Lỗi sẵn có ngoài phạm vi Raid:** `tests/ArenaDamageRegression.selftest.cjs` FAIL trên cả main (file test gọi `check()` thiếu tham số điều kiện).
+Sau đồng bộ main đã chạy lại toàn bộ: các bộ trên vẫn PASS, `tsc` 0.
+**Lỗi sẵn có ngoài phạm vi Raid (FAIL cả trên main@dda39da):** `tests/ArenaDamageRegression.selftest.cjs` (file test gọi `check()` thiếu tham số điều kiện); `tests/MovesheetLearnset.selftest.cjs` (`legacy.getRange is not a function`) — cần báo người làm Movesheet/Learn.
 **Hiệu năng (tham khảo, Node):** chuyến xấu nhất 8 giờ × 60 giây = 480 sự kiện có combat: ~71 ms tính log, ~404 KB payload lần đầu (các lần poll sau chỉ gửi phần mới). Tốc độ thật trên GAS chưa đo.
 
 ## 3. NOT RUN (chưa kiểm chứng)
@@ -47,6 +59,7 @@ Raid không bị giới hạn bởi mode khác; HP chỉ dùng cho RPG; run mớ
 5. Vercel: tạo tab `Raid` trước khi dùng (thiếu tab có thể làm lỗi đọc Sheets hàng loạt); chạy migration khi muốn dùng Vercel.
 
 ## 6. Việc Owner cần làm để đi tới nghiệm thu
+0. Vì `main` đã đổi phần học Move, khi dán lên GAS cần dán cả các file mới từ main trên nhánh (`Code.js`, `Players.js`, `Training.js`, `SetupSheet.js`, `js_core.html`, `js_train.html`, `js_gallery.html`) và kiểm tra sheet `Learn` trước khi test Raid.
 1. Dán file lên GAS và test thủ công theo checklist (RAID-08-QA-REPORT.md §4), gửi kết quả PASS/FAIL từng bước.
 2. Cung cấp/duyệt số cân bằng (Weight/Enabled tab `Raid`, RaidConfig).
 3. Trả lời các điểm mở ở mục 5; quyết định có làm Vercel không.

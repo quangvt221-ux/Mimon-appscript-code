@@ -34,3 +34,6 @@ Các bộ Raid cũ (Engine 71, Independence 28, Settlement 30, Combat 32, Wiring
 
 ## 6. Cách xem thử trên GAS
 Dán `js_raid.html` (cùng các file RAID-04…07 nếu chưa dán), `clearGameCache()`. Trong tab `Raid` đặt Enabled=1 và Weight=3 **chỉ để thử** cho vài dòng thuộc nhiều họ (vd REST_01, HAZARD_01, TREASURE_01, BUFF_01, ROUTE_01, MYSTERY_01, COMBAT_SOLO_01); bắt đầu chuyến Raid ngắn; xem sân khấu. Xong đặt lại Enabled=0.
+
+## 7. Cập nhật sau đồng bộ main (22/12/2026)
+Nhánh đã merge `main@dda39da` (commit `fbad714`). Phần animation không xung đột; `RaidStage.ui` chạy lại **23 PASS**. Vẫn chưa thử trong game thật.
