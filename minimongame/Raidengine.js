@@ -2,13 +2,15 @@
  *  RAID ENGINE (Raidengine.gs) - JS thuần, chạy được ở Apps Script / Node / trình duyệt, không phụ thuộc code game.
  *  Tất định: cùng (seed, squad, dữ liệu sheet) cho cùng log. Gọi về sớm / tự về / hết giờ chỉ là CẮT log đầy đủ ở các điểm khác nhau.
  *  RaidEngine.parseSheets({config, events, items, enemies})  mảng 2D, dòng 1 là header
- *  RaidEngine.run(data, {seed, squad:[{id,name,level,maxHp,atk,def}], durationSec, elapsedSec, autoRecallHpPct, recallSec})
+ *  RaidEngine.run(data, {seed, squad:[{id,name,level,maxHp,atk,def, types?,stats?,moves?}], durationSec, elapsedSec, autoRecallHpPct, recallSec, combat?})
+ *  RAID-04: nếu truyền `combat` ({encounter(args)}) và MỌI thành viên có stats+moves (snapshot mới) thì sự kiện `enemy` đánh bằng Minimon/Move thật qua RaidCombat;
+ *  không thì chạy luật cũ (run đã bắt đầu trước RAID-04, hoặc nền tảng chưa nối combat). Hồi máu tự động theo bước bị tắt trong chế độ combat; thay bằng hồi 10% HP tối đa cho mỗi con còn sống sau mỗi trận (Owner 21/12) và các Event hồi máu.
  *  RaidEngine.probabilities(data)  bảng xác suất từng sự kiện
  * ===================================================================== */
 var RaidEngine = (function () {
   var DEF = { eventIntervalSec: 60, maxDurationSec: 28800, lootKeepOnWipe: 0.5, enemyWeightNumerator: 10, enemyMinLv: 5, enemyMaxLv: 30,
     hpBase: 150, hpPerLv: 45, atkBase: 30, atkPerLv: 5, defBase: 20, defPerLv: 2, damageVariance: 0.15, defFactor: 0.5, regenPctPerStep: 0.01, maxRounds: 12,
-    goldPerLv: 6, expPerLv: 8, dropChance: 0.35, defaultDropPool: 'drop' };
+    goldPerLv: 6, expPerLv: 8, dropChance: 0.35, defaultDropPool: 'drop', catalogBuffAllow: '', twoLeg: 0, outboundMinutes: '10,20,30,40,50,60' };
 
   function num(v, d) { if (v === '' || v === null || v === undefined) return d; var x = parseFloat(String(v).replace(',', '.')); return isFinite(x) ? x : d; }
   function str(v) { return v === null || v === undefined ? '' : String(v).trim(); }
@@ -19,6 +21,7 @@ var RaidEngine = (function () {
     st.next = function () { st.a = (st.a + 0x6D2B79F5) | 0; var t = Math.imul(st.a ^ (st.a >>> 15), 1 | st.a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
     return st;
   }
+  function parseVars(s) { try { var o = JSON.parse(str(s) || '{}'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } }
   function parseParams(s) {
     var o = {}; String(s || '').split(/[;,]/).forEach(function (kv) { var i = kv.indexOf('='); if (i > 0) o[kv.slice(0, i).trim().toLowerCase()] = kv.slice(i + 1).trim(); });
     return o;
@@ -37,6 +40,11 @@ var RaidEngine = (function () {
     var events = rows(sh.events).map(function (r) {
       return { id: str(r.id), type: str(r.type).toLowerCase(), weight: num(r.weight, 0), enabled: num(r.enabled, 1) !== 0, params: parseParams(r.params), text: str(r.text), name: str(r.name) };
     }).filter(function (e) { return e.id && e.type; });
+    /* RAID-05: tab 'Raid' (Event Catalog). Mặc định TẮT (enabled trống = 0) và không có trọng số (weight trống = 0 = không bao giờ được chọn). */
+    rows(sh.catalog || []).forEach(function (r) {
+      var id = str(r.id), fam = str(r.family).toUpperCase(); if (!id || !fam) return;
+      events.push({ id: id, type: 'catalog', family: fam, weight: num(r.weight, 0), enabled: num(r.enabled, 0) !== 0, params: {}, vars: parseVars(r.randomvariables), text: str(r.logtemplate), name: str(r.name) });
+    });
     var items = {};
     rows(sh.items).forEach(function (r) {
       var pool = str(r.pool) || 'drop', id = str(r.itemid); if (!id) return;
@@ -83,8 +91,41 @@ var RaidEngine = (function () {
   }
   function perturb(S, v) { var d = S.data.cfg.damageVariance; return v * (1 + (S.rng.next() * 2 - 1) * d); }
 
+  /** Sự kiện enemy bằng combat thật. Không đổi HP nếu không có Creep hợp lệ. Thưởng giữ công thức cũ (RaidConfig), cân bằng thật để RAID-06. */
+  function combatEnemy(S, ev, opt) {
+    opt = opt || {}; var c = S.data.cfg, p = ev.params, count = Math.max(1, Math.round(num(opt.count, num(p.count, 1))));
+    var party = S.squad.map(function (u) { return { id: u.id, name: u.name, level: u.level, types: u.types, stats: u.stats, moves: u.moves, hp: u.hp, maxHp: u.maxHp }; });
+    var r = S.combat.encounter({ party: party, count: count, step: S.step, steps: S.steps, twoLeg: S.twoLeg, rng: S.rng, maxRounds: c.maxRounds, levelOffset: opt.levelOffset, statRate: opt.statRate });
+    if (r.skipped) return { text: r.skipped, details: [], combat: { skipped: r.skipped } };
+    r.battle.party.forEach(function (u, i) { S.squad[i].hp = u.hp; });
+    var healPct = num(S.combat.postCombatHealPct, 0), healed = [];   /* Owner 21/12: mỗi con CÒN SỐNG hồi 10% HP tối đa sau mỗi trận (kẹp ở HP tối đa) */
+    S.squad.forEach(function (u, i) { var h = 0; if (u.hp > 0 && healPct > 0) { h = Math.min(u.maxHp - u.hp, Math.round(u.maxHp * healPct / 100)); u.hp += h; } healed.push(h); });
+    var names = {}; r.foes.forEach(function (f) { names[f.name] = (names[f.name] || 0) + 1; });
+    var enemyName = Object.keys(names).map(function (n) { return names[n] > 1 ? n + ' ×' + names[n] : n; }).join(', '), lv = r.level, b = r.battle;
+    var det = [r.env.name + ' · ' + enemyName + ' Lv' + lv, b.rounds + ' hiệp'], died = [], dealt = 0, taken = 0;
+    b.log.forEach(function (a) { if (a.target === null) return; if (a.actor.indexOf('foe') === 0) taken += a.damage; else dealt += a.damage; });
+    det.push('Gây ' + dealt + ' sát thương · nhận ' + taken);
+    b.party.forEach(function (u, i) { var before = party[i].hp; if (before > 0 && u.hp <= 0) died.push(S.squad[i].name); });
+    died.forEach(function (n2) { det.push('💀 ' + n2 + ' gục'); });
+    if (healed.some(function (h) { return h > 0; })) det.push('💚 Nghỉ sau trận: ' + healed.reduce(function (a, h) { return a + h; }, 0) + ' HP (' + healPct + '% mỗi con còn sống)');
+    r.warnings.concat(b.log.reduce(function (acc, a) { return acc.concat(a.warnings || []); }, [])).slice(0, 3).forEach(function (w) { det.push('⚠ ' + w); });
+    var combat = { env: r.env.id, level: lv, outcome: b.outcome, rounds: b.rounds, heal: healed, foes: r.foes.map(function (f) { return { id: f.id, name: f.name, sid: f.speciesId, hp: f.maxHp }; }),
+      acts: b.log.filter(function (a) { return a.target !== null; }).map(function (a) { return [a.round, a.actor, a.target, a.moveId, a.hit ? 1 : 0, a.crit ? 1 : 0, a.typeMult, a.damage, a.hpAfter]; }) };
+    if (b.outcome === 'win') {
+      var lm = buffMul(S, 'loot'), gold = Math.round(c.goldPerLv * lv * count * lm);
+      addLoot(S, 'GOLD', 'Xu', gold); S.stats.kills++; det.push('+' + gold + ' xu');
+      var dc = num(p.dropchance, c.dropChance), got = '';
+      if (S.rng.next() < dc) { var rr = rollItem(S, p.droppool || c.defaultDropPool, lm); if (rr) { got = rr.it.name + (rr.qty > 1 ? ' ×' + rr.qty : ''); det.push('🎁 ' + got); } }
+      return { text: ev.text ? fill(ev.text, { enemy: enemyName, lv: lv, item: got }) : 'Hạ ' + enemyName + ' (Lv' + lv + ').', details: det, combat: combat };
+    }
+    if (b.outcome === 'wipe') return { text: 'Bị ' + enemyName + ' đánh gục cả đội!', details: det, combat: combat };
+    S.stats.fled++; det.push(enemyName + ' bỏ chạy, không có chiến lợi phẩm.');
+    return { text: enemyName + ' bỏ chạy sau ' + b.rounds + ' hiệp.', details: det, combat: combat };
+  }
+
   var handlers = {
     enemy: function (S, ev, lv) {
+      if (S.combat && S.combatOk) return combatEnemy(S, ev);
       var c = S.data.cfg, p = ev.params, count = Math.max(1, Math.round(num(p.count, 1))), hpM = num(p.hpmult, 1), atkM = num(p.atkmult, 1), defM = num(p.defmult, 1);
       var perHp = (c.hpBase + c.hpPerLv * lv) * hpM, eAtk = (c.atkBase + c.atkPerLv * lv) * atkM, eDef = (c.defBase + c.defPerLv * lv) * defM, hp = perHp * count;
       var pool = (S.data.enemies[p.pool || 'default'] || S.data.enemies['default'] || []).filter(function (e) { return lv >= e.lvMin && lv <= e.lvMax; });
@@ -105,8 +146,8 @@ var RaidEngine = (function () {
       det.push('Gây ' + Math.round(dealt) + ' sát thương · nhận ' + Math.round(taken) + (round > 1 ? ' · ' + Math.min(round, c.maxRounds) + ' hiệp' : ''));
       died.forEach(function (n2) { det.push('💀 ' + n2 + ' gục'); });
       if (hp <= 0) {
-        var lm = buffMul(S, 'loot'), gold = Math.round(c.goldPerLv * lv * count * lm), exp = Math.round(c.expPerLv * lv * count);
-        addLoot(S, 'GOLD', 'Xu', gold); S.exp += exp; S.stats.kills++; det.push('+' + gold + ' xu · +' + exp + ' EXP');
+        var lm = buffMul(S, 'loot'), gold = Math.round(c.goldPerLv * lv * count * lm);
+        addLoot(S, 'GOLD', 'Xu', gold); S.stats.kills++; det.push('+' + gold + ' xu');
         var dc = num(p.dropchance, c.dropChance), got = '';
         if (S.rng.next() < dc) { var r = rollItem(S, p.droppool || c.defaultDropPool, lm); if (r) { got = r.it.name + (r.qty > 1 ? ' ×' + r.qty : ''); det.push('🎁 ' + got); } }
         return { text: ev.text ? fill(ev.text, { enemy: enemyName, lv: lv, item: got }) : 'Hạ ' + enemyName + ' (Lv' + lv + ').', details: det };
@@ -159,19 +200,88 @@ var RaidEngine = (function () {
     nothing: function (S, ev) { return { text: fill(ev.text || 'Một đoạn đường yên ắng.', {}), details: [] }; }
   };
 
+  /* ---- RAID-05: handler cho Event Catalog (type 'catalog'). Mọi số lấy từ cột RandomVariables của tab Raid (đề xuất, Owner chưa duyệt), tung bằng S.rng và ghi vào `rolls`. ---- */
+  function isRange(v) { return Object.prototype.toString.call(v) === '[object Array]' && v.length === 2 && typeof v[0] === 'number' && typeof v[1] === 'number'; }
+  function rollVar(S, v, d) {
+    if (isRange(v)) { var a = v[0], b = v[1], r = S.rng.next(); return (a % 1 === 0 && b % 1 === 0) ? a + Math.floor(r * (b - a + 1)) : Math.round((a + r * (b - a)) * 100) / 100; }
+    if (Object.prototype.toString.call(v) === '[object Array]' && v.length) return v[Math.floor(S.rng.next() * v.length)];
+    return typeof v === 'number' ? v : d;
+  }
+  var BUFF_STAT = { damageDealt: 'dmgDealt', damageTaken: 'dmgTaken', loot: 'loot' };
+  function catIntro(ev, m) { return ev.text ? fill(ev.text, m) : ''; }
+  function catalogItem(S, qty) {
+    var list = S.data.items[S.data.cfg.defaultDropPool]; if (!list || !list.length) return null;
+    var it = pickW(S.rng, list, function (x) { return x.weight; }); addLoot(S, it.id, it.name, Math.max(1, Math.round(qty * buffMul(S, 'loot')))); return it.name + (qty > 1 ? ' ×' + qty : '');
+  }
+  var catalog = {
+    COMBAT: function (S, ev) {
+      var v = ev.vars, rolls = { levelOffset: rollVar(S, v.levelOffset, 0), count: rollVar(S, v.count, 1), enemyStatRate: rollVar(S, v.enemyStatRate, 1) }, warn = [];
+      if (v.openingActionAdvantage !== undefined) { rolls.openingActionAdvantage = rollVar(S, v.openingActionAdvantage, 0); warn.push('⚠ openingActionAdvantage chưa được hỗ trợ (Owner chưa định nghĩa) — bỏ qua'); }
+      if (!(S.combat && S.combatOk)) return { text: (ev.name || ev.id) + ': chưa có dữ liệu combat nên bỏ qua.', details: ['⚠ Không có dữ liệu combat (snapshot/ctx) — event bỏ qua an toàn'], rolls: rolls };
+      var r = combatEnemy(S, { params: {}, text: '' }, { count: rolls.count, levelOffset: rolls.levelOffset, statRate: rolls.enemyStatRate });
+      if (r.combat && !r.combat.skipped && ev.text) r.details.unshift(catIntro(ev, { creepName: r.combat.foes.length ? r.combat.foes[0].name : '', creepLevel: r.combat.level }));
+      r.details = r.details.concat(warn); r.rolls = rolls; return r;
+    },
+    REST: function (S, ev) {
+      var v = ev.vars, rolls = { healPct: rollVar(S, v.healPct, 0), targetMode: rollVar(S, v.targetMode, 'all') }, r = handlers.heal(S, { name: ev.name, text: '', params: { pct: rolls.healPct, target: rolls.targetMode } });
+      r.text = catIntro(ev, {}) || r.text; r.rolls = rolls; return r;
+    },
+    HAZARD: function (S, ev) {   /* Owner: hazard không làm gục (chặn ở currentHP-1) */
+      var v = ev.vars, rolls = { damagePct: rollVar(S, v.damagePct, 0), targetCount: rollVar(S, v.targetCount, 1), avoidChance: rollVar(S, v.avoidChance, 0), avoided: [] }, al = alive(S), pool = al.slice(), det = [], n = Math.min(rolls.targetCount, pool.length), i;
+      for (i = 0; i < n; i++) {
+        var u = pool.splice(Math.floor(S.rng.next() * pool.length), 1)[0];
+        if (S.rng.next() < rolls.avoidChance) { rolls.avoided.push(u.name); det.push('🛡 ' + u.name + ' né được'); continue; }
+        var d = Math.min(Math.round(u.maxHp * rolls.damagePct / 100 * buffMul(S, 'dmgTaken')), Math.max(0, Math.floor(u.hp) - 1)); u.hp -= d; det.push('💥 ' + u.name + ' -' + d + ' HP');
+      }
+      return { text: catIntro(ev, {}) || ev.name, details: det, rolls: rolls };
+    },
+    TREASURE: function (S, ev) {
+      var v = ev.vars, rolls = { gold: rollVar(S, v.gold, 0), itemChance: rollVar(S, v.itemChance, 0), itemQty: rollVar(S, v.itemQty, 1) }, det = [], g = Math.round(rolls.gold * buffMul(S, 'loot'));
+      if (g > 0) { addLoot(S, 'GOLD', 'Xu', g); det.push('+' + g + ' xu'); }
+      if (S.rng.next() < rolls.itemChance) { var nm = catalogItem(S, rolls.itemQty); if (nm) det.push('🎁 ' + nm); else det.push('⚠ Không có vật phẩm trong RaidItems — bỏ qua phần vật phẩm'); }
+      return { text: catIntro(ev, {}) || ev.name, details: det, rolls: rolls };
+    },
+    MYSTERY: function (S, ev) {
+      var v = ev.vars, rolls = { successChance: rollVar(S, v.successChance, 0), gold: rollVar(S, v.gold, 0), itemChance: rollVar(S, v.itemChance, 0) }, det = [];
+      rolls.success = S.rng.next() < rolls.successChance;
+      if (rolls.success) {
+        var g = Math.round(rolls.gold * buffMul(S, 'loot')); if (g > 0) { addLoot(S, 'GOLD', 'Xu', g); det.push('+' + g + ' xu'); }
+        if (S.rng.next() < rolls.itemChance) { var nm = catalogItem(S, 1); if (nm) det.push('🎁 ' + nm); }
+        det.unshift('✔ Giải được bí ẩn');
+      } else det.push('✖ Không giải được');
+      return { text: catIntro(ev, {}) || ev.name, details: det, rolls: rolls };
+    },
+    BUFF: function (S, ev) {   /* Chỉ có hiệu lực với stat nằm trong RaidConfig catalogBuffAllow (Owner chưa duyệt → mặc định rỗng = chỉ ghi log). */
+      var v = ev.vars, rolls = { durationEvents: rollVar(S, v.durationEvents, 1), multiplier: rollVar(S, v.multiplier, 1), stat: rollVar(S, v.stat, 'loot') }, allow = String(S.data.cfg.catalogBuffAllow || '').split(',').map(function (x) { return x.trim(); }), det;
+      if (allow.indexOf(rolls.stat) >= 0 && BUFF_STAT[rolls.stat]) { S.buffs.push({ stat: BUFF_STAT[rolls.stat], mult: rolls.multiplier, steps: Math.max(1, Math.round(rolls.durationEvents)), fresh: true }); det = ['✨ ' + rolls.stat + ' ×' + rolls.multiplier + ' · ' + rolls.durationEvents + ' sự kiện']; }
+      else det = ['✨ ' + rolls.stat + ' ×' + rolls.multiplier + ' (chưa được Owner duyệt nên chưa có hiệu lực)'];
+      return { text: catIntro(ev, {}) || ev.name, details: det, rolls: rolls };
+    },
+    ROUTE: function (S, ev) { return { text: catIntro(ev, {}) || ev.name, details: ['🧭 Chỉ minh họa — chưa đổi thời gian/số sự kiện (chờ Owner duyệt đối xứng đi/về)'], rolls: null }; }
+  };
+  handlers.catalog = function (S, ev) {
+    var key = ev.family.indexOf('COMBAT') === 0 ? 'COMBAT' : ev.family, h = catalog[key];
+    if (!h) return { text: (ev.name || ev.id) + ': họ sự kiện chưa hỗ trợ.', details: ['⚠ Họ "' + ev.family + '" chưa hỗ trợ — bỏ qua an toàn'], rolls: null };
+    return h(S, ev);
+  };
+
   function copyLoot(l) { var o = {}; Object.keys(l).forEach(function (k) { o[k] = { name: l[k].name, qty: l[k].qty }; }); return o; }
   /** Mô phỏng toàn bộ raid (đến khi kết thúc tự nhiên) và ghi lại ảnh chụp từng bước. */
   function simulate(data, o) {
-    var c = data.cfg, interval = Math.max(1, c.eventIntervalSec), duration = Math.min(Math.max(1, num(o.durationSec, c.maxDurationSec)), c.maxDurationSec), steps = Math.floor(duration / interval);
-    var S = { data: data, rng: rngNew(o.seed), squad: o.squad.map(function (u) { var mh = Math.max(1, num(u.maxHp, 100)); return { id: u.id, name: u.name || u.id, level: u.level, maxHp: mh, hp: mh, atk: num(u.atk, 10), def: num(u.def, 0) }; }),
-      buffs: [], loot: {}, exp: 0, stats: { kills: 0, fled: 0, events: 0 } }, pool = expand(data), snaps = [], reason = 'time', endStep = steps, i;
+    var c = data.cfg, interval = Math.max(1, c.eventIntervalSec), duration = Math.min(Math.max(1, num(o.durationSec, c.maxDurationSec)), c.maxDurationSec), twoLeg = num(c.twoLeg, 0) !== 0,
+      steps = twoLeg ? 2 * Math.floor(duration / 2 / interval) : Math.floor(duration / interval);   /* RAID-06: lượt đi = lượt về = đúng số sự kiện bằng nhau */
+    var S = { data: data, rng: rngNew(o.seed), squad: o.squad.map(function (u) { var mh = Math.max(1, num(u.maxHp, 100)); return { id: u.id, name: u.name || u.id, level: u.level, maxHp: mh, hp: mh, atk: num(u.atk, 10), def: num(u.def, 0), types: u.types, stats: u.stats, moves: u.moves }; }),
+      buffs: [], loot: {}, stats: { kills: 0, fled: 0, events: 0 } }, pool = expand(data), snaps = [], reason = 'time', endStep = steps, i;
     var thr = Math.max(0, num(o.autoRecallHpPct, 0));
+    S.combat = o.combat || null; S.steps = steps; S.twoLeg = twoLeg;
+    S.combatOk = !!S.combat && S.squad.length > 0 && S.squad.every(function (u) { return u.stats && u.moves && u.moves.length; });
     for (i = 1; i <= steps; i++) {
-      var pk = pickW(S.rng, pool, function (x) { return x.weight; }), ev = pk.ev, h = handlers[ev.type] || handlers.nothing, r = h(S, ev, pk.lv);
+      S.step = i;
+      var pk = pool.length ? pickW(S.rng, pool, function (x) { return x.weight; }) : { ev: { id: '', type: 'nothing', params: {}, text: '', name: '' }, lv: 0 }, ev = pk.ev,   /* không có event nào bật → bước yên ắng (trước đây lỗi 'ev' of undefined) */ h = handlers[ev.type] || handlers.nothing, r = h(S, ev, pk.lv);
       S.stats.events++;
       S.buffs.forEach(function (b) { if (b.fresh) b.fresh = false; else b.steps--; }); S.buffs = S.buffs.filter(function (b) { return b.steps > 0; });
-      S.squad.forEach(function (u) { if (u.hp > 0) u.hp = Math.min(u.maxHp, u.hp + u.maxHp * c.regenPctPerStep); });
-      snaps.push({ step: i, t: i * interval, type: ev.type, eventId: ev.id, text: r.text, details: r.details, hp: hpNames(S), loot: copyLoot(S.loot), exp: S.exp, kills: S.stats.kills, fled: S.stats.fled, alive: alive(S).length,
+      if (!S.combatOk) S.squad.forEach(function (u) { if (u.hp > 0) u.hp = Math.min(u.maxHp, u.hp + u.maxHp * c.regenPctPerStep); });
+      snaps.push({ step: i, t: i * interval, type: ev.type, eventId: ev.id, text: r.text, details: r.details, combat: r.combat || null, rolls: r.rolls || null, leg: twoLeg ? (i <= steps / 2 ? 'out' : 'return') : null, hp: hpNames(S), loot: copyLoot(S.loot), kills: S.stats.kills, fled: S.stats.fled, alive: alive(S).length,
         squad: S.squad.map(function (u) { return Math.round(u.hp); }) });
       var tot = 0, mx = 0; S.squad.forEach(function (u) { tot += u.hp; mx += u.maxHp; });
       if (!alive(S).length) { reason = 'wipe'; endStep = i; break; }
@@ -188,14 +298,14 @@ var RaidEngine = (function () {
     var ended = elapsed >= endAt, cutT = ended ? endAt : elapsed, cut = 0, i;
     for (i = 0; i < sim.snaps.length; i++) if (sim.snaps[i].t <= cutT) cut = i + 1;
     var snap = cut ? sim.snaps[cut - 1] : null, squadInit = o.squad, S = sim.S;
-    var loot = snap ? snap.loot : {}, exp = snap ? snap.exp : 0, hpNow = snap ? snap.squad : squadInit.map(function (u) { return Math.round(num(u.maxHp, 100)); }), lost = false;
+    var loot = snap ? snap.loot : {}, hpNow = snap ? snap.squad : squadInit.map(function (u) { return Math.round(num(u.maxHp, 100)); }), lost = false;
     if (ended && reason === 'wipe') {
       var keep = c.lootKeepOnWipe, kept = {}; Object.keys(loot).forEach(function (k) { var q = Math.floor(loot[k].qty * keep); if (q > 0) kept[k] = { name: loot[k].name, qty: q }; });
-      loot = kept; exp = Math.floor(exp * keep); lost = true;
+      loot = kept; lost = true;
     }
     var lootMap = {}, lootList = []; Object.keys(loot).forEach(function (k) { if (loot[k].qty > 0) { lootMap[k] = loot[k].qty; lootList.push({ id: k, name: loot[k].name, qty: loot[k].qty }); } });
-    return { status: ended ? 'ended' : 'running', endReason: ended ? reason : null, returnAtSec: ended ? endAt : null, plannedEndSec: naturalAt, log: sim.snaps.slice(0, cut).map(function (s) { return { step: s.step, t: s.t, type: s.type, eventId: s.eventId, text: s.text, details: s.details, hp: s.hp }; }),
-      loot: lootMap, lootList: lootList, exp: exp, squad: o.squad.map(function (u, k) { var mh = Math.max(1, num(u.maxHp, 100)); return { id: u.id, name: u.name || u.id, maxHp: mh, hp: Math.min(mh, hpNow[k]), alive: hpNow[k] > 0 }; }),
+    return { status: ended ? 'ended' : 'running', endReason: ended ? reason : null, returnAtSec: ended ? endAt : null, plannedEndSec: naturalAt, log: sim.snaps.slice(0, cut).map(function (s) { var o = { step: s.step, t: s.t, type: s.type, eventId: s.eventId, text: s.text, details: s.details, combat: s.combat, hp: s.hp }; if (s.rolls) o.rolls = s.rolls; if (s.leg) o.leg = s.leg; return o; }),   /* rolls chỉ có ở event Catalog (RAID-05); event cũ giữ nguyên hình dạng log */
+      loot: lootMap, lootList: lootList, squad: o.squad.map(function (u, k) { var mh = Math.max(1, num(u.maxHp, 100)); return { id: u.id, name: u.name || u.id, maxHp: mh, hp: Math.min(mh, hpNow[k]), alive: hpNow[k] > 0 }; }),
       stats: { steps: cut, kills: snap ? snap.kills : 0, fled: snap ? snap.fled : 0, durationSec: sim.duration, intervalSec: interval }, lostOnWipe: lost };
   }
   return { parseSheets: parseSheets, run: run, probabilities: probabilities, defaults: DEF };

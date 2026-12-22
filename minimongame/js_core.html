@@ -177,12 +177,11 @@ function mapInst(x){
 var TINTS=['#12261c','#2a2218','#10222c','#25182a','#2a1a1a'];
 function lockHasIid(list,iid){var id=String(iid);return Array.isArray(list)&&list.some(function(x){return String(x)===id})}
 function syncMinimonBusyIds(){
-  var all=(S.trainingIids||[]).concat(S.raidIids||[],S.hubIids||[],S.legacyBusyIids||[]).map(String);
+  var all=(S.trainingIids||[]).concat(S.hubIids||[],S.legacyBusyIids||[]).map(String);
   S.roomIids=all.filter(function(id,i){return id&&all.indexOf(id)===i});
 }
 function isTrainingRoom(iid){return lockHasIid(S.trainingIids,iid)}
 function isGcLocked(iid){return lockHasIid(S.gcIids,iid)||(typeof gcInPool==='function'&&gcInPool(iid))}
-function isRaidLocked(iid){return lockHasIid(S.raidIids,iid)||(typeof RAID!=='undefined'&&RAID&&RAID.act&&(RAID.act.squad||[]).some(function(u){return String(u.id)===String(iid)}))}
 function isHubLocked(iid){return lockHasIid(S.hubIids,iid)||(typeof hubLocked==='function'&&hubLocked(iid))}
 function minimonBusyReasons(iid,flags){
   flags=flags||{training:true,hub:true};
@@ -207,7 +206,7 @@ function applyBoot(r){
       wx:st.weather||'',wxOn:st.weatherOn>0?st.weatherOn:10,wxOff:st.weatherOff>=0?st.weatherOff:10};
   });
   S.inv=r.inventory.map(mapInst);S.team=r.team||[];
-  S.evos=r.evolutions||[];S.movePool=r.movePool||{};S.moveLearnLevels=r.moveLearnLevels||{};S.hasMovesheet=r.hasMovesheet===true;S.learnCost=r.learnCost||null;S.ivCost=r.ivCost==null?500:r.ivCost;S.danCfg=r.danCfg||null;S.weather=r.weather||null;abSet(r.abilities);S.trainingIids=r.trainingIids||[];S.gcIids=r.gcIids||[];S.raidIids=r.raidIids||[];S.hubIids=r.hubIids||[];S.legacyBusyIids=(!r.trainingIids&&!r.gcIids&&!r.raidIids)?(r.roomIids||[]):[];S.roomIids=r.roomIids||[];syncMinimonBusyIds();if(S.trainingIids.length&&typeof roomBgSync==='function')setTimeout(roomBgSync,2500);S.evoBonus=(r.evoBonus==null?.1:r.evoBonus);
+  S.evos=r.evolutions||[];S.movePool=r.movePool||{};S.moveLearnLevels=r.moveLearnLevels||{};S.hasMovesheet=r.hasMovesheet===true;S.learnCost=r.learnCost||null;S.ivCost=r.ivCost==null?500:r.ivCost;S.danCfg=r.danCfg||null;S.weather=r.weather||null;abSet(r.abilities);S.trainingIids=r.trainingIids||[];S.gcIids=r.gcIids||[];S.hubIids=r.hubIids||[];S.legacyBusyIids=(!r.trainingIids&&!r.gcIids)?(r.roomIids||[]):[];S.roomIids=r.roomIids||[];syncMinimonBusyIds();if(S.trainingIids.length&&typeof roomBgSync==='function')setTimeout(roomBgSync,2500);S.evoBonus=(r.evoBonus==null?.1:r.evoBonus);
   S.items=r.items||[];S.myItems=r.myItems||{};S.cfg=r.cfg||S.cfg;S.off=(r.serverNow||Date.now())-Date.now();
   setTypeIcons(r.typeIcons);
   var mt=$('[data-v="manage"]');if(mt)mt.hidden=!r.player.admin;
@@ -237,7 +236,7 @@ function hideAuthLoader(){
   setTimeout(function(){$('#loader').hidden=true},180);
 }
 var BKEY='minimon.boot.v3';
-function bootSig(r){return JSON.stringify([r.player,r.inventory,r.myItems,r.team,(r.minimon||[]).length,(r.moves||[]).length,(r.items||[]).length,r.trainingIids||[],r.gcIids||[],r.raidIids||[],r.hubIids||[]])}
+function bootSig(r){return JSON.stringify([r.player,r.inventory,r.myItems,r.team,(r.minimon||[]).length,(r.moves||[]).length,(r.items||[]).length,r.trainingIids||[],r.gcIids||[],r.hubIids||[]])}
 function saveBootCache(r){if(S.demo||!S.token)return;try{localStorage.setItem(BKEY,JSON.stringify({tok:S.token,r:r}))}catch(e){try{localStorage.removeItem(BKEY)}catch(x){}}}
 function loadBootCache(){if(S.demo||!S.token)return null;try{var o=JSON.parse(localStorage.getItem(BKEY)||'null');return o&&o.tok===S.token&&o.r&&o.r.success?o.r:null}catch(e){return null}}
 function enterGame(){

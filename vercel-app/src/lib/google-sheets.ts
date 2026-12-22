@@ -4,7 +4,7 @@ import { tdParseMap } from './game-engines.generated.js';
 
 const SHEET_ID = process.env.GAME_SPREADSHEET_ID || '1Ql9KiPPXTg1Fq5542O3d7vOiSieX_od49AWSRY99mr0';
 const SCOPE = 'https://www.googleapis.com/auth/spreadsheets.readonly';
-const SHEETS = ['Config', 'Minimon', 'Move', 'TypeChart', 'Stage', 'Item', 'Evolution', 'Learn', 'Movesheet', 'Asset', 'AssetDuo', 'Ability', 'Weather', 'RaidConfig', 'RaidEvents', 'RaidItems', 'RaidEnemies', 'PhongHuanLuyen', 'TD', 'SpecialType'];
+const SHEETS = ['Config', 'Minimon', 'Move', 'TypeChart', 'Stage', 'Item', 'Evolution', 'Learn', 'Movesheet', 'Asset', 'AssetDuo', 'Ability', 'Weather', 'RaidConfig', 'RaidEvents', 'RaidItems', 'RaidEnemies', 'Raid', 'PhongHuanLuyen', 'TD', 'SpecialType'];
 const TYPES = ['Normal', 'Fire', 'Water', 'Electric', 'Grass', 'Ice', 'Fighting', 'Poison', 'Ground', 'Flying', 'Psychic', 'Bug', 'Rock', 'Ghost', 'Dragon', 'Dark', 'Steel', 'Fairy'];
 
 let tokenCache: { value: string; expiresAt: number } | null = null;
@@ -365,11 +365,12 @@ function buildCatalog(sheets: Record<string, unknown[][]>) {
     atkGW: cfgNum('GcAtkGoldWin', 20), atkGL: cfgNum('GcAtkGoldLose', 5), atkXW: cfgNum('GcAtkXpWin', 40), atkXL: cfgNum('GcAtkXpLose', 12) };
   const stageModeCfg = { levelBase: cfgNum('StageLvBase', 5), levelRate: cfgNum('StageLvRate', 0.6), goldKillShare: battleRewardCfg.goldKillShare };
   const actionCfg = { tackleSec: Math.max(1, Math.min(2, cfgNum('ActionTackleSec', 1.5))), moveCdMul: Math.max(0.1, Math.min(1, cfgNum('ActionMoveCdMul', 0.35))) };
-  const raidData: any = RaidEngine.parseSheets({ config: sheets.RaidConfig, events: sheets.RaidEvents, items: sheets.RaidItems, enemies: sheets.RaidEnemies });
+  const raidData: any = RaidEngine.parseSheets({ config: sheets.RaidConfig, events: sheets.RaidEvents, items: sheets.RaidItems, enemies: sheets.RaidEnemies, catalog: sheets.Raid });
   const raidCfg = { on: cfgNum('RaidEnable', 1) > 0, minSec: cfgNum('RaidMinSec', 600, 60), maxSec: raidData.cfg.maxDurationSec,
     squad: Math.max(1, Math.round(cfgNum('RaidSquad', 3, 1))), hpMul: cfgNum('RaidHpMul', 1, 0.01),
     atkMul: cfgNum('RaidAtkMul', 1, 0.01), defMul: cfgNum('RaidDefMul', 1, 0.01),
-    intervalSec: raidData.cfg.eventIntervalSec, keepOnWipe: raidData.cfg.lootKeepOnWipe };
+    intervalSec: raidData.cfg.eventIntervalSec, keepOnWipe: raidData.cfg.lootKeepOnWipe,
+    twoLeg: Number(raidData.cfg.twoLeg || 0) !== 0, outboundMin: String(raidData.cfg.outboundMinutes || '').split(',').map((x: string) => parseInt(x, 10)).filter((x: number) => x > 0) as number[] };
   const trainingRoomCfg = { base: cfgNum('TrainRoomBase', 500), step: cfgNum('TrainRoomStep', 200), speed: cfgNum('TrainRoomSpeed', 2, 1),
     itemPct: Math.min(100, cfgNum('TrainRoomItemPct', 40)), maxHours: cfgNum('TrainRoomMaxHours', 24, 1),
     goldMin: Math.round(cfgNum('TrainRoomGoldMin', 3)), goldMax: Math.round(cfgNum('TrainRoomGoldMax', 8)),

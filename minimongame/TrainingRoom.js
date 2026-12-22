@@ -221,7 +221,6 @@ function roomIids_(pid) {
 }
 /** Dùng ở các chức năng khác: ném lỗi nếu Minimon đang tập trong phòng. */
 function assertNotInRoom_(pid, instanceId) {
-  if (typeof raidLocked_ === 'function' && raidLocked_(pid, instanceId)) throw new Error('Minimon đang đi Raid. Hãy gọi về và nhận thưởng trước.');
   var ok = true; try { sheet_(SH.ROOMP); } catch (e) { ok = false; }   // chưa chạy setupAllSheets thì chưa có phòng
   var at = ok ? roomOf_(pid, instanceId) : null;
   if (at && at.trans) throw new Error('Minimon đang vận chuyển về từ Phòng huấn luyện. Hãy vào Phòng huấn luyện bấm "Nhận thu hoạch" trước.');

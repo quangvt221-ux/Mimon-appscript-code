@@ -194,12 +194,11 @@ function bootstrap(token) {
     var mons = minimonList_();
     var inv = abFill_(pid, inventoryList_(pid, mons), mons);
     var p = getPlayer_(pid);
-    var trainingIids = [], gcLocks = [], raidLocks = [], hubLocks = [];
+    var trainingIids = [], gcLocks = [], hubLocks = [];
     try { trainingIids = roomIids_(pid); } catch (e0) {}
     try { gcLocks = gcIids_(pid); } catch (e1) {}
-    try { raidLocks = raidIids_(pid); } catch (e2) {}
     try { hubLocks = hubPendingIids_(pid); } catch (e3) {}
-    var busyIids = trainingIids.concat(gcLocks, raidLocks, hubLocks).map(String).filter(function (id, i, all) { return id && all.indexOf(id) === i; });
+    var busyIids = trainingIids.concat(gcLocks, hubLocks).map(String).filter(function (id, i, all) { return id && all.indexOf(id) === i; });
     return {
       success: true,
       player: playerInfo_(pid, p),
@@ -222,7 +221,7 @@ function bootstrap(token) {
       moveLearnLevels: moveLearnsetMap_().levels,
       hasMovesheet: moveLearnsetMap_().hasMovesheet,
       learnCost: learnCosts_(),
-      roomIids: busyIids, trainingIids: trainingIids, gcIids: gcLocks, raidIids: raidLocks, hubIids: hubLocks,
+      roomIids: busyIids, trainingIids: trainingIids, gcIids: gcLocks, hubIids: hubLocks,
       ivCost: Math.max(0, Math.round(num_(configGet_('IvChangeCost'), 500))),
       danCfg: danCfg_(),
       abilities: abilityList_(),

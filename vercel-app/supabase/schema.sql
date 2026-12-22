@@ -111,6 +111,10 @@ create table if not exists public.raid_daily_items (
   player_id uuid not null references public.players(id) on delete cascade, game_day date not null, item_id text not null,
   quantity integer not null default 0 check (quantity >= 0), primary key(player_id,game_day,item_id)
 );
+create table if not exists public.raid_mon_daily (
+  player_id uuid not null references public.players(id) on delete cascade, game_day date not null, instance_id uuid not null, run_id uuid,
+  primary key(player_id, game_day, instance_id)
+);
 create table if not exists public.training_rooms (
   player_id uuid not null references public.players(id) on delete cascade, room_no integer not null,
   level integer not null default 1, slots jsonb not null default '[null,null,null]'::jsonb, furniture text[] not null default '{}',
@@ -163,6 +167,7 @@ alter table public.gc_pool enable row level security;
 alter table public.gc_fights enable row level security;
 alter table public.raid_runs enable row level security;
 alter table public.raid_daily_items enable row level security;
+alter table public.raid_mon_daily enable row level security;
 alter table public.training_rooms enable row level security;
 alter table public.player_gold_log enable row level security;
 alter table public.player_action_requests enable row level security;
@@ -170,7 +175,7 @@ alter table public.player_action_requests enable row level security;
 -- API server dùng khóa Secret/service_role; RLS vẫn bật cho các vai trò client.
 grant usage on schema public to service_role;
 grant all privileges on table public.players, public.player_minimon, public.player_team,
-  public.player_sessions, public.player_items, public.dungeon_runs, public.raid_runs, public.raid_daily_items, public.training_rooms, public.arena_runs, public.endless_profiles, public.gc_pool, public.gc_fights, public.player_gold_log,
+  public.player_sessions, public.player_items, public.dungeon_runs, public.raid_runs, public.raid_daily_items, public.raid_mon_daily, public.training_rooms, public.arena_runs, public.endless_profiles, public.gc_pool, public.gc_fights, public.player_gold_log,
   public.player_action_requests to service_role;
 grant usage, select on sequence public.player_gold_log_id_seq to service_role;
 
@@ -215,22 +220,29 @@ end; $$;
 revoke all on function public.arena_start_once(uuid, uuid, text, jsonb, jsonb, jsonb) from public, anon, authenticated;
 grant execute on function public.arena_start_once(uuid, uuid, text, jsonb, jsonb, jsonb) to service_role;
 
-create or replace function public.raid_start_once(p_player_id uuid,p_run_id uuid,p_seed text,p_duration_sec integer,p_auto_pct integer,p_squad jsonb) returns uuid
+create or replace function public.raid_start_once(p_player_id uuid,p_run_id uuid,p_seed text,p_duration_sec integer,p_auto_pct integer,p_squad jsonb,p_game_day date) returns uuid
 language plpgsql security definer set search_path=public as $$
-declare v_member jsonb;
+declare v_member jsonb; v_iid uuid;
 begin
   perform 1 from public.players where id=p_player_id for update;
   if not found then raise exception 'Không tìm thấy người chơi.'; end if;
   if exists(select 1 from public.raid_runs where player_id=p_player_id and status='Active') then raise exception 'Bạn đang có một chuyến raid chưa nhận thưởng.'; end if;
   if jsonb_typeof(p_squad)<>'array' or jsonb_array_length(p_squad)<1 then raise exception 'Hãy chọn Minimon cho chuyến raid.'; end if;
   for v_member in select value from jsonb_array_elements(p_squad) loop
-    if not exists(select 1 from public.player_minimon where player_id=p_player_id and instance_id=(v_member->>'id')::uuid) then raise exception 'Minimon không có trong kho của bạn.'; end if;
+    v_iid:=(v_member->>'id')::uuid;
+    if not exists(select 1 from public.player_minimon where player_id=p_player_id and instance_id=v_iid) then raise exception 'Minimon không có trong kho của bạn.'; end if;
+    if exists(select 1 from public.raid_mon_daily where player_id=p_player_id and game_day=p_game_day and instance_id=v_iid) then
+      raise exception '% đã raid hôm nay, hãy chọn Minimon khác.', coalesce(v_member->>'name','Minimon');
+    end if;
   end loop;
   insert into public.raid_runs(run_id,player_id,seed,duration_sec,auto_pct,squad) values(p_run_id,p_player_id,p_seed,p_duration_sec,p_auto_pct,p_squad);
+  for v_member in select value from jsonb_array_elements(p_squad) loop
+    insert into public.raid_mon_daily(player_id,game_day,instance_id,run_id) values(p_player_id,p_game_day,(v_member->>'id')::uuid,p_run_id);
+  end loop;
   return p_run_id;
 end; $$;
-revoke all on function public.raid_start_once(uuid,uuid,text,integer,integer,jsonb) from public,anon,authenticated;
-grant execute on function public.raid_start_once(uuid,uuid,text,integer,integer,jsonb) to service_role;
+revoke all on function public.raid_start_once(uuid,uuid,text,integer,integer,jsonb,date) from public,anon,authenticated;
+grant execute on function public.raid_start_once(uuid,uuid,text,integer,integer,jsonb,date) to service_role;
 
 create or replace function public.raid_recall_once(p_player_id uuid,p_run_id uuid) returns timestamptz
 language plpgsql security definer set search_path=public as $$
@@ -244,12 +256,10 @@ end; $$;
 revoke all on function public.raid_recall_once(uuid,uuid) from public,anon,authenticated;
 grant execute on function public.raid_recall_once(uuid,uuid) to service_role;
 
-create or replace function public.raid_claim_once(p_player_id uuid,p_run_id uuid,p_gold integer,p_xp_total integer,p_xp_charge integer,p_candy_id text,
-  p_game_day date,p_caps jsonb,p_response jsonb) returns jsonb
+create or replace function public.raid_claim_once(p_player_id uuid,p_run_id uuid,p_gold integer,p_game_day date,p_caps jsonb,p_response jsonb) returns jsonb
 language plpgsql security definer set search_path=public as $$
-declare v_player public.players%rowtype; v_run public.raid_runs%rowtype; v_unit jsonb; v_loot jsonb; v_item jsonb; v_items jsonb:='[]'::jsonb;
-  v_quantity integer; v_room integer; v_cap integer; v_lost integer; v_gold integer; v_xp integer; v_pool integer; v_candy integer; v_rem integer; v_balance integer;
-  v_inv jsonb; v_saved jsonb;
+declare v_player public.players%rowtype; v_run public.raid_runs%rowtype; v_loot jsonb; v_item jsonb; v_items jsonb:='[]'::jsonb;
+  v_quantity integer; v_room integer; v_cap integer; v_lost integer; v_gold integer; v_balance integer; v_inv jsonb; v_saved jsonb;
 begin
   select * into v_player from public.players where id=p_player_id for update;
   if not found then raise exception 'Không tìm thấy người chơi.'; end if;
@@ -259,7 +269,7 @@ begin
     if v_run.finish_response is not null then return v_run.finish_response || jsonb_build_object('duplicate',true); end if;
     raise exception 'Chuyến raid đã nhận thưởng.';
   end if;
-  v_gold:=greatest(0,p_gold); v_xp:=greatest(0,p_xp_total);
+  v_gold:=greatest(0,p_gold);
   for v_loot in select value from jsonb_array_elements(coalesce(p_response->'lootList','[]'::jsonb)) loop
     if coalesce(v_loot->>'id','')='' or v_loot->>'id'='GOLD' then continue; end if;
     v_quantity:=greatest(0,coalesce((v_loot->>'qty')::integer,0)); v_cap:=coalesce((p_caps->>(v_loot->>'id'))::integer,0); v_lost:=0;
@@ -279,29 +289,17 @@ begin
     v_item:=jsonb_build_object('id',v_loot->>'id','name',coalesce(v_loot->>'name',v_loot->>'id'),'qty',v_quantity,'lost',v_lost,'capped',v_lost>0);
     v_items:=v_items||jsonb_build_array(v_item);
   end loop;
-  for v_unit in select value from jsonb_array_elements(coalesce(p_response->'units','[]'::jsonb)) loop
-    update public.player_minimon set level=(v_unit->>'level')::integer,experience=(v_unit->>'exp')::integer,
-      state=coalesce(state,'{}'::jsonb)||coalesce(v_unit->'state','{}'::jsonb)
-      where player_id=p_player_id and instance_id=(v_unit->>'iid')::uuid;
-    if not found then raise exception 'Minimon trong đội Raid không còn trong kho.'; end if;
-  end loop;
-  v_pool:=greatest(0,coalesce(v_player.xp_remainder,0)+v_xp);
-  v_candy:=floor(v_pool::numeric/greatest(1,p_xp_charge))::integer; v_rem:=v_pool-v_candy*greatest(1,p_xp_charge);
-  if v_candy>0 then
-    insert into public.player_items(player_id,item_id,quantity) values(p_player_id,p_candy_id,v_candy)
-    on conflict(player_id,item_id) do update set quantity=public.player_items.quantity+excluded.quantity;
-  end if;
   v_balance:=v_player.gold+v_gold;
-  update public.players set gold=v_balance,xp_remainder=v_rem where id=p_player_id;
+  update public.players set gold=v_balance where id=p_player_id;
   if v_gold>0 then insert into public.player_gold_log(player_id,delta,balance,reason) values(p_player_id,v_gold,v_balance,'Thưởng Raid'); end if;
   select coalesce(jsonb_object_agg(item_id,quantity),'{}'::jsonb) into v_inv from public.player_items where player_id=p_player_id;
   v_saved:=p_response||jsonb_build_object('success',true,'serverNow',(extract(epoch from clock_timestamp())*1000)::bigint,
-    'gold',v_gold,'items',v_items,'newGold',v_balance,'myItems',v_inv,'xpTotal',v_xp,'xpCharge',greatest(1,p_xp_charge),'candy',v_candy,'xpRem',v_rem,'candyId',p_candy_id);
+    'gold',v_gold,'items',v_items,'newGold',v_balance,'myItems',v_inv);
   update public.raid_runs set status='Claimed',finish_response=v_saved where run_id=p_run_id and player_id=p_player_id and status='Active';
   return v_saved;
 end; $$;
-revoke all on function public.raid_claim_once(uuid,uuid,integer,integer,integer,text,date,jsonb,jsonb) from public,anon,authenticated;
-grant execute on function public.raid_claim_once(uuid,uuid,integer,integer,integer,text,date,jsonb,jsonb) to service_role;
+revoke all on function public.raid_claim_once(uuid,uuid,integer,date,jsonb,jsonb) from public,anon,authenticated;
+grant execute on function public.raid_claim_once(uuid,uuid,integer,date,jsonb,jsonb) to service_role;
 
 create or replace function public.room_ensure_once(p_player_id uuid) returns void
 language plpgsql security definer set search_path=public as $$
@@ -381,8 +379,7 @@ begin
      exists(select 1 from jsonb_array_elements(transport) as t(value) where value->>'i'=p_instance_id::text))) then
     raise exception 'Minimon này đang ở trong phòng hoặc đang vận chuyển.';
   end if;
-  if exists(select 1 from public.raid_runs r,jsonb_array_elements(r.squad) u where r.player_id=p_player_id and r.status='Active' and u->>'id'=p_instance_id::text)
-    or exists(select 1 from public.arena_runs where player_id=p_player_id and status='Active') then
+  if exists(select 1 from public.arena_runs where player_id=p_player_id and status='Active') then
     raise exception 'Minimon đang tham gia một chế độ khác.';
   end if;
   select * into v_room from public.training_rooms where player_id=p_player_id and room_no=p_room_no for update;
@@ -842,3 +839,15 @@ $$;
 
 revoke all on function public.gacha_roll_once(uuid, text, text, uuid, text, integer, jsonb, text, jsonb) from public, anon, authenticated;
 grant execute on function public.gacha_roll_once(uuid, text, text, uuid, text, integer, jsonb, text, jsonb) to service_role;
+
+-- Bản chụp đội bất biến: sau khi run được tạo, không ai (kể cả code lỗi) được sửa squad/seed/thời lượng/auto_pct/started_at.
+create or replace function public.raid_runs_snapshot_immutable() returns trigger language plpgsql as $$
+begin
+  if new.squad is distinct from old.squad or new.seed is distinct from old.seed or new.duration_sec is distinct from old.duration_sec
+     or new.auto_pct is distinct from old.auto_pct or new.started_at is distinct from old.started_at or new.player_id is distinct from old.player_id then
+    raise exception 'Bản chụp đội Raid không được sửa sau khi bắt đầu.';
+  end if;
+  return new;
+end; $$;
+drop trigger if exists raid_runs_snapshot_immutable on public.raid_runs;
+create trigger raid_runs_snapshot_immutable before update on public.raid_runs for each row execute function public.raid_runs_snapshot_immutable();

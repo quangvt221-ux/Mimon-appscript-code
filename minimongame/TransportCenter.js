@@ -134,5 +134,4 @@ function hubPendingFor_(pid, iid) {
 function hubGuard_(pid, iid) {
   if (hubPendingFor_(pid, iid)) throw new Error('Minimon này còn thưởng chờ nhận ở Trung tâm vận chuyển. Hãy vào tab Trung tâm bấm Nhận trước.');
   if (typeof gcLocked_ === 'function' && gcLocked_(pid, iid)) throw new Error('Minimon này đang ở trong pool Global Champion. Hãy gỡ khỏi pool trước.');
-  if (typeof raidLocked_ === 'function' && raidLocked_(pid, iid)) throw new Error('Minimon này đang đi Raid. Hãy gọi về và nhận thưởng trước.');
 }
