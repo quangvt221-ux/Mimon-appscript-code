@@ -23,7 +23,7 @@ function check(label, condition) {
 new Function(scriptBody(status, 'js_status.html'));
 new Function(scriptBody(battle, 'js_battle.html'));
 new Function(scriptBody(simfx, 'js_simfx.html'));
-check('Arena/status/simulation browser scripts parse');
+check('Arena/status/simulation browser scripts parse', true);
 
 check('applyOne receives move context for Recoil category',
   /function applyOne\(a,t,f,dmg,mv\)/.test(status) &&
