@@ -472,7 +472,7 @@ function moveLearnDataRead_() {
   if (legacy && legacy.getLastRow() >= 2) legacy.getRange(2, 1, legacy.getLastRow() - 1, 2).getValues().forEach(function (row) {
     var id = str_(row[0]); if (!id) return;
     var list = pool[id] || (pool[id] = []);
-    String(row[1] == null ? '' : row[1]).split(/[,;|\\s]+/).forEach(function (m) { m = m.trim(); if (m && list.indexOf(m) < 0) list.push(m); });
+    String(row[1] == null ? '' : row[1]).split(/[,;|\s]+/).forEach(function (m) { m = m.trim(); if (m && list.indexOf(m) < 0) list.push(m); });
   });
   return { pool: pool, levels: levels, hasLearn: false };
 }
