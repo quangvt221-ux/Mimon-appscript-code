@@ -4,7 +4,7 @@ import { tdParseMap } from './game-engines.generated.js';
 
 const SHEET_ID = process.env.GAME_SPREADSHEET_ID || '1Ql9KiPPXTg1Fq5542O3d7vOiSieX_od49AWSRY99mr0';
 const SCOPE = 'https://www.googleapis.com/auth/spreadsheets.readonly';
-const SHEETS = ['Config', 'Minimon', 'Move', 'TypeChart', 'Stage', 'Item', 'Evolution', 'Learn', 'Movesheet', 'Asset', 'AssetDuo', 'Ability', 'Weather', 'RaidConfig', 'RaidEvents', 'RaidItems', 'RaidEnemies', 'Raid', 'PhongHuanLuyen', 'TD', 'SpecialType'];
+const SHEETS = ['Config', 'Minimon', 'Move', 'TypeChart', 'Stage', 'Item', 'Evolution', 'Learn', 'Movesheet', 'Asset', 'AssetDuo', 'Ability', 'AbilityOnly', 'Weather', 'RaidConfig', 'RaidEvents', 'RaidItems', 'RaidEnemies', 'Raid', 'PhongHuanLuyen', 'TD', 'SpecialType'];
 const TYPES = ['Normal', 'Fire', 'Water', 'Electric', 'Grass', 'Ice', 'Fighting', 'Poison', 'Ground', 'Flying', 'Psychic', 'Bug', 'Rock', 'Ghost', 'Dragon', 'Dark', 'Steel', 'Fairy'];
 
 let tokenCache: { value: string; expiresAt: number } | null = null;
@@ -73,6 +73,32 @@ function records(rows: unknown[][]) {
 
 function field(row: Record<string, unknown>, name: string) {
   return row[key(name)];
+}
+
+// Giống abResolve_ (GAS): mã + ChiSo1.. -> hiệu ứng; {+n} = luôn kèm dấu. Trống hoặc thiếu số -> ''.
+function resolveAbilityCode(row: Record<string, unknown>, column: string) {
+  const code = text(field(row, column));
+  let missing = false;
+  const effect = code.replace(/\{(\+?)(\d+)\}/g, (token, sign, n) => {
+    const value = number(field(row, 'ChiSo' + n), NaN);
+    if (Number.isNaN(value)) { missing = true; return token; }
+    return (sign && value >= 0 ? '+' : '') + value;
+  });
+  return !missing && !/[{}]/.test(effect) ? effect : '';
+}
+
+function abilityEffect(row: Record<string, unknown>) {
+  return resolveAbilityCode(row, 'MaCode') || text(field(row, 'Effect'));
+}
+
+// Cột MaCode_<chế độ> thay toàn bộ hiệu ứng ở chế độ đó.
+function abilityModeEffects(row: Record<string, unknown>) {
+  const result: Record<string, string> = {};
+  for (const mode of ['arena', 'ts', 'rpg', 'td', 'dungeon', 'raid']) {
+    const effect = resolveAbilityCode(row, 'MaCode_' + mode);
+    if (effect) result[mode] = effect;
+  }
+  return result;
 }
 
 function assetRef(value: unknown, names: Set<string>) {
@@ -295,8 +321,13 @@ function buildCatalog(sheets: Record<string, unknown[][]>) {
   const hasMovesheet = hasLearn || (sheets.Movesheet || []).length >= 3;
 
   const abilities = records(sheets.Ability).filter((row) => text(field(row, 'ID'))).map((row) => ({ id: text(field(row, 'ID')),
-    ten: text(field(row, 'Ten')), mota: text(field(row, 'MoTa')), effect: text(field(row, 'Effect')), rule: text(field(row, 'Rule')),
+    ten: text(field(row, 'Ten')), mota: text(field(row, 'MoTa')), effect: abilityEffect(row), modeFx: abilityModeEffects(row), rule: text(field(row, 'Rule')),
     weight: Math.max(0, number(field(row, 'Weight'), 1)), modes: { arena: text(field(row, 'Arena')), ts: text(field(row, 'TS')), rpg: text(field(row, 'RPG')), td: text(field(row, 'TD')) } }));
+  const abilityOnly: Record<string, string[]> = {};
+  records(sheets.AbilityOnly || []).forEach((row) => {
+    const monId = text(field(row, 'MonID')).toLowerCase(), ids = text(field(row, 'AbilityOnly')).split(/[;,\s]+/).filter(Boolean);
+    if (monId && ids.length) abilityOnly[monId] = (abilityOnly[monId] || []).concat(ids);
+  });
   const weather = records(sheets.Weather).filter((row) => text(field(row, 'Code'))).map((row) => ({ code: text(field(row, 'Code')).toLowerCase(),
     name: text(field(row, 'Name')), effect: text(field(row, 'Effect')), vfx: text(field(row, 'Vfx'), text(field(row, 'Code'))).toLowerCase() }));
   const typeRows = sheets.TypeChart || [], chart: Record<string, Record<string, number>> = {};
@@ -498,7 +529,7 @@ function buildCatalog(sheets: Record<string, unknown[][]>) {
       cols: Math.max(1, number(config.TypeIconsCols, 6)), rows: Math.max(1, number(config.TypeIconsRows, 3)),
       order: text(config.TypeIconsOrder).split(/[,;\n]/).map((part) => part.trim()).filter(Boolean).length
         ? text(config.TypeIconsOrder).split(/[,;\n]/).map((part) => part.trim()).filter(Boolean) : TYPES },
-    abilities, weather };
+    abilities, abilityOnly, weather };
 }
 
 async function fetchCatalog() {

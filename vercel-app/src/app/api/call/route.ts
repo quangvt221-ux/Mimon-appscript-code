@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase-admin';
 import { loadGameCatalog } from '@/lib/google-sheets';
 import RaidEngine from '@/lib/raid-engine.js';
-import { handleGameModeCall } from '@/lib/game-modes';
+import { abilityStats, handleGameModeCall } from '@/lib/game-modes';
 
 export const runtime = 'nodejs';
 
@@ -44,7 +44,7 @@ function arenaAbilityGain(ability: Record<string, any> | undefined, kind: 'xp' |
   if (values.off) return 1;
   const gainScale = Number.isFinite(values.gainx) ? values.gainx : 1;
   let pct = 0;
-  String(ability.effect || '').split(';').forEach((part) => {
+  String(ability.modeFx?.[mode] || ability.effect || '').split(';').forEach((part) => {
     const match = /^\s*gain\s*:\s*(gold|xp)\s*([+-]\s*[\d.]+)\s*(?:@([a-z]+))?\s*$/i.exec(part);
     if (match && match[1].toLowerCase() === kind && (!match[3] || match[3].toLowerCase() === mode)) pct += Number(match[2].replace(/\s/g, '')) * gainScale;
   });
@@ -317,6 +317,15 @@ function abilityAllowed(rule: string, mon: Record<string, any>) {
     if (key.trim().toUpperCase() === 'BANT') return !hasType;
     return true;
   });
+}
+// Giống abPool_ (GAS): hợp Rule, Weight > 0, và nằm trong AbilityOnly nếu loài có khai (danh sách sai hết thì bỏ qua).
+function abilityPool(catalog: Record<string, any>, mon: Record<string, any>, excludeId = '') {
+  let pool: Record<string, any>[] = (catalog.abilities || []).filter((ability: Record<string, any>) =>
+    Number(ability.weight) > 0 && abilityAllowed(String(ability.rule || ''), mon));
+  const only: string[] | undefined = catalog.abilityOnly?.[String(mon.id || '').toLowerCase()];
+  const limited = only ? pool.filter((ability) => only.includes(ability.id)) : [];
+  if (limited.length) pool = limited;
+  return pool.filter((ability) => ability.id !== excludeId);
 }
 function swappedIvState(state: Record<string, any>, mon: Record<string, any>, training: Record<string, any>, nextPair: string[]) {
   const oldPair = String(state.iv || '').split(',').filter(Boolean);
@@ -702,7 +711,7 @@ export async function POST(request: NextRequest) {
       const base: Record<string, number> = { hp: mon.hp_base, atk: mon.atk_base, def: mon.def_base, satk: mon.satk_base, sdef: mon.sdef_base, spe: mon.spe_base, crit: mon.crit_base };
       iv.forEach((key) => { base[key] = key === 'crit' ? base[key] + 10 : Math.round(base[key] * 1.2 * 10) / 10; });
       base.hp = Math.round(base.hp);
-      const abilities = (catalog.abilities || []).filter((ability: Record<string, any>) => ability.weight > 0 && abilityAllowed(ability.rule, mon));
+      const abilities = abilityPool(catalog, mon);
       const abilityWeight = abilities.reduce((sum: number, ability: Record<string, any>) => sum + Number(ability.weight), 0);
       let abilityId = '';
       if (abilityWeight > 0) {
@@ -967,6 +976,7 @@ export async function POST(request: NextRequest) {
           stats[held.stat] *= 1 + Number(held.pct || 0) / 100;
           if (held.stat === 'hp') stats.hp = Math.round(stats.hp);
         }
+        abilityStats(stats, { ability: state.ability }, 'raid', catalog);
         return { id, sid: entry.minimon_id, name: entry.nickname || sp.ten || id, level: Number(entry.level || 1),
           maxHp: Math.max(1, Math.round(stats.hp * Number(cfg.hpMul || 1))),
           atk: Math.max(1, Math.round((stats.atk + stats.satk) / 2 * Number(cfg.atkMul || 1))),
@@ -1362,7 +1372,7 @@ export async function POST(request: NextRequest) {
       const currentAbility = String(state.ability || '');
       const ability = (catalog.abilities || []).find((item: Record<string, any>) => item.id === currentAbility);
       if (currentAbility && (!ability || !abilityAllowed(ability.rule, next))) {
-        const options = (catalog.abilities || []).filter((item: Record<string, any>) => item.weight > 0 && item.id !== currentAbility && abilityAllowed(item.rule, next));
+        const options = abilityPool(catalog, next, currentAbility);
         const weight = options.reduce((sum: number, item: Record<string, any>) => sum + Number(item.weight), 0);
         if (weight) {
           let roll = Math.random() * weight, selected = options[options.length - 1];
@@ -1469,7 +1479,7 @@ export async function POST(request: NextRequest) {
           state.dan = formatDan(dan);
           message = item.kind === 'dan' ? `${stat.toUpperCase()} +${step * used} (${used} viên).` : `Đã triệt đan ở ${stat.toUpperCase()}.`;
         } else {
-          const abilities = (catalog.abilities || []).filter((ability: Record<string, any>) => ability.weight > 0 && ability.id !== state.ability && abilityAllowed(ability.rule, species));
+          const abilities = abilityPool(catalog, species, state.ability);
           const totalWeight = abilities.reduce((sum: number, ability: Record<string, any>) => sum + Number(ability.weight), 0);
           if (!abilities.length || !totalWeight) throw new Error('Không có Ability phù hợp để đổi.');
           let roll = Math.random() * totalWeight, selected = abilities[abilities.length - 1];
@@ -1578,8 +1588,7 @@ export async function POST(request: NextRequest) {
       base.hp = Math.round(base.hp);
 
       // Sinh Ability theo đúng Weight và Rule như GAS/Gacha.
-      const validAbilities = (catalog.abilities || []).filter((ability: Record<string, any>) =>
-        Number.isFinite(Number(ability.weight)) && Number(ability.weight) > 0 && abilityAllowed(String(ability.rule || ''), mon));
+      const validAbilities = abilityPool(catalog, mon);
       const abilityWeight = validAbilities.reduce((sum: number, ability: Record<string, any>) => sum + Number(ability.weight), 0);
       if (!validAbilities.length || !Number.isFinite(abilityWeight) || abilityWeight <= 0) {
         throw new Error(`Không tìm thấy Ability hợp lệ cho ${mon.ten}. Kiểm tra Sheet Ability và Rule.`);
@@ -1654,6 +1663,7 @@ export async function POST(request: NextRequest) {
         const stats: Record<string, number> = growStats(base, Number(mon.level || 1), cfg.grow || {});
         const held = (catalog.items || []).find((item: Record<string, any>) => item.id === state.holdItem && item.hold?.k === 'stat')?.hold;
         if (held && stats[held.stat] !== undefined) stats[held.stat] *= 1 + Number(held.pct || 0) / 100;
+        abilityStats(stats, { ability: state.ability }, 'dungeon', catalog);
         const restUntil = Date.parse(state.restUntil || '');
         const restMultiplier = restUntil > now.getTime() ? (Number(state.restSev || 1) >= 2 ? .25 : .5) : 1;
         const unit = { iid: instanceId, sid: mon.minimon_id, name: mon.nickname || sp.ten || instanceId, level: mon.level,
