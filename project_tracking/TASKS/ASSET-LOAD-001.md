@@ -15,7 +15,7 @@ Cơ chế tải asset tối ưu; chặn trải nghiệm chạy khi asset chưa c
 - `loadChain`: nguồn cuối có hạn (tối thiểu 30 giây), không còn chờ vô tận.
 - Preconnect GitHub/LH3; tải nền đội hình sau khi vào game.
 - Animation ưu tiên 1 (Owner yêu cầu 23/12): ô chờ lấp lánh rồi hiện dần cho avatar/vật phẩm; màn VS khi tìm đối thủ ở Global Champion và Đấu trực tiếp (lộ đối thủ 0,7 giây trước khi vào trận).
-- Animation ưu tiên 2, 3 (Owner yêu cầu 23/12): slime + mẹo ở màn chờ; Gacha/tiến hóa chờ ảnh mới; chuyển tầng Phiêu lưu/Dungeon; cổng quái + tiến độ khi gọi wave Tháp thủ; trứng lắc ở Gallery/Phòng tập. Chưa merge vào `main`.
+- Animation ưu tiên 2, 3 (Owner yêu cầu 23/12): slime + mẹo ở màn chờ; Gacha/tiến hóa chờ ảnh mới; chuyển tầng Phiêu lưu/Dungeon; cổng quái + tiến độ khi gọi wave Tháp thủ; trứng lắc ở Gallery/Phòng tập. Đã có trên `main` (74a19a6).
 - Không đổi luật chơi, dữ liệu, server. Dungeon chọn sẵn 3 loài quái xuất hiện thêm ở đầu tầng (vẫn ngẫu nhiên như cũ).
 
 ## Kiểm thử
@@ -33,3 +33,9 @@ Cơ chế tải asset tối ưu; chặn trải nghiệm chạy khi asset chưa c
 - Âm thanh, Phòng tập và Gallery chưa qua cổng. Gacha/tiến hóa chờ ảnh nhưng cho xem luôn nếu lỗi.
 - Lỗi có sẵn trên `main` với backend demo: Phiêu lưu báo `reading 'n'` trong `rgBadges` (ngoài phạm vi, chưa sửa).
 - Đã merge vào `main` theo yêu cầu Owner (23/12/2026). Claude chưa deploy; chưa có kết quả thử trên GAS/Vercel thật.
+
+## Cập nhật 24/12/2026
+- `main` (23/12, dc2ba85..39b01e2) đổi Đấu trường/Endless: tải theo đợt, ảnh lỗi thì vào trận bằng hình dự phòng (`skipOnError`, `noExit`). Đấu trường không còn chặn khi ảnh lỗi.
+- Vì vậy 2/21 kịch bản `AssetGate.ui.cjs` (Đấu trường ảnh lỗi, Endless ảnh lỗi) Failed trên `main`; giữ nguyên chờ Owner quyết định hành vi mong muốn.
+- 6 test `tests/raid/*` Failed trên `main` sạch (RaidCatalog, RaidCombatWiring, RaidE2E, RaidEngine, RaidIndependence, RaidSettlement).
+- Sửa cảnh cầu thang hở mép dưới: ở nhánh, chưa merge.

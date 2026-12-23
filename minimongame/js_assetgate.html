@@ -244,7 +244,7 @@ var LoadFx=(function(){
     '.lfx-floor{pointer-events:none;animation:lfxfade .95s ease-in forwards}@keyframes lfxfade{0%,70%{opacity:1}100%{opacity:0}}'+
     '.lfx-door{position:absolute;top:0;bottom:0;width:50.5%;background:linear-gradient(90deg,#3a2a16,#6b4a26 50%,#3a2a16);border:3px solid #1c130a;animation:lfxl .5s .35s cubic-bezier(.6,0,.4,1) forwards}.lfx-door.l{left:0}.lfx-door.r{right:0;animation-name:lfxr}'+
     '@keyframes lfxl{to{transform:translateX(-101%)}}@keyframes lfxr{to{transform:translateX(101%)}}'+
-    '.lfx-steps{position:absolute;inset:0;background:repeating-linear-gradient(180deg,#0d0f16 0 26px,#272c3d 26px 34px);animation:lfxdown .9s linear forwards}@keyframes lfxdown{to{transform:translateY(-68px)}}'+
+    '.lfx-steps{position:absolute;inset:0 0 -68px 0;background:repeating-linear-gradient(180deg,#0d0f16 0 26px,#272c3d 26px 34px);animation:lfxdown .9s linear forwards}@keyframes lfxdown{to{transform:translateY(-68px)}}'+
     '.lfx-label{position:relative;z-index:1;font-size:30px;font-weight:900;text-shadow:0 2px 8px #000;color:#ffd166}'+
     '.lfx-foe{position:relative;z-index:1;width:74px;height:62px;margin-top:10px;background:#05060a;border-radius:50% 50% 40% 40%;animation:lfxfoe .7s ease-out}.lfx-foe::before,.lfx-foe::after{content:"";position:absolute;top:26px;width:9px;height:9px;border-radius:50%;background:#ff6b6b}.lfx-foe::before{left:20px}.lfx-foe::after{right:20px}@keyframes lfxfoe{from{transform:scale(.3);opacity:0}}'+
     '#tdhole.lfx-gate{box-shadow:0 0 0 6px rgba(255,95,162,.6),0 0 34px 16px rgba(160,90,255,.85);border-radius:50%;animation:lfxgate .45s ease-in-out infinite alternate}@keyframes lfxgate{to{filter:brightness(1.8)}}'+
