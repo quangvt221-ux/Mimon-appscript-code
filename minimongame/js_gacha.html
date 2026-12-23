@@ -135,7 +135,9 @@ function gcRoll() {
   }).then(function (r) {
     var wait = Math.max(0, 1700 - (Date.now() - t0));
     if (!r || !r.success) { clearInterval(tick); gcClose(); toast((r && r.message) || 'Không quay được.'); return; }
-    GC.tm.push(setTimeout(function () { clearInterval(tick); gcReveal(o, r); }, wait));
+    var nsp = null; try { nsp = getSp(mapInst(r.instance).sid); } catch (e) { }
+    var tap = o.querySelector('#gc-tap'), gate = AssetGate.run([AssetGate.icon(nsp)], { title: 'Đang mở bóng', exitLabel: 'Xem luôn', bar: function (n, t) { if (n < t && tap) tap.textContent = 'Bóng đang rung…'; } });      /* vé đã trừ: lỗi ảnh vẫn mở được */
+    GC.tm.push(setTimeout(function () { gate.then(function () { clearInterval(tick); if (o.isConnected) gcReveal(o, r); }); }, wait));
   }).catch(function (e) { clearInterval(tick); gcClose(); toast('Mất kết nối khi quay. Đang kiểm tra lại vé…'); refreshData(function () { GC.info = null; if (CUR === 'gacha') renderGacha(); }); });
 }
 function gcReveal(o, r) {

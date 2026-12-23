@@ -155,7 +155,7 @@ function galLoop(ts){
   g.fillStyle='rgba(0,0,0,.28)';g.beginPath();g.ellipse(w/2,h*.86,w*.26,h*.045,0,0,7);g.fill();
   if(!img){
     if(e&&e.done&&!e.ok){g.fillStyle=tcol(sp.he);g.font='900 '+Math.round(h*.4)+'px sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText((sp.ten||'?').charAt(0),w/2,h*.5);g.font='700 12px sans-serif';g.fillStyle='#9aa7bd';g.fillText('Chưa có hình',w/2,h*.8)}
-    else{for(var i=0;i<3;i++){var b=Math.abs(Math.sin(t*4+i*.6));g.fillStyle=tcol(sp.he);g.beginPath();g.arc(w/2+(i-1)*22,h*.5-b*16,8,0,7);g.fill()}g.font='700 12px sans-serif';g.fillStyle='#9aa7bd';g.textAlign='center';g.fillText('Đang tải hình...',w/2,h*.72)}
+    else{LoadFx.egg(g,w/2,h*.45,h*.14,t,tcol(sp.he));g.font='700 12px sans-serif';g.fillStyle='#9aa7bd';g.textAlign='center';g.fillText('Đang tải hình...',w/2,h*.72)}
     var cl=$('#gal-cur');if(cl)cl.textContent='';return;
   }
   var row,fr,slot=Math.max(1.6,cols/fps*2);

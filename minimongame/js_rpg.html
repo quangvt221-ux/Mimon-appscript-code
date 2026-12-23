@@ -557,6 +557,7 @@ function rgEv(e){
     case 'newfoe':{
       var fi2=rgEl('rg-foei');if(fi2)fi2.style.visibility='';
       var fl=rgEl('rg-fl');if(fl)fl.textContent=RPG.st.floor;RPG.rd=0;
+      if(CUR==='rpg')LoadFx.floor('up',RPG.st.floor);
       rgSetInfo('foe',e.foe);rgBg();
       var nm=(getSp(e.foe.sid)||{}).ten||'Đối thủ',sp0=getSp(e.foe.sid);
       rgLog('Tầng '+RPG.st.floor+' · '+nm+' Lv'+e.foe.lv+' xuất hiện!','rd');
