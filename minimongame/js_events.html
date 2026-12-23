@@ -18,7 +18,7 @@ function releaseAsk(sid,done){
 document.addEventListener('click',function(e){
   var t=e.target.closest('[data-invtab],[data-tmtoggle],[data-open],[data-close],[data-pg],[data-tsave],[data-tundo],[data-bsug],[data-bundo],[data-bsave],[data-trm],[data-v],[data-go],[data-stage],[data-buy],[data-team],[data-sell],.sk,#b-quit,#r-home,#m-import,#m-sample,#m-export,#m-reset');
   if(!t)return;
-  if(t.dataset.v){showView(t.dataset.v);return}
+  if(t.dataset.v){var menu=t.closest('.mng');if(menu)menu.open=false;showView(t.dataset.v);return}
   if(t.dataset.invtab){S.f.invTab=t.dataset.invtab;playSfx('select');renderInv();return}
   if(t.dataset.tmtoggle){teamToggle(t.dataset.tmtoggle);return}
   if(t.dataset.go){if(t.dataset.go==='inv')S.f.invTab='kho';showView(t.dataset.go);return}
