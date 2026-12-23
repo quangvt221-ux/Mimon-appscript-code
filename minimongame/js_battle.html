@@ -112,7 +112,9 @@ function battleSprites(idx,wavePlan){
   var st=STAGES[idx],l=teamInsts().map(function(it){return getSp(it.sid)});
   if(st&&st.endless){st.preSp=endPick(st,4);st.preSp.forEach(function(p){l.push(getSp(p.id))})}      /* Endless: không tải cả kho, chỉ loài của wave 1; các wave sau tải trước trong wave trước */
   else if(st&&wavePlan){wavePlan.forEach(function(w){w.forEach(function(e){l.push(getSp(e.id))})})}
-  else if(st)st.pool.forEach(function(p){l.push(getSp(p.id))});
+  /* Trước khi API trả wavePlan, chỉ mồi ứng viên của wave hiện tại. Mồi cả
+     st.pool ở pointerdown của Arena đã khiến toàn bộ kho tải trước trận. */
+  else if(st)battleWaveCandidateSprites(idx,1).forEach(function(sp){l.push(sp)});
   l.forEach(function(sp){if(sp)preloadMoveFx([sp.move1,sp.move2])});teamInsts().forEach(function(it){preloadMoveFx([it.move1,it.move2])});
   return l.filter(Boolean);
 }
@@ -123,6 +125,21 @@ function battleAssets(idx,sps){
 }
 function battleCoreAssets(idx){
   return battleAssets(idx,teamInsts().map(function(it){return getSp(it.sid)}));
+}
+/* Nạp các sprite còn lại tuần tự khi đang ở màn chuẩn bị. Chỉ một ảnh nền
+   chạy mỗi lần và token hủy giúp thao tác vào trận ưu tiên tải thiết yếu. */
+var BATTLE_IDLE={token:0,timer:0};
+function battleIdleStop(){BATTLE_IDLE.token++;if(BATTLE_IDLE.timer){clearTimeout(BATTLE_IDLE.timer);BATTLE_IDLE.timer=0}}
+function battleIdleWarm(idx){
+  battleIdleStop();var token=BATTLE_IDLE.token,st=STAGES[idx];if(!st||st.endless)return;
+  var seen={},queue=(st.pool||[]).map(function(p){return getSp(p.id)}).filter(function(sp){if(!sp||seen[sp.id])return false;seen[sp.id]=1;return !!(sp.spriteSheetId&&sp.spriteSheetId!==PLACEHOLDER_ID)}),i=0;
+  function next(){
+    if(token!==BATTLE_IDLE.token||i>=queue.length)return;
+    var sp=queue[i++],e=IMGS[sp.id];if(!e||!e.done)spriteFor(sp);
+    function wait(){if(token!==BATTLE_IDLE.token)return;var cur=IMGS[sp.id];if(cur&&!cur.done){BATTLE_IDLE.timer=setTimeout(wait,250);return}next()}
+    BATTLE_IDLE.timer=setTimeout(wait,250);
+  }
+  BATTLE_IDLE.timer=setTimeout(next,700);
 }
 function battleWaveAssets(idx,entries){
   var sps=(entries||[]).map(function(e){var p=e&&(e.p||e);return getSp(p&&(p.id||p.sid))}).filter(Boolean);
@@ -146,6 +163,7 @@ function battlePrimeNextWave(){
   AssetGate.prime(battleWaveCandidateSprites(B.idx,n).map(function(sp){return AssetGate.sprite(sp)}));
 }
 function startBattle(idx,buffs){
+  battleIdleStop();
   var st=STAGES[idx];if(!st)return;
   if(st.endless){var os=STAGES.filter(function(s){return !s.endless}),ro=os[Math.floor(Math.random()*os.length)];if(ro){st.img=ro.img;st.imgM=ro.imgM}}
   var L=showBattleLoad(idx),wait=SYNC.arenaP?SYNC.arenaP.catch(function(){}):Promise.resolve();
