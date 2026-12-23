@@ -8,8 +8,8 @@ This repository is the code and project-operations source of truth for Minimon B
 |---|---|---|
 | `project_knowledge/` | Architecture and approved rules | Platform/system contracts, combat, modes, decisions, handoff |
 | `project_humanread/` | Human-facing guides | Explanations for designers/content authors |
-| `project_tracking/` | Active execution records | Tasks, coding tests, QA, incidents, releases |
-| `DONE/` | Completed-task archive | Owner-accepted work and durable evidence |
+| `project_tracking/` | Full task lifecycle | Active and completed tasks, coding tests, QA, incidents, releases |
+| `DONE/` | Legacy compatibility index | Links to completed task records now stored in `project_tracking/TASKS/COMPLETED/` |
 | `minimongame/` | GAS implementation | Google Apps Script game client/server files |
 | `vercel-app/` | Vercel implementation | Web app, API routes and Supabase integration |
 | `tests/` | Automated verification | Unit, integration, regression and UI tests |
@@ -18,12 +18,12 @@ This repository is the code and project-operations source of truth for Minimon B
 
 1. Read `project_knowledge/README.md` and the relevant domain contract before changing behavior.
 2. Check `project_knowledge/OPERATIONS/CURRENT_HANDOFF.md`, `DECISION_LOG.md` and `WORK_REGISTER.md` before starting work.
-3. Use `project_tracking/` for active tasks and evidence. Do not create a parallel task register under legacy documentation paths.
-4. Move a task to `DONE/` only after Owner acceptance; update `DONE/DONE_LIST.md`.
+3. Use `project_tracking/` for the complete task lifecycle and evidence. Active tasks stay in `TASKS/`; Owner-accepted records move to `TASKS/COMPLETED/`.
+4. Only mark a task Done after Owner acceptance; update `project_tracking/TASKS/README.md`. `DONE/` is a legacy compatibility index.
 5. Keep GAS and Vercel runtime results separate. A Git merge is not a GAS deployment; a successful GAS test does not prove Vercel behavior.
 6. Do not invent gameplay rules, IDs, stats, prices, rewards or configuration values.
 7. Do not merge, deploy, run production migrations or change live data without explicit Owner approval.
-8. Preserve completed technical reports as historical evidence when referenced by a DONE record. Do not treat old snapshots as current architecture.
+8. Preserve completed technical reports as historical evidence when referenced by a completed task record. Do not treat old snapshots as current architecture.
 
 ## Latest Raid status
 
