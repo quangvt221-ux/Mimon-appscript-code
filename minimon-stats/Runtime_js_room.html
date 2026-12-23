@@ -145,7 +145,7 @@ function roomDraw(){
 function roomTransBar(rm,lk){
   var tr=rm.trans||[];if(!tr.length)return '';
   var nr=tr.some(function(x){return !x.ready});
-  return '<div class="rmtrans"><span>🚚 '+tr.map(function(x){var it=roomInst(String(x.iid)),sp=it?getSp(it.sid):null;return esc(sp?sp.ten:'Minimon')}).join(', ')+(nr?' đang vận chuyển về, đang tính thu hoạch…':' đã về, sẵn sàng nhận')+'</span><button class="btn small gold'+(nr?'':' rmglow')+'" data-rmcollect="1"'+(nr?' disabled':lk)+'>'+(nr?'⏳ Đang tính…':'📦 Nhận thu hoạch')+'</button></div>';
+  return '<div class="rmtrans"><span>🚚 '+tr.map(function(x){var it=roomInst(String(x.iid)),sp=it?getSp(it.sid):null;return esc(sp?sp.ten:'Minimon')}).join(', ')+(nr?' đang vận chuyển về, đang tính thu hoạch…':' đã về, sẵn sàng nhận')+'</span><button class="btn small gold'+(nr?'':' rmglow')+'" data-rmcollect="1"'+(ROOM.busy?' disabled':'')+'>📦 Nhận thu hoạch</button></div>';
 }
 function roomRobotLive(rm){var rb=rm.robot;if(!rb)return 0;var st=ROOM.st,el=Math.max(0,roomNow()-(st.now||roomNow()));return Math.max(0,rb.hp-(rb.rate||0)*el/1000)}
 function roomRobotBar(rm,lk){
@@ -456,7 +456,8 @@ function roomLeaveDo(iid,quiet){
   roomEnq(function(){return api('roomLeave',[S.token,iid])},function(r){roomApplyQ(r);if(CUR==='room'&&!ROOM.q.length)roomDraw();roomPrepIfNeeded()});
 }
 function roomCollectDo(){
-  if(ROOM.busy||!roomTrCount()||roomTrUnready())return;
+  /* Backend chốt điều kiện và tự tính phần chưa prepare; không khóa nút theo cờ ready của tác vụ nền. */
+  if(ROOM.busy||!roomTrCount())return;
   /* Thu hoạch đã được tính sẵn lúc "chuẩn bị": hiện kết quả ngay, việc xoá bản ghi vận chuyển trên sheet chạy nền */
   var sums=[],iids=[];ROOM.st.rooms.forEach(function(r){(r.trans||[]).forEach(function(x){iids.push(String(x.iid));if(x.sum)sums.push(x.sum)})});
   if(sums.length===iids.length&&!ROOM.q.length&&!ROOM.qrun){
@@ -573,9 +574,9 @@ document.addEventListener('click',function(e){
   var t=e.target.closest('[data-rmenter],[data-rmleave],[data-rmcollect],[data-rmpick],[data-rmclose],[data-rmup],[data-rmrobot],[data-rmfurn],[data-rmretry],[data-rmall],#room-buy');if(!t)return;
   if(t.dataset.rmretry){renderRoom();return}
   if(t.dataset.rmclose){roomClose(t.dataset.rmclose);if(t.dataset.rmclose==='rm-sum'&&ROOM.lvq){var q=ROOM.lvq;ROOM.lvq=null;showLevelUps(q,null,'Đóng')}return}
+  if(t.dataset.rmcollect){roomCollectDo();return}
   if(!ROOM.ready){toast('Đang cập nhật phòng, đợi một chút rồi thao tác nhé.');return}
   if(t.dataset.rmall){var ak=t.dataset.rmall;if(ak==='leave'){gconfirm('Rút tất cả Minimon?','Mọi Minimon đang ở các phòng sẽ rời phòng cùng lúc và chuyển sang trạng thái vận chuyển. Bấm “Nhận thu hoạch” để nhận kết quả.','Rút tất cả',roomLeaveAll)}else roomAutoFill(ak);return}
-  if(t.dataset.rmcollect){roomCollectDo();return}
   if(t.dataset.rmup){roomUpDo(t.dataset.rmup);return}
   if(t.dataset.rmrobot){roomRobotDo(t.dataset.rmrobot);return}
   if(t.dataset.rmfurn){roomFurnDo(t.dataset.rmfurn);return}
