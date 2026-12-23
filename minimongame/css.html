@@ -48,6 +48,31 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .tgrp.mng .tab .ti{font-size:1.1em}
 .tgrp.mng .tab[aria-selected="true"]{background:var(--tc)}
 @media (max-width:560px){.tgrp.play .tab{flex:1 1 calc(50% - 8px);max-width:none;min-height:54px;padding:10px 12px;font-size:15.5px}.tgrp.mng .tab{flex:1 1 calc(33% - 8px);min-height:44px;padding:8px 8px;font-size:13px}.tab span{font-size:inherit}}
+/* Thanh điều hướng gọn: chế độ chơi ở một hàng cuộn ngang, quản lý mở trong một menu */
+.tabs{display:flex;align-items:flex-start;gap:10px}
+.tgrp.play{flex:1 1 auto;min-width:0}
+.tgrp.play .tgr{flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-inline:contain;scrollbar-width:thin;padding:2px 2px 5px}
+.tgrp.play .tab{flex:0 0 auto;min-height:48px;padding:8px 13px;font-size:15px;border-radius:11px;border-bottom-width:3px}
+.tgrp.play .tab .ti{font-size:1.25em}
+.tgrp.mng{position:relative;display:block;flex:0 0 auto}
+.manage-trigger{min-height:48px;padding:8px 15px;border-bottom-width:3px;white-space:nowrap}
+.manage-trigger .manage-caret{font-style:normal;font-size:12px;transition:transform .15s}
+.mng[open] .manage-caret{transform:rotate(180deg)}
+.manage-pop{position:absolute;z-index:20;right:0;top:calc(100% + 7px);width:min(430px,calc(100vw - 32px));padding:10px;background:var(--panel);border:1px solid var(--line);border-radius:13px;box-shadow:0 16px 36px #0009}
+.manage-pop .tgr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.manage-pop .tab{min-width:0;justify-content:flex-start;text-align:left;padding:8px 10px;min-height:44px}
+.manage-pop .tab span{overflow:hidden;text-overflow:ellipsis}
+.manage-pop .tab[hidden]{display:none!important}
+.manage-trigger::-webkit-details-marker{display:none}
+.manage-trigger{list-style:none}
+@media(max-width:680px){
+ .tabs{align-items:center;gap:7px}
+ .tgrp.play{min-width:0}
+ .tgrp.play .tab{min-height:46px;padding:7px 11px;font-size:14px}
+ .manage-trigger{min-height:46px;padding:7px 11px;font-size:14px}
+ .manage-pop{position:fixed;top:auto;right:max(10px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom));width:min(420px,calc(100vw - 20px));max-height:min(70vh,520px);overflow:auto}
+ .manage-pop .tgr{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
 @media (prefers-reduced-motion:reduce){.tab,.tab[aria-selected="true"]{animation:none;transition:none}}
 .btn:active:not(:disabled){transform:scale(.97)}
 h2{font-family:var(--f-display);font-weight:800;font-size:22px;margin:0;text-wrap:balance}
