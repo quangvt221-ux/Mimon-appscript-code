@@ -145,7 +145,7 @@ function roomDraw(){
 function roomTransBar(rm,lk){
   var tr=rm.trans||[];if(!tr.length)return '';
   var nr=tr.some(function(x){return !x.ready});
-  return '<div class="rmtrans"><span>🚚 '+tr.map(function(x){var it=roomInst(String(x.iid)),sp=it?getSp(it.sid):null;return esc(sp?sp.ten:'Minimon')}).join(', ')+(nr?' đang vận chuyển về, đang tính thu hoạch…':' đã về, sẵn sàng nhận')+'</span><button class="btn small gold'+(nr?'':' rmglow')+'" data-rmcollect="1"'+(ROOM.busy?' disabled':'')+'>📦 Nhận thu hoạch</button></div>';
+  return '<div class="rmtrans"><span>🚚 '+tr.map(function(x){var it=roomInst(String(x.iid)),sp=it?getSp(it.sid):null;return esc(sp?sp.ten:'Minimon')}).join(', ')+(nr?' đang vận chuyển về, đang tính thu hoạch…':' đã về, sẵn sàng nhận')+'</span><button class="btn small gold'+(nr?'':' rmglow')+'" data-rmcollect="1"'+(nr||ROOM.busy?' disabled':'')+'>'+(nr?'⏳ Đang tính…':'📦 Nhận thu hoạch')+'</button></div>';
 }
 function roomRobotLive(rm){var rb=rm.robot;if(!rb)return 0;var st=ROOM.st,el=Math.max(0,roomNow()-(st.now||roomNow()));return Math.max(0,rb.hp-(rb.rate||0)*el/1000)}
 function roomRobotBar(rm,lk){
@@ -456,8 +456,7 @@ function roomLeaveDo(iid,quiet){
   roomEnq(function(){return api('roomLeave',[S.token,iid])},function(r){roomApplyQ(r);if(CUR==='room'&&!ROOM.q.length)roomDraw();roomPrepIfNeeded()});
 }
 function roomCollectDo(){
-  /* Backend chốt điều kiện và tự tính phần chưa prepare; không khóa nút theo cờ ready của tác vụ nền. */
-  if(ROOM.busy||!roomTrCount())return;
+  if(ROOM.busy||!roomTrCount()||roomTrUnready())return;
   /* Thu hoạch đã được tính sẵn lúc "chuẩn bị": hiện kết quả ngay, việc xoá bản ghi vận chuyển trên sheet chạy nền */
   var sums=[],iids=[];ROOM.st.rooms.forEach(function(r){(r.trans||[]).forEach(function(x){iids.push(String(x.iid));if(x.sum)sums.push(x.sum)})});
   if(sums.length===iids.length&&!ROOM.q.length&&!ROOM.qrun){
