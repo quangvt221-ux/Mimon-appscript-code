@@ -86,7 +86,7 @@ function endRoll(st,wn,sps){
 }
 function endAssets(nx){return AssetGate.squad(nx.q.map(function(e){return getSp(e.p.id)}))}
 function endPre(nx){AssetGate.prime(endAssets(nx))}
-function endReady(nx){return endAssets(nx).every(function(it){var e=it.get();return !e||e.done})}
+function endReady(nx){return endAssets(nx).filter(Boolean).every(function(it){var e=it.get();return !e||e.done})}
 function endHold(dt){
   if(!B.stage.endless||!B.nextQ||endReady(B.nextQ))return false;
   B.holdT=(B.holdT||0)+dt;
