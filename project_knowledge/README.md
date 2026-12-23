@@ -5,7 +5,7 @@ Nguồn chuẩn hiện hành cho kiến trúc, contract hệ thống và quyết
 ## Phạm vi
 - Chứa tài liệu kiến trúc, hệ thống, gameplay, nội dung, vận hành, QA, quyết định và handoff.
 - Đây là nguồn kiến trúc chuẩn; không phải nơi ghi task đang triển khai.
-- Task đang làm được theo dõi tại `project_tracking/`; task được Owner chấp nhận hoàn thành chuyển vào `DONE/`.
+- Toàn bộ vòng đời task được quản lý tại `project_tracking/`: task đang làm ở `TASKS/`, task được Owner chấp nhận hoàn thành ở `TASKS/COMPLETED/`. `DONE/` chỉ là chỉ mục tương thích cũ.
 - Handoff và decision log trong thư mục `OPERATIONS/` phải được cập nhật sau mỗi thay đổi kiến trúc hoặc mốc nghiệm thu quan trọng.
 - Các gói tài liệu V2 cũ chỉ là snapshot lịch sử; không dùng thay cho kiến trúc và trạng thái hiện hành trong repository.
 
