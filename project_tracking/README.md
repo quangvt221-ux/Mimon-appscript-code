@@ -3,11 +3,9 @@
 Khu vực theo dõi công việc đang diễn ra của Minimon Battle: task, coding test, QA evidence, log, incident và release. Đây là sổ vận hành theo thời gian, tách khỏi tài liệu nền tảng trong `project_knowledge` và tài liệu thiết kế trong `project_humanread`.
 
 ## Cấu trúc
-
-- `TASKS/`: danh mục task và hồ sơ từng task, gồm `MOVE-LEARNSET-001`.
-- `CODING_TESTS/`: có record `TEST-20261222-001-movesheet-pricing.md`.
-- `CODING_TESTS/`: kế hoạch, kết quả coding test, test kỹ thuật và bằng chứng.
-- `LOGS/`: nhật ký công việc, thay đổi, điều tra và phiên làm việc.
+- `TASKS/`: danh mục task và hồ sơ từng task.
+- `CODING_TESTS/`: kế hoạch, kết quả coding test và bằng chứng.
+- `LOGS/`: nhật ký công việc, tài liệu trạng thái/snapshot và đề xuất chưa duyệt; không thay thế canonical knowledge.
 - `INCIDENTS/`: lỗi nghiêm trọng, sự cố môi trường/dữ liệu và xử lý.
 - `RELEASES/`: checklist, biên bản kiểm thử và lịch sử phát hành.
 - `templates/`: mẫu thống nhất để tạo record.
