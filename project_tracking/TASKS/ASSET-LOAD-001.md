@@ -14,15 +14,16 @@ Cơ chế tải asset tối ưu; chặn trải nghiệm chạy khi asset chưa c
 - Đấu trường/Endless, Phiêu lưu, Chiến thuật, Tháp thủ, Global Champion, Đấu trực tiếp, Dungeon, cảnh Raid gọi cổng này.
 - `loadChain`: nguồn cuối có hạn (tối thiểu 30 giây), không còn chờ vô tận.
 - Preconnect GitHub/LH3; tải nền đội hình sau khi vào game.
+- Animation ưu tiên 1 (Owner yêu cầu 23/12): ô chờ lấp lánh rồi hiện dần cho avatar/vật phẩm; màn VS khi tìm đối thủ ở Global Champion và Đấu trực tiếp (lộ đối thủ 0,7 giây trước khi vào trận).
 - Không đổi luật chơi, dữ liệu, server. Dungeon chọn sẵn 3 loài quái xuất hiện thêm ở đầu tầng (vẫn ngẫu nhiên như cũ).
 
 ## Kiểm thử
 | Lớp | Kết quả | Ghi chú |
 |---|---|---|
-| Kịch bản Chromium `tests/assetgate/AssetGate.ui.cjs` | Passed 12/12 | Backend demo / API giả, ảnh giả chậm và lỗi |
+| Kịch bản Chromium `tests/assetgate/AssetGate.ui.cjs` | Passed 17/17 | Backend demo / API giả, ảnh giả chậm và lỗi |
 | `tests/*.selftest.cjs`, `tests/raid/*` | 12 Passed, 3 Failed | RaidCatalog, RaidE2E, RaidEngine (parity GAS/Vercel) lỗi y hệt trên `main` 043d792 sạch |
 | Build Vercel `build-client.mjs` | Passed | |
-| Đấu trực tiếp, Raid khi ảnh chậm, quái mới giữa RPG/TD/Dungeon | Not Run | |
+| Raid khi ảnh chậm, quái mới giữa RPG/TD/Dungeon | Not Run | |
 | GAS thật, Vercel thật, điện thoại | Not Run | |
 
 ## Giới hạn / việc cần Owner

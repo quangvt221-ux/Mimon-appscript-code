@@ -90,21 +90,25 @@ var AC=(function(){
     if(loading||active())return;
     var it=liveInsts().filter(function(i){return i.iid===sel.iid})[0];if(!it)return;
     var msp=getSp(it.sid);if(!msp)return;
-    if(S.demo){loading=true;var pool=allSpecies().filter(function(s){return s&&String(s.doHiem||'').toLowerCase()===selLv().rarity.toLowerCase()}),demoFoe=pool[Math.floor(Math.random()*pool.length)]||allSpecies()[0];if(demoFoe)prepareStart(it,msp,demoFoe,null).then(function(){loading=false;if(CUR==='action')render()});return}
+    if(S.demo){loading=true;var pool=allSpecies().filter(function(s){return s&&String(s.doHiem||'').toLowerCase()===selLv().rarity.toLowerCase()}),demoFoe=pool[Math.floor(Math.random()*pool.length)]||allSpecies()[0];if(demoFoe)prepareStart(it,msp,demoFoe,null,VsScreen.show(msp,'Đang ghép đối thủ…')).then(function(){loading=false;if(CUR==='action')render()});return}
     loading=true;var btn=$('#ac-go');if(btn){btn.disabled=true;btn.textContent='Ghép đối thủ…'}
+    var vs=VsScreen.show(msp,'Đang ghép đối thủ…');
     var requestId=getPendingStartRequestId(it.iid,sel.lv);
     api('actionStart',[S.token,it.iid,sel.lv,requestId]).then(function(r){
       if(!r||!r.success){toast((r&&r.message)||'Không thể bắt đầu trận.');loadActionInfo(true);return}
       clearPendingStartRequest();
       actionState=r;actionInfoAt=Date.now();var fsp=getSp(r.foeId);if(!fsp){toast('Không tìm thấy đối thủ trong catalog.');api('actionFinish',[S.token,r.runId,'quit']);return}
-      return prepareStart(it,msp,fsp,r);
-    }).catch(netErr).then(function(){loading=false;if(CUR==='action')render()});
+      return prepareStart(it,msp,fsp,r,vs);
+    }).catch(netErr).then(function(){vs.close();loading=false;if(CUR==='action')render()});
   }
-  function prepareStart(it,msp,fsp,match){
-    if(!fsp)return Promise.resolve();var my=++run;
+  function prepareStart(it,msp,fsp,match,vs){
+    if(!fsp){if(vs)vs.close();return Promise.resolve()}var my=++run;
     var need=AssetGate.squad([msp,fsp],[it.move1,it.move2]).concat(AssetGate.common()),stages=STAGES.filter(function(s){return !s.endless}),bgSt=stages.length?stages[Math.floor(Math.random()*stages.length)]:null;
     need.push(AssetGate.stage(bgSt,false),AssetGate.stage(bgSt,true));
-    return AssetGate.run(need,{title:'Đang tải trận đấu',exitLabel:'Huỷ trận'}).then(function(ok){if(my!==run||CUR!=='action')return;if(ok)begin(it,fsp,match,bgSt);else{if(match)api('actionFinish',[S.token,match.runId,'quit']);showView('action')}}).catch(function(e){if(match)api('actionFinish',[S.token,match.runId,'quit']);netErr(e)});
+    return AssetGate.run(need,{title:'Đang tải trận đấu',exitLabel:'Huỷ trận',bar:vs&&vs.bar}).then(function(ok){
+      var shown=ok&&vs&&my===run&&CUR==='action'?vs.reveal(fsp):Promise.resolve();
+      return shown.then(function(){if(vs)vs.close();if(my!==run||CUR!=='action')return;if(ok)begin(it,fsp,match,bgSt);else{if(match)api('actionFinish',[S.token,match.runId,'quit']);showView('action')}});
+    }).catch(function(e){if(vs)vs.close();if(match)api('actionFinish',[S.token,match.runId,'quit']);netErr(e)});
   }
   function begin(it,fsp,match,bgSt){
     var st=bgSt||{id:'ACT',name:'Đấu trực tiếp',pool:[],img:'',imgM:''};

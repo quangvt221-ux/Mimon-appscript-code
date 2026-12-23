@@ -200,6 +200,13 @@ body[data-view=manage]{background:radial-gradient(900px 520px at 50% -10%,#5a2a8
 .avatar{position:relative}
 .btn .iicon{display:inline-grid;vertical-align:middle;border-radius:5px;margin-right:2px}
 .avatar.lg{width:74px;height:74px;border-radius:18px;font-size:34px}
+/* ô chờ ảnh: vệt sáng chạy (.ld), ảnh mới về thì hiện dần (.ldin). Dùng ::after để không đè animation của sprite */
+.avatar.ld{overflow:hidden}
+.avatar.ld::after{content:'';position:absolute;inset:0;pointer-events:none;border-radius:inherit;background:linear-gradient(105deg,transparent 30%,rgba(255,255,255,.6) 50%,transparent 70%) no-repeat;background-size:250% 100%;animation:ldsheen 1.2s linear 50 both}
+@keyframes ldsheen{from{background-position:130% 0}to{background-position:-30% 0}}
+.avatar.ldin::after{content:'';position:absolute;inset:0;pointer-events:none;border-radius:inherit;background:var(--panel2,#1b2130);animation:ldfade .4s ease-out both}
+@keyframes ldfade{from{opacity:1}to{opacity:0}}
+@media (prefers-reduced-motion:reduce){.avatar.ld::after{animation:none;opacity:.4}}
 /* ===== Đội hình kéo thả ===== */
 #team-ed .slot{position:relative;flex:1 1 170px;min-height:92px;border:2px dashed var(--line);transition:border-color .15s,background .15s,transform .15s;touch-action:none;cursor:grab}
 #team-ed .slot.has{border-style:solid;border-color:#3a4766;background:linear-gradient(135deg,var(--panel2),#1a2132)}

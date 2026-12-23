@@ -169,4 +169,49 @@ var AssetGate=(function(){
   }
   return {run:run,ready:ready,warm:warm,sprite:sprite,sheet:sheet,stage:stage,named:named,tile:tile,iso:iso,moves:moves,common:common,squad:squad};
 })();
+
+/* =====================================================================
+   MÀN VS khi tìm đối thủ (Global Champion, Đấu trực tiếp).
+   var v=VsScreen.show(spCuaMinh,'Đang tìm đối thủ')
+     v.bar(done,total)  tiến độ tải hình (dùng làm opts.bar của AssetGate.run)
+     v.reveal(spDich)   -> Promise, lộ đối thủ một nhịp ngắn
+     v.close()          gọi nhiều lần cũng được
+   Bóng đối thủ chỉ xoay trong những Minimon đã có ảnh sẵn (không tải thêm gì).
+   ===================================================================== */
+var VsScreen=(function(){
+  var st=document.createElement('style');
+  st.textContent='.vsx{position:fixed;inset:0;z-index:300;display:grid;place-items:center;background:radial-gradient(900px 600px at 50% 45%,#2a1f4a 0%,#0a0d14 75%);color:var(--fg);overflow:hidden}'+
+    '.vsx-box{display:flex;flex-direction:column;align-items:center;gap:16px;width:min(520px,92vw)}.vsx-row{display:flex;align-items:center;justify-content:center;gap:clamp(12px,5vw,38px)}'+
+    '.vsx-side{display:flex;flex-direction:column;align-items:center;gap:8px;width:118px;text-align:center;font-weight:800;font-size:13px}.vsx-side .avatar{width:100px;height:100px;border-radius:24px;font-size:46px}'+
+    '.vsx-me{animation:vsL .4s ease-out both}.vsx-foe{animation:vsR .4s ease-out both}.vsx-foe.q .avatar{filter:brightness(0) invert(.28)}.vsx-foe.on .avatar-wrap{animation:vsPop .35s ease-out}'+
+    '.vsx-q{width:100px;height:100px;border-radius:24px;display:grid;place-items:center;background:#1b2130;font-size:52px;color:#8d99b5}'+
+    '.vsx-vs{font-size:40px;font-weight:900;font-style:italic;color:#ffd166;text-shadow:0 0 18px #ff5fa2;animation:vsBeat .8s ease-in-out infinite}.vsx-t{font-size:17px;font-weight:900}.vsx .ldbar{width:min(320px,80vw)}'+
+    '@keyframes vsL{from{transform:translateX(-60px);opacity:0}}@keyframes vsR{from{transform:translateX(60px);opacity:0}}@keyframes vsBeat{50%{transform:scale(1.18)}}@keyframes vsPop{from{transform:scale(1.4);filter:brightness(2.5)}}'+
+    '@media (prefers-reduced-motion:reduce){.vsx *{animation:none!important}}';
+  document.head.appendChild(st);
+  function loaded(sp){var e=IMGS[sp.id]||ICONS[sp.id];return !!(e&&e.ok)}
+  function show(me,title){
+    var o=document.createElement('div');o.className='vsx';o.setAttribute('role','status');
+    o.innerHTML='<div class="vsx-box"><div class="vsx-row"><div class="vsx-side vsx-me">'+(me?avatar(me):'')+'<span></span></div><div class="vsx-vs">VS</div><div class="vsx-side vsx-foe q"><div class="avatar-wrap"><div class="vsx-q">?</div></div><span>???</span></div></div>'+
+      '<div class="vsx-t"></div><div class="ldbar" hidden><i></i></div><button class="btn small" hidden>Ẩn màn chờ</button></div>';
+    var q=function(s){return o.querySelector(s)},foe=q('.vsx-foe'),wrap=q('.avatar-wrap'),iv=0,tm=0,closed=false;
+    q('.vsx-me span').textContent=me?me.ten:'';q('.vsx-t').textContent=title||'Đang tìm đối thủ…';
+    var pool=[];try{pool=S.minimon.filter(loaded)}catch(e){}
+    if(pool.length>1){var i=0;iv=setInterval(function(){i=(i+1+Math.floor(Math.random()*(pool.length-1)))%pool.length;wrap.innerHTML=avatar(pool[i])},160)}
+    var btn=q('button');tm=setTimeout(function(){btn.hidden=false},15000);      /* máy chủ quá lâu: cho ẩn, yêu cầu vẫn chạy tiếp */
+    var api_={
+      bar:function(n,t){if(closed||!t)return;q('.ldbar').hidden=false;q('.ldbar i').style.width=Math.round(n/t*100)+'%';q('.vsx-t').textContent=n<t?'Đang tải đối thủ '+n+'/'+t:'Sẵn sàng!'},
+      reveal:function(sp){
+        if(closed||!sp)return Promise.resolve();clearInterval(iv);
+        wrap.innerHTML=avatar(sp);foe.classList.remove('q');foe.classList.add('on');q('.vsx-foe span').textContent=sp.ten;q('.vsx-t').textContent='Đã tìm thấy đối thủ!';
+        return new Promise(function(r){setTimeout(r,700)});
+      },
+      close:function(){if(closed)return;closed=true;clearInterval(iv);clearTimeout(tm);o.remove()}
+    };
+    btn.onclick=api_.close;
+    document.body.appendChild(o);
+    return api_;
+  }
+  return {show:show};
+})();
 </script>

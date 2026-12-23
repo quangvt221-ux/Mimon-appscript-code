@@ -125,16 +125,18 @@ function iconFor(sp){
 function pumpIcons(){
   while(IQ.run<IQ.max&&IQ.q.length){
     var j=IQ.q.shift();IQ.run++;
-    (function(j){loadChain(j.e,driveUrls(j.sp.spriteSheetId,512),function(ok){IQ.run--;if(ok)updateAvatars(j.sp);pumpIcons()})})(j);
+    (function(j){loadChain(j.e,driveUrls(j.sp.spriteSheetId,512),function(ok){IQ.run--;if(ok)updateAvatars(j.sp);else $$('.avatar.ld[data-sp="'+j.sp.id+'"]').forEach(function(el){el.classList.remove('ld')});pumpIcons()})})(j);
   }
 }
+/* Thay ô chờ bằng ảnh: ô đang lấp lánh thì cho ảnh hiện dần */
+function ldSwap(old,el){if(old.classList.contains('ld')&&!el.classList.contains('ld'))el.classList.add('ldin');old.replaceWith(el)}
 /* Cập nhật tại chỗ khi ảnh về, không dựng lại cả trang */
 function updateAvatars(sp){
   $$('.avatar[data-sp="'+sp.id+'"]').forEach(function(el){
     if(el.dataset.img==='1'||el.classList.contains('fx-glow'))return;
-    var cls=el.className.split(/\s+/).filter(function(c){return c&&c!=='avatar'&&c!=='anim'}).join(' ');
+    var cls=el.className.split(/\s+/).filter(function(c){return c&&c!=='avatar'&&c!=='anim'&&c!=='ld'&&c!=='ldin'}).join(' ');
     var tmp=document.createElement('div');tmp.innerHTML=avatar(sp,cls);
-    if(tmp.firstChild&&tmp.firstChild.dataset.img==='1')el.replaceWith(tmp.firstChild);
+    if(tmp.firstChild&&tmp.firstChild.dataset.img==='1')ldSwap(el,tmp.firstChild);
   });
 }
 /* Tải trước sprite đầy đủ cho một nhóm Minimon (đội + quái của màn); quá hạn thì bỏ qua */
@@ -263,9 +265,9 @@ function asRefresh(src){
     var p=sp.iconId&&ASP[sp.iconId];if(!p||p.src!==src)return;
     $$('.avatar[data-sp="'+sp.id+'"]').forEach(function(el){
       if(el.dataset.asv==='1'||el.classList.contains('fx-glow'))return;
-      var cls=el.className.split(/\s+/).filter(function(c){return c&&c!=='avatar'&&c!=='anim'&&c!=='asa'}).join(' ');
+      var cls=el.className.split(/\s+/).filter(function(c){return c&&c!=='avatar'&&c!=='anim'&&c!=='asa'&&c!=='ld'&&c!=='ldin'}).join(' ');
       var tmp=document.createElement('div');tmp.innerHTML=avatar(sp,cls);
-      if(tmp.firstChild&&tmp.firstChild.dataset.asv==='1')el.replaceWith(tmp.firstChild);
+      if(tmp.firstChild&&(tmp.firstChild.dataset.asv==='1'||el.classList.contains('ld')))ldSwap(el,tmp.firstChild);      /* asset lỗi: chuyển sang sprite cũ / chữ cái */
     });
   });
   (S.items||[]).forEach(function(it){
@@ -273,7 +275,7 @@ function asRefresh(src){
     $$('[data-ii="'+it.id+'"]').forEach(function(el){
       if(el.dataset.asv==='1')return;
       var tmp=document.createElement('div');tmp.innerHTML=itemIcon(it,parseInt(el.style.width)||56);
-      if(tmp.firstChild&&tmp.firstChild.dataset.asv==='1')el.replaceWith(tmp.firstChild);
+      if(tmp.firstChild&&(tmp.firstChild.dataset.asv==='1'||el.classList.contains('ld')))ldSwap(el,tmp.firstChild);
     });
   });
 }

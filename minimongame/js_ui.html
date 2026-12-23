@@ -81,7 +81,8 @@ function avatar(sp,cls){var c=tcol(sp.he),c2=sp.he2?tcol(sp.he2):'',img=null;cls
   if(!ar)img=iconFor(sp);                               /* không phải mã asset (hoặc ảnh lỗi): dùng frame front của sprite sheet như cũ */
   if(img){var cols=sp.sheetCols||4,rows=sp.sheetRows||6,an=UI_CONFIG.frontAnim&&cols>1,dur=(cols/Math.max(1,sp.animFps||8)).toFixed(2);
     return '<div class="avatar'+cls+(an?' anim':'')+'" data-sp="'+esc(sp.id)+'" data-img="1" style="'+(an?'--dur:'+dur+'s;--n:'+cols+';--end:'+(cols/(cols-1)*100).toFixed(4)+'%;':'')+'background:#10131a url(\''+esc(img.src)+'\') 0 0/'+(cols*100)+'% '+(rows*100)+'% no-repeat;box-shadow:inset 0 0 0 2px '+c+(c2?',inset 0 0 0 4px '+c2:'')+'"></div>'}
-  return '<div class="avatar'+cls+'" data-sp="'+esc(sp.id)+'" style="background:'+(c2?'linear-gradient(135deg,'+c+' 50%,'+c2+' 50%)':c)+';color:'+textOn(c)+'">'+esc((sp.ten||'?').charAt(0))+'</div>'}
+  var e=ICONS[sp.id],wait=(ar&&ar.pending)||(!ar&&e&&!e.done);      /* ảnh đang về: ô lấp lánh; lỗi/không khai báo ảnh: chữ cái như cũ */
+  return '<div class="avatar'+cls+(wait?' ld':'')+'" data-sp="'+esc(sp.id)+'" style="background:'+(c2?'linear-gradient(135deg,'+c+' 50%,'+c2+' 50%)':c)+';color:'+textOn(c)+'">'+esc((sp.ten||'?').charAt(0))+'</div>'}
 function statBox(st){function c(l,k,v){return '<div><b>'+l+'</b><span data-st="'+k+'">'+v+'</span></div>'}
   return '<div class="stats'+(st.satk!=null?' s7':'')+'">'+c('HP','hp',Math.round(st.hp))+c('ATK','atk',Math.round(st.atk))+c('DEF','def',Math.round(st.def))+(st.satk!=null?c('SATK','satk',Math.round(st.satk))+c('SDEF','sdef',Math.round(st.sdef)):'')+c('SPE','spe',Math.round(st.spe))+'<div><b>CRIT</b><span data-st="crit">'+(Math.round(st.crit*10)/10)+'</span>%</div></div>'}
 function moveLine(id){var m=MOVES[id];if(!m)return '<span class="muted small">'+esc(id)+'</span>';return '<div class="mvl"><div class="mvh">'+chip(m.type)+'<b>'+esc(m.name)+'</b></div><div class="mvm">'+(m.power>0?'Sức mạnh '+m.power:'Trạng thái')+' · Chính xác '+m.acc+'% · '+m.cd+'s</div></div>'}
@@ -355,12 +356,12 @@ function iiStyle(it,url){var q=iiPos(it);if(!q)return 'background:url(\''+url+'\
 function itemIcon(it,size){
   size=size||56;var bg=it.loai==='BUFF'?'var(--accent)':'var(--gold)';
   var ar=it.iconId?asResolve(it.iconId):null;           /* Kho asset */
-  if(ar&&ar.pending)return '<div class="avatar iicon" data-ii="'+esc(it.id)+'" style="width:'+size+'px;height:'+size+'px;background:'+bg+';color:#10131a">'+itemFallback(it)+'</div>';
+  if(ar&&ar.pending)return '<div class="avatar iicon ld" data-ii="'+esc(it.id)+'" style="width:'+size+'px;height:'+size+'px;background:'+bg+';color:#10131a">'+itemFallback(it)+'</div>';
   if(ar)return '<div class="avatar iicon'+(ar.anim?' asa':'')+'" data-ii="'+esc(it.id)+'" data-asv="1" style="width:'+size+'px;height:'+size+'px;'+ar.vars+ar.css+'"></div>';
   var e=it.iconId?IIC[it.iconId]:null;
-  if(it.iconId&&!e){e=IIC[it.iconId]={ok:false,done:false,img:new Image(),n:0};loadChain(e,driveUrls(it.iconId,iiPos(it)?1024:256),function(ok){if(!ok)return;var u=e.img.src;(S.items||[]).forEach(function(x){if(x.iconId!==it.iconId)return;document.querySelectorAll('[data-ii="'+x.id+'"]').forEach(function(n){n.setAttribute('style','width:'+n.style.width+';height:'+n.style.height+';'+iiStyle(x,esc(u)));n.textContent=''})})})}
+  if(it.iconId&&!e){e=IIC[it.iconId]={ok:false,done:false,img:new Image(),n:0};loadChain(e,driveUrls(it.iconId,iiPos(it)?1024:256),function(ok){var u=ok?e.img.src:'';(S.items||[]).forEach(function(x){if(x.iconId!==it.iconId)return;document.querySelectorAll('[data-ii="'+x.id+'"]').forEach(function(n){if(!ok){n.classList.remove('ld');return}if(n.classList.contains('ld')){n.classList.remove('ld');n.classList.add('ldin')}n.setAttribute('style','width:'+n.style.width+';height:'+n.style.height+';'+iiStyle(x,esc(u)));n.textContent=''})})})}
   if(e&&e.ok)return '<div class="avatar iicon" data-ii="'+esc(it.id)+'" style="width:'+size+'px;height:'+size+'px;'+iiStyle(it,esc(e.img.src))+'"></div>';
-  return '<div class="avatar iicon" data-ii="'+esc(it.id)+'" style="width:'+size+'px;height:'+size+'px;background:'+bg+';color:#10131a">'+itemFallback(it)+'</div>';
+  return '<div class="avatar iicon'+(e&&!e.done?' ld':'')+'" data-ii="'+esc(it.id)+'" style="width:'+size+'px;height:'+size+'px;background:'+bg+';color:#10131a">'+itemFallback(it)+'</div>';
 }
 function statName(k){return {hp:'HP',atk:'ATK',def:'DEF',satk:'SATK',sdef:'SDEF',spe:'SPE',crit:'CRIT'}[k]||k}
 

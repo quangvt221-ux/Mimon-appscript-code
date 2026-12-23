@@ -219,17 +219,20 @@ function gcStartFight(iid){
   if(GCP.busy||B)return;
   var it=S.inv.filter(function(i){return String(i.iid)===String(iid)})[0],why=gcFightUnavailableReason(it);if(why){toast(why);if(CUR==='gc')gcLoad(function(){gcDraw()});return}
   GCP.busy=true;
-  var ld=document.createElement('div');ld.className='tsl';ld.id='gc-ld';ld.textContent='Đang tìm đối thủ…';document.body.appendChild(ld);
-  var hide=function(){var e=document.getElementById('gc-ld');if(e)e.remove()};
+  var vs=VsScreen.show(getSp(it.sid),'Đang tìm đối thủ…');
+  var hide=function(){vs.close()};
   var mine=[getSp(it.sid)],gcBase=function(sps,ids){return AssetGate.squad(sps,ids).concat(AssetGate.common())};
-  AssetGate.run(gcBase(mine,[it.move1,it.move2])).then(function(go){      /* đủ hình của mình mới tìm đối thủ (tránh mất lượt giờ) */
+  AssetGate.run(gcBase(mine,[it.move1,it.move2]),{bar:vs.bar}).then(function(go){      /* đủ hình của mình mới tìm đối thủ (tránh mất lượt giờ) */
   if(!go){GCP.busy=false;hide();return}
   return (SYNC.arenaP?SYNC.arenaP.catch(function(){}):Promise.resolve()).then(function(){return (SYNC.gcP?SYNC.gcP.catch(function(){}):Promise.resolve())}).then(function(){return api('gcStart',[S.token,iid])}).then(function(x){
     if(!x||!x.success){GCP.busy=false;hide();toast((x&&x.message)||'Không vào được trận.');gcLoad(function(){gcDraw()});return}
     S.off=x.serverNow-Date.now();if(GCP.st)GCP.st.readyAt=x.readyAt;
     var oi=mapInst(x.opp.inst),osp=getSp(oi.sid),sps=[getSp(it.sid),osp].filter(Boolean);
     sps.forEach(function(sp){preloadMoveFx([sp.move1,sp.move2])});preloadMoveFx([it.move1,it.move2,oi.move1,oi.move2]);
-    return AssetGate.run(gcBase(sps,[it.move1,it.move2,oi.move1,oi.move2]),{title:'Đang tải đối thủ',exitLabel:'Bỏ trận (có thể mất lượt giờ này)'}).then(function(ok){GCP.busy=false;hide();if(ok)startGcBattle(x,it);else gcLoad(function(){gcDraw()})});
+    return AssetGate.run(gcBase(sps,[it.move1,it.move2,oi.move1,oi.move2]),{title:'Đang tải đối thủ',exitLabel:'Bỏ trận (có thể mất lượt giờ này)',bar:vs.bar}).then(function(ok){
+      if(!ok){GCP.busy=false;hide();gcLoad(function(){gcDraw()});return}
+      return vs.reveal(osp).then(function(){GCP.busy=false;hide();startGcBattle(x,it)});
+    });
   });
   }).catch(function(e){GCP.busy=false;hide();netErr(e)});
 }

@@ -136,6 +136,42 @@ const results = [];
     assert.strictEqual(await ev(() => endHold(0.1)), false);
     await ev(() => { B = null; });
   });
+  await step('Ô chờ lấp lánh: đang tải thì .ld, ảnh về thì thay và hiện dần', async () => {
+    delay = 1200;
+    await ev(() => { const h = document.createElement('div'); h.id = 'ldt'; document.body.appendChild(h); h.innerHTML = avatar(S.minimon[1]) + itemIcon({ id: 'I1', loai: 'BUFF', ten: 'x', iconId: 'ICONTEST_abcdefghij' }, 56); S.items = [{ id: 'I1', loai: 'BUFF', iconId: 'ICONTEST_abcdefghij' }]; });
+    assert.strictEqual(await page.locator('#ldt .avatar.ld').count(), 2);
+    await page.waitForFunction(() => document.querySelectorAll('#ldt .avatar.ldin').length === 2 && !document.querySelector('#ldt .ld'), null, { timeout: 15000 });
+    assert.strictEqual(await page.locator('#ldt .avatar[data-img="1"]').count(), 1);
+  });
+  await step('Ô chờ lấp lánh: ảnh lỗi thì dừng lấp lánh, về chữ cái', async () => {
+    mode = 'fail';
+    await ev(() => { const h = document.createElement('div'); h.id = 'ldt'; document.body.appendChild(h); h.innerHTML = avatar(S.minimon[1]); });
+    assert.strictEqual(await page.locator('#ldt .avatar.ld').count(), 1);
+    await page.waitForFunction(() => !document.querySelector('#ldt .ld'), null, { timeout: 20000 });
+  });
+  await step('VS: Global Champion hiện VS, lộ đối thủ rồi mới vào trận, đóng sạch', async () => {
+    await ev(() => { window.LOG = []; const foe = S.minimon[2]; window.FOE = foe.ten; gcFightUnavailableReason = () => ''; mapInst = (x) => x;
+      startGcBattle = () => LOG.push('start:' + !!document.querySelector('.vsx'));
+      api = () => new Promise((r) => setTimeout(() => r({ success: true, serverNow: Date.now(), opp: { inst: { sid: foe.id } } }), 900)); gcStartFight(S.inv[0].iid); });
+    await sleep(400); assert.strictEqual(await page.locator('.vsx .vsx-foe.q').count(), 1);
+    await page.waitForSelector('.vsx .vsx-foe.on', { timeout: 20000 });
+    if (process.env.SHOT_VS) await page.screenshot({ path: process.env.SHOT_VS });
+    assert.strictEqual(await page.locator('.vsx .vsx-foe span').textContent(), await ev(() => FOE));
+    await page.waitForFunction(() => LOG.length === 1); assert.deepStrictEqual(await ev(() => LOG), ['start:false']);
+  });
+  await step('VS: máy chủ từ chối thì đóng màn VS', async () => {
+    await ev(() => { gcFightUnavailableReason = () => ''; gcLoad = () => {}; api = () => Promise.resolve({ success: false, message: 'x' }); gcStartFight(S.inv[0].iid); });
+    await page.waitForFunction(() => !document.querySelector('.vsx') && !GCP.busy, null, { timeout: 15000 });
+  });
+  await step('VS: Đấu trực tiếp hiện VS rồi vào trận', async () => {
+    await ev(() => showView('action'));
+    await sleep(2000);
+    const pick = page.locator('#v-action [data-acpick], #v-action .ac-card, #v-action .mon').first();
+    if (await pick.count()) await pick.click().catch(() => {});
+    delay = 800; await page.click('#ac-go');
+    await page.waitForSelector('.vsx', { timeout: 5000 });
+    await page.waitForFunction(() => !document.querySelector('.vsx'), null, { timeout: 30000 });
+  });
   for (const r of results) console.log(r[0], r[1]);
   console.log('pageerrors:', errors.length ? [...new Set(errors)].slice(0, 8) : 'none');
   await br.close();
