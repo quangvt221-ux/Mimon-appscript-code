@@ -76,6 +76,7 @@ function dungeonStart(token, iid) {
       dgRows_(pid).forEach(function (r) { if (String(r.v[5]) === 'Active') { r.sh.getRange(r.row, 6).setValue('Abandoned'); r.sh.getRange(r.row, 7).setValue(now); } });
       var sp = monMap[it.minimonId] || {}, st = rpgScaled({ hp: it.hp, atk: it.atk, def: it.def, satk: it.satk, sdef: it.sdef, spe: it.spe, crit: it.crit, grow: it.grow }, it.level);
       if (typeof holdApply_ === 'function') { try { st = holdApply_(st, it.holdItem) || st; } catch (e0) { /* bỏ qua */ } }
+      st = abApplyStats_(st, it, 'dungeon');
       var mult = it.restUntil > now ? (it.restSev >= 2 ? 0.25 : 0.5) : 1;
       var unit = { iid: id, sid: it.minimonId, name: it.nickname || sp.ten || id, level: it.level, he: sp.he || '', he2: sp.he2 || '',
         hp: Math.max(1, Math.round(st.hp * mult)), atk: Math.max(1, Math.round(st.atk * mult)), satk: Math.max(1, Math.round(st.satk * mult)),

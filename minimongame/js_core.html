@@ -158,7 +158,7 @@ function abParse(effect,ov){
   });
   return abApplyOvr(o,ov);
 }
-function abSet(list){S.abil={};(list||[]).forEach(function(a){a.p=abParse(a.effect,abOvr(a.modes&&a.modes.arena));S.abil[a.id]=a;a.p.id=a.id;a.p.ten=a.ten})}
+function abSet(list){S.abil={};(list||[]).forEach(function(a){a.p=abParse((a.modeFx&&a.modeFx.arena)||a.effect,abOvr(a.modes&&a.modes.arena));S.abil[a.id]=a;a.p.id=a.id;a.p.ten=a.ten})}
 /* Tên hiển thị của Minimon: có biệt danh -> "Nickname (Tên gốc)", không có -> tên gốc. Trả về chữ thường (nhớ esc() khi chèn HTML). */
 function monNick(it){var sp=it&&getSp(it.sid),n=String(it&&it.nick||'').trim();return n&&sp&&n!==sp.ten?n:''}
 function monName(it,sp){sp=sp||(it&&getSp(it.sid));var base=sp?sp.ten:(it&&it.sid)||'Minimon',n=monNick(it);return n?n+' ('+base+')':base}

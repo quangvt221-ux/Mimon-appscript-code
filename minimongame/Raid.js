@@ -123,6 +123,7 @@ function raidStart(token, iids, durationSec, autoPct) {
         var it = byId[id]; if (!it) throw new Error('Minimon không có trong kho của bạn.');
         var sp = monMap[it.minimonId] || {}, st = rpgScaled({ hp: it.hp, atk: it.atk, def: it.def, satk: it.satk, sdef: it.sdef, spe: it.spe, crit: it.crit, grow: it.grow }, it.level);
         if (typeof holdApply_ === 'function') { try { st = holdApply_(st, it.holdItem) || st; } catch (e0) { /* bỏ qua */ } }
+        st = abApplyStats_(st, it, 'raid');
         return { id: id, sid: it.minimonId, name: it.nickname || sp.ten || id, level: it.level, maxHp: Math.max(1, Math.round(st.hp * c.hpMul)), atk: Math.max(1, Math.round((st.atk + st.satk) / 2 * c.atkMul)), def: Math.max(0, Math.round((st.def + st.sdef) / 2 * c.defMul)),
           /* RAID-04: snapshot đầy đủ cho combat thật (bất biến như phần còn lại của squad) */
           types: [sp.he, sp.he2].filter(Boolean), stats: { atk: st.atk, def: st.def, satk: st.satk, sdef: st.sdef, spe: st.spe, crit: st.crit }, moves: raidSnapMoves_(it, mvById) };

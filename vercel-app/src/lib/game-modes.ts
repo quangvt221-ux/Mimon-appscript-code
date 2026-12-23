@@ -176,7 +176,7 @@ function parseAbility(effect: any, override: any) {
 function abilityFor(owned: any, mode: string, catalog: any) {
   const ability = (catalog.abilities || []).find((item: any) => item.id === owned.ability);
   if (!ability) return null;
-  return parseAbility(ability.effect, mode && ability.modes ? abOverride(ability.modes[mode]) : null);
+  return parseAbility(ability.modeFx?.[mode] || ability.effect, mode && ability.modes ? abOverride(ability.modes[mode]) : null);
 }
 function abilityRuleOk(rule: string, species: any) {
   const source = String(rule || '').trim(); if (!source) return true;
@@ -192,7 +192,7 @@ function abilityRuleOk(rule: string, species: any) {
     return true;
   });
 }
-function abilityStats(stats: any, owned: any, mode: string, catalog: any) {
+export function abilityStats(stats: any, owned: any, mode: string, catalog: any) {
   const ability = abilityFor(owned, mode, catalog);
   if (!ability) return stats;
   Object.keys(ability.stat).forEach((key) => {

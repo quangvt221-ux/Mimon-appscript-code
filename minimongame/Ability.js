@@ -1,6 +1,7 @@
 /* =====================================================================
  *  ABILITY (thiên phú ẩn): mỗi Minimon (instance) có 1 ability, lưu ở cột AF "Ability" của KhoNguoiChoi.
- *  Sheet Ability: ID | Ten | MoTa | Effect | Rule | Weight
+ *  Sheet Ability: ID | Ten | MoTa | Effect | Rule | Weight (+ MaCode, ChiSo1.. : xem abilityRead_)
+ *  Sheet AbilityOnly (tùy chọn): MonID | AbilityOnly — Minimon chỉ được quay trong danh sách (mã ngăn cách ';')
  *    Effect (nhiều hiệu ứng ngăn cách bằng ';'):
  *      stat:atk+14            tăng/giảm % chỉ số khi chiến đấu (hp/atk/def/satk/sdef/spe). crit = cộng ĐIỂM (tỉ lệ %)
  *      gain:gold+25[@arena|@ts|@rpg]   tăng % xu nhận được (không có @ = mọi chế độ)
@@ -65,16 +66,49 @@ function weatherRead_() {
 }
 function weatherList_() { return memo_('weather', CACHE_TTL, weatherRead_); }
 
+/* Cột đọc theo TÊN tiêu đề nên chèn/xóa/đổi chỗ cột không làm lệch dữ liệu.
+ * MaCode (tùy chọn): giống Effect nhưng số lấy từ cột ChiSo1, ChiSo2...: {1} = giữ nguyên, {+1} = luôn kèm dấu.
+ *   vd MaCode 'stat:atk{+1}; stat:def{+2}', ChiSo1 = 14, ChiSo2 = -6 -> 'stat:atk+14; stat:def-6'.
+ * MaCode trống hoặc thiếu ChiSo -> dùng cột Effect như cũ.
+ * MaCode_<chế độ> (Arena|TS|RPG|TD|Dungeon|Raid, tùy chọn): cùng cú pháp, THAY toàn bộ hiệu ứng ở chế độ đó. */
+function abKey_(v) { return String(v).toLowerCase().replace(/[\s_]/g, ''); }
+function abResolve_(code, nums) {
+  var miss = [];
+  var effect = code.replace(/\{(\+?)(\d+)\}/g, function (tok, sign, n) {
+    if (nums[n] === undefined) { miss.push('ChiSo' + n); return tok; }
+    return (sign && nums[n] >= 0 ? '+' : '') + nums[n];
+  });
+  if (/[{}]/.test(effect) && !miss.length) miss.push('dấu { } sai cú pháp');
+  return { effect: effect, miss: miss };
+}
 function abilityRead_() {
   var sh;
   try { sh = sheet_(AB_SHEET); } catch (e) { return []; }
   if (!sh) return [];
-  var rows = table_(AB_SHEET), list = [];
-  for (var i = 0; i < rows.length; i++) {
-    var r = rows[i], id = str_(r[0]);
-    if (!id) continue;
-    list.push({ id: id, ten: str_(r[1], id), mota: str_(r[2]), effect: str_(r[3]), rule: str_(r[4]), weight: Math.max(0, num_(r[5], 1)), modes: { arena: str_(r[6]), ts: str_(r[7]), rpg: str_(r[8]), td: str_(r[9]) } });
-  }
+  var v = sh.getDataRange().getValues(), col = {}, list = [];
+  if (v.length < 2) return list;
+  v[0].forEach(function (h, i) { col[abKey_(h)] = i; });
+  v.slice(1).forEach(function (r) {
+    var get = function (name) { return col[name] === undefined ? '' : r[col[name]]; };
+    var id = str_(get('id'));
+    if (!id) return;
+    var nums = {};
+    Object.keys(col).forEach(function (k) {
+      var m = /^chiso(\d+)$/.exec(k), s = m ? str_(get(k)).replace(',', '.') : '';
+      if (s !== '' && isFinite(Number(s))) nums[m[1]] = Number(s);
+    });
+    var code = str_(get('macode')), t = abResolve_(code, nums), miss = code ? t.miss.slice() : [], modeFx = {};
+    ['arena', 'ts', 'rpg', 'td', 'dungeon', 'raid'].forEach(function (md) {
+      var c = str_(get('macode' + md));
+      if (!c) return;
+      var f = abResolve_(c, nums);
+      if (f.miss.length) miss = miss.concat(f.miss); else modeFx[md] = f.effect;
+    });
+    list.push({ id: id, ten: str_(get('ten'), id), mota: str_(get('mota')), rule: str_(get('rule')),
+      effect: code && !t.miss.length ? t.effect : str_(get('effect')), codeError: miss.join(', '), modeFx: modeFx,
+      weight: Math.max(0, num_(get('weight'), 1)),
+      modes: { arena: str_(get('arena')), ts: str_(get('ts')), rpg: str_(get('rpg')), td: str_(get('td')) } });
+  });
   return list;
 }
 function abilityList_() { return memo_('abil', CACHE_TTL, abilityRead_); }
@@ -216,9 +250,33 @@ function abRuleOk_(rule, mon) {
   return ok;
 }
 
-/** Quay ability theo Weight trong số ability hợp Rule của loài mon. excludeId: không trùng ability hiện tại (dùng cho item đổi). */
+/** Sheet AbilityOnly -> { monId (chữ thường): [mã ability] }. Không có sheet = không giới hạn thêm. */
+function abOnlyRead_() {
+  var map = {};
+  try {
+    table_('AbilityOnly').forEach(function (r) {
+      var mon = str_(r[0]).toLowerCase();
+      var ids = str_(r[1]).split(/[;,\s]+/).filter(Boolean);
+      if (mon && ids.length) map[mon] = (map[mon] || []).concat(ids);
+    });
+  } catch (e) { /* chưa có sheet */ }
+  return map;
+}
+function abOnlyMap_() { return memo_('abilonly', CACHE_TTL, abOnlyRead_); }
+
+/** Ability mà loài mon được quay: hợp Rule, Weight > 0, và nằm trong AbilityOnly nếu loài có khai.
+ *  Danh sách AbilityOnly không còn mã hợp lệ nào (gõ sai) thì bỏ qua để Minimon vẫn có ability. */
+function abPool_(mon) {
+  var pool = abilityList_().filter(function (a) { return a.weight > 0 && abRuleOk_(a.rule, mon); });
+  var only = abOnlyMap_()[String(mon.id || '').toLowerCase()];
+  if (!only) return pool;
+  var limited = pool.filter(function (a) { return only.indexOf(a.id) >= 0; });
+  return limited.length ? limited : pool;
+}
+
+/** Quay theo Weight. excludeId: không trùng ability hiện tại (dùng cho item đổi). */
 function abRoll_(mon, excludeId) {
-  var pool = abilityList_().filter(function (a) { return a.weight > 0 && abRuleOk_(a.rule, mon) && a.id !== excludeId; });
+  var pool = abPool_(mon).filter(function (a) { return a.id !== excludeId; });
   if (!pool.length) return '';
   var sum = 0; pool.forEach(function (a) { sum += a.weight; });
   var x = Math.random() * sum;
@@ -270,7 +328,7 @@ function abReroll_(pid, instanceId, mon, excludeId) {
 /** Ability đã phân tích của 1 instance (hoặc null). */
 function abOf_(it, mode) {
   var a = it && abilityMap_()[it.ability];
-  return a ? abParse_(a.effect, mode && a.modes ? abOvr_(a.modes[mode]).ov : null) : null;
+  return a ? abParse_((a.modeFx && a.modeFx[mode]) || a.effect, mode && a.modes ? abOvr_(a.modes[mode]).ov : null) : null;
 }
 /** Hệ số nhận thưởng (1 = không đổi) của một đội ở chế độ mode ('arena'|'ts'|'rpg'): xu = cộng của MỌI con ra sân, XP = chỉ con được hỏi. */
 function abGoldMul_(team, mode) {
@@ -321,7 +379,8 @@ function abilityDoctor() {
   rows.forEach(function (a) {
     var w = function (msg) { issues.push('[' + a.id + '] ' + msg); };
     if (seen[a.id]) w('ID trùng'); seen[a.id] = 1;
-    if (!a.effect) w('Effect trống (ability không có tác dụng)');
+    if (a.codeError) w('MaCode lỗi (' + a.codeError + '), đang dùng cột Effect');
+    if (!a.effect) w('Effect và MaCode đều trống (ability không có tác dụng)');
     String(a.effect).split(';').forEach(function (part) {
       part = part.trim(); if (!part) return;
       var i = part.indexOf(':');
@@ -409,6 +468,16 @@ function abilityDoctor() {
       if (ov.statx != null && !Object.keys(base.stat).length) w('cột ' + md.toUpperCase() + ': statx không có tác dụng (Effect không có stat:)');
       if (ov.gainx != null && !base.gain.length) w('cột ' + md.toUpperCase() + ': gainx không có tác dụng (Effect không có gain:)');
     });
+  });
+  var only = abOnlyRead_();
+  Object.keys(only).forEach(function (mon) {
+    if (!monIds[mon]) issues.push('[AbilityOnly] không có Minimon "' + mon + '"');
+    only[mon].forEach(function (id) { if (!seen[id]) issues.push('[AbilityOnly ' + mon + '] không có ability "' + id + '"'); });
+  });
+  minimonList_().forEach(function (m) {
+    var pool = abPool_(m), list = only[String(m.id).toLowerCase()];
+    if (!pool.length) issues.push('[' + m.id + '] không có ability nào quay được');
+    else if (list && !pool.every(function (a) { return list.indexOf(a.id) >= 0; })) issues.push('[AbilityOnly ' + m.id + '] không mã nào hợp Rule, đang bỏ qua danh sách');
   });
   try {
     var wseen = {};
