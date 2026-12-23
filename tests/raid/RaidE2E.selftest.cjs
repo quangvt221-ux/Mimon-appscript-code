@@ -124,11 +124,14 @@ test('E2E wipe loot rule: lootKeepOnWipe=1 keeps the loot, =0 keeps none (claim 
     o.inv.forEach((u) => { u.hp = 20; u.def = 1; u.sdef = 1; }); const g = gas(o); go(g); const v = logAt(g, 3600); assert.equal(v.endReason, 'wipe'); const cl = g.call('raidClaim', 't'); assert.equal(cl.success, true, cl.message); return cl.gold; };
   const all = mk(1), none = mk(0); assert.ok(all > 0, 'fixture must collect gold before the wipe'); assert.equal(none, 0);
 });
-test('E2E the 200-row catalog tab (all disabled) leaves a run identical to having no Raid tab at all', () => {
-  const { build } = require('../../tools/raid-catalog-to-sheet.cjs'); const rows = build().tsv.trim().split('\n').map((l) => l.split('\t'));
+test('E2E populated Catalog replaces legacy RaidEvents; all-disabled Catalog produces no legacy events', () => {
+  const { build } = require('../../tools/raid-catalog-to-sheet.cjs'); const rows = build().tsv.trim().split('\\n').map((l) => l.split('\\t'));
   const legacy = { sheets: legacySheets({ config: [['key', 'value'], ['eventIntervalSec', '120'], ['maxDurationSec', '28800'], ['twoLeg', '1']], events: [['Id', 'Type', 'Weight', 'Enabled', 'Params', 'Text', 'Name'], ['T_ENEMY', 'enemy', '10', 1, 'count=1', '', 'Enemy'], ['T_ITEM', 'item', '5', 1, 'pool=drop;rolls=1', '', 'Item']] }) };
-  const sig = (cat) => { const g = gas(Object.assign({}, E2E(), legacy, { catalog: cat })); go(g); return JSON.stringify(logAt(g, 3600).log); };
-  assert.equal(sig([]), sig(rows.map((r) => r.map((c) => c.replace(/^"|"$/g, '')))));
+  const g = gas(Object.assign({}, E2E(), legacy, { catalog: rows.map((r) => r.map((c) => c.replace(/^"|"$/g, ''))) }));
+  go(g); const log = logAt(g, 3600).log;
+  assert.ok(log.length > 0);
+  assert.ok(log.every((entry) => !['T_ENEMY', 'T_ITEM'].includes(entry.eventId || entry.id)), 'legacy event leaked into populated Catalog run');
+  assert.ok(log.every((entry) => !/Enemy|Nhặt được/.test(JSON.stringify(entry))), 'legacy event text leaked into Catalog run');
 });
 test('PERF (indicative, Node, fake data): worst-case 8h run at 60s/event with combat — compute time per view and log size stay bounded', () => {
   const o = E2E({ sheets: legacySheets({ config: [['key', 'value'], ['eventIntervalSec', '60'], ['maxDurationSec', '28800']], events: [['Id', 'Type', 'Weight', 'Enabled', 'Params', 'Text', 'Name'], ['T_ENEMY', 'enemy', '10', 1, 'count=3', '', 'Enemy']] }), catalog: [] });
