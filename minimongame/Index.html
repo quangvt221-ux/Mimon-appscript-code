@@ -23,18 +23,23 @@
     <button class="tab" role="tab" data-v="dungeon" style="--tc:#8a6cff"><i class="ti">🕳️</i><span>Dungeon</span></button>
     <button class="tab" role="tab" data-v="action" style="--tc:#ff4d6d"><i class="ti">🎮</i><span>Đấu trực tiếp</span></button>
   </div></div>
-  <div class="tgrp mng" role="tablist" aria-label="Quản lý Minimon"><span class="tgl">Quản lý Minimon</span><div class="tgr">
-    <button class="tab" role="tab" data-v="gacha" style="--tc:#ff5cc8"><i class="ti">🎰</i><span>Gacha</span></button>
-    <button class="tab" role="tab" data-v="shop" style="--tc:#4aa8ff"><i class="ti">🛒</i><span>Cửa hàng Minimon</span></button>
-    <button class="tab" role="tab" data-v="shopi" style="--tc:#b07cff"><i class="ti">🧪</i><span>Cửa hàng Vật phẩm</span></button>
-    <button class="tab" role="tab" data-v="bag" style="--tc:#e0a32e"><i class="ti">👜</i><span>Túi đồ</span></button>
-    <button class="tab" role="tab" data-v="inv" style="--tc:#ffc233"><i class="ti">🎒</i><span>Quản lý</span></button>
-    <button class="tab" role="tab" data-v="team" style="--tc:#8bc4ff"><i class="ti">👥</i><span>Đội hình</span></button>
-    <button class="tab" role="tab" data-v="room" style="--tc:#35c9c0"><i class="ti">🏋️</i><span>Phòng tập</span></button>
-    <button class="tab" role="tab" data-v="hub" style="--tc:#29d8ff"><i class="ti">📦</i><span>Trung tâm<b class="hubbd" id="hub-bd" hidden></b></span></button>
-    <button class="tab" role="tab" data-v="gal" style="--tc:#ff6fa8"><i class="ti">🖼️</i><span>Gallery</span></button>
-    <button class="tab" role="tab" data-v="manage" style="--tc:#9aa7bd"><i class="ti">🛠️</i><span>Admin</span></button>
-  </div></div>
+  <details class="tgrp mng">
+    <summary class="tab manage-trigger" aria-label="Mở Quản lý Minimon"><i class="ti">🧰</i><span>Quản lý</span><i class="manage-caret" aria-hidden="true">▾</i></summary>
+    <div class="manage-pop" role="group" aria-label="Các mục quản lý Minimon">
+      <div class="tgr">
+        <button class="tab" role="tab" data-v="gacha" style="--tc:#ff5cc8"><i class="ti">🎰</i><span>Gacha</span></button>
+        <button class="tab" role="tab" data-v="shop" style="--tc:#4aa8ff"><i class="ti">🛒</i><span>Cửa hàng Minimon</span></button>
+        <button class="tab" role="tab" data-v="shopi" style="--tc:#b07cff"><i class="ti">🧪</i><span>Cửa hàng Vật phẩm</span></button>
+        <button class="tab" role="tab" data-v="bag" style="--tc:#e0a32e"><i class="ti">👜</i><span>Túi đồ</span></button>
+        <button class="tab" role="tab" data-v="inv" style="--tc:#ffc233"><i class="ti">🎒</i><span>Kho Minimon</span></button>
+        <button class="tab" role="tab" data-v="team" style="--tc:#8bc4ff"><i class="ti">👥</i><span>Đội hình</span></button>
+        <button class="tab" role="tab" data-v="room" style="--tc:#35c9c0"><i class="ti">🏋️</i><span>Phòng tập</span></button>
+        <button class="tab" role="tab" data-v="hub" style="--tc:#29d8ff"><i class="ti">📦</i><span>Trung tâm<b class="hubbd" id="hub-bd" hidden></b></span></button>
+        <button class="tab" role="tab" data-v="gal" style="--tc:#ff6fa8"><i class="ti">🖼️</i><span>Gallery</span></button>
+        <button class="tab" role="tab" data-v="manage" style="--tc:#9aa7bd"><i class="ti">🛠️</i><span>Admin</span></button>
+      </div>
+    </div>
+  </details>
 </nav>
 
   <section id="v-battle" class="view"></section>
