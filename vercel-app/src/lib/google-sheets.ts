@@ -44,7 +44,7 @@ async function readSheets() {
   SHEETS.forEach((name) => url.searchParams.append('ranges', `'${name}'!A:ZZ`));
   url.searchParams.set('valueRenderOption', 'UNFORMATTED_VALUE');
   url.searchParams.set('majorDimension', 'ROWS');
-  const response = await fetch(url, { headers: { Authorization: `Bearer ${token}` }, next: { revalidate: 300 } });
+  const response = await fetch(url, { headers: { Authorization: `Bearer ${token}` }, next: { revalidate: 60 } });
   const result = await response.json();
   if (!response.ok) throw new Error('Google Sheets API lỗi: ' + (result.error?.message || response.status));
   return Object.fromEntries(SHEETS.map((name, i) => [name, result.valueRanges?.[i]?.values || []]));
@@ -541,7 +541,7 @@ export function loadGameCatalog() {
   if (catalogCache && catalogCache.expiresAt > Date.now()) return Promise.resolve(catalogCache.value);
   if (!catalogRequest) {
     catalogRequest = fetchCatalog().then((value) => {
-      catalogCache = { value, expiresAt: Date.now() + 5 * 60_000 };
+      catalogCache = { value, expiresAt: Date.now() + 60_000 };
       return value;
     }).finally(() => { catalogRequest = null; });
   }
