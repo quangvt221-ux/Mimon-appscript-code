@@ -38,14 +38,18 @@ function hubFetch(cb){
 }
 function tcInit(){hubFetch()}      /* tên riêng: js_audio đã có hubInit (âm thanh) */
 function hubNew(){clearTimeout(HUB.t);HUB.t=setTimeout(function(){hubFetch()},400)}
-/* Thẻ thông báo khi chế độ vừa gửi kết quả về Trung tâm. Đã TẮT (HUB_TOAST=false): bảng kết quả đã có dòng báo trạng thái gửi, thẻ nổi chồng lên gây rối. Đặt true để bật lại. */
-var HUB_TOAST=false;
+/* Chỉ thông báo khi kết quả vẫn còn Pending trên máy chủ; phản hồi đến muộn sau khi nhận sẽ bị bỏ. */
+var HUB_TOAST=true;
 function hubToast(r,icon,title){
-  hubNew();
   if(!HUB_TOAST)return null;
-  var rows=[['Xu','+'+(r.reward||0),'g'],['XP','+'+(r.xpTotal||0),'x']];
-  rows.push(r.drop?['Rơi',r.drop.ten,'m']:['Không rơi vật phẩm','','m']);
-  return {tone:'ok',icon:icon,title:title,sub:r.duplicate?'Kết quả đã được ghi nhận trước đó.':'Đã gửi về Trung tâm · bấm để đến nhận thưởng.',rows:rows,onClick:function(){showView('hub')}};
+  var stamp=HUB.claimedAt||0;
+  hubFetch(function(){
+    if(!HUB.n||stamp!==(HUB.claimedAt||0))return;
+    var rows=[['Xu','+'+(r.reward||0),'g'],['XP','+'+(r.xpTotal||0),'x']];
+    rows.push(r.drop?['Rơi',r.drop.ten,'m']:['Không rơi vật phẩm','','m']);
+    syncToast({tone:'ok',icon:icon,title:title,sub:'Có thưởng đang chờ nhận · mở Trung tâm để nhận.',rows:rows,onClick:function(){showView('hub')}});
+  });
+  return null;
 }
 function hubAgo(t){var s=Math.max(0,Math.round((Date.now()-t)/1000));return s<60?s+' giây trước':s<3600?Math.round(s/60)+' phút trước':s<86400?Math.round(s/3600)+' giờ trước':Math.round(s/86400)+' ngày trước'}
 var HUB_ICON={arena:'⚔️',td:'🗼',ts:'♟️',room:'🏋️'};
@@ -78,6 +82,8 @@ function hubClaim(id){
   if(HUB.busy)return;
   var pend=HUB.items.filter(function(x){return x.status==='Pending'&&(id==='all'||x.id===id)});
   if(!pend.length)return;
+  HUB.claimedAt=(HUB.claimedAt||0)+1;
+  var notices=document.querySelectorAll('#synt .syn');[].forEach.call(notices,function(n){n.remove()});
   HUB.busy=true;
   var coins0=S.coins,g=0,snap=pend.map(function(x){g+=x.gold||0;return {x:x,st:x.status,at:x.claimedAt}}),n0=HUB.n;
   pend.forEach(function(x){x.status='Claimed';x.claimedAt=Date.now()});
