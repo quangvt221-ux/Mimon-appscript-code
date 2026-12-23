@@ -15,12 +15,13 @@ Cơ chế tải asset tối ưu; chặn trải nghiệm chạy khi asset chưa c
 - `loadChain`: nguồn cuối có hạn (tối thiểu 30 giây), không còn chờ vô tận.
 - Preconnect GitHub/LH3; tải nền đội hình sau khi vào game.
 - Animation ưu tiên 1 (Owner yêu cầu 23/12): ô chờ lấp lánh rồi hiện dần cho avatar/vật phẩm; màn VS khi tìm đối thủ ở Global Champion và Đấu trực tiếp (lộ đối thủ 0,7 giây trước khi vào trận).
+- Animation ưu tiên 2, 3 (Owner yêu cầu 23/12): slime + mẹo ở màn chờ; Gacha/tiến hóa chờ ảnh mới; chuyển tầng Phiêu lưu/Dungeon; cổng quái + tiến độ khi gọi wave Tháp thủ; trứng lắc ở Gallery/Phòng tập. Chưa merge vào `main`.
 - Không đổi luật chơi, dữ liệu, server. Dungeon chọn sẵn 3 loài quái xuất hiện thêm ở đầu tầng (vẫn ngẫu nhiên như cũ).
 
 ## Kiểm thử
 | Lớp | Kết quả | Ghi chú |
 |---|---|---|
-| Kịch bản Chromium `tests/assetgate/AssetGate.ui.cjs` | Passed 17/17 | Backend demo / API giả, ảnh giả chậm và lỗi |
+| Kịch bản Chromium `tests/assetgate/AssetGate.ui.cjs` | Passed 21/21 | Backend demo / API giả, ảnh giả chậm và lỗi |
 | `tests/*.selftest.cjs`, `tests/raid/*` | 12 Passed, 3 Failed | RaidCatalog, RaidE2E, RaidEngine (parity GAS/Vercel) lỗi y hệt trên `main` 043d792 sạch |
 | Build Vercel `build-client.mjs` | Passed | |
 | Raid khi ảnh chậm, quái mới giữa RPG/TD/Dungeon | Not Run | |
@@ -29,6 +30,6 @@ Cơ chế tải asset tối ưu; chặn trải nghiệm chạy khi asset chưa c
 ## Giới hạn / việc cần Owner
 - Chép lên Apps Script phải **thêm file mới** `js_assetgate`.
 - Một link asset hỏng sẽ chặn chế độ dùng nó (đúng yêu cầu); màn lỗi hiện mã hình cho Admin.
-- Âm thanh và các màn không phải trận (Gacha, Phòng tập, Gallery) chưa qua cổng.
+- Âm thanh, Phòng tập và Gallery chưa qua cổng. Gacha/tiến hóa chờ ảnh nhưng cho xem luôn nếu lỗi.
 - Lỗi có sẵn trên `main` với backend demo: Phiêu lưu báo `reading 'n'` trong `rgBadges` (ngoài phạm vi, chưa sửa).
 - Đã merge vào `main` theo yêu cầu Owner (23/12/2026). Claude chưa deploy; chưa có kết quả thử trên GAS/Vercel thật.

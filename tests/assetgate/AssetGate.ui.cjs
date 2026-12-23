@@ -172,6 +172,33 @@ const results = [];
     await page.waitForSelector('.vsx', { timeout: 5000 });
     await page.waitForFunction(() => !document.querySelector('.vsx'), null, { timeout: 30000 });
   });
+  await step('Chuyển tầng: hiện, không chặn bấm, tự đóng', async () => {
+    await ev(() => LoadFx.floor('up', 3)); assert.strictEqual(await page.locator('.lfx-floor').count(), 1);
+    assert.strictEqual(await ev(() => getComputedStyle(document.querySelector('.lfx-floor')).pointerEvents), 'none');
+    await sleep(1200); await ev(() => LoadFx.floor('down', 4)); await sleep(300);
+    if (process.env.SHOT_FL) await page.screenshot({ path: process.env.SHOT_FL });
+    await sleep(900); assert.strictEqual(await page.locator('.lfx-floor').count(), 0);
+  });
+  await step('Tiến hóa: ảnh chậm thì trứng lắc, đủ ảnh mới diễn', async () => {
+    delay = 1200; await ev(() => { window.RUN = null; evoRun = (a, b, o, n) => { RUN = !!(IMGS[o.id] && IMGS[o.id].ok && IMGS[n.id] && IMGS[n.id].ok); }; evoPlay({}, {}, S.minimon[1], S.minimon[2], () => {}); });
+    await sleep(400); assert.strictEqual(await page.locator('.lfx-hold').count(), 1); assert.strictEqual(await ev(() => RUN), null);
+    await page.waitForFunction(() => RUN !== null, null, { timeout: 15000 }); assert.strictEqual(await ev(() => RUN), true);
+    assert.strictEqual(await page.locator('.lfx-hold').count(), 0);
+  });
+  await step('Gacha: bóng chờ tới khi ảnh Minimon mới về', async () => {
+    await ev(() => { window.REV = null; const sp = S.minimon[3]; gcReveal = () => { const e = IMGS[sp.id] && IMGS[sp.id].ok ? IMGS[sp.id] : ICONS[sp.id]; REV = !!(e && e.ok); };
+      mapInst = (x) => x; GC.info = { ticketId: 'T' }; S.myItems.T = 2; GC.busy = false; S.player.invCap = 99;
+      api = () => Promise.resolve({ success: true, instance: { sid: sp.id } }); });
+    delay = 4000; await ev(() => gcRoll()); await sleep(2500); assert.strictEqual(await ev(() => REV), null);
+    await page.waitForFunction(() => REV !== null, null, { timeout: 20000 }); assert.strictEqual(await ev(() => REV), true);
+  });
+  await step('Màn chờ chung có slime và mẹo; trứng canvas vẽ được', async () => {
+    delay = 2500; await ev(() => { AssetGate.run(AssetGate.squad([S.minimon[1]])); }); await sleep(600);
+    assert.strictEqual(await page.locator('.assetgate .slimes .sl').count(), 3);
+    assert.ok((await page.locator('.assetgate .ldtip').textContent()).startsWith('💡'));
+    if (process.env.SHOT_GATE) await page.screenshot({ path: process.env.SHOT_GATE });
+    assert.ok(await ev(() => { const c = document.createElement('canvas'); c.width = c.height = 80; const g = c.getContext('2d'); LoadFx.egg(g, 40, 40, 20, .8, '#f00'); return g.getImageData(40, 40, 1, 1).data[3] > 0; }));
+  });
   for (const r of results) console.log(r[0], r[1]);
   console.log('pageerrors:', errors.length ? [...new Set(errors)].slice(0, 8) : 'none');
   await br.close();
