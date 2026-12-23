@@ -94,7 +94,7 @@ var PREP=null;
 function openPrep(idx){
   var st=STAGES[idx];
   if(!st||!teamInsts().length){toast('Hãy chọn Minimon vào đội trong Kho.');return}
-  PREP={idx:idx,sel:{}};renderPrep();$('#prep').hidden=false;prefetchFull(battleSprites(idx),UI_CONFIG.battleLoadMaxMs);
+  PREP={idx:idx,sel:{}};renderPrep();$('#prep').hidden=false;AssetGate.prime(battleCoreAssets(idx));battleIdleWarm(idx);
 }
 function prepUsed(){var u={};Object.keys(PREP.sel).forEach(function(k){PREP.sel[k].forEach(function(id){u[id]=(u[id]||0)+1})});return u}
 function renderPrep(){

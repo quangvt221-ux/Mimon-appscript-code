@@ -141,8 +141,13 @@ var AssetGate=(function(){
       q('exit').onclick=function(){end(false)};
       q('skip').onclick=function(){list.forEach(function(it){if(state(it)!==1)skipped[it.k]=1});end(true)};
       var step=function(){
-        var c=count(list),pct=Math.round(c.ok/total*100),el=Date.now()-t0;
-        if(opts.bar)opts.bar(c.ok,total);
+        var c=count(list),pct=Math.round((c.ok+(opts.skipOnError?c.bad.length:0))/total*100),el=Date.now()-t0;
+        if(opts.bar)opts.bar(c.ok+(opts.skipOnError?c.bad.length:0),total);
+        if(opts.skipOnError&&c.bad.length&&!c.wait){
+          c.bad.forEach(function(it){skipped[it.k]=1});
+          q('s').textContent=c.bad.length+' hình lỗi, dùng hình dự phòng.';
+          end(true);return;
+        }
         q('f').style.width=pct+'%';
         if(c.ok===total){clearInterval(iv);decode(list).then(function(){end(true)});return}
         /* đã có thanh tiến độ riêng (màn vào trận) thì chỉ hiện lớp phủ khi chậm / lỗi */
@@ -166,14 +171,15 @@ var AssetGate=(function(){
 
   /* tải nền đội hình sau khi đăng nhập để trận đầu vào nhanh (không chặn gì) */
   var warmed=false;
+  function prime(items){var list=uniq(items);list.forEach(state);return list.length}
   function warm(){
     if(warmed)return;warmed=true;
     setTimeout(function(){try{
       var sps=teamInsts().map(function(i){return getSp(i.sid)}),ids=[];teamInsts().forEach(function(i){ids.push(i.move1,i.move2)});
-      uniq(squad(sps,ids).concat(common())).forEach(state);
+      prime(squad(sps,ids).concat(common()));
     }catch(e){warmed=false}},1200);
   }
-  return {run:run,ready:ready,warm:warm,sprite:sprite,icon:icon,sheet:sheet,stage:stage,named:named,tile:tile,iso:iso,moves:moves,common:common,squad:squad};
+  return {run:run,ready:ready,prime:prime,warm:warm,sprite:sprite,icon:icon,sheet:sheet,stage:stage,named:named,tile:tile,iso:iso,moves:moves,common:common,squad:squad};
 })();
 
 /* =====================================================================

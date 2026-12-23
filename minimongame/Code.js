@@ -341,7 +341,7 @@ function parseTypes_(v) {
   return out.length ? out : ['Normal'];
 }
 
-/** Vị trí các cột của sheet Minimon (theo TÊN tiêu đề, không phụ thuộc thứ tự cột: bạn có thể kéo cột đi đâu cũng được). Thiếu tiêu đề thì dùng vị trí cũ. */
+/** Vị trí cột legacy chỉ dùng cho các luồng tương thích cũ; minimonRead_ chỉ đọc theo tiêu đề. */
 var MINI_LEGACY = { ID: 0, Ten: 1, He: 2, HP_base: 3, ATK_base: 4, DEF_base: 5, SPE_base: 6, CRIT_base: 7, Grow: 8, EvoLev: 9, Move1: 10, Move2: 11, Range_basic: 12, GiaMua: 13,
   DoHiem: 14, MoTa: 15, SpriteSheetId: 16, AnimFps: 17, FrameW: 18, FrameH: 19, SheetCols: 20, SheetRows: 21, IconId: 22, SATK_base: 23, SDEF_base: 24 };
 function colIdx_(sheetName, legacy) {
@@ -359,7 +359,7 @@ function colIdx_(sheetName, legacy) {
 }
 
 function minimonRead_() {
-  var rows = table_(SH.MINIMON), list = [], c = colIdx_(SH.MINIMON, MINI_LEGACY);
+  var rows = table_(SH.MINIMON), list = [], c = colIdx_(SH.MINIMON, null);
   function g(r, name) { var i = c(name); return i < 0 ? '' : r[i]; }
   for (var i = 0; i < rows.length; i++) {
     var r = rows[i];
