@@ -1,0 +1,33 @@
+# ASSET-LOAD-001 — Chưa đủ asset thì chưa cho chơi
+
+- **Trạng thái:** In Review (đã code, chưa kiểm thử trên GAS/Vercel thật)
+- **Người giao:** Chủ dự án (22/12/2026)
+- **AI thực hiện:** Claude
+- **Branch:** `feature/asset-loading-gate` (từ `main` 043d792)
+- **Runtime:** client `minimongame/` dùng chung GAS và Vercel
+
+## Mục tiêu
+Cơ chế tải asset tối ưu; chặn trải nghiệm chạy khi asset chưa có; đề xuất animation loading còn thiếu.
+
+## Đã làm
+- `js_assetgate.html` (mới): đợi sprite, VFX chiêu/trạng thái, nền, ô đất, asset Adv*; thanh tiến độ thật; lỗi thì tự thử lại 1 lần, sau đó Thử lại / Thoát. Admin có nút chơi với hình dự phòng.
+- Đấu trường/Endless, Phiêu lưu, Chiến thuật, Tháp thủ, Global Champion, Đấu trực tiếp, Dungeon, cảnh Raid gọi cổng này.
+- `loadChain`: nguồn cuối có hạn (tối thiểu 30 giây), không còn chờ vô tận.
+- Preconnect GitHub/LH3; tải nền đội hình sau khi vào game.
+- Không đổi luật chơi, dữ liệu, server. Dungeon chọn sẵn 3 loài quái xuất hiện thêm ở đầu tầng (vẫn ngẫu nhiên như cũ).
+
+## Kiểm thử
+| Lớp | Kết quả | Ghi chú |
+|---|---|---|
+| Kịch bản Chromium `tests/assetgate/AssetGate.ui.cjs` | Passed 12/12 | Backend demo / API giả, ảnh giả chậm và lỗi |
+| `tests/*.selftest.cjs`, `tests/raid/*` | 12 Passed, 3 Failed | RaidCatalog, RaidE2E, RaidEngine (parity GAS/Vercel) lỗi y hệt trên `main` 043d792 sạch |
+| Build Vercel `build-client.mjs` | Passed | |
+| Đấu trực tiếp, Raid khi ảnh chậm, quái mới giữa RPG/TD/Dungeon | Not Run | |
+| GAS thật, Vercel thật, điện thoại | Not Run | |
+
+## Giới hạn / việc cần Owner
+- Chép lên Apps Script phải **thêm file mới** `js_assetgate`.
+- Một link asset hỏng sẽ chặn chế độ dùng nó (đúng yêu cầu); màn lỗi hiện mã hình cho Admin.
+- Âm thanh và các màn không phải trận (Gacha, Phòng tập, Gallery) chưa qua cổng.
+- Lỗi có sẵn trên `main` với backend demo: Phiêu lưu báo `reading 'n'` trong `rgBadges` (ngoài phạm vi, chưa sửa).
+- Chưa merge, chưa deploy.

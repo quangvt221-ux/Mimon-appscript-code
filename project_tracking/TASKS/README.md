@@ -24,6 +24,7 @@ GitHub Issue gốc vẫn là nơi cập nhật chính thức đối với task c
 | COMBAT-CRIT | Rebuild Critical Hit mechanics | [#44](https://github.com/quangvt221-ux/Mimon-appscript-code/issues/44) |
 | MOVE-LEARNSET-001 | Movesheet / Move learning | Task nội bộ |
 | TASK-0028 | Complete Minimon Movesets | [#65](https://github.com/quangvt221-ux/Mimon-appscript-code/issues/65) |
+| ASSET-LOAD-001 | Cổng chặn: chưa đủ asset thì chưa cho chơi ([hồ sơ](ASSET-LOAD-001.md)) | Task nội bộ |
 
 ## Completed task records
 

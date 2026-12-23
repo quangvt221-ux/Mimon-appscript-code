@@ -95,10 +95,11 @@ function loadChain(e,urls,done){
   var next=function(){
     clearTimeout(tm);
     var prev=e.n>0?urls[e.n-1]:null;if(prev)duoFailed(DUO.src[prev]);      /* nhớ server lỗi/chậm: lỗi 3 lần liên tiếp thì tạm hạ ưu tiên */
-    if(e.n>=urls.length){e.done=true;e.ok=false;if(typeof pmImg==='function')pmImg(e,false);done&&done(false);return}
+    if(e.n>=urls.length){e.img.onload=e.img.onerror=null;e.done=true;e.ok=false;if(typeof pmImg==='function')pmImg(e,false);done&&done(false);return}
     if(e.n>0&&typeof PM!=='undefined')PM.img.retry++;
     var u=urls[e.n++];
-    if(e.n<urls.length){var my=e.n;tm=setTimeout(function(){if(!e.done&&e.n===my)next()},DUO.timeoutMs)}   /* chậm quá: sang nguồn kế (nguồn cuối thì chờ đến cùng) */
+    var my=e.n,wait=e.n<urls.length?DUO.timeoutMs:Math.max(30000,DUO.timeoutMs*4);
+    tm=setTimeout(function(){if(!e.done&&e.n===my)next()},wait);      /* chậm quá: sang nguồn kế; nguồn cuối chờ lâu hơn rồi báo lỗi */
     e.img.src=u;
   };
   e.img.onload=function(){clearTimeout(tm);e.ok=true;e.done=true;e.srv=DUO.src[urls[e.n-1]]||'';duoOk(e.srv);if(typeof pmImg==='function')pmImg(e,true);done&&done(true)};

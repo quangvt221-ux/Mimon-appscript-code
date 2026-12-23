@@ -102,11 +102,12 @@ var AC=(function(){
   }
   function prepareStart(it,msp,fsp,match){
     if(!fsp)return Promise.resolve();var my=++run;
-    preloadMoveFx([it.move1,it.move2,fsp.move1,fsp.move2]);
-    return prefetchFull([msp,fsp],6000).then(function(){if(my===run&&CUR==='action')begin(it,fsp,match)}).catch(function(e){if(match)api('actionFinish',[S.token,match.runId,'quit']);netErr(e)});
+    var need=AssetGate.squad([msp,fsp],[it.move1,it.move2]).concat(AssetGate.common()),stages=STAGES.filter(function(s){return !s.endless}),bgSt=stages.length?stages[Math.floor(Math.random()*stages.length)]:null;
+    need.push(AssetGate.stage(bgSt,false),AssetGate.stage(bgSt,true));
+    return AssetGate.run(need,{title:'Đang tải trận đấu',exitLabel:'Huỷ trận'}).then(function(ok){if(my!==run||CUR!=='action')return;if(ok)begin(it,fsp,match,bgSt);else{if(match)api('actionFinish',[S.token,match.runId,'quit']);showView('action')}}).catch(function(e){if(match)api('actionFinish',[S.token,match.runId,'quit']);netErr(e)});
   }
-  function begin(it,fsp,match){
-    var stages=STAGES.filter(function(s){return !s.endless}),st=stages.length?stages[Math.floor(Math.random()*stages.length)]:{id:'ACT',name:'Đấu trực tiếp',pool:[],img:'',imgM:''};
+  function begin(it,fsp,match,bgSt){
+    var st=bgSt||{id:'ACT',name:'Đấu trực tiếp',pool:[],img:'',imgM:''};
     buildOverlay();
     var portrait=window.innerHeight>window.innerWidth*1.05;
     W=portrait?540:960;H=portrait?960:540;

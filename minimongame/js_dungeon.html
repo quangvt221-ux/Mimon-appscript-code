@@ -44,6 +44,12 @@ var DG=(function(){
   function tile(n,sz){var k=n+sz,c=TC[k];if(c)return c;var im=ai(n);if(!im)return null;c=document.createElement('canvas');c.width=c.height=sz;var g=c.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(im,0,0,sz,sz);return TC[k]=c}
   function imgCount(){var n=0;for(var k in IM)if(IM[k].ok)n++;return n}
   function preload(){['AdvTexStone','AdvTexGrass','AdvTexPlank','AdvTexDirt','AdvCvCrystal','AdvCvStalag','AdvCvRock','AdvFoBush','AdvFoFern','AdvFxGlow','AdvFxMist','AdvFxShaft','AdvFxBurst','AdvFxLeaf'].forEach(ai)}
+  /* hình nền/hiệu ứng của Dungeon (bộ Adv*) */
+  function dgAssets(){return ['AdvTexStone','AdvTexGrass','AdvTexPlank','AdvTexDirt','AdvCvCrystal','AdvCvStalag','AdvCvRock','AdvFoBush','AdvFoFern','AdvFxGlow','AdvFxMist','AdvFxShaft','AdvFxBurst','AdvFxLeaf'].map(function(n){return AssetGate.named(IM,n)})}
+  /* che tầng mới cho tới khi đủ hình quái */
+  function floorGate(){var d=D,list=D.en.map(function(e){return e.sp}).concat(D.next||[]),need=list.map(AssetGate.sprite);
+    if(AssetGate.ready(need))return;      /* lớp phủ của AssetGate chặn phím/chuột trong lúc chờ */
+    AssetGate.run(need,{title:'Đang tải quái tầng '+d.floor,exitLabel:'Rời hầm ra Đấu trường'}).then(function(ok){if(D===d&&!ok)showView('battle')})}
   function hs(i,s){var x=Math.sin(i*127.1+s*311.7)*43758.5453;return x-Math.floor(x)}
   function cell(n,v,x,y,w,h,flip,alpha){var im=ai(n),B=BX[n];if(!im||!B)return false;var b=B[v%B.length],dw=w,dh=w*b[3]/b[2];if(dh>h){dh=h;dw=h*b[2]/b[3]}
     cx.save();if(alpha!=null)cx.globalAlpha=alpha;cx.translate(x,y);if(flip)cx.scale(-1,1);cx.drawImage(im,b[0],b[1],b[2],b[3],-dw/2,-dh,dw,dh);cx.restore();return true}
@@ -113,13 +119,16 @@ var DG=(function(){
       var n=Math.min(7,1+D.floor),en=[],cand=free.filter(function(c){return dist[c.x+','+c.y]>3});
       for(k=0;k<n&&cand.length;k++){var c=cand.pop();en.push(mkEnemy(c.x,c.y,isBoss(D.floor)&&k===0))}
       return{m:m,it:it,en:en,p:p}}}
-  function mkEnemy(x,y,boss){var sp=pickSp(),ar=ARCH[ri(3)],F=D.floor,ref=foeRef(F),hp=Math.round(ref.atk*(.6+.55*F)*ar.hp*(boss?3:1));
+  function mkEnemy(x,y,boss,pre){var sp=pre||pickSp(),ar=ARCH[ri(3)],F=D.floor,ref=foeRef(F),hp=Math.round(ref.atk*(.6+.55*F)*ar.hp*(boss?3:1));
     return{x:x,y:y,hp:hp,max:hp,ref:ref.hp,sp:sp,ar:ar,dm:(.09+.013*F)*ar.dm*(boss?1.5:1),rng:ar.rng,spd:ar.spd,en:R(),cdc:0,chg:0,acc:.8,face:-1,flash:0,ph:R()*6,big:!!boss,sc:boss?1.35:1,lx:0,ly:0,walk:0,st:'idle',at:0,dead:0}}
   var SPL=null;function pickSp(){if(!SPL){try{SPL=allSpecies().filter(function(s){return s&&s.id!==P.sid})}catch(e){SPL=[]}}return SPL.length?SPL[ri(SPL.length)]:{id:'?',ten:'Quái hầm',he:'Normal'}}
 
   /* ---------- vòng chơi ---------- */
+  function backMenu(){ST='menu';draw();modeArrivalDone('dungeon');loadInfo()}
   function startRun(iid){
-    api('dungeonStart',[S.token,iid]).then(function(r){
+    AssetGate.run(dgAssets(),{title:'Đang tải hầm ngục',exitLabel:'Để sau'}).then(function(go){      /* đủ cảnh mới gọi máy chủ */
+    if(!go){backMenu();return}
+    return api('dungeonStart',[S.token,iid]).then(function(r){
       if(!r||!r.success){toast((r&&r.message)||'Không bắt đầu được Dungeon.');ST='menu';draw();loadInfo();return}
       run=r;var u=r.unit;SPL=null;
       var base={atk:u.atk,satk:u.satk,def:u.def,sdef:u.sdef};
@@ -127,9 +136,12 @@ var DG=(function(){
       if(mv.length<2)mv.push(null);if(mv.length<3)mv.push(null);
       P={x:0,y:0,sid:u.sid,name:u.name,sp:getSp(u.sid),he:u.he,he2:u.he2,hp:u.hp,max:u.hp,ml:(+u.level>0?+u.level:1),crit:u.crit,atk:u.atk,satk:u.satk,def:u.def,sdef:u.sdef,base:base,acc:0,stg:{atk:0,def:0,satk:0,sdef:0,spe:0,acc:0,eva:0,crit:0},status:{},mods:[],face:1,lv:1,xp:0,run:0,mv:mv.slice(0,3),buffs:[],flash:0,lx:0,ly:0,st:'idle',at:0,dead:0,walk:0};
       D={floor:1,gold:0,kills:0,log:[],pend:[],turns:0,fire:[],tc:[],it:[],en:[],m:null};cfg={mode:'both',pri:'near',tgt:null};over=false;result=null;
-      ST='play';draw();loadFloor(true);modeArrivalDone('dungeon')}).catch(function(e){modeArrivalFail('dungeon','Không thể bắt đầu Dungeon.');netErr(e)})}
+      return AssetGate.run(AssetGate.squad([P.sp],u.moves),{title:'Đang tải hầm ngục',exitLabel:'Để sau'}).then(function(ok){
+        if(!ok){backMenu();return}
+        ST='play';draw();loadFloor(true);modeArrivalDone('dungeon')})})}).catch(function(e){modeArrivalFail('dungeon','Không thể bắt đầu Dungeon.');netErr(e)})}
   function loadFloor(first){var r=gen();D.m=r.m;D.it=r.it;D.en=r.en;D.fire=[];D.pr=null;D.tc=[];D.m.forEach(function(row,y){row.forEach(function(w,x){if(w&&y>0&&y<H-1&&x>0&&x<W-1&&!D.m[y+1][x]&&hs(x*7+y,D.floor)<.4)D.tc.push({x:x,y:y})})});
     P.x=r.p.x;P.y=r.p.y;fx=[];pts=[];bgKey='';D.title={t:theme().n+' · Tầng '+D.floor+(isBoss(D.floor)?' 👑':''),l:1.6};busy=false;ui();
+    D.next=[pickSp(),pickSp(),pickSp()];floorGate();      /* chọn sẵn quái có thể xuất hiện thêm để tải cùng */
     log(isBoss(D.floor)?'👑 Boss đang canh tầng này!':'Tầng '+D.floor+': tìm cầu thang xuống.');if(first)log('Chỉ cần di chuyển, cuối mỗi lượt đội tự đánh theo chiêu/mục tiêu đã chọn.')}
   function ui(){if(!host||ST!=='play')return;var q=function(s){return host.querySelector(s)};if(!q('#dg-fl'))return;
     q('#dg-fl').textContent='Tầng '+D.floor+' · quái Lv '+foeLv(D.floor);q('#dg-gd').textContent='🪙 '+D.gold;q('#dg-kl').textContent='⚔ '+D.kills;
@@ -200,7 +212,7 @@ var DG=(function(){
     var DM=bfs(P.x,P.y),fl=[],x,y;for(y=1;y<H-1;y++)for(x=1;x<W-1;x++)if(!D.m[y][x]&&DM[y][x]<99&&DM[y][x]>1&&!at(x,y)&&!D.it.some(function(i2){return i2.x===x&&i2.y===y}))fl.push({x:x,y:y});
     if(k==='blk'){var p=path().slice(2,-1).filter(function(c){return fl.some(function(f){return f.x===c.x&&f.y===c.y})});if(!p.length)return;var c=p[ri(p.length)];D.m[c.y][c.x]=2;bgKey='';burst(c.x,c.y,'#a89bb8',18);shake=7;banner('🪨 Đá lở chặn đường! Đi vào để đập vỡ.')}
     else if(k==='fire'){if(!fl.length)return;var c2=fl[ri(fl.length)];fl.filter(function(q){return dist(q,c2)<=1}).slice(0,4).forEach(function(q){D.fire.push({x:q.x,y:q.y,t:9})});banner('🔥 Lửa bùng lên! Đứng lên ô cháy sẽ mất máu.')}
-    else if(k==='creep'){var far=fl.filter(function(f){return dist(f,P)>4});if(!far.length)return;for(i=0;i<(D.floor>3?2:1)&&far.length;i++){var c3=far.splice(ri(far.length),1)[0];D.en.push(mkEnemy(c3.x,c3.y,false));burst(c3.x,c3.y,'#b388eb',16)}banner('👹 Quái mới xuất hiện!')}
+    else if(k==='creep'){var far=fl.filter(function(f){return dist(f,P)>4});if(!far.length)return;for(i=0;i<(D.floor>3?2:1)&&far.length;i++){var c3=far.splice(ri(far.length),1)[0];D.en.push(mkEnemy(c3.x,c3.y,false,D.next&&D.next.shift()));burst(c3.x,c3.y,'#b388eb',16)}banner('👹 Quái mới xuất hiện!')}
     else if(k==='swap'){var kp=D.floor;loadFloor(false);flash=.9;banner('🌀 Bản đồ đảo lộn! Mọi thứ đã đổi chỗ.')}
     else{var st=D.it.filter(function(i3){return i3.k==='stairs'})[0],cc=fl.filter(function(f){return DM[f.y][f.x]>=5});if(!st||!cc.length)return;var nn=cc[ri(cc.length)];st.x=nn.x;st.y=nn.y;flash=.5;banner('🧭 Cầu thang đã dịch chuyển!')}}
   function banner(t){ban={t:t,l:1.3};log(t)}

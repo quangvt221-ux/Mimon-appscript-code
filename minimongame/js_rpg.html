@@ -94,7 +94,11 @@ function rgInfo(it){
 function renderRpg(){
   if(RPG.tok!==S.token){RPG.st=null;RPG.q=[];RPG.runId='';RPG.tok=S.token;RPG.busy=false;RPG.sending=false;clearTimeout(RPG.rt);RPG.rt=0}
   var v=rgEl('v-rpg');if(!v)return;
-  if(RPG.st){drawArena();if(CUR==='rpg')modeArrivalDone('rpg');return}
+  if(RPG.st){
+    var need=rgAssets(RPG.st),show=function(){drawArena();if(CUR==='rpg')modeArrivalDone('rpg')};
+    if(AssetGate.ready(need))show();
+    else AssetGate.run(need,{title:'Đang tải trận phiêu lưu',exitLabel:'Ra Đấu trường'}).then(function(ok){if(ok&&RPG.st)show();else showView('battle')});
+    return}
   var live=S.inv.filter(function(i){return i.status==='Live'}).sort(function(a,b){return b.level-a.level}),c=rgCfg();
   var h='<div class="panel"><h2>Phiêu lưu <span class="muted small">chế độ theo lượt</span></h2><p class="hint">Đưa 1 Minimon đi một mình, đánh vô hạn tầng. Mỗi lượt chọn 1 trong 4 chiêu (Tackle không giới hạn; 2 chiêu của Minimon tốn PP; 1 chiêu “mượn” cùng hệ, chỉ 5 lần mỗi trận). Bên nào SPE cao hơn ra đòn trước. Hạ quái nhận xu, quái càng lên tầng càng mạnh. HP hồi 1 điểm mỗi '+c.hpMin+' phút; PP chỉ hồi khi qua tầng. Cần HP từ '+c.minHpPct+'% trở lên mới được vào. Có thể rút lui bất cứ lúc nào và giữ xu đã kiếm.</p></div>';
   if(!live.length)h+='<div class="panel muted" style="margin-top:10px">Kho trống. Ghé Cửa hàng Minimon để mua Minimon.</div>';
@@ -115,6 +119,14 @@ function renderRpg(){
   v.innerHTML=h;
   if(CUR==='rpg')modeArrivalDone('rpg');
   clearInterval(RPG.timer);RPG.timer=setInterval(function(){if(CUR==='rpg'&&!RPG.st&&!document.hidden)renderRpg();else if(CUR!=='rpg'||RPG.st)clearInterval(RPG.timer)},30000);
+}
+/* ---------- Hình cần cho trận phiêu lưu ---------- */
+function rgAssets(st,D){
+  var sps=[],ids=[];[st.me,st.foe].forEach(function(u){if(!u)return;sps.push(getSp(u.sid));(u.mv||[]).forEach(function(m){ids.push(m&&m.id||m)})});
+  var out=AssetGate.squad(sps,ids).concat(AssetGate.common());
+  var bg=String((S.rpgCfg||{}).bgId||'').split(/[,;\s]+/).filter(Boolean);
+  if(bg.length){var id=bg[Math.floor(Math.max(0,st.floor-1)/5)%bg.length];out.push(AssetGate.stage({id:'rpgbg:'+id,img:id}))}
+  return out;
 }
 /* ---------- Vào / tiếp tục ---------- */
 function rgLoading(){
@@ -138,7 +150,7 @@ function rgStart(iid,btn){
       if(r.resumed)toast('Tiếp tục lượt phiêu lưu đang chơi.');else if(r.state.buffs&&r.state.buffs.length)toast('Buff: '+r.state.buffs.join(', '));
       renderRpg();
     };
-    prefetchFull([getSp(r.state.me.sid),getSp(r.state.foe.sid)].filter(Boolean),3500).then(go,go);
+    AssetGate.run(rgAssets(r.state,r.data),{title:'Đang tải trận phiêu lưu',exitLabel:'Để sau'}).then(function(ok){if(ok)go();else renderRpg()});      /* thoát: lượt vẫn được giữ, bấm Tiếp tục */
   }).catch(function(e){netErr(e);renderRpg()});
 }
 /* ---------- Giao diện trận ---------- */
@@ -549,7 +561,7 @@ function rgEv(e){
       var nm=(getSp(e.foe.sid)||{}).ten||'Đối thủ',sp0=getSp(e.foe.sid);
       rgLog('Tầng '+RPG.st.floor+' · '+nm+' Lv'+e.foe.lv+' xuất hiện!','rd');
       rgPlace('foe',e.foe);
-      var pr=rgSprKind(e.foe)==='wait'?(rgLog('Đang chờ hình đối thủ...','zr'),prefetchFull([sp0],3500)):Promise.resolve();
+      var need=rgAssets({foe:e.foe,floor:RPG.st.floor}),pr=AssetGate.ready(need)?Promise.resolve():AssetGate.run(need,{title:'Đang tải đối thủ tầng mới',exitLabel:'Ra Đấu trường'}).then(function(ok){if(ok)rgPlace('foe',e.foe);else showView('battle')});
       return pr.then(function(){
         rgPlace('foe',e.foe);var fs=rgEl('rg-foes');if(fs)fs.classList.add('enter');return rgW(650);
       });

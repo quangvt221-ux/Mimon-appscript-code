@@ -37,6 +37,18 @@ var RS=(function(){
   function tile(n,sz){var k=n+sz,c=TC[k];if(c)return c;var im=ai(n);if(!im)return null;
     c=document.createElement('canvas');c.width=c.height=sz;var g=c.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(im,0,0,sz,sz);return TC[k]=c}
   function prefetch(b){(PRE[b]||[]).forEach(ai)}
+  /* chưa đủ hình cảnh + đội thì che sân khấu, chưa phát */
+  function holdScene(){
+    if(typeof AssetGate==='undefined')return false;
+    var st=ST;fadeEl.onclick=null;fadeEl.style.pointerEvents='';
+    var need=(PRE[st.bio]||[]).concat(PRE.all).map(function(n){return AssetGate.named(IM,n)}).concat(st.us.map(function(u){return AssetGate.sprite(u.sp)}));
+    if(AssetGate.ready(need)){setFade(false);return false}
+    var t0=Date.now();setFade(true,'Đang tải cảnh thám hiểm…');
+    (function poll(){if(ST!==st)return;
+      if(AssetGate.ready(need)){st.hold=false;setFade(false);if(typeof CUR!=='undefined'&&CUR==='raid')start();return}
+      if(Date.now()-t0>15000){setFade(true,'Chưa tải được cảnh. Chạm để thử lại.');fadeEl.style.pointerEvents='auto';fadeEl.onclick=function(){fadeEl.onclick=null;fadeEl.style.pointerEvents='';need.forEach(function(n){if(!n)return;var e=n.get();if(e&&e.done&&!e.ok)n.reset()});st.hold=holdScene()};return}
+      setTimeout(poll,120)})();
+    return true}
   function hs(i,s){var x=Math.sin(i*127.1+s*311.7)*43758.5453;return x-Math.floor(x)}
   function ease(p){return p<.5?2*p*p:1-Math.pow(-2*p+2,2)/2}
 
@@ -350,7 +362,7 @@ var RS=(function(){
       else{ST.walk=true;ST.us.forEach(function(u,i){u.x=ST.lx-i*58});hudBase()}
       /* chuyến vừa mới xuất phát (chưa có sự kiện): bước ra khỏi trạm */
       if(started&&!log.length){ST.wx=0;ST.us.forEach(function(u,i){u.x=60-i*58})}
-      start();return}
+      st0Hold();return}
     ST.a=a;
     var jobs=[];
     if(log.length>ST.seen&&ST.mode==='run'){
@@ -359,7 +371,8 @@ var RS=(function(){
     }else if(log.length>ST.seen){ST.seen=log.length;if(log[log.length-1].hp)ST.fin=log[log.length-1].hp.slice()}
     if(a.status==='ended'&&ST.mode==='run'){ST.mode='going';var wipe=a.endReason==='wipe';var two=!!(typeof RAID!=='undefined'&&RAID.info&&RAID.info.cfg&&RAID.info.cfg.twoLeg);jobs.push(function(){return goHome(wipe,two&&a.endReason==='time')})}
     if(jobs.length)play(async function(){for(var i=0;i<jobs.length;i++)await jobs[i]()});
-    start()}
+    if(!ST.hold)start()}
+  function st0Hold(){ST.hold=holdScene();if(!ST.hold)start()}
   function destroy(){halt();ST=null;if(wrap&&wrap.parentNode)wrap.parentNode.removeChild(wrap)}
   return {attach:attach,sync:sync,halt:halt,destroy:destroy,_st:function(){return ST},_vfx:{probe:function(v,p){ctx.save();ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);try{(MOT[v.m])(v,p,ST.t||1,v.x)}finally{ctx.restore()}},of:vfxOf,motifs:Object.keys(MOT),variants:VM,fam:VAR_FAM}}
 })();

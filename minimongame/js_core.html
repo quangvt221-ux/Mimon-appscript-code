@@ -210,6 +210,7 @@ function applyBoot(r){
   S.items=r.items||[];S.myItems=r.myItems||{};S.cfg=r.cfg||S.cfg;S.off=(r.serverNow||Date.now())-Date.now();
   setTypeIcons(r.typeIcons);
   var mt=$('[data-v="manage"]');if(mt)mt.hidden=!r.player.admin;
+  if(typeof AssetGate!=='undefined')AssetGate.warm();
 }
 function refreshData(cb){
   return api('bootstrap',[S.token]).then(function(r){if(r.success){saveBootCache(r);applyBoot(r);refreshCoins()}if(cb)cb(r)}).catch(netErr);
