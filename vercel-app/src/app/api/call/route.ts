@@ -281,7 +281,7 @@ function mapInventory(owned: any[], playerId: string, catalog: Record<string, an
       hp: state.hp ?? mon.hp_base, atk: state.atk ?? mon.atk_base, def: state.def ?? mon.def_base,
       satk: state.satk ?? mon.satk_base, sdef: state.sdef ?? mon.sdef_base, spe: state.spe ?? mon.spe_base,
       crit: state.crit ?? mon.crit_base, move1: state.move1 || mon.move1 || '', move2: state.move2 || mon.move2 || '',
-      grow: state.grow ?? mon.grow ?? '', evoLev: state.evoLev || mon.evoLev || 0, iv: state.iv || '', holdItem: state.holdItem || '',
+      grow: state.grow ?? mon.grow ?? '', gd: state.gd ?? 0, evoLev: state.evoLev || mon.evoLev || 0, iv: state.iv || '', holdItem: state.holdItem || '',
       ability: state.ability || '', dan: state.dan || '', restUntil: epochMillis(state.restUntil), restSev: state.restSev || 1,
       curHp: state.curHp ?? null, curHpAt: state.curHpAt || 0, curPp1: state.curPp1 ?? null, curPp2: state.curPp2 ?? null,
       curPpAt: state.curPpAt || 0, learned: state.learned || '', trainBuff: state.trainBuff || '' };

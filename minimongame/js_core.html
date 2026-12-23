@@ -170,7 +170,7 @@ function danTotal(it){var n=0,d=it.dan||{};for(var k in d)n+=d[k]||0;return n}
 function danStep(sp,k){var b=+sp[k+'_base']||0;return b>0?Math.max(1,Math.ceil(b*danCfg().pct/100-1e-9)):0}
 function mapInst(x){
   return {iid:x.instanceId,sid:x.minimonId,level:x.level,exp:x.exp||0,restUntil:x.restUntil||0,restSev:x.restSev||1,hold:x.holdItem||null,trainer:x.playerId,status:'Live',
-    hp:x.hp,atk:x.atk,def:x.def,satk:x.satk,sdef:x.sdef,spe:x.spe,crit:x.crit,grow:x.grow,evoLev:x.evoLev,move1:x.move1,move2:x.move2,learned:String(x.learned||'').split(/[,;\s]+/).filter(Boolean),
+    hp:x.hp,atk:x.atk,def:x.def,satk:x.satk,sdef:x.sdef,spe:x.spe,crit:x.crit,grow:x.grow,gd:x.gd||0,evoLev:x.evoLev,move1:x.move1,move2:x.move2,learned:String(x.learned||'').split(/[,;\s]+/).filter(Boolean),
     iv:String(x.iv||'').split(',').filter(Boolean),dan:danParse(x.dan),ability:x.ability||'',nick:x.nickname||'',
     rpg:{hp:x.curHp==null?null:x.curHp,hpAt:x.curHpAt||0,pp:[x.curPp1==null?null:x.curPp1,x.curPp2==null?null:x.curPp2],ppAt:x.curPpAt||0}};
 }

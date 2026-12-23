@@ -144,6 +144,7 @@ function inventoryList_(pid, mons) {
       nickname: str_(r[13], mon.ten),
       status: 'Live',
       grow: num_(r[16], mon.grow),
+      gd: num_(r[32], 0),
       evoLev: num_(r[17], mon.evoLev),
       iv: str_(r[18]),
       restUntil: num_(r[19], 0),
