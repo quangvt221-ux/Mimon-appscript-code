@@ -8,3 +8,10 @@ Work Register không thay thế decision log. Không đóng task chỉ dựa tr�
 
 - **MOVE-LEARNSET-001** — source changes committed on `main`; status In Review. Syntax and direct pricing-helper checks passed. Full self-test execution, Vercel build/runtime, gameplay QA and deployment verification remain pending. See `project_tracking/TASKS/MOVE-LEARNSET-001.md`.
 - **TASK-0028 — Complete Minimon Movesets** — GitHub Issue [#65](https://github.com/quangvt221-ux/Mimon-appscript-code/issues/65); status Ready, Phase A (Discovery & Code). Phase B is data-only with code freeze. See `project_tracking/TASKS/TASK-0028-MOVESET-COMPLETE.md`.
+
+
+## Recently completed
+
+- **TASK-0024 — Raid** — DONE 2026-12-22. Owner confirmed GAS test successful and Vercel temporarily OK; PR #64 merged. Archive: `DONE/TASK-0024-RAID.md`.
+- **TASK-0026 — Raid Canvas Event Animation** — DONE 2026-12-22. Owner confirmed GAS test successful; archive: `DONE/TASK-0026-RAID-CANVAS.md`.
+- **TASK-0027 — Raid pixel atlas** remains PLANNED and is not included in either completed task.

@@ -1,56 +1,41 @@
-# MINIMON BATTLE – AI DEVELOPMENT WORKSPACE
+# MINIMON BATTLE — REPOSITORY GUIDE
 
-Bộ tài liệu này quy định cách ChatGPT, Claude và Google Antigravity phối hợp phát triển Minimon Battle.
+This repository is the code and project-operations source of truth for Minimon Battle.
 
-## 1. Cấu trúc repository hiện tại
+## Current documentation architecture
 
-Dự án đang có hai repository:
-- **Repository Assets:** chứa sprites, VFX, audio, UI và các tài nguyên game.
-- **Repository Code:** chứa hai thư mục triển khai độc lập: Google Apps Script (GAS) và Vercel. Tài liệu hướng dẫn hiện có nằm ở cấp gốc repository Code.
-
-Không tự ý đổi tên, di chuyển hoặc chia tách repository. Cần kiểm kê trước khi thay đổi cấu trúc.
-
-## 2. Nguyên tắc nền tảng
-
-1. GAS và Vercel là hai triển khai độc lập.
-2. Không đồng bộ hoặc sao chép code giữa hai bản nếu chưa có yêu cầu rõ ràng.
-3. Có thể chia sẻ đặc tả gameplay, quy tắc dữ liệu và tiêu chuẩn asset.
-4. Mỗi nhiệm vụ có phạm vi file, tiêu chí nghiệm thu và người/AI phụ trách.
-5. Mặc định AI làm việc tách biệt để tránh ghi đè. Tuy nhiên, chỉ đạo cụ thể của Owner được ưu tiên: nếu Owner yêu cầu một branch duy nhất cho task, tất cả AI phải dùng đúng branch đó, không tạo branch/worktree phụ. Với TASK-0024 Raid, branch duy nhất là `feature/raid-01-audit-tests`.
-6. Không AI nào tự merge vào nhánh chính hoặc triển khai production khi chưa được chủ dự án duyệt.
-7. Đọc tài liệu và code hiện hữu trước khi đề xuất hoặc sửa đổi.
-
-## 3. Cấu trúc tài liệu hiện hành
-
-Tài liệu dự án được phân thành ba khu vực:
-
-- `project_humanread/`: tài liệu cho người đọc, người thiết kế và người vận hành nội dung.
-- `project_knowledge/`: kiến trúc và quy tắc nền tảng chính thức để AI/coder đọc trước khi sửa code.
-- `project_tracking/`: hồ sơ task, coding test, log, incident và release.
-
-Các tài liệu học chiêu được phân loại:
-
-| Khu vực | Tài liệu | Vai trò |
+| Area | Authority | Purpose |
 |---|---|---|
-| Human Read | `project_humanread/05_MOVE_LEARNING.md` | Giải thích sheet Learn, wildcard và giá học cho người thiết kế |
-| Knowledge | `project_knowledge/05_MOVE_LEARNING.md` | Contract kiến trúc chính thức cho Learn |
-| Tracking | `project_tracking/TASKS/MOVE-LEARNSET-001.md` | Tiến độ, commit, QA và việc còn lại |
-| Tracking | `project_tracking/CODING_TESTS/TEST-20261222-001-movesheet-pricing.md` | Bằng chứng kiểm tra kỹ thuật |
-| Tests | `tests/MovesheetLearnset.selftest.cjs` | Mã regression self-test |
+| `project_knowledge/` | Architecture and approved rules | Platform/system contracts, combat, modes, decisions, handoff |
+| `project_humanread/` | Human-facing guides | Explanations for designers/content authors |
+| `project_tracking/` | Active execution records | Tasks, coding tests, QA, incidents, releases |
+| `DONE/` | Completed-task archive | Owner-accepted work and durable evidence |
+| `minimongame/` | GAS implementation | Google Apps Script game client/server files |
+| `vercel-app/` | Vercel implementation | Web app, API routes and Supabase integration |
+| `tests/` | Automated verification | Unit, integration, regression and UI tests |
 
-Không dùng tracking làm nguồn kiến trúc; không dùng humanread thay cho contract kỹ thuật. Khi sửa behavior, đọc Knowledge trước và kiểm tra Tracking để biết trạng thái triển khai.
+## Rules for contributors and AI agents
 
-## 4. Cách cài đặt
+1. Read `project_knowledge/README.md` and the relevant domain contract before changing behavior.
+2. Check `project_knowledge/OPERATIONS/CURRENT_HANDOFF.md`, `DECISION_LOG.md` and `WORK_REGISTER.md` before starting work.
+3. Use `project_tracking/` for active tasks and evidence. Do not create a parallel task register under legacy documentation paths.
+4. Move a task to `DONE/` only after Owner acceptance; update `DONE/DONE_LIST.md`.
+5. Keep GAS and Vercel runtime results separate. A Git merge is not a GAS deployment; a successful GAS test does not prove Vercel behavior.
+6. Do not invent gameplay rules, IDs, stats, prices, rewards or configuration values.
+7. Do not merge, deploy, run production migrations or change live data without explicit Owner approval.
+8. Preserve completed technical reports as historical evidence when referenced by a DONE record. Do not treat old snapshots as current architecture.
 
-1. Tải và giải nén bộ tài liệu.
-2. Sao lưu repository Code trước khi thêm tài liệu.
-3. Chép hai thư mục `AI_MANAGEMENT` và `DOCUMENTATION` vào cấp gốc repository Code.
-4. Không ghi đè tài liệu đang có. Nếu trùng tên, so sánh nội dung và hợp nhất thủ công.
-5. Điền thông tin còn thiếu trong `PROJECT_MAP_TEMPLATE.md`.
-6. Commit tài liệu sau khi kiểm tra.
+## Latest Raid status
 
-## 5. Quy trình ngắn gọn
+- TASK-0024 and TASK-0026 were closed on 2026-12-22 after Owner confirmed GAS testing successful and Vercel temporarily OK.
+- PR #64 merge commit: `6fb0709d4342a3e19329500cb0195fbbce11da63`.
+- Archives: `DONE/TASK-0024-RAID.md`, `DONE/TASK-0026-RAID-CANVAS.md`.
+- TASK-0027 pixel atlas remains planned and separate.
 
-Yêu cầu → Task ID → đặc tả → chia việc độc lập → AI làm trên branch/worktree riêng → báo cáo → kiểm thử → review → chủ dự án duyệt merge.
+## Starting a new task
 
-**GitHub là nơi lưu lịch sử và kết quả chính thức.** Nội dung trao đổi trong cửa sổ chat không thay thế task, commit, diff hoặc báo cáo trong repository.
+1. Read current handoff.
+2. Read the relevant architecture/contract document.
+3. Check active task register and decisions.
+4. Inspect actual source and current Git state.
+5. Define scope, acceptance criteria and test environments before implementation.

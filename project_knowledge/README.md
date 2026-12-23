@@ -1,11 +1,13 @@
 # Project Knowledge
 
-Kho tài liệu nền tảng và lịch sử đã được ổn định của Minimon Battle.
+Nguồn chuẩn hiện hành cho kiến trúc, contract hệ thống và quyết định đã được Owner duyệt của Minimon Battle.
 
 ## Phạm vi
 - Chứa tài liệu kiến trúc, hệ thống, gameplay, nội dung, vận hành, QA, quyết định và handoff.
-- Đây là khu vực knowledge/archive để tra cứu; không phải nơi ghi task đang triển khai.
-- Tài liệu V2 đang dùng để hoàn thành task dở dang được quản lý riêng và không thuộc thay đổi này.
+- Đây là nguồn kiến trúc chuẩn; không phải nơi ghi task đang triển khai.
+- Task đang làm được theo dõi tại `project_tracking/`; task được Owner chấp nhận hoàn thành chuyển vào `DONE/`.
+- Handoff và decision log trong thư mục `OPERATIONS/` phải được cập nhật sau mỗi thay đổi kiến trúc hoặc mốc nghiệm thu quan trọng.
+- Các gói tài liệu V2 cũ chỉ là snapshot lịch sử; không dùng thay cho kiến trúc và trạng thái hiện hành trong repository.
 
 ## Cấu trúc
 - 01_PLATFORM_ARCHITECTURE.md

@@ -12,3 +12,8 @@ This folder stores the final reports and durable evidence for tasks accepted as 
 
 ## Index
 See [DONE_LIST.md](DONE_LIST.md).
+
+
+## Raid closure — 22 December 2026
+- [TASK-0024 Raid](TASK-0024-RAID.md)
+- [TASK-0026 Raid Canvas Event Animation](TASK-0026-RAID-CANVAS.md)

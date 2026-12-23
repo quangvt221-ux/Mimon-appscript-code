@@ -1,6 +1,6 @@
 # RAID-08 — QA tổng thể (báo cáo)
 
-Ngày: 21–22/12/2026 · Branch `feature/raid-01-audit-tests` (đã đồng bộ `origin/main@62702df` bằng merge, không conflict). **Không merge main, không PR, không deploy.**
+Ngày: 21–22/12/2026 · Cập nhật 22/12/2026 sau xác nhận Owner test GAS và Supabase RAID-03 migration. PR #64 đã merge vào main (merge commit `6fb0709d4342a3e19329500cb0195fbbce11da63`).
 Quy ước bằng chứng (TASK-0024 H5): *unit/sandbox*, *SQL*, *UI trình duyệt giả asset*, *gameplay thật* tách riêng; không PASS nếu không có chứng cứ chạy; NOT RUN ghi rõ.
 
 ## 1. Kết quả chạy (sau merge main)
@@ -31,8 +31,8 @@ Quy ước bằng chứng (TASK-0024 H5): *unit/sandbox*, *SQL*, *UI trình duy�
 | Owner xem bằng chứng và nghiệm thu | **Chờ Owner** — trạng thái TASK-0024 vẫn IN PROGRESS |
 
 ## 3. Rủi ro / việc còn mở
-1. **Chưa chạy GAS thật** (Sheet thật, Move/loài thật): đây là bước rủi ro lớn nhất; hướng dẫn gộp ở §4.
-2. **Vercel:** migration SQL RAID-02/03 chưa chạy trên Supabase; `google-sheets.ts` đọc tab `Raid` — thiếu tab có thể làm lỗi đọc Sheets hàng loạt; combat/Catalog/sân khấu mới chưa kiểm trên Vercel.
+1. **GAS:** Owner đã xác nhận test GAS thành công ngày 22/12/2026, tạm chấp nhận hồ sơ TASK-0024/0026. Chi tiết phạm vi test thủ công không có checklist PASS/FAIL từng bước trong cuộc xác nhận; xem đây là Owner smoke/acceptance tạm thời, không tự suy diễn mọi ca kiểm thử đều PASS.
+2. **Vercel/Supabase:** migration RAID-03 đã chạy trên Supabase Production; bảng `raid_mon_daily`, quyền service_role, RPC và trigger đã xác minh. Lỗi schema cache đã được yêu cầu reload. Vercel post-migration smoke test vẫn NOT RUN; cần Owner tải lại game và thử Raid. Migration RAID-02 chưa chạy trong đợt này.
 3. **Cân bằng:** trọng số event, độ khó, thưởng, buff allowlist — chờ Owner (RAID-06).
 4. Đổi `twoLeg`/`eventIntervalSec`/Sheet khi có chuyến Active sẽ tính lại chuyến đó (log tính từ dữ liệu hiện hành).
 5. Mơ hồ chưa quyết: hòa HP khi chọn mục tiêu (đang chọn con đầu); `RaidAtkMul/DefMul` không còn hiệu lực trong combat; Move True/Fixed chưa hỗ trợ; gọi về sớm không mất thời gian quay về; Xu/vật phẩm cộng thẳng khi nhận ở màn Raid (Owner cần xác nhận rõ).
@@ -46,3 +46,12 @@ Quy ước bằng chứng (TASK-0024 H5): *unit/sandbox*, *SQL*, *UI trình duy�
 5. **Lịch đi/về:** (không có chuyến Active) RaidConfig `twoLeg=1`, `eventIntervalSec=120` → nút "Đi 10p · về 10p" → nền Rừng→Cầu→Hang, quay đầu, Hang→Cầu→Rừng; số sự kiện đi = về.
 6. **Mô phỏng:** chạy `raidSimulateDefault` → Xem → Nhật ký.
 7. Ghi lại kết quả PASS/FAIL từng bước (kèm ảnh chụp) để Claude cập nhật hồ sơ; chỉ sau đó mới nghiệm thu.
+
+
+## 5. Cập nhật sau Owner test GAS và Supabase RAID-03 — 22/12/2026
+
+- Owner xác nhận test GAS thành công và tạm chấp nhận hồ sơ Raid TASK-0024/TASK-0026.
+- Supabase Production: migration `raid_03_settlement` đã áp dụng; migration bổ sung `raid_03_daily_table_service_role_grants` đã cấp quyền SELECT/INSERT/UPDATE/DELETE cho service_role trên `public.raid_mon_daily`. Đã xác minh bảng tồn tại/RLS bật, chữ ký RPC `raid_start_once` và `raid_claim_once` mới, trigger `raid_runs_snapshot_immutable`; schema cache được yêu cầu reload.
+- Không tạo dữ liệu thử: `raid_mon_daily` có 0 dòng tại thời điểm kiểm tra; không claim thưởng, không tạo run.
+- Vercel post-migration smoke test chưa được Owner xác nhận; tiếp tục ghi NOT RUN. Không có deploy Vercel mới trong thao tác này.
+- TASK-0026 được Owner xác nhận test GAS thành công; TASK-0027 vẫn PLANNED.

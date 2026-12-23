@@ -29,3 +29,13 @@ Không coi handoff là bằng chứng thay thế source hiện hành.
 - Audit note: 5 legacy b/y rows do not match the current Minimon.Move1/Move2 or ancestor chain: rows 20 (M094/MV010), 21 (M095/MV010), 441 (M094/MV027), 442 (M095/MV027), and 753 (M048/MV051). The old runtime already derived free moves from Minimon + Evolution, so the new reader ignoring these rows preserves runtime behavior; these records were not deleted or changed. Owner review is recommended only if they were intended as extra free-move overrides.
 
 - Production GAS parser smoke test: PASS on the live snapshot and synthetic wildcard fixture. Expanded 1,713 eligible species–move pairs across 217 Minimon, with 1,702 numeric gates. Synthetic Any/element/Category/exact-level/invalid-row checks and production price-helper checks all passed. The committed Node self-test command itself, Vercel TypeScript/build and GAS/Vercel runtime parity are still pending.
+
+
+## Raid closure — 2026-12-22
+
+- Owner confirmed: Raid GAS test successful; TASK-0024 and TASK-0026 accepted for closure. Owner then confirmed Vercel is temporarily OK and instructed to close the tasks.
+- TASK-0024 and TASK-0026 are archived under `DONE/`; do not reopen for the same accepted scope. New Raid features, balance revisions, or pixel atlas work require a new task/decision.
+- PR #64 is merged into `main` at `6fb0709d4342a3e19329500cb0195fbbce11da63`.
+- Supabase RAID-03 settlement migration and supplemental service_role grants were applied and verified. Raid daily-use table, RLS, privileges, RPC signatures and immutable snapshot trigger exist; schema cache reload was requested.
+- Current platform status for Raid: GAS tested successfully by Owner; Vercel temporarily accepted by Owner. This is the latest Owner status and supersedes the earlier “Vercel smoke test pending” notes in historical QA reports.
+- TASK-0027 remains PLANNED; it is not a blocker to the closed Raid scope.

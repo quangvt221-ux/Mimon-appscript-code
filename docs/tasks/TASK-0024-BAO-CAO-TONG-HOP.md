@@ -1,7 +1,7 @@
 # BÁO CÁO TỔNG HỢP TASK-0024 — Raid (RAID-01 → RAID-08)
 
-Ngày lập: 22/12/2026 · **Cập nhật lần 2: 22/12/2026, sau đồng bộ main** · Issue #53 · Branch duy nhất `feature/raid-01-audit-tests` (đã đồng bộ `origin/main@dda39da` bằng merge; chưa merge vào main, chưa PR, chưa deploy GAS/Vercel).
-**Trạng thái:** IN PROGRESS — code và test tự động xong cho RAID-01…08; **chưa nghiệm thu**. Lý do: chưa test trên GAS thật, chưa có số cân bằng của Owner, Owner chưa duyệt.
+Ngày lập: 22/12/2026 · **Cập nhật lần 3: 22/12/2026, sau test GAS và đồng bộ Supabase** · Issue #53 · PR #64 đã merge vào `main` (merge commit `6fb0709d4342a3e19329500cb0195fbbce11da63`).
+**Trạng thái:** TẠM CHẤP NHẬN phạm vi GAS — Owner xác nhận test GAS thành công ngày 22/12/2026. Chưa nghiệm thu end-to-end trên Vercel; số cân bằng và các quyết định còn mở vẫn chờ Owner.
 
 ## 0. Điều chỉnh mới nhất (đồng bộ với main)
 | Mục | Nội dung |
@@ -64,3 +64,22 @@ Raid không bị giới hạn bởi mode khác; HP chỉ dùng cho RPG; run mớ
 2. Cung cấp/duyệt số cân bằng (Weight/Enabled tab `Raid`, RaidConfig).
 3. Trả lời các điểm mở ở mục 5; quyết định có làm Vercel không.
 4. Xem bằng chứng và nghiệm thu rõ ràng; chỉ khi đó TASK-0024 mới chuyển COMPLETE.
+
+
+## 7. Cập nhật sau Owner test GAS và migration Supabase — 22/12/2026
+
+### 7.1. GAS
+- Owner xác nhận: “Test gas thành công, tạm ok hồ sơ raid 24 26.” Ghi nhận TASK-0024 ở trạng thái tạm chấp nhận theo phạm vi GAS; TASK-0026 được xác nhận test thành công trên GAS.
+- Không suy rộng kết quả GAS sang Vercel/Supabase.
+
+### 7.2. Git và Vercel/Supabase
+- PR #64 đã merge vào `main`, merge commit: `6fb0709d4342a3e19329500cb0195fbbce11da63`. Không cần merge nhánh Raid lần nữa.
+- Khi Owner thử link Production, UI Raid hiển thị lỗi PostgREST: `Could not find the table public.raid_mon_daily in the schema cache`.
+- Đã áp dụng migration `raid_03_settlement` từ file `vercel-app/supabase/raid-03-settlement-migration.sql`; sau kiểm tra phát hiện bảng mới chưa có quyền cho `service_role`, nên đã áp dụng migration bổ sung `raid_03_daily_table_service_role_grants` (GRANT SELECT/INSERT/UPDATE/DELETE trên `public.raid_mon_daily`).
+- Xác minh sau sửa: bảng `public.raid_mon_daily` tồn tại, RLS bật, service_role có quyền đọc/ghi, hai RPC đúng chữ ký mới tồn tại, trigger snapshot bất biến tồn tại; schema cache đã được yêu cầu reload. Bảng chưa có dòng dữ liệu tại thời điểm kiểm tra.
+- **Vercel post-migration smoke test: NOT RUN / chờ Owner tải lại và thử lại.** Chưa xác nhận Raid hoạt động end-to-end trên Production.
+
+### 7.3. Trạng thái và giới hạn
+- Tạm chấp nhận test GAS; không ghi Vercel gameplay PASS.
+- Chưa có số cân bằng được Owner duyệt; Catalog giữ trạng thái tắt/không trọng số. Test đồng thời thật và mobile/performance thật chưa thực hiện.
+- Không có migration RAID-02 trong lần thao tác này; không deploy Vercel mới; không sửa dữ liệu người chơi; không tạo giao dịch thưởng thử.

@@ -1,8 +1,12 @@
+# LEGACY TASK REGISTER — READ-ONLY SNAPSHOT
+
+> Superseded by `project_tracking/` for active work and `DONE/` for completed tasks. Do not use this file as the current task status source. Historical task descriptions remain for reference.
+
 # MINIMON BATTLE — TASK REGISTER
 
 > **Một công việc độc lập = một mã TASK.** Các bước khảo sát, triển khai theo mode, kiểm thử và sửa lỗi con được ghi trong mục tiêu của task, không tạo mã task riêng.
 >
-> Snapshot: cập nhật 20/12/2026 sau khi Owner xác nhận TASK-0025 hoàn thành và Claude1 báo cáo RAID-01/RAID-02. TASK-0017–TASK-0024 tiếp tục theo dõi nghiệm thu từng mode; code trên branch không đồng nghĩa đã merge/deploy hoặc Owner nghiệm thu.
+> Snapshot: cập nhật 22/12/2026 sau khi Owner xác nhận test GAS thành công cho Raid TASK-0024/TASK-0026; PR #64 đã merge main. Trạng thái GAS và Vercel vẫn được theo dõi riêng.
 
 
 > **Quy tắc branch theo Owner (TASK-0024):** chỉ dùng `feature/raid-01-audit-tests` xuyên suốt Raid; không tạo branch/worktree phụ cho RAID-02/03. Mọi yêu cầu và tiến độ phải cập nhật trong `docs/tasks/TASK-0024.md` trước/sau khi thực hiện; Issue #53 dùng để bàn giao mốc quan trọng.
@@ -48,9 +52,9 @@
 | [TASK-0021](TASK-0021.md) | Hoàn thiện Static / TS | READY — xác minh kiến trúc trước | Chưa giao | #50 |
 | [TASK-0022](TASK-0022.md) | Hoàn thiện Tower Defense (TD) | READY — khảo sát mode | Chưa giao | #51 |
 | [TASK-0023](TASK-0023.md) | Hoàn thiện Dungeon | READY — khảo sát mode | Chưa giao | #52 |
-| [TASK-0024](TASK-0024.md) | Hoàn thiện Raid | RAID-01 audit + harness hoàn tất (71 PASS); RAID-02 code + sandbox (28 PASS) + SQL trên PostgreSQL/PGlite (30 kiểm tra PASS) hoàn tất; GAS/Supabase/Vercel/browser/đồng thời NOT RUN, chờ Owner review. RAID-03 chưa bắt đầu | Claude1 — RAID-01/02; branch `feature/raid-01-audit-tests` | #53 |
+| TASK-0024 | Hoàn thiện Raid | DONE 22/12/2026 — Owner xác nhận GAS test thành công, Vercel tạm ổn; xem `DONE/TASK-0024-RAID.md` | Claude / Owner | #53 closed |
 | [TASK-0025](TASK-0025.md) | Weather System | COMPLETE theo xác nhận Owner; gameplay acceptance vẫn NOT RUN | Claude1 / Owner xác nhận | #56 |
-| [TASK-0026](TASK-0026.md) | Raid: animation sự kiện bằng Canvas (task phụ của TASK-0024) | CODE XONG 22/12 — chờ Owner test GAS | Claude / Owner | chưa tạo |
+| TASK-0026 | Raid: animation sự kiện bằng Canvas (task phụ của TASK-0024) | DONE 22/12/2026 — xem `DONE/TASK-0026-RAID-CANVAS.md` | Claude / Owner | archived |
 | [TASK-0027](TASK-0027.md) | Raid: nâng cấp hình ảnh, asset pixel nhẹ gộp atlas (task phụ của TASK-0024) | PLANNED — chưa bắt đầu | Claude / Owner | chưa tạo |
 
 ## Quy tắc AI được giao lần cuối
@@ -112,3 +116,10 @@ Dùng [TASK_TEMPLATE.md](TASK_TEMPLATE.md). Không tạo mã mới cho cùng m�
 - 22/12/2026: RAID-08 QA tổng thể: toàn bộ test PASS sau merge main (E2E 9 mới); NOT RUN: GAS/Vercel/Supabase thật. Báo cáo RAID-08-QA-REPORT.md. TASK-0024 vẫn IN PROGRESS chờ test thật + số cân bằng + Owner nghiệm thu. Đã tạo TASK-0026/0027 (PLANNED).
 - 22/12/2026: TASK-0026 code xong: 100 variant → 25 motif canvas, 200 sự kiện đều có cảnh; UI Chromium 23 PASS (asset giả). NOT RUN: game thật/di động. TASK-0027 vẫn PLANNED.
 - 22/12/2026: Đã lập báo cáo tổng hợp TASK-0024 (TASK-0024-BAO-CAO-TONG-HOP.md) và báo cáo TASK-0026 (TASK-0026-BAO-CAO.md).
+
+
+## Raid — cập nhật trạng thái 22/12/2026
+
+- TASK-0024: Owner xác nhận test GAS thành công, tạm chấp nhận hồ sơ. PR #64 đã merge vào main (merge commit `6fb0709d4342a3e19329500cb0195fbbce11da63`). Supabase RAID-03 migration và quyền service_role đã áp dụng; Vercel post-migration smoke test vẫn chờ Owner kiểm tra, không ghi PASS trước khi có kết quả.
+- TASK-0026: Owner xác nhận test GAS thành công; đánh dấu COMPLETE trong phạm vi Canvas + GAS. Mobile/performance dài hạn chưa kiểm thử.
+- TASK-0027: vẫn PLANNED, chưa bắt đầu.
