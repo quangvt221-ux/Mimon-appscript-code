@@ -37,11 +37,13 @@ var RaidEngine = (function () {
     var cfg = {}, k;
     for (k in DEF) cfg[k] = DEF[k];
     rows(sh.config).forEach(function (r) { var key = str(r.key); if (!key) return; cfg[key] = (typeof DEF[key] === 'string') ? str(r.value) : num(r.value, DEF[key] !== undefined ? DEF[key] : r.value); });
-    var events = rows(sh.events).map(function (r) {
+    /* Catalog mới là nguồn event duy nhất khi đã có dữ liệu; không trộn RaidEvents legacy vào. */
+    var catalogRows = rows(sh.catalog || []);
+    var events = (catalogRows.length ? [] : rows(sh.events)).map(function (r) {
       return { id: str(r.id), type: str(r.type).toLowerCase(), weight: num(r.weight, 0), enabled: num(r.enabled, 1) !== 0, params: parseParams(r.params), text: str(r.text), name: str(r.name) };
     }).filter(function (e) { return e.id && e.type; });
     /* RAID-05: tab 'Raid' (Event Catalog). Mặc định TẮT (enabled trống = 0) và không có trọng số (weight trống = 0 = không bao giờ được chọn). */
-    rows(sh.catalog || []).forEach(function (r) {
+    catalogRows.forEach(function (r) {
       /* Tên cột của sheet thật (EventID/EventFamily/EventName/DisplayText/EffectParams) và tên cột của bản TSV cũ (Id/Family/…) đều đọc được. */
       var id = str(r.id || r.eventid), fam = str(r.family || r.eventfamily).toUpperCase(); if (!id || !fam) return;
       events.push({ id: id, type: 'catalog', family: fam, weight: num(r.weight, 0), enabled: num(r.enabled, 0) !== 0, params: {}, vars: parseVars(r.randomvariables || r.effectparams), text: str(r.logtemplate || r.displaytext), name: str(r.name || r.eventname) });
