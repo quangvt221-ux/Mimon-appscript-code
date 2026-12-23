@@ -33,6 +33,6 @@ Thay đổi kiến trúc chỉ hoàn tất khi có bằng chứng source, test p
 
 - `project_knowledge/`: current architecture contracts and approved decisions.
 - `project_humanread/`: human-facing subsystem explanations.
-- `project_tracking/`: active tasks, QA runs, incidents and release records.
-- `DONE/`: accepted completed-task records and durable evidence.
+- `project_tracking/`: full task lifecycle, including active tasks and Owner-accepted completed records under `project_tracking/TASKS/COMPLETED/`, plus QA, incidents and releases.
+- `DONE/`: legacy compatibility index only; completed-task records are canonically maintained in `project_tracking/TASKS/COMPLETED/`.
 - Older task documents under `docs/tasks/` are retained only as technical history when referenced by a DONE record; they are not the current task register or architecture source.
