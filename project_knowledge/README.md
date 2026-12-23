@@ -15,6 +15,10 @@ Nguồn chuẩn hiện hành cho kiến trúc, contract hệ thống và quyết
 - 03_UI_QA_RELEASE.md
 - 04_GAME_MODES.md
 - 05_MOVE_LEARNING.md — contract kiến trúc Movesheet, học chiêu, giá, persistence và GAS/Vercel parity.
+- 06_MOVE_EFFECTS.md — hướng dẫn và catalog Move Effect, cú pháp, trạng thái, phạm vi mode và nguồn xác minh.
+- 07_MOVE_VFX_SPEC.md — VFX legacy/Flow/Timeline, cú pháp, parser và giới hạn.
+- 08_ARENA_RULES.md — Stage/Endless và Type Pool; tách approved design khỏi trạng thái implementation.
+- 09_DAMAGE_SYSTEM_CONTRACT.md — Damage Core contract và toàn bộ Owner decisions.
 - OPERATIONS/CURRENT_HANDOFF.md
 - OPERATIONS/DECISION_LOG.md
 - OPERATIONS/AI_COLLABORATION_PROTOCOL.md
