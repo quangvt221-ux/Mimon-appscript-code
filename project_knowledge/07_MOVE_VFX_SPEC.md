@@ -7,7 +7,7 @@
 - **Ngày cập nhật:** 15/12/2026
 - **Nguồn code đối chiếu:** nhánh `main`, commit `9ec1cc0bef5329d5924fd7948c59f916dc29475e`
 - **Phạm vi:** VFX vị trí cũ, VFX Flow và VFX Timeline.
-- **Tài liệu chuyên sâu:** `Move_VFX_Timeline.md`
+- **Tài liệu chuyên sâu:** `project_knowledge/07_MOVE_VFX_SPEC.md`
 
 > Tài liệu mô tả hiện trạng code tại thời điểm đối chiếu. Không mặc định Vercel hoặc mọi chế độ chơi có cùng hành vi. Phần mở rộng chưa có trong parser được ghi rõ là đề xuất.
 
@@ -99,7 +99,7 @@ Lưu ý: `W` trong Flow hiện có nghĩa là **thời tiết**. Lớp `H` — P
 
 Timeline bố trí các lớp hình theo tick của thời gian cast. Timeline dùng `B.t`, không dùng `setTimeout`. Thời gian cast lấy từ `CastTime`; khi bật Timeline mà không có `CastTime`, code đặt mặc định 1 giây. Thời gian được chia thành 10 tick.
 
-Timeline là lớp trình bày, nhưng có các mốc `Dame` và `Effect` để đồng bộ thời điểm engine gây sát thương và áp dụng hiệu ứng. Chi tiết cú pháp, lớp C/P/T/G, giới hạn parser và đề xuất lớp H — Projectile Ground Trail nằm trong `Move_VFX_Timeline.md`.
+Timeline là lớp trình bày, nhưng có các mốc `Dame` và `Effect` để đồng bộ thời điểm engine gây sát thương và áp dụng hiệu ứng. Chi tiết cú pháp, lớp C/P/T/G, giới hạn parser và đề xuất lớp H — Projectile Ground Trail nằm trong `project_knowledge/07_MOVE_VFX_SPEC.md`.
 
 ### 5.3. Thứ tự ưu tiên với Flow
 
