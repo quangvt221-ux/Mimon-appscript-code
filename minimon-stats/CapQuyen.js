@@ -7,6 +7,7 @@ function capQuyenVaKiemTra() {
   }
   thu('Sheet dữ liệu', function () { return SpreadsheetApp.openById(SHEET_ID).getName(); });
   thu('Sheet nhạc', function () { return audioList_().length + ' bài'; });
+  thu('Sheet Learn', function () { var sh = SpreadsheetApp.openById(SHEET_ID).getSheetByName('Learn'); return sh ? (sh.getLastRow() - 1) + ' dòng' : 'KHÔNG có sheet Learn (đang dùng Movesheet / Move Pool cũ)'; });
   thu('Drive', function () { return DriveApp.getRootFolder().getName(); });
   thu('Tải ảnh ngoài', function () { return UrlFetchApp.fetch('https://raw.githubusercontent.com', { muteHttpExceptions: true }).getResponseCode(); });
   thu('Cache', function () { CacheService.getScriptCache().put('cq', '1', 10); return 'ghi được'; });

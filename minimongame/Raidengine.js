@@ -42,8 +42,9 @@ var RaidEngine = (function () {
     }).filter(function (e) { return e.id && e.type; });
     /* RAID-05: tab 'Raid' (Event Catalog). Mặc định TẮT (enabled trống = 0) và không có trọng số (weight trống = 0 = không bao giờ được chọn). */
     rows(sh.catalog || []).forEach(function (r) {
-      var id = str(r.id), fam = str(r.family).toUpperCase(); if (!id || !fam) return;
-      events.push({ id: id, type: 'catalog', family: fam, weight: num(r.weight, 0), enabled: num(r.enabled, 0) !== 0, params: {}, vars: parseVars(r.randomvariables), text: str(r.logtemplate), name: str(r.name) });
+      /* Tên cột của sheet thật (EventID/EventFamily/EventName/DisplayText/EffectParams) và tên cột của bản TSV cũ (Id/Family/…) đều đọc được. */
+      var id = str(r.id || r.eventid), fam = str(r.family || r.eventfamily).toUpperCase(); if (!id || !fam) return;
+      events.push({ id: id, type: 'catalog', family: fam, weight: num(r.weight, 0), enabled: num(r.enabled, 0) !== 0, params: {}, vars: parseVars(r.randomvariables || r.effectparams), text: str(r.logtemplate || r.displaytext), name: str(r.name || r.eventname) });
     });
     var items = {};
     rows(sh.items).forEach(function (r) {
