@@ -5,7 +5,7 @@
 - **Tài liệu:** Hướng dẫn tra cứu, bổ sung và kiểm chứng mã `Move.Effect`
 - **Phiên bản:** 1.1
 - **Phạm vi:** Hiệu ứng tăng/giảm chỉ số và nhóm trạng thái phòng thủ/sát thương liên quan (Shield, Reflect).
-- **Tài liệu đi kèm:** `12B_MOVE_EFFECT_CATALOG.md`
+- **Tài liệu đi kèm:** `project_knowledge/06_MOVE_EFFECTS.md`
 
 ## 1. Mục đích và cách sử dụng
 
@@ -13,8 +13,8 @@ Bộ tài liệu Move Effect được tách thành hai phần:
 
 | File | Dùng để làm gì? | Đối tượng sử dụng |
 |---|---|---|
-| `12A_MOVE_EFFECT_GUIDE.md` | Hướng dẫn cấu trúc, cách đọc, quy ước xác minh và cách cập nhật | Người phát triển, người kiểm tra và AI cộng tác |
-| `12B_MOVE_EFFECT_CATALOG.md` | Tra cứu ý nghĩa, cú pháp, công thức, giới hạn, ví dụ và phạm vi hỗ trợ của từng mã Effect | Người thiết kế game, người quản trị dữ liệu, người đọc tài liệu và người phát triển |
+| `project_knowledge/06_MOVE_EFFECTS.md` | Hướng dẫn cấu trúc, cách đọc, quy ước xác minh và cách cập nhật | Người phát triển, người kiểm tra và AI cộng tác |
+| `project_knowledge/06_MOVE_EFFECTS.md` | Tra cứu ý nghĩa, cú pháp, công thức, giới hạn, ví dụ và phạm vi hỗ trợ của từng mã Effect | Người thiết kế game, người quản trị dữ liệu, người đọc tài liệu và người phát triển |
 
 Người chỉ cần tra cứu cách một hiệu ứng hoạt động có thể đọc trực tiếp file Catalog. Không cần đọc hướng dẫn kỹ thuật này trước.
 
@@ -133,7 +133,7 @@ Khi cập nhật các mã này, phải đối chiếu đồng thời:
 1. Cú pháp trong MoveGuide và các chuỗi Move thực tế.
 2. Parser trong `js_status.html` (Arena/1vs1/Champion) và `Rpgengine.js` / `js_rpgengine.html` (RPG và engine dùng chung).
 3. Đường Damage trong Tactical/TD và Dungeon.
-4. Quyết định Owner tại `DAMAGE_SYSTEM_DECISIONS.md` và contract tại `DAMAGE_SYSTEM_CORE_CONTRACT.md`.
+4. Quyết định Owner tại `project_knowledge/09_DAMAGE_SYSTEM_CONTRACT.md` và contract tại `project_knowledge/09_DAMAGE_SYSTEM_CONTRACT.md`.
 
 ### Quy tắc đã được Owner phê duyệt
 
@@ -219,7 +219,7 @@ Shield chặn sát thương, không chặn hồi phục. Vì vậy `hp+` (hồi 
 - **Ngày đối chiếu nguồn:** 15/12/2026
 - **Nguồn:** Google Sheet `Minimon` (`MoveGuide`, `Move`) và repository `quangvt221-ux/Mimon-appscript-code`
 - **Phạm vi:** `atk`, `def`, `satk`, `sdef`, `spe`, `acc`, `eva`, `crit`, `shield`, `reflect`
-- **Tài liệu hướng dẫn:** `12A_MOVE_EFFECT_GUIDE.md`
+- **Tài liệu hướng dẫn:** `project_knowledge/06_MOVE_EFFECTS.md`
 
 > Đây là tài liệu tra cứu dành cho cả người thiết kế game và người phát triển. Phần “Hiểu nhanh” giải thích hiệu ứng bằng ngôn ngữ thông thường; phần kỹ thuật cung cấp cú pháp, công thức và nguồn đối chiếu. Các kết luận chỉ áp dụng trong phạm vi code/nguồn đã kiểm tra.
 
