@@ -42,4 +42,4 @@
 
 ## Kiến trúc tài liệu hiện hành
 
-Nguồn kiến trúc/decision: `project_knowledge/`; task/evidence: `project_tracking/`; completed record: `DONE/`. Tài liệu cũ trong `docs/tasks/` chỉ còn là bằng chứng kỹ thuật lịch sử, không phải task register hoặc kiến trúc hiện hành.
+Nguồn kiến trúc/decision: `project_knowledge/`; toàn bộ task/evidence, kể cả completed record: `project_tracking/`. `DONE/` chỉ là legacy index. Tài liệu cũ trong `docs/tasks/` chỉ còn là bằng chứng kỹ thuật lịch sử, không phải task register hoặc kiến trúc hiện hành.
