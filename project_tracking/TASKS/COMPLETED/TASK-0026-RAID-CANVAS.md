@@ -1,7 +1,7 @@
 # DONE — TASK-0026: Raid Canvas Event Animation
 
 - **Trạng thái:** DONE — Owner xác nhận test GAS thành công ngày 22/12/2026.
-- **Parent:** [TASK-0024](TASK-0024-RAID.md).
+- **Parent:** [TASK-0024](TASK-0024-RAID.md) (same folder).
 - **PR:** [#64](https://github.com/quangvt221-ux/Mimon-appscript-code/pull/64), merged into main.
 - **Merge commit:** `6fb0709d4342a3e19329500cb0195fbbce11da63`.
 - **Ngày hoàn tất:** 22/12/2026.
