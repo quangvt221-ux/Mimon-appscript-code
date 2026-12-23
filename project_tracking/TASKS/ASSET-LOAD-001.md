@@ -21,7 +21,7 @@ Cơ chế tải asset tối ưu; chặn trải nghiệm chạy khi asset chưa c
 ## Kiểm thử
 | Lớp | Kết quả | Ghi chú |
 |---|---|---|
-| Kịch bản Chromium `tests/assetgate/AssetGate.ui.cjs` | Passed 21/21 | Backend demo / API giả, ảnh giả chậm và lỗi |
+| Kịch bản Chromium `tests/assetgate/AssetGate.ui.cjs` | Passed 21/21 (đã cập nhật theo hành vi 23/12) | Backend demo / API giả, ảnh giả chậm và lỗi |
 | `tests/*.selftest.cjs`, `tests/raid/*` | 12 Passed, 3 Failed | RaidCatalog, RaidE2E, RaidEngine (parity GAS/Vercel) lỗi y hệt trên `main` 043d792 sạch |
 | Build Vercel `build-client.mjs` | Passed | |
 | Raid khi ảnh chậm, quái mới giữa RPG/TD/Dungeon | Not Run | |
@@ -36,6 +36,6 @@ Cơ chế tải asset tối ưu; chặn trải nghiệm chạy khi asset chưa c
 
 ## Cập nhật 24/12/2026
 - `main` (23/12, dc2ba85..39b01e2) đổi Đấu trường/Endless: tải theo đợt, ảnh lỗi thì vào trận bằng hình dự phòng (`skipOnError`, `noExit`). Đấu trường không còn chặn khi ảnh lỗi.
-- Vì vậy 2/21 kịch bản `AssetGate.ui.cjs` (Đấu trường ảnh lỗi, Endless ảnh lỗi) Failed trên `main`; giữ nguyên chờ Owner quyết định hành vi mong muốn.
+- Owner xác nhận 24/12: giữ cách tải nhanh, không chặn của commit mới nhất. Kịch bản test Đấu trường/Endless đã sửa theo hành vi này.
 - 6 test `tests/raid/*` Failed trên `main` sạch (RaidCatalog, RaidCombatWiring, RaidE2E, RaidEngine, RaidIndependence, RaidSettlement).
 - Sửa cảnh cầu thang hở mép dưới: ở nhánh, chưa merge.

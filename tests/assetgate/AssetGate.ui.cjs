@@ -39,7 +39,7 @@ const results = [];
   }
   async function step(name, fn) {
     try { await fresh(); await fn(); results.push(['PASS', name]); }
-    catch (e) { results.push(['FAIL', name + ' :: ' + e.message.split('\n')[0]]); }
+    catch (e) { results.push(['FAIL', name + ' :: ' + e.message.split('\n').slice(0, 8).join(' | ')]); }
   }
   const ev = (f, a) => page.evaluate(f, a);
   const gate = () => page.locator('.assetgate');
@@ -80,12 +80,11 @@ const results = [];
     assert.ok(await ev(() => B.units.concat([]).every((u) => IMGS[u.sid || u.sp && u.sp.id] ? IMGS[u.sid || u.sp.id].ok : true)));
     assert.ok(await ev(() => STAGES[0].pool.every((p) => { const e = IMGS[p.id]; return !e || e.ok; })));
   });
-  await step('Đấu trường: ảnh lỗi -> Thoát, không gọi startStage, không vào trận', async () => {
+  await step('Đấu trường: ảnh lỗi -> vẫn vào trận bằng hình dự phòng, không kẹt màn chờ', async () => {
     mode = 'fail';
     await ev(() => { window.CALLS = []; const a = api; api = (f, x) => { CALLS.push(f); return a(f, x); }; startBattle(0, []); });
-    await page.waitForSelector('.assetgate [data-ag="exit"]:visible', { timeout: 30000 });
-    await page.click('.assetgate [data-ag="exit"]'); await sleep(500);
-    assert.deepStrictEqual(await ev(() => [!!B, CALLS.includes('startStage'), $('#bload').hidden]), [false, false, true]);
+    await page.waitForFunction(() => !!B, null, { timeout: 60000 });
+    assert.deepStrictEqual(await ev(() => [CALLS.includes('startStage'), $('#bload').hidden, !!document.querySelector('.assetgate')]), [true, true, false]);
   });
   await step('Phiêu lưu: ảnh chậm -> chưa vẽ trận; đủ ảnh mới vẽ', async () => {
     delay = 1500;
@@ -125,15 +124,12 @@ const results = [];
     await page.click('.assetgate [data-ag="exit"]'); await sleep(500);
     assert.strictEqual(await ev(() => DG.state), 'menu');
   });
-  await step('Endless: chưa đủ hình thì giữ wave, đủ rồi mới thả', async () => {
-    mode = 'fail';
-    await ev(() => { B = { stage: { endless: true }, nextQ: { q: [{ p: { id: S.minimon[1].id } }] } }; });
-    assert.strictEqual(await ev(() => endHold(4)), true);
-    await page.waitForSelector('.assetgate [data-ag="retry"]:visible', { timeout: 30000 });
-    if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
-    assert.strictEqual(await ev(() => endHold(20)), true);
-    mode = 'ok'; await page.click('.assetgate [data-ag="retry"]'); await page.waitForFunction(() => !document.querySelector('.assetgate'));
-    assert.strictEqual(await ev(() => endHold(0.1)), false);
+  await step('Endless: ảnh đang tải thì giữ wave, ảnh lỗi thì thả bằng hình dự phòng', async () => {
+    mode = 'fail'; delay = 1500;
+    await ev(() => { B = { stage: { endless: true }, nextQ: { q: [{ p: { id: S.minimon[1].id } }] } }; endPre(B.nextQ); });
+    assert.strictEqual(await ev(() => endHold(1)), true);
+    await page.waitForFunction(() => endHold(0.01) === false, null, { timeout: 60000 });
+    await page.waitForFunction(() => !document.querySelector('.assetgate'), null, { timeout: 20000 });      /* lớp chờ (nếu đã mở) tự đóng */
     await ev(() => { B = null; });
   });
   await step('Ô chờ lấp lánh: đang tải thì .ld, ảnh về thì thay và hiện dần', async () => {
