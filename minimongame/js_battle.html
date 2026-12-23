@@ -85,10 +85,14 @@ function endRoll(st,wn,sps){
   return {wn:wn,q:q};
 }
 function endPre(nx){nx.q.forEach(function(e){var sp=getSp(e.p.id);if(sp)spriteFor(sp)})}
-function endReady(nx){return nx.q.every(function(e){var sp=getSp(e.p.id);if(!sp||!sp.spriteSheetId)return true;var m=IMGS[sp.id];return !!(m&&m.done)})}
+function endAssets(nx){return AssetGate.squad(nx.q.map(function(e){return getSp(e.p.id)}))}
+function endReady(nx){return AssetGate.ready(endAssets(nx))}
 function endHold(dt){
   if(!B.stage.endless||!B.nextQ||endReady(B.nextQ))return false;
-  B.holdT=(B.holdT||0)+dt;if(B.holdT>=8)return false;
+  B.holdT=(B.holdT||0)+dt;
+  if(B.holdT>=3&&!B.gateOn){var b=B;b.gateOn=true;      /* chưa đủ hình thì không ra wave mới */
+    AssetGate.run(endAssets(b.nextQ),{title:'Đang tải quái wave kế',exitLabel:'Rút lui'}).then(function(ok){if(B!==b)return;b.gateOn=false;b.holdT=0;if(!ok&&!b.over)showEnd('quit');else if(ok)b.gateSkip=b.nextQ})}
+  if(B.gateSkip===B.nextQ)return false;
   B.banner='Đang tải quái...';B.bannerT=.3;return true;
 }
 function bossWave(){return B.stage&&B.stage.endless?(B.wave%B.stage.eCfg.bossEvery===0):B.wave===3}
@@ -100,7 +104,9 @@ function showBattleLoad(idx){
   $('#bl-fill').style.width='0%';$('#bl-txt').textContent='Đang vào trận...';el.hidden=false;
   var t0=Date.now(),min=UI_CONFIG.battleLoadMinMs,msgs=['Chuẩn bị đội hình...','Tải hình ảnh quái...','Sắp bắt đầu!'];
   var iv=setInterval(function(){var k=clamp((Date.now()-t0)/min,0,1);$('#bl-fill').style.width=Math.round(k*92)+'%';$('#bl-txt').textContent=msgs[Math.min(2,Math.floor(k*3))]},80);
-  return {t0:t0,min:min,stop:function(ok){clearInterval(iv);if(ok){$('#bl-fill').style.width='100%';$('#bl-txt').textContent='GO!'}}};
+  return {t0:t0,min:min,
+    bar:function(n,total){clearInterval(iv);var k=total?n/total:1;$('#bl-fill').style.width=Math.round(k*100)+'%';$('#bl-txt').textContent=k<1?'Đang tải hình ảnh '+n+'/'+total:'Sắp bắt đầu!'},      /* tiến độ thật từ AssetGate */
+    stop:function(ok){clearInterval(iv);if(ok){$('#bl-fill').style.width='100%';$('#bl-txt').textContent='GO!'}}};
 }
 function battleSprites(idx,wavePlan){
   var st=STAGES[idx],l=teamInsts().map(function(it){return getSp(it.sid)});
@@ -110,15 +116,25 @@ function battleSprites(idx,wavePlan){
   l.forEach(function(sp){if(sp)preloadMoveFx([sp.move1,sp.move2])});teamInsts().forEach(function(it){preloadMoveFx([it.move1,it.move2])});
   return l.filter(Boolean);
 }
+/* mọi hình cần cho 1 trận đấu trường: sprite + VFX chiêu + nền + hình trạng thái */
+function battleAssets(idx,sps){
+  var st=STAGES[idx],ids=[];teamInsts().forEach(function(it){ids.push(it.move1,it.move2)});
+  return AssetGate.squad(sps,ids).concat(AssetGate.common(),[AssetGate.stage(st,false),AssetGate.stage(st,true)]);
+}
 function startBattle(idx,buffs){
   var st=STAGES[idx];if(!st)return;
   if(st.endless){var os=STAGES.filter(function(s){return !s.endless}),ro=os[Math.floor(Math.random()*os.length)];if(ro){st.img=ro.img;st.imgM=ro.imgM}}      /* nền ngẫu nhiên mỗi run */
   var L=showBattleLoad(idx);
   var wait=SYNC.arenaP?SYNC.arenaP.catch(function(){}):Promise.resolve();      /* trận trước chưa chốt xong ở trung tâm thì chờ, tránh lệch lượt chơi */
-  wait.then(function(){return st.endless?api('startEndless',[S.token,buffs||[]]):api('startStage',[S.token,st.id,buffs||[]])}).then(function(r){
-    if(!r.success){L.stop(false);$('#bload').hidden=true;if(r.code!=='SESSION')toast(r.message);return}
-    var pre=prefetchFull(battleSprites(idx,r.wavePlan),UI_CONFIG.battleLoadMaxMs);
-    return pre.then(function(){return r});
+  var close=function(){L.stop(false);$('#bload').hidden=true};
+  /* tải đủ hình TRƯỚC khi gọi máy chủ: lỗi/thoát ở bước này không mất lượt, không trừ buff */
+  AssetGate.run(battleAssets(idx,battleSprites(idx)),{bar:L.bar}).then(function(go){
+    if(!go){close();return}
+    return wait.then(function(){return st.endless?api('startEndless',[S.token,buffs||[]]):api('startStage',[S.token,st.id,buffs||[]])}).then(function(r){
+    if(!r.success){close();if(r.code!=='SESSION')toast(r.message);return}
+    if(st.endless)return r;      /* endless: wave 1 đã tải ở bước trên */
+    return AssetGate.run(battleAssets(idx,battleSprites(idx,r.wavePlan)),{bar:L.bar}).then(function(ok){if(!ok){close();return}return r});
+  });
   }).then(function(r){if(!r)return;
     if(!r.success){L.stop(false);$('#bload').hidden=true;if(r.code!=='SESSION')toast(r.message);return}
     S.myItems=r.myItems||S.myItems;S.off=r.serverNow-Date.now();

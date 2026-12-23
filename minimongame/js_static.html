@@ -241,20 +241,35 @@ function tsStartGame(stageId) {
   if (TS.starting || TS.g) return; var r = TS.home; if (!r) return;
   var useTicket = r.readyAt - tsNow() > 0, idx = tsArenaIdx(stageId), L = null, pre = Promise.resolve();
   TS.starting = true;
-  if (idx >= 0) { L = showBattleLoad(idx); $('#bl-txt').textContent = 'Đang dựng bản đồ…'; tsLoadTeam(null); pre = prefetchFull(battleSprites(idx), UI_CONFIG.battleLoadMaxMs); }
+  if (idx >= 0) { L = showBattleLoad(idx); $('#bl-txt').textContent = 'Đang dựng bản đồ…'; tsLoadTeam(null); }
   else { var ld = document.createElement('div'); ld.className = 'tsl'; ld.id = 'ts-ld'; ld.textContent = 'Đang dựng bản đồ…'; document.body.appendChild(ld); L = { t0: Date.now(), min: 600, stop: function () { var e = $('#ts-ld'); if (e) e.remove(); } }; }
   var hide = function () { var e = $('#ts-ld'); if (e) e.remove(); $('#bload').hidden = true; };
-  Promise.all([(SYNC.tsP ? SYNC.tsP.catch(function () { }) : Promise.resolve()).then(function () { return api('tsStart', [S.token, stageId, useTicket]); }), pre]).then(function (arr) {
-    var x = arr[0];
+  var team = tsTeamInsts().map(function (i) { return getSp(i.sid); });
+  pre = AssetGate.run(AssetGate.squad(team).concat(AssetGate.common()), { bar: L.bar });
+  pre.then(function (go) {      /* đủ hình của đội mới gọi máy chủ */
+    if (!go) { TS.starting = false; L.stop(false); hide(); return; }
+    return (SYNC.tsP ? SYNC.tsP.catch(function () { }) : Promise.resolve()).then(function () { return api('tsStart', [S.token, stageId, useTicket]); }).then(function (x) {
     if (!x || !x.success) { TS.starting = false; L.stop(false); hide(); toast((x && x.message) || 'Không vào được ván.'); renderTs(); return; }
     if (x.myItems) S.myItems = x.myItems;
     TS.home.readyAt = x.readyAt; TS.home.tickets = x.tickets; TS.off = x.serverNow - Date.now();
     try { var pl = (x.state.units || []).filter(function (u) { return u.side === 'p'; }); if (idx >= 0) tsLoadTeam(pl.map(function (u) { return u.sid; })); } catch (e) { }
-    var left = Math.max(0, L.min - (Date.now() - L.t0));
-    setTimeout(function () { L.stop(true); setTimeout(function () { TS.starting = false; hide(); tsOpen(x.state, x.data); tsRollLog(x); }, 120); }, left);
+    return AssetGate.run(tsAssets(x.state, x.data), { bar: L.bar, exitLabel: 'Bỏ ván' }).then(function (ok) {
+      if (!ok) { TS.starting = false; L.stop(false); hide(); renderTs(); return; }
+      var left = Math.max(0, L.min - (Date.now() - L.t0));
+      setTimeout(function () { L.stop(true); setTimeout(function () { TS.starting = false; hide(); tsOpen(x.state, x.data); tsRollLog(x); }, 120); }, left);
+    });
+    });
   }).catch(function (e) { TS.starting = false; L.stop(false); hide(); netErr(e); });
 }
 
+/* hình cần cho ván: mọi đơn vị trên bàn + quân chờ ra + nền + ô đất */
+function tsAssets(st, D) {
+  var sids = {}; (st.units || []).concat(st.queue || []).forEach(function (u) { sids[u.sid] = 1; });
+  var out = AssetGate.squad(Object.keys(sids).map(function (id) { return getSp(id); })).concat(AssetGate.common(), [AssetGate.iso()]);
+  var as = D && D.stage && tsArenaStage(D.stage.id); if (as) out.push(AssetGate.stage(as, true));
+  if (D && D.cfg && !isoOn()) out.push(AssetGate.tile(D.cfg.tileSheet));
+  return out;
+}
 /* ---------------- Màn chơi ---------------- */
 function tsCell(i) { return [Math.floor(i / 10), i % 10]; }
 function tsOpen(st, D) {

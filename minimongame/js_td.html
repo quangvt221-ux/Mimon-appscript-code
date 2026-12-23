@@ -161,11 +161,20 @@ function tdLoadTeam(pool) {
   try { var l = (pool || []).slice(0, 6); $('#bl-team').innerHTML = l.map(function (p) { return avatar(getSp(p.shown || p.sid) || { id: p.sid, ten: p.sid, he: 'Normal' }); }).join(''); $$('#bl-team .avatar').forEach(function (a, i) { a.style.setProperty('--i', i); }); } catch (e) { }
 }
 function tdLoadHide() { var L = TD.ld; if (L) { clearInterval(L.iv); TD.ld = null; } var el = $('#bload'); if (el) el.hidden = true; }
+/* tháp của đội + ô đất; quái từng wave chờ ở tdCall */
+function tdAssets(run, cfg) {
+  var out = AssetGate.squad((run.pool || []).map(function (p) { return getSp(p.shown || p.sid); })).concat(AssetGate.common(), [AssetGate.iso()]);
+  if (cfg && !isoOn()) out.push(AssetGate.tile(cfg.tileSheet));
+  return out;
+}
 function tdGo(stageId) {
   if (TD.starting || TD.g) return; var r = TD.home; if (!r) return;
   TD.starting = true; var useTicket = r.readyAt - tdNow() > 0, L = tdLoadShow('Đang vào Tháp thủ…');
   (SYNC.tdP ? SYNC.tdP.catch(function () { }) : Promise.resolve()).then(function () { return api('tdStart', [S.token, stageId, useTicket]); }).then(function (x) {
     if (x && x.success && x.run) { tdLoadTeam(x.run.pool); $('#bl-fill').style.width = '100%'; $('#bl-txt').textContent = 'GO!'; }
+    var gate = x && x.success && x.run ? AssetGate.run(tdAssets(x.run, x.cfg), { exitLabel: 'Để sau', bar: function (n, t) { clearInterval(L.iv); $('#bl-fill').style.width = Math.round(t ? n / t * 100 : 100) + '%'; $('#bl-txt').textContent = n < t ? 'Đang tải hình ảnh ' + n + '/' + t : 'GO!'; } }) : Promise.resolve(true);
+    return gate.then(function (ok) {
+    if (!ok) { TD.starting = false; tdLoadHide(); r.run = null; renderTd(); return; }      /* ván vẫn nằm trên máy chủ, vào lại để chơi tiếp */
     var left = Math.max(0, 1100 - (Date.now() - L.t0));
     setTimeout(function () {
       TD.starting = false; tdLoadHide();
@@ -174,6 +183,7 @@ function tdGo(stageId) {
       r.readyAt = x.readyAt; r.tickets = x.tickets; TD.off = x.serverNow - Date.now(); r.run = null;
       tdPendClear(); tdOpen(x.run, x.cfg, x.data, x.reserve);
     }, left);
+    });
   }).catch(function (e) { TD.starting = false; tdLoadHide(); netErr(e); });
 }
 function tdSyncAfter(res) {
@@ -456,15 +466,12 @@ function tdCall() {
   playSfx('select');
   tdLog('— Wave ' + g.run.wave + ' (' + g.sim.nCreeps + ' creep' + (g.sim.boss ? ', có Boss' : '') + ') —', 'hi');
   var list = tdWaveSp(g), start = function () { if (TD.g !== g || g.mode !== 'load') return; g.mode = 'run'; g.acc = 0; g.last = performance.now(); tdCtl(); };
-  if (g.pfOk && tdSpReady(list)) { g.mode = 'load'; start(); return; }
+  if (g.pfOk && AssetGate.ready(AssetGate.squad(list))) { g.mode = 'load'; start(); return; }
   g.mode = 'load'; tdCtl(); tdLog('Đang tải hình quái…');
-  (function tryLoad(n) {      /* chỉ vào wave khi đủ hình; thử lại tối đa 3 lần, quá hạn mới dùng icon dự phòng */
-    tdSpRetry(list);
-    prefetchFull(list, 4000).then(function (ok) {
-      if (TD.g !== g || g.mode !== 'load') return;
-      if (ok || tdSpReady(list)) { g.pfOk = true; start(); } else if (n < 3) tryLoad(n + 1); else { tdLog('Một số hình tải chậm, dùng tạm icon.', 'bd'); start(); }
-    });
-  })(0);
+  AssetGate.run(AssetGate.squad(list), { title: 'Đang tải quái wave ' + g.run.wave, exitLabel: 'Hoãn gọi wave' }).then(function (ok) {      /* chỉ vào wave khi đủ hình */
+    if (TD.g !== g || g.mode !== 'load') return;
+    if (ok) { g.pfOk = true; start(); } else { g.mode = 'idle'; g.auto = false; tdCtl(); }
+  });
 }
 function tdTogglePause() { var g = TD.g; if (!g) return; if (g.mode === 'run') g.mode = 'pause'; else if (g.mode === 'pause') { g.mode = 'run'; g.last = performance.now(); } tdCtl(); }
 /* ---- Hết wave: chốt kết quả ngay trong trình duyệt, không gọi máy chủ ---- */
