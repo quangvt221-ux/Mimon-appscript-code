@@ -18,7 +18,7 @@
 - Damage Core is pure calculation/orchestration.
 - Mode adapters own runtime state, HP/Armor commit, event dispatch and mode-specific behavior.
 - Fixed Damage is not interchangeable with True Damage.
-- The accepted contract and detailed behavior remain documented in `GAME_MECHANICS/DAMAGE_SYSTEM_COMPLETION.md`, `DAMAGE_SYSTEM_CORE_CONTRACT.md` and the MoveEffect catalog.
+- The accepted contract and detailed behavior remain documented in `project_knowledge/09_DAMAGE_SYSTEM_CONTRACT.md` and `project_knowledge/06_MOVE_EFFECTS.md`.
 
 ## Test evidence and limitations
 - Source review, syntax/parser checks and self-test/helper harnesses had PASS reports at the time of integration.
