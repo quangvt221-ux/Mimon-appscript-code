@@ -45,7 +45,7 @@ var RS=(function(){
     if(AssetGate.ready(need)){setFade(false);return false}
     var t0=Date.now();setFade(true,'Đang tải cảnh thám hiểm…');
     (function poll(){if(ST!==st)return;
-      if(AssetGate.ready(need)){st.hold=false;setFade(false);if(typeof CUR!=='undefined'&&CUR==='raid')start();return}
+      if(need.every(function(n){var e=n&&n.get();return !e||e.done})){      /* ảnh lỗi vẫn vào, vẽ màu thay */st.hold=false;setFade(false);if(typeof CUR!=='undefined'&&CUR==='raid')start();return}
       if(Date.now()-t0>15000){setFade(true,'Chưa tải được cảnh. Chạm để thử lại.');fadeEl.style.pointerEvents='auto';fadeEl.onclick=function(){fadeEl.onclick=null;fadeEl.style.pointerEvents='';need.forEach(function(n){if(!n)return;var e=n.get();if(e&&e.done&&!e.ok)n.reset()});st.hold=holdScene()};return}
       setTimeout(poll,120)})();
     return true}

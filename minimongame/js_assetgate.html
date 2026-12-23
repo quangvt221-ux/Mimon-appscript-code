@@ -5,7 +5,7 @@
    - Item = {k, get() -> entry {done,ok,img} | null (không có gì để tải), reset() (xóa entry lỗi để tải lại)}.
    - Ô không khai báo ảnh / tên không có trong AssetDuo: coi là xong (game vốn vẽ hình thay thế).
    - AssetGate.run(items,opts) -> Promise<true: đủ ảnh, cho chơi | false: người chơi bấm Thoát>.
-     opts: {title, bar(done,total), exitLabel, noExit}
+     opts: {title, bar(done,total), exitLabel, noExit, skipOnError (mặc định true)}
    ===================================================================== */
 var AssetGate=(function(){
   var SHOW_MS=250,SLOW_MS=12000,TICK=80;
@@ -58,7 +58,7 @@ var AssetGate=(function(){
   }
   function iso(){
     if(typeof ISO==='undefined'||ISO.pref!=='1')return null;
-    return single('iso',function(){isoLoad();return ISO.e},function(){ISO.e=null;ISO.loading=false});
+    return single('iso',function(){if(!ISO.e)isoLoad();return ISO.e},function(){ISO.e=null;ISO.loading=false});
   }
 
   /* ---------- gom theo nhóm ---------- */
@@ -129,6 +129,7 @@ var AssetGate=(function(){
     var list=uniq(items),total=list.length;
     if(!total||count(list).ok===total){if(opts.bar)opts.bar(total,total);return decode(list).then(function(){return true})}
     return new Promise(function(res){
+      var skipErr=opts.skipOnError!==false;      /* mặc định: ảnh lỗi thì vẫn vào bằng hình dự phòng */
       var t0=Date.now(),auto=1,failed=false,done=false,iv=0,o=mkOverlay(opts.title);
       var q=function(n){return o.querySelector('[data-ag="'+n+'"]')};
       var admin=!!(S.player&&S.player.admin);
@@ -141,9 +142,9 @@ var AssetGate=(function(){
       q('exit').onclick=function(){end(false)};
       q('skip').onclick=function(){list.forEach(function(it){if(state(it)!==1)skipped[it.k]=1});end(true)};
       var step=function(){
-        var c=count(list),pct=Math.round((c.ok+(opts.skipOnError?c.bad.length:0))/total*100),el=Date.now()-t0;
-        if(opts.bar)opts.bar(c.ok+(opts.skipOnError?c.bad.length:0),total);
-        if(opts.skipOnError&&c.bad.length&&!c.wait){
+        var c=count(list),pct=Math.round((c.ok+(skipErr?c.bad.length:0))/total*100),el=Date.now()-t0;
+        if(opts.bar)opts.bar(c.ok+(skipErr?c.bad.length:0),total);
+        if(skipErr&&c.bad.length&&!c.wait){
           c.bad.forEach(function(it){skipped[it.k]=1});
           q('s').textContent=c.bad.length+' hình lỗi, dùng hình dự phòng.';
           end(true);return;

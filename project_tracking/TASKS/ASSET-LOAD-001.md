@@ -39,3 +39,10 @@ Cơ chế tải asset tối ưu; chặn trải nghiệm chạy khi asset chưa c
 - Owner xác nhận 24/12: giữ cách tải nhanh, không chặn của commit mới nhất. Kịch bản test Đấu trường/Endless đã sửa theo hành vi này.
 - 6 test `tests/raid/*` Failed trên `main` sạch (RaidCatalog, RaidCombatWiring, RaidE2E, RaidEngine, RaidIndependence, RaidSettlement).
 - Sửa cảnh cầu thang hở mép dưới: ở nhánh, chưa merge.
+
+## 24/12/2026 - Ảnh lỗi vẫn vào (mọi chế độ)
+- Owner chốt: "nếu báo lỗi thì vẫn vào", và cho merge vào main.
+- `AssetGate.run`: `skipOnError` mặc định bật; ảnh còn đang tải thì vẫn chờ.
+- Cảnh Raid: chỉ chờ ảnh đang tải, ảnh lỗi thì vẽ màu thay.
+- Sửa lỗi: ảnh khối 3D (iso) lỗi bị tải lại liên tục nên ván Chiến thuật bị kẹt ở màn chờ.
+- Kiểm thử: AssetGate.ui.cjs 26/26, RaidStage.ui.cjs 23/23, build-client OK. Chưa thử trên Apps Script, Vercel thật, điện thoại.

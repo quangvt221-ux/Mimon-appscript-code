@@ -52,9 +52,14 @@ const results = [];
     await page.waitForFunction(() => R === true); assert.strictEqual(await gate().count(), 0);
     assert.ok(await ev(() => IMGS[S.minimon[1].id].ok));
   });
-  await step('gate: lỗi -> Thử lại -> thành công', async () => {
+  await step('gate: mặc định ảnh lỗi thì vẫn cho vào', async () => {
     mode = 'fail';
     await ev(() => { window.R = null; AssetGate.run(AssetGate.squad([S.minimon[1]])).then((v) => { R = v; }); });
+    await page.waitForFunction(() => R === true, null, { timeout: 40000 }); assert.strictEqual(await gate().count(), 0);
+  });
+  await step('gate: lỗi -> Thử lại -> thành công', async () => {
+    mode = 'fail';
+    await ev(() => { window.R = null; AssetGate.run(AssetGate.squad([S.minimon[1]]), { skipOnError: false }).then((v) => { R = v; }); });
     await page.waitForSelector('.assetgate [data-ag="retry"]:visible', { timeout: 20000 });
     assert.strictEqual(await ev(() => R), null);
     mode = 'ok'; await page.click('.assetgate [data-ag="retry"]');
@@ -62,7 +67,7 @@ const results = [];
   });
   await step('gate: lỗi -> Thoát trả false; phím bị chặn khi đang chờ', async () => {
     mode = 'fail';
-    await ev(() => { window.R = null; window.K = 0; document.addEventListener('keydown', () => K++); AssetGate.run(AssetGate.squad([S.minimon[1]])).then((v) => { R = v; }); });
+    await ev(() => { window.R = null; window.K = 0; document.addEventListener('keydown', () => K++); AssetGate.run(AssetGate.squad([S.minimon[1]]), { skipOnError: false }).then((v) => { R = v; }); });
     await page.waitForSelector('.assetgate [data-ag="exit"]:visible', { timeout: 20000 });
     await page.keyboard.press('a'); assert.strictEqual(await ev(() => K), 0);
     await page.click('.assetgate [data-ag="exit"]'); await page.waitForFunction(() => R === false);
@@ -114,15 +119,39 @@ const results = [];
     delay = 1000; await ev(() => gcStartFight(S.inv[0].iid)); await sleep(500); assert.strictEqual(await ev(() => OPEN), null);
     await page.waitForFunction(() => OPEN !== null, null, { timeout: 30000 }); assert.strictEqual(await ev(() => OPEN), true);
   });
-  await step('Dungeon: ảnh lỗi -> quay về menu, không tạo ván', async () => {
+  await step('Dungeon: ảnh lỗi -> vẫn vào hầm, không kẹt màn chờ', async () => {
     await ev(() => { window.CALLS = []; api = (f) => { CALLS.push(f); if (f === 'dungeonInfo') return Promise.resolve({ success: true, cfg: {}, mine: {} }); const sp = S.minimon[1];
       return Promise.resolve({ success: true, unit: { sid: sp.id, name: sp.ten, he: sp.he, hp: 100, atk: 10, satk: 10, def: 10, sdef: 10, moves: [], level: 5 } }); };
       showView('dungeon'); });
     await sleep(500); mode = 'fail';
     const card = page.locator('#v-dungeon .dgcard').first(); await card.click(); await page.click('#dg-go');
-    await page.waitForSelector('.assetgate [data-ag="exit"]:visible', { timeout: 30000 });
-    await page.click('.assetgate [data-ag="exit"]'); await sleep(500);
-    assert.strictEqual(await ev(() => DG.state), 'menu');
+    await page.waitForFunction(() => CALLS.some((f) => f !== 'dungeonInfo' && f !== 'dungeonUnit') && !document.querySelector('.assetgate'), null, { timeout: 60000 });
+    if (process.env.DBG) console.log(await ev(() => [CALLS.join(), DG.state]));
+  });
+  await step('Phiêu lưu: ảnh lỗi -> vẫn vẽ trận', async () => {
+    mode = 'fail';
+    await ev(() => { showView('rpg'); rgStart(S.inv[0].iid); });
+    await page.waitForSelector('#rg-field', { timeout: 60000 }); assert.strictEqual(await gate().count(), 0);
+  });
+  await step('Chiến thuật + Tháp thủ: ảnh lỗi -> vẫn mở ván', async () => {
+    mode = 'fail';
+    await ev(() => { window.OPEN = []; tsOpen = () => OPEN.push('ts'); tsRollLog = () => {}; tdOpen = () => OPEN.push('td'); tdPendClear = () => {};
+      const ids = S.minimon.slice(1, 4).map((m) => m.id); TS.home = { readyAt: 0, tickets: 0 }; TD.home = { readyAt: 0, tickets: 0 };
+      api = () => Promise.resolve({ success: true, serverNow: Date.now(), readyAt: 0, tickets: 0, data: { stage: { id: 'none' }, cfg: {} }, state: { units: [{ side: 'p', sid: ids[0] }, { side: 'e', sid: ids[1] }], queue: [{ sid: ids[2] }] } }); tsStartGame('none'); });
+    await page.waitForFunction(() => OPEN.includes('ts'), null, { timeout: 60000 }).catch(async () => { throw new Error('ts ' + await ev(() => JSON.stringify([OPEN, (document.querySelector('.assetgate') || {}).textContent, TS.busy, (document.querySelector('#toast') || {}).textContent]))); });
+    await ev(() => { api = () => Promise.resolve({ success: true, serverNow: Date.now(), run: { pool: S.minimon.slice(4, 6).map((m) => ({ sid: m.id })) }, cfg: {} }); tdGo('x'); });
+    await page.waitForFunction(() => OPEN.includes('td'), null, { timeout: 60000 }).catch(async () => { throw new Error('td ' + await ev(() => JSON.stringify([OPEN, (document.querySelector('.assetgate') || {}).textContent, TD.busy]))); });
+  });
+  await step('Global Champion: ảnh lỗi -> vẫn vào trận', async () => {
+    mode = 'fail';
+    await ev(() => { window.OPEN = false; const foe = S.minimon[2]; gcFightUnavailableReason = () => ''; mapInst = (x) => x; startGcBattle = () => { OPEN = true; };
+      api = () => Promise.resolve({ success: true, serverNow: Date.now(), opp: { inst: { sid: foe.id } } }); gcStartFight(S.inv[0].iid); });
+    await page.waitForFunction(() => OPEN && !document.querySelector('.vsx') && !document.querySelector('.assetgate'), null, { timeout: 90000 });
+  });
+  await step('Đấu trực tiếp: ảnh lỗi -> vẫn vào trận', async () => {
+    await ev(() => showView('action')); await sleep(2000); mode = 'fail';
+    await page.click('#ac-go');
+    await page.waitForFunction(() => !document.querySelector('.vsx') && !document.querySelector('.assetgate') && typeof AC !== 'undefined', null, { timeout: 90000 });
   });
   await step('Endless: ảnh đang tải thì giữ wave, ảnh lỗi thì thả bằng hình dự phòng', async () => {
     mode = 'fail'; delay = 1500;
