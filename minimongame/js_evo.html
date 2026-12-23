@@ -218,7 +218,10 @@ function evoWaitIcons(sps,cb){
 }
 function evoPlay(oldInst,ni,oldSp,newSp,done){
   evoCss();S.noRe=Date.now()+60000;
-  evoWaitIcons([oldSp,newSp],function(){evoRun(oldInst,ni,oldSp,newSp,done)});
+  var need=[AssetGate.sprite(oldSp),AssetGate.sprite(newSp)],go=function(){evoWaitIcons([oldSp,newSp],function(){evoRun(oldInst,ni,oldSp,newSp,done)})};
+  if(AssetGate.ready(need)){go();return}
+  var h=LoadFx.hold('Đang tiến hóa…');
+  AssetGate.run(need,{title:'Đang tải dạng tiến hóa',exitLabel:'Xem luôn',bar:h.bar}).then(function(){h.close();go()});
 }
 function evoRun(oldInst,ni,oldSp,newSp,done){
   var old=$('#evo');if(old)old.remove();

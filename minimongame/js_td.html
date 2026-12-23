@@ -466,9 +466,13 @@ function tdCall() {
   playSfx('select');
   tdLog('— Wave ' + g.run.wave + ' (' + g.sim.nCreeps + ' creep' + (g.sim.boss ? ', có Boss' : '') + ') —', 'hi');
   var list = tdWaveSp(g), start = function () { if (TD.g !== g || g.mode !== 'load') return; g.mode = 'run'; g.acc = 0; g.last = performance.now(); tdCtl(); };
-  if (g.pfOk && AssetGate.ready(AssetGate.squad(list))) { g.mode = 'load'; start(); return; }
+  if (g.pfOk && AssetGate.ready(AssetGate.squad(list))) {
+    var h0 = $('#tdhole'); if (h0) { h0.classList.add('lfx-gate'); setTimeout(function () { h0.classList.remove('lfx-gate'); }, 900); }
+    g.mode = 'load'; start(); return; }
   g.mode = 'load'; tdCtl(); tdLog('Đang tải hình quái…');
-  AssetGate.run(AssetGate.squad(list), { title: 'Đang tải quái wave ' + g.run.wave, exitLabel: 'Hoãn gọi wave' }).then(function (ok) {      /* chỉ vào wave khi đủ hình */
+  var hole = $('#tdhole'), st = $('#td-st'); if (hole) hole.classList.add('lfx-gate');
+  AssetGate.run(AssetGate.squad(list), { title: 'Đang tải quái wave ' + g.run.wave, exitLabel: 'Hoãn gọi wave', bar: function (n, t) { if (st && n < t) st.textContent = n + '/' + t; } }).then(function (ok) {
+    if (hole) hole.classList.remove('lfx-gate');      /* chỉ vào wave khi đủ hình */
     if (TD.g !== g || g.mode !== 'load') return;
     if (ok) { g.pfOk = true; start(); } else { g.mode = 'idle'; g.auto = false; tdCtl(); }
   });

@@ -352,7 +352,7 @@ function roomLoop(ts){
     var list=[];
     rm.slots.forEach(function(s,i){if(!s)return;var u=roomUnit(rm,s,i,W,H);roomUpdateUnit(u,dt,rm,W,H,key+s.iid);list.push(u)});
     roomDrawBg(g,rm,W,H);roomDrawDummy(g,rm,W,H,wob);
-    var ld=ROOM.imgs[rm.imageId];if(rm.imageId&&ld&&!ld.done){g.fillStyle='rgba(10,14,22,.75)';g.fillRect(8,8,150,22);g.fillStyle='#cfd8ea';g.font='bold 12px sans-serif';g.fillText('Đang tải hình phòng'+'...'.slice(0,1+Math.floor(t*2)%3),16,23)}
+    var ld=ROOM.imgs[rm.imageId];if(rm.imageId&&ld&&!ld.done){g.fillStyle='rgba(10,14,22,.75)';g.fillRect(8,8,150,22);g.fillStyle='#cfd8ea';g.font='bold 12px sans-serif';g.fillText('Đang tải hình phòng'+'...'.slice(0,1+Math.floor(t*2)%3),16,23);LoadFx.egg(g,W/2,H*.4,22,t)}
     var dr=[];
     list.forEach(function(u){dr.push({y:u.y,u:u})});
     ((ROOM.st&&ROOM.st.furnCat)||[]).forEach(function(f,i){var p=RF.pos[f.id];if(!p)return;var own=(rm.furn||[]).indexOf(f.id)>=0,act=own&&list.some(function(u){return u.st==='use'&&u.fid===f.id});dr.push({y:p[1]*H,f:f,own:own,act:act,i:i})});
