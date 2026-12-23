@@ -157,7 +157,7 @@ function startBattle(idx,buffs){
     return wait.then(function(){return st.endless?api('startEndless',[S.token,buffs||[]]):api('startStage',[S.token,st.id,buffs||[]])});
   }).then(function(r){
     if(!r||!r.success){if(r){close();if(r.code!=='SESSION')toast(r.message)}return null}
-    if(!st.endless&&!r.wavePlan){
+    if(!st.endless&&(!r.wavePlan||!r.wavePlan.length)){
       var al=r.arenaLv||arenaLvClient(teamInsts().map(function(it){return it.level}),idx);
       var w1=st.waves[0],used={},q=[];
       var pick=function(rarity){var pool=(st.pool||[]).filter(function(p){var sp=getSp(p.id);return !!sp&&!used[p.id]&&String(sp.doHiem||'').trim().toLowerCase()===rarity});if(!pool.length)return null;var p=pool[Math.floor(Math.random()*pool.length)];used[p.id]=1;return p};
