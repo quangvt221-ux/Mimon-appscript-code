@@ -31,4 +31,4 @@ Cơ chế tải asset tối ưu; chặn trải nghiệm chạy khi asset chưa c
 - Một link asset hỏng sẽ chặn chế độ dùng nó (đúng yêu cầu); màn lỗi hiện mã hình cho Admin.
 - Âm thanh và các màn không phải trận (Gacha, Phòng tập, Gallery) chưa qua cổng.
 - Lỗi có sẵn trên `main` với backend demo: Phiêu lưu báo `reading 'n'` trong `rgBadges` (ngoài phạm vi, chưa sửa).
-- Chưa merge, chưa deploy.
+- Đã merge vào `main` theo yêu cầu Owner (23/12/2026). Claude chưa deploy; chưa có kết quả thử trên GAS/Vercel thật.
