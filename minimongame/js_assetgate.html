@@ -5,7 +5,7 @@
    - Item = {k, get() -> entry {done,ok,img} | null (không có gì để tải), reset() (xóa entry lỗi để tải lại)}.
    - Ô không khai báo ảnh / tên không có trong AssetDuo: coi là xong (game vốn vẽ hình thay thế).
    - AssetGate.run(items,opts) -> Promise<true: đủ ảnh, cho chơi | false: người chơi bấm Thoát>.
-     opts: {title, bar(done,total), exitLabel, noExit}
+     opts: {title, bar(done,total), exitLabel, noExit, skipOnError (mặc định true)}
    ===================================================================== */
 var AssetGate=(function(){
   var SHOW_MS=250,SLOW_MS=12000,TICK=80;
@@ -58,7 +58,7 @@ var AssetGate=(function(){
   }
   function iso(){
     if(typeof ISO==='undefined'||ISO.pref!=='1')return null;
-    return single('iso',function(){isoLoad();return ISO.e},function(){ISO.e=null;ISO.loading=false});
+    return single('iso',function(){if(!ISO.e)isoLoad();return ISO.e},function(){ISO.e=null;ISO.loading=false});
   }
 
   /* ---------- gom theo nhóm ---------- */
@@ -129,6 +129,7 @@ var AssetGate=(function(){
     var list=uniq(items),total=list.length;
     if(!total||count(list).ok===total){if(opts.bar)opts.bar(total,total);return decode(list).then(function(){return true})}
     return new Promise(function(res){
+      var skipErr=opts.skipOnError!==false;      /* mặc định: ảnh lỗi thì vẫn vào bằng hình dự phòng */
       var t0=Date.now(),auto=1,failed=false,done=false,iv=0,o=mkOverlay(opts.title);
       var q=function(n){return o.querySelector('[data-ag="'+n+'"]')};
       var admin=!!(S.player&&S.player.admin);
@@ -141,9 +142,9 @@ var AssetGate=(function(){
       q('exit').onclick=function(){end(false)};
       q('skip').onclick=function(){list.forEach(function(it){if(state(it)!==1)skipped[it.k]=1});end(true)};
       var step=function(){
-        var c=count(list),pct=Math.round((c.ok+(opts.skipOnError?c.bad.length:0))/total*100),el=Date.now()-t0;
-        if(opts.bar)opts.bar(c.ok+(opts.skipOnError?c.bad.length:0),total);
-        if(opts.skipOnError&&c.bad.length&&!c.wait){
+        var c=count(list),pct=Math.round((c.ok+(skipErr?c.bad.length:0))/total*100),el=Date.now()-t0;
+        if(opts.bar)opts.bar(c.ok+(skipErr?c.bad.length:0),total);
+        if(skipErr&&c.bad.length&&!c.wait){
           c.bad.forEach(function(it){skipped[it.k]=1});
           q('s').textContent=c.bad.length+' hình lỗi, dùng hình dự phòng.';
           end(true);return;
@@ -244,7 +245,7 @@ var LoadFx=(function(){
     '.lfx-floor{pointer-events:none;animation:lfxfade .95s ease-in forwards}@keyframes lfxfade{0%,70%{opacity:1}100%{opacity:0}}'+
     '.lfx-door{position:absolute;top:0;bottom:0;width:50.5%;background:linear-gradient(90deg,#3a2a16,#6b4a26 50%,#3a2a16);border:3px solid #1c130a;animation:lfxl .5s .35s cubic-bezier(.6,0,.4,1) forwards}.lfx-door.l{left:0}.lfx-door.r{right:0;animation-name:lfxr}'+
     '@keyframes lfxl{to{transform:translateX(-101%)}}@keyframes lfxr{to{transform:translateX(101%)}}'+
-    '.lfx-steps{position:absolute;inset:0;background:repeating-linear-gradient(180deg,#0d0f16 0 26px,#272c3d 26px 34px);animation:lfxdown .9s linear forwards}@keyframes lfxdown{to{transform:translateY(-68px)}}'+
+    '.lfx-steps{position:absolute;inset:0 0 -68px 0;background:repeating-linear-gradient(180deg,#0d0f16 0 26px,#272c3d 26px 34px);animation:lfxdown .9s linear forwards}@keyframes lfxdown{to{transform:translateY(-68px)}}'+
     '.lfx-label{position:relative;z-index:1;font-size:30px;font-weight:900;text-shadow:0 2px 8px #000;color:#ffd166}'+
     '.lfx-foe{position:relative;z-index:1;width:74px;height:62px;margin-top:10px;background:#05060a;border-radius:50% 50% 40% 40%;animation:lfxfoe .7s ease-out}.lfx-foe::before,.lfx-foe::after{content:"";position:absolute;top:26px;width:9px;height:9px;border-radius:50%;background:#ff6b6b}.lfx-foe::before{left:20px}.lfx-foe::after{right:20px}@keyframes lfxfoe{from{transform:scale(.3);opacity:0}}'+
     '#tdhole.lfx-gate{box-shadow:0 0 0 6px rgba(255,95,162,.6),0 0 34px 16px rgba(160,90,255,.85);border-radius:50%;animation:lfxgate .45s ease-in-out infinite alternate}@keyframes lfxgate{to{filter:brightness(1.8)}}'+
