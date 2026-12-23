@@ -12,6 +12,8 @@ Work Register không thay thế decision log. Không đóng task chỉ dựa tr�
 
 ## Recently completed
 
+- **DAMAGE-SYSTEM** — DONE 2026-12-16; shared Damage Core and code integration accepted. See `project_tracking/TASKS/COMPLETED/DAMAGE-SYSTEM.md`.
+- **ROOM-01** — DONE 2026-12-14; Training Room upgrade button fix and Vercel Production deployment accepted. See `project_tracking/TASKS/COMPLETED/ROOM-01.md`.
 - **TASK-0024 — Raid** — DONE 2026-12-22. Owner confirmed GAS test successful and Vercel temporarily OK; PR #64 merged. Archive: `DONE/TASK-0024-RAID.md`.
 - **TASK-0026 — Raid Canvas Event Animation** — DONE 2026-12-22. Owner confirmed GAS test successful; archive: `DONE/TASK-0026-RAID-CANVAS.md`.
 - **TASK-0027 — Raid pixel atlas** remains PLANNED and is not included in either completed task.
