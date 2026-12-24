@@ -30,6 +30,13 @@
     var v=e.max-e.min>=1?n(e.min)+'–'+n(e.max):n(e.avg);
     return tm+e.by+' '+e.label+' → '+e.to+': '+v+' dame'+(e.n>1?' × '+e.n+' lần (tổng '+n(e.sum)+')':'')+(e.crit?' · chí mạng '+e.crit:'');
   }
+  function statusText(u){
+    var out=[],map=[['burnT','Bỏng'],['poisonT','Độc'],['slowT','Chậm'],['paraT','Tê liệt'],['freezeT','Đóng băng'],['sleepT','Ngủ'],['blindT','Mù'],['fearT','Sợ hãi'],['silentT','Câm lặng'],['shieldT','Khiên'],['reflectT','Phản đòn'],['thornT','Gai'],['armorT','Giáp'],['confusedT','Rối loạn']];
+    map.forEach(function(x){if(+u[x[0]]>0)out.push(x[1]+' '+(+u[x[0]]).toFixed(1)+'s');});
+    if(u.weather)out.push('Thời tiết '+u.weather);
+    if(u.clone)out.push('Clone');
+    return out.length?out.join(' · '):'Không có trạng thái';
+  }
   function drawLog(){
     var sum={A:0,B:0};LOG.forEach(function(e){var k=e.dot?'':e.by;if(k)sum[k]+=e.sum;});
     el('.dl h5').textContent='Log sát thương · A gây '+Math.round(sum.A)+' · B gây '+Math.round(sum.B);
@@ -80,7 +87,7 @@
     [['.da',A],['.dz',Z]].forEach(function(p){
       var u=p[1],c=el(p[0]);
       c.querySelector('.hp i').style.width=Math.max(0,u.hp/u.maxhp*100)+'%';
-      c.querySelector('small').textContent=u.passive?'Bia tập · không đánh trả':Math.max(0,Math.ceil(u.hp))+' / '+u.maxhp+' HP';
+      c.querySelector('small').textContent=u.passive?'Bia tập · không đánh trả':Math.max(0,Math.ceil(u.hp))+' / '+u.maxhp+' HP';c.querySelector('.ds').textContent=statusText(u);
       Array.prototype.forEach.call(c.querySelectorAll('.mv'),function(m,i){var cd=u.mcd[i]||0;m.querySelector('em').textContent=cd>0?cd.toFixed(1)+'s':'sẵn sàng';m.style.opacity=cd>0?.5:1;});
     });
     if(logDirty)drawLog();
@@ -137,6 +144,10 @@
     if(C.wx){if(wxRules()[C.wx])weatherStart(A,{wx:C.wx,time:999});else weatherSet(C.wx,{dur:999,i:1});}
     lastTs=performance.now();raf=requestAnimationFrame(loop);
   }
+  window.addEventListener('message',function(e){
+    var d=e.data;if(!d||d.type!=='MBL_DUEL_UPDATE'||!d.duel)return;
+    C=d.duel;start();
+  });
   simOpen=function(){
     try{C=JSON.parse((window.MBL_PARAMS||{}).duel||'null');}catch(e){C=null;}
     if(C)start();else open.apply(null,arguments);
