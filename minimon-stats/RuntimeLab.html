@@ -278,6 +278,6 @@ window.MBL_PARAMS=<?!= params ?>;
     google.script.run.withSuccessHandler(function(d){d=d||{};d.cast=P.cast;d.target=P.target;d.move=P.move;d.tl=P.tl;d.ct=P.ct;initRuntime(d);})
       .withFailureHandler(function(e){toast('Không tải được dữ liệu: '+((e&&e.message)||e));}).getData(false);
   }
-  var oldClose=simClose;simClose=function(){oldClose();try{parent.postMessage({type:'MBL_RUNTIME_CLOSE'},'*');}catch(e){}try{if(window.opener)window.close();}catch(e){}};
+  var oldClose=simClose;simClose=function(){var ed=document.getElementById('mbl-move-editor'),bt=document.getElementById('mbl-move-editor-toggle');if(ed&&ed.parentNode)ed.parentNode.removeChild(ed);if(bt&&bt.parentNode)bt.parentNode.removeChild(bt);oldClose();try{parent.postMessage({type:'MBL_RUNTIME_CLOSE'},'*');}catch(e){}try{if(window.opener)window.close();}catch(e){}};
 })();
 </script>
