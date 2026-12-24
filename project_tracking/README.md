@@ -5,6 +5,7 @@ Khu vực quản lý vòng đời công việc Minimon Battle: task đang mở v
 ## Cấu trúc
 - `TASKS/`: task đang mở, task mirror và hồ sơ hoàn tất trong `TASKS/COMPLETED/`.
 - `CODING_TESTS/`: kế hoạch, kết quả coding test và bằng chứng.
+- `MANUAL_TEST_LOG.md`: nhật ký manual test theo thời gian, nền tảng, chế độ, vấn đề, xử lý và retest.
 - `LOGS/`: nhật ký công việc, tài liệu trạng thái/snapshot và đề xuất chưa duyệt; không thay thế canonical knowledge.
 - `INCIDENTS/`: lỗi nghiêm trọng, sự cố môi trường/dữ liệu và xử lý.
 - `RELEASES/`: checklist, biên bản kiểm thử và lịch sử phát hành.
