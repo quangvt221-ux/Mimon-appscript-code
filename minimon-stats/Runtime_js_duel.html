@@ -110,14 +110,14 @@
   }
   function reloadData(){if(window.MBL_RELOAD)window.MBL_RELOAD(true);else toast('Chỉ dùng được trong Apps Script.');}
   function start(){
-    cancelAnimationFrame(raf);done=false;paused=false;LOG=[];SIDELOG={A:[],B:[]};LASTHP={A:A?A.hp:0,B:Z?Z.hp:0};LASTST={A:A?statusText(A):'',B:Z?statusText(Z):''};logDirty=true;castNow=false;vfx=C.mode==='vfx';
+    cancelAnimationFrame(raf);done=false;paused=false;LOG=[];SIDELOG={A:[],B:[]};logDirty=true;castNow=false;vfx=C.mode==='vfx';
     B={fok:1,sim:1,duel:1,bg:null,pt:[],sfx:[],idx:-1,stage:simStageObj(),t:0,portrait:false,units:[],creeps:[],proj:[],fl:[],fx:[],flows:[],tls:[],wx:[],weather:null,wave:0,phase:'sim',restT:0,mark:null,over:false,endT:0,result:null,banner:'',bannerT:0,later:[]};
     $$('.view').forEach(function(v){v.hidden=true;});$('#tabs').hidden=true;$('#login').hidden=true;$('#loader').hidden=true;$('#v-arena').hidden=false;$('#result').hidden=true;$('#prep').hidden=true;
     $('#v-arena .hud').style.display='none';$('#dock').style.display='none';
     var box=$('.arena');B.portrait=box.clientHeight>box.clientWidth*1.05;W=B.portrait?540:960;H=B.portrait?960:540;
     cv=$('#cv');ctx=cv.getContext('2d');var dpr=Math.min(2,window.devicePixelRatio||1);cv.width=W*dpr;cv.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);
     SIM.always=false;SIM.auto=true;SIM.loop=false;SIM.amb=false;SIM.drag=null;BSPD=1;
-    A=make('p',C.a,.25);Z=make('c',C.b,.75);
+    A=make('p',C.a,.25);Z=make('c',C.b,.75);LASTHP={A:A.hp,B:Z.hp};LASTST={A:statusText(A),B:statusText(Z)};
     if(vfx){A.vfxCaster=true;Z.passive=true;Z.maxhp=Z.hp=999999;}
     B.units=[A];B.creeps=[Z];
     simAI=function(dt){B.units.concat(B.creeps).forEach(function(u){var foes=u.side==='p'?B.creeps:B.units;if(u.clone){tick(u,dt);if(alive(u))cloneAI(u,dt);}else simBrain(u,dt,foes,'both');});};
