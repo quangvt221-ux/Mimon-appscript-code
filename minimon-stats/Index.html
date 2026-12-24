@@ -957,7 +957,7 @@ function mblDuelPanel(root){
   }
   function draw(){
     var wx=[['','Không']].concat((S.data.weather||[]).map(function(w){return [w.code,w.name||w.code];}));
-    box.innerHTML='<div class="row" style="justify-content:space-between"><h4 style="margin:0">Đấu thật trong arena</h4><span><button class="btn sm" data-a="rdata">↻ Dữ liệu</button> <button class="btn sm" data-a="rimg">↻ Hình ảnh</button> <button class="btn sm" data-a="fold">'+(C.fold?'Mở ▾':'Thu gọn ▴')+'</button></span></div><div data-a="body"'+(C.fold?' hidden':'')+'><div class="grid2">'+side('a')+side('b')+'</div>'+sel('x','wx','Thời tiết',wx,C.wx||'')+'<button class="btn pri" data-a="go">⚔ Bắt đầu đấu</button><div data-a="msg">'+((S.data.learnWarnings||[]).length?'<span style="color:#ffc857" title="'+esc((S.data.learnWarnings||[]).slice(0,20).join('\n'))+'">⚠ Sheet Learn có '+S.data.learnWarnings.length+' dòng có vấn đề (rê chuột để xem)</span>':'')+'</div></div><div data-a="frame"></div>';
+    box.innerHTML='<div class="row" style="justify-content:space-between"><h4 style="margin:0">Đấu thật trong arena</h4><span><button class="btn sm pri" data-a="update">✓ Cập nhật</button> <button class="btn sm" data-a="rdata">↻ Dữ liệu</button> <button class="btn sm" data-a="rimg">↻ Hình ảnh</button> <button class="btn sm" data-a="fold">'+(C.fold?'Mở ▾':'Thu gọn ▴')+'</button></span></div><div data-a="body"'+(C.fold?' hidden':'')+'><div class="grid2">'+side('a')+side('b')+'</div>'+sel('x','wx','Thời tiết',wx,C.wx||'')+'<button class="btn pri" data-a="go">⚔ Bắt đầu đấu</button><div data-a="msg">'+((S.data.learnWarnings||[]).length?'<span style="color:#ffc857" title="'+esc((S.data.learnWarnings||[]).slice(0,20).join('\n'))+'">⚠ Sheet Learn có '+S.data.learnWarnings.length+' dòng có vấn đề (rê chuột để xem)</span>':'')+'</div></div><div data-a="frame"></div>';
   }
   function plain(t){return String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d');}
   box.addEventListener('input',function(e){
@@ -972,6 +972,14 @@ function mblDuelPanel(root){
   });
   box.addEventListener('click',function(e){
     var t=e.target.closest('button');if(!t)return;
+    if(t.dataset.a==='update'){
+      var a=build(C.a),b=build(C.b),fr=box.querySelector('[data-a="frame"] iframe');
+      if(!a||!b||!a.moves[0]){box.querySelector('[data-a="msg"]').textContent='Cấu hình chưa hợp lệ hoặc chưa có chiêu.';return;}
+      try{localStorage.setItem('mbl_duel2',JSON.stringify(C));}catch(x){}
+      if(fr&&fr.contentWindow){fr.contentWindow.postMessage({type:'MBL_DUEL_UPDATE',duel:{a:a,b:b,wx:C.wx||''}},'*');box.querySelector('[data-a="msg"]').textContent='Đã cập nhật cấu hình trong Arena Runtime.';}
+      else box.querySelector('[data-a="msg"]').textContent='Chưa có trận để cập nhật. Bấm Bắt đầu đấu trước.';
+      return;
+    }
     if(t.dataset.a==='rdata'){var rb=document.getElementById('reload');if(rb)rb.click();return;}
     if(t.dataset.a==='rimg'){IMG={};if(window.mblRecompute)window.mblRecompute();return;}
     if(t.dataset.a==='fold'){C.fold=!C.fold;box.querySelector('[data-a="body"]').hidden=C.fold;t.textContent=C.fold?'Mở ▾':'Thu gọn ▴';}
@@ -1436,7 +1444,7 @@ function mblArena(box,url,onClose){
   var f=box.querySelector('iframe');f.src=url;
   box.querySelector('a').href=url;
   box.querySelector('[data-a="reload"]').onclick=function(){f.src=url;};
-  box.querySelector('[data-a="close"]').onclick=function(){box.innerHTML='';if(onClose)onClose();};
+  box.querySelector('[data-a="close"]').onclick=function(){box.innerHTML='';if(onClose)onClose();};return f;
 }
 
 function viewVfxGame(root){
