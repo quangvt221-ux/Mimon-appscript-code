@@ -1195,7 +1195,7 @@ export async function POST(request: NextRequest) {
         units.push({ iid, kills: acceptedKills, killXp, bonusXp: share, xpGain, abXp: xpMultiplier > 1 ? Math.round((xpMultiplier - 1) * 100) : 0,
           level, exp, from: { level: fromLevel, exp: fromExp }, levelsGained, gains, stats, died, restUntil, restSev, state: updatedState });
       }
-      const goldMultiplier = Math.max(0, 1 + team.reduce((sum, iid) => sum + arenaAbilityGain(abilityMap.get(String(byIid.get(iid).state?.ability || '')), 'gold') - 1, 0));
+      const goldMultiplier = Math.max(0, 1 + Math.min(team.reduce((sum, iid) => sum + arenaAbilityGain(abilityMap.get(String(byIid.get(iid).state?.ability || '')), 'gold') - 1, 0), Number(catalog.abilityGoldCap ?? 100) / 100));
       const killPool = endless ? 0 : Math.round(Number(stage!.vangThuong || 0) * Number(cfg.goldKillShare ?? .8));
       const winGold = endless ? waveGold : result === 'win' ? Number(stage!.vangThuong || 0) - killPool : 0;
       const winGoldDisplay = endless ? Math.round(waveGold) : winGold;

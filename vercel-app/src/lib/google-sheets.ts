@@ -529,7 +529,7 @@ function buildCatalog(sheets: Record<string, unknown[][]>) {
       cols: Math.max(1, number(config.TypeIconsCols, 6)), rows: Math.max(1, number(config.TypeIconsRows, 3)),
       order: text(config.TypeIconsOrder).split(/[,;\n]/).map((part) => part.trim()).filter(Boolean).length
         ? text(config.TypeIconsOrder).split(/[,;\n]/).map((part) => part.trim()).filter(Boolean) : TYPES },
-    abilities, abilityOnly, weather };
+    abilities, abilityOnly, abilityGoldCap: Math.max(0, number(config.AbilityGoldCap, 100)), weather };
 }
 
 async function fetchCatalog() {

@@ -330,6 +330,11 @@ function abOf_(it, mode) {
   var a = it && abilityMap_()[it.ability];
   return a ? abParse_((a.modeFx && a.modeFx[mode]) || a.effect, mode && a.modes ? abOvr_(a.modes[mode]).ov : null) : null;
 }
+/** Trần % xu cộng thêm từ ability cho cả đội (Config AbilityGoldCap, mặc định 100). */
+function abGoldCap_() {
+  var v = parseFloat(String(configGet_('AbilityGoldCap')).replace('%', '').replace(',', '.'));
+  return isFinite(v) && v >= 0 ? v : 100;
+}
 /** Hệ số nhận thưởng (1 = không đổi) của một đội ở chế độ mode ('arena'|'ts'|'rpg'): xu = cộng của MỌI con ra sân, XP = chỉ con được hỏi. */
 function abGoldMul_(team, mode) {
   var pct = 0;
@@ -337,7 +342,7 @@ function abGoldMul_(team, mode) {
     var p = abOf_(it, mode);
     if (p) p.gain.forEach(function (g) { if (g.k === 'gold' && (!g.scope || g.scope === mode)) pct += g.pct; });
   });
-  return Math.max(0, 1 + pct / 100);
+  return Math.max(0, 1 + Math.min(pct, abGoldCap_()) / 100);
 }
 function abXpMul_(it, mode) {
   var p = abOf_(it, mode), pct = 0;

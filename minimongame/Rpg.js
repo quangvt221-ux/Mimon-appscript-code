@@ -165,8 +165,14 @@ function rpgAct(token, n0, actions) {
         var row = findInstRow_(pid, run.iid);
         if (row > 0) rpgPersist_(row, st, now);
       }
+      var xpGain = (st.xp || 0) - xp0;
+      if (gain > 0 || xpGain > 0) {          // ability của Minimon đang đi cộng thêm xu/XP lúc trả thưởng (tổng trong lượt giữ nguyên)
+        var abMine = inventoryList_(pid).filter(function (x) { return x.instanceId === run.iid; })[0];
+        if (gain > 0) gain = Math.round(gain * abGoldMul_([abMine], 'rpg'));
+        if (xpGain > 0) xpGain = Math.round(xpGain * abXpMul_(abMine, 'rpg'));
+      }
       if (gain > 0) { var p = getPlayer_(pid); gold = num_(p.v[3], 0) + gain; setGold_(p, gold, 'Thưởng Phiêu lưu'); }
-      var xpGain = (st.xp || 0) - xp0, xpRes = xpGain > 0 ? awardXp_(pid, run.iid, xpGain) : null;     // XP cộng thẳng cho Minimon, tự lên level
+      var xpRes = xpGain > 0 ? awardXp_(pid, run.iid, xpGain) : null;     // XP cộng thẳng cho Minimon, tự lên level
       var cache = CacheService.getScriptCache();
       if (st.over) cache.remove('rpg_' + pid); else if (changed) cache.put('rpg_' + pid, JSON.stringify({ iid: run.iid, st: st }), RPG_TTL);
       var out = { success: !err, message: err, sig: rpgSig(st), n: st.n, over: st.over, floor: st.floor, gold: st.gold, newGold: gold, hp: st.me.hp, serverNow: now };
