@@ -1512,11 +1512,11 @@ function viewVfxGame(root){
  $('#vg-q').oninput=function(){LAB.tlMonQ=this.value;setOpts();};
  $('#vg-cast').onchange=function(){LAB.tlCast=this.value;refreshLink();};
  $('#vg-target').onchange=function(){LAB.tlTarget=this.value;refreshLink();};
- $('#vg-move').onchange=function(){LAB.tlMove=this.value;LAB.tlCode='';LAB.tlCt='';render();};
+ $('#vg-move').onchange=function(){LAB.tlMove=this.value;LAB.tlCode='';LAB.tlCt='';LAB.tlEffect=undefined;render();};
  $('#vg-code').oninput=function(){LAB.tlCode=this.value;refreshLink();};$('#vg-effect').oninput=function(){LAB.tlEffect=this.value;refreshLink();};
  $('#vg-ct').oninput=function(){LAB.tlCt=this.value;refreshLink();};
  Array.prototype.forEach.call(root.querySelectorAll('[data-preset]'),function(b){b.onclick=function(){LAB.tlCode=PRESETS[+b.getAttribute('data-preset')][1];render();};});
- $('#vg-reset').onclick=function(){LAB.tlCode='';LAB.tlCt='';render();};
+ $('#vg-reset').onclick=function(){LAB.tlCode='';LAB.tlCt='';LAB.tlEffect=undefined;render();};
  $('#vg-copy').onclick=function(){var v=$('#vg-code').value;try{navigator.clipboard.writeText(v);}catch(e){var ta=$('#vg-code');ta.select();try{document.execCommand('copy');}catch(e2){}}};
 }
 window.MBL = { S: S, analyze: analyze, applyFlags: applyFlags, init: init, boot: boot, render: render, drawer: drawer, showMonMovesModal: showMonMovesModal };
