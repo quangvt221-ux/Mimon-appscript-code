@@ -1646,73 +1646,193 @@ function mblArena(box,url,onClose){
 }
 
 function viewVfxGame(root){
- var mons=S.data.mons.slice().sort(function(a,b){return a.ten.localeCompare(b.ten,'vi');});
+ var M=S.M,mons=S.data.mons.slice().sort(function(a,b){return a.ten.localeCompare(b.ten,'vi');});
  var moves=S.data.moves||{},moveIds=Object.keys(moves).sort();
  if(!LAB.tlCast&&mons.length)LAB.tlCast=mons[0].id;
  if(!LAB.tlTarget&&mons.length)LAB.tlTarget=(mons[1]||mons[0]).id;
  if(!LAB.tlMove&&moveIds.length)LAB.tlMove=moveIds[0];
+ if(!LAB.tlTargetMove&&moveIds.length)LAB.tlTargetMove=moveIds[0];
  if(LAB.tlCt==null)LAB.tlCt='';
+ LAB.tlAbA=LAB.tlAbA||'';LAB.tlAbB=LAB.tlAbB||'';LAB.tlStnB=LAB.tlStnB||'near';LAB.tlWx=LAB.tlWx||'';
+
  var mv=moves[LAB.tlMove]||{},g=mv.g||{};
  var sheetTl=g.vfxTl||mv.vfxTl||'',sheetCt=(g.castTime==null?'':g.castTime),sheetEffect=g.effect||mv.effect||'';
  var code=LAB.tlCode!==''?LAB.tlCode:sheetTl,effectCode=LAB.tlEffect!==undefined?LAB.tlEffect:sheetEffect;
- function monOpts(sel){
-  var q=String(LAB.tlMonQ||'').trim().toLocaleLowerCase('vi');
-  var list=mons.filter(function(m){return !q||(m.ten+' '+m.id).toLocaleLowerCase('vi').indexOf(q)>=0;});
-  if(sel&&!list.some(function(m){return m.id===sel;})){var cur=mons.filter(function(m){return m.id===sel;})[0];if(cur)list.unshift(cur);}
-  return list.map(function(m){return '<option value="'+esc(m.id)+'"'+(m.id===sel?' selected':'')+'>'+esc(m.id+' · '+m.ten+' · '+m.he)+'</option>';}).join('');
- }
- var moveOpts=moveIds.map(function(id){var m=moves[id];return '<option value="'+esc(id)+'"'+(id===LAB.tlMove?' selected':'')+'>'+esc(id+' · '+(m.ten||id)+' · '+(m.he||'')+' · '+(m.power>0?m.power:'Status'))+'</option>';}).join('');
+
+ function plain(t){return String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d');}
+ function opts(list,val){return list.map(function(o){return '<option value="'+esc(o[0])+'"'+(o[0]===val?' selected':'')+'>'+esc(o[1])+'</option>';}).join('');}
+ var moveList=moveIds.map(function(id){var m=moves[id];return [id,id+' · '+(m.ten||id)+' · '+(m.he||'')+' · '+(m.power>0?m.power:'Status')];});
+ var abOpts=[['','Ability: Không']].concat(M.abilities.map(function(a){return [a.id,a.ten||a.id];}));
+ var stnOpts=[['near','Phong cách: Gần'],['snipe','Phong cách: Tỉa'],['mage','Phong cách: Phép']];
+ var wxOpts=[['','Không']].concat((S.data.weather||[]).map(function(w){return [w.code,w.name||w.code];}));
+
  var PRESETS=[
   ['Mẫu đầy đủ','C=F107:1-10.1(0-2);P=F107:1-10.2/r(1-8);T=F107:1-10.3(6-9);G=F107:1-10.4/loop(8-12);Dame=(6);Effect=(7)'],
   ['Chỉ đạn bay','P=F107:1-10.2/r(1-8);T=F107:1-10.3(8-10);Dame=(8)'],
   ['Chỉ tại mục tiêu','T=F107:1-10.3(4-8);Dame=(6)']
  ];
  var info=function(k,v){return '<div><span class="hint">'+k+'</span> <b>'+esc(v===''||v==null?'—':v)+'</b></div>';};
- root.innerHTML='<div class="panel"><h4>VFX Lab — chạy y hệt Gallery của game chính</h4>'+
- '<div class="hint" style="margin-bottom:8px">Nút bên dưới mở <b>simulator thật của game</b> (đấu trường, Minimon cast/target, hiệu ứng, sát thương, tab VFX V2 + Timeline). Dữ liệu lấy từ Sheet qua cùng bộ đọc cột như game. VfxTl và CastTime nhập ở đây được áp tạm thời, <b>không ghi vào Sheet</b>.</div>'+
- '<div class="labbar"><label>Tìm Minimon <input id="vg-q" type="search" placeholder="Tên hoặc mã…" value="'+esc(LAB.tlMonQ)+'"></label></div>'+
- '<details open style="margin:8px 0"><summary style="cursor:pointer;font-weight:700;margin-bottom:8px">Chọn Minimon và Move · thu gọn / mở rộng</summary><div class="grid2"><div class="labcard"><h4>Bên A · Minimon tung chiêu</h4><label>Minimon cast <select id="vg-cast">'+monOpts(LAB.tlCast)+'</select></label></div><div class="labcard"><h4>Bên B · Mục tiêu</h4><label>Target <select id="vg-target">'+monOpts(LAB.tlTarget)+'</select></label></div></div>'+
- '<div class="labbar"><label>Move cần thử <select id="vg-move">'+moveOpts+'</select></label></div></details>'+
- '<div class="labcard" style="margin-top:10px"><h4>Dữ liệu VFX của Move trong Sheet</h4><div class="kv">'+
-  info('VfxMode',g.vfxMode)+info('CastTime',sheetCt)+info('VfxTl',sheetTl)+info('VfxCast',g.vfxCast)+info('VfxProj',g.vfxProj)+info('VfxHit',g.vfxHit)+info('VfxFlow',g.vfxFlow)+info('Range',g.range)+info('Cooldown',g.cooldown)+'</div></div>'+
- '<div class="labcard" style="margin-top:10px"><h4>MoveEffect · hiệu ứng gameplay</h4><textarea id="vg-effect" rows="3" style="width:100%;font:12px/1.5 var(--mono);background:var(--panel2);border:1px solid var(--line);border-radius:7px;padding:8px" placeholder="VD: burn%30; atk+2@self&10">'+esc(effectCode)+'</textarea><div class="hint">Chỉnh chuỗi Effect của Move. Parser runtime sẽ xử lý khi chạy thử; thay đổi chỉ áp dụng trong phiên VFX Lab, không ghi vào Sheet.</div></div>'+
- '<div class="labcard" style="margin-top:10px"><h4>VfxTl (điền mã để thử)</h4>'+
-  '<textarea id="vg-code" rows="3" style="width:100%;font:12px/1.5 var(--mono);background:var(--panel2);border:1px solid var(--line);border-radius:7px;padding:8px" placeholder="C=mã(0-2);P=mã(1-8);T=mã(6-9);G=mã(8-12);Dame=(6);Effect=(7)">'+esc(code)+'</textarea>'+
-  '<div class="labbar"><label>CastTime (giây) <input id="vg-ct" type="number" min="0.2" step="0.1" style="width:90px" placeholder="'+esc(sheetCt===''?'1':sheetCt)+'" value="'+esc(LAB.tlCt)+'"></label>'+
-  PRESETS.map(function(p,i){return '<button class="btn sm" data-preset="'+i+'">'+esc(p[0])+'</button>';}).join('')+
-  '<button class="btn sm" id="vg-reset">↺ Lấy lại từ Sheet</button><button class="btn sm" id="vg-copy">Sao chép VfxTl</button></div></div>'+
- '<div class="labbar" style="margin-top:12px"><a class="btn pri" id="vg-open" target="_blank" rel="noopener" style="opacity:.5;pointer-events:none">⚔ Mở VFX Lab (simulator game)</a><span class="hint" id="vg-msg">Đang lấy địa chỉ web app…</span></div>'+
- '<div id="vg-frame"></div>'+
- '<div class="hint" style="margin-top:8px">Cú pháp: <code>Vai=MãHiệuỨng(bắt đầu-kết thúc)</code>; vai C (tại người tung), P (đạn bay), R (vệt), T (tại mục tiêu), G (nền đất); <code>Dame=(tick)</code>, <code>Effect=(tick)</code>; CastTime chia 10 tick. Trong simulator, tab <b>🎬 VFX V2</b> có thêm khung Timeline để chỉnh tiếp.</div></div>';
+ var monName=function(id){var m=M.mons[id];return m?(m.ten+' ('+id+')'):id;};
+
+ root.innerHTML='<div class="duel-wrap">'+
+  /* Thanh điều khiển ở trên giống Đối đầu */
+  '<div class="duel-top-bar">'+
+    '<label>Thời tiết</label><select id="vg-wx">'+opts(wxOpts,LAB.tlWx)+'</select>'+
+    '<button type="button" class="btn sm" id="vg-rimg">↻ Tải lại hình ảnh</button>'+
+    '<button type="button" class="btn sm pri" id="vg-open">✓ Cập nhật cài đặt</button>'+
+    '<span class="hint" id="vg-msg"></span>'+
+  '</div>'+
+  /* Khung chiến đấu ở trên */
+  '<div class="duel-center-stage" style="margin-bottom:12px"><div id="vg-frame"></div></div>'+
+  /* 2 hộp thông số ở dưới */
+  '<div class="duel-cfg-grid">'+
+    '<div class="duel-cfg-box">'+
+      '<h4><span>Bên A · Tung chiêu</span></h4>'+
+      /* Minimon combobox + Chọn chiêu cùng 1 dòng */
+      '<div class="duel-cfg-row">'+
+        '<div class="mbl-combo" data-vcombo="cast"><input type="text" data-vcombo-in="cast" value="'+esc(monName(LAB.tlCast))+'" placeholder="Tìm Minimon cast…"><div class="mbl-combo-list" data-vcombo-list="cast"></div></div>'+
+        '<select id="vg-move" style="flex:1;min-width:140px">'+opts(moveList,LAB.tlMove)+'</select>'+
+      '</div>'+
+      '<div class="duel-cfg-row">'+
+        '<select id="vg-aba" class="grow">'+opts(abOpts,LAB.tlAbA)+'</select>'+
+      '</div>'+
+    '</div>'+
+    '<div class="duel-cfg-box">'+
+      '<h4><span>Bên B · Mục tiêu</span></h4>'+
+      '<div class="duel-cfg-row">'+
+        '<div class="mbl-combo" data-vcombo="target"><input type="text" data-vcombo-in="target" value="'+esc(monName(LAB.tlTarget))+'" placeholder="Tìm Minimon mục tiêu…"><div class="mbl-combo-list" data-vcombo-list="target"></div></div>'+
+        '<select id="vg-tmove" style="flex:1;min-width:140px">'+opts(moveList,LAB.tlTargetMove)+'</select>'+
+      '</div>'+
+      '<div class="duel-cfg-row">'+
+        '<select id="vg-abb" class="grow">'+opts(abOpts,LAB.tlAbB)+'</select>'+
+        '<select id="vg-stnb" style="width:130px">'+opts(stnOpts,LAB.tlStnB)+'</select>'+
+      '</div>'+
+    '</div>'+
+  '</div>'+
+  /* Phần chọn VFX & MoveEffect */
+  '<div class="panel" style="margin-top:12px">'+
+    '<h4>Dữ liệu VFX của Move trong Sheet</h4>'+
+    '<div class="kv">'+info('CastTime',sheetCt)+info('VfxTl',sheetTl)+info('Range',g.range)+info('Cooldown',g.cooldown)+'</div>'+
+    '<div class="duel-cfg-row2" style="margin-top:10px">'+
+      '<div>'+
+        '<h4 style="margin:0 0 6px">MoveEffect · hiệu ứng gameplay</h4>'+
+        '<textarea id="vg-effect" rows="3" style="width:100%;font:15px/1.5 var(--mono);background:var(--panel2);border:1px solid var(--line);border-radius:7px;padding:8px" placeholder="VD: burn%30; atk+2@self&10">'+esc(effectCode)+'</textarea>'+
+        '<div id="vg-effect-err" class="hint" style="margin-top:4px;color:var(--op)"></div>'+
+      '</div>'+
+      '<div>'+
+        '<h4 style="margin:0 0 6px">VfxTl (mã Timeline)</h4>'+
+        '<textarea id="vg-code" rows="3" style="width:100%;font:15px/1.5 var(--mono);background:var(--panel2);border:1px solid var(--line);border-radius:7px;padding:8px" placeholder="C=mã(0-2);P=mã(1-8);T=mã(6-9);G=mã(8-12);Dame=(6);Effect=(7)">'+esc(code)+'</textarea>'+
+        '<div id="vg-code-err" class="hint" style="margin-top:4px;color:var(--op)"></div>'+
+      '</div>'+
+    '</div>'+
+    '<div class="labbar" style="margin-top:8px"><label>CastTime (giây) <input id="vg-ct" type="number" min="0.2" step="0.1" style="width:90px" placeholder="'+esc(sheetCt===''?'1':sheetCt)+'" value="'+esc(LAB.tlCt)+'"></label>'+
+    PRESETS.map(function(p,i){return '<button class="btn sm" data-preset="'+i+'">'+esc(p[0])+'</button>';}).join('')+
+    '<button class="btn sm" id="vg-reset">↺ Lấy lại từ Sheet</button><button class="btn sm" id="vg-copy">Sao chép VfxTl</button></div>'+
+  '</div>'+
+ '</div>';
+
+ function validateSyntax(){
+  var cVal=($('#vg-code')||{}).value||'',cErr=[];
+  if(cVal.trim()){
+   cVal.split(';').forEach(function(part,idx){
+    var p=part.trim();if(!p)return;
+    if(/^(Dame|Effect)=\(\s*\d+(\.\d+)?\s*\)$/i.test(p))return;
+    if(/^(C|P|R|T|G)=[^();]+(\(\s*\d+(\.\d+)?\s*-\s*\d+(\.\d+)?\s*\))?$/i.test(p))return;
+    cErr.push('Mục #'+(idx+1)+' sai cú pháp: "'+p+'"');
+   });
+  }
+  var ce=$('#vg-code-err');if(ce)ce.textContent=cErr.length?('⚠ '+cErr.join(' · ')):'';
+  var eVal=($('#vg-effect')||{}).value||'',eErr=[];
+  if(eVal.trim()){
+   var open=(eVal.match(/\(/g)||[]).length,close=(eVal.match(/\)/g)||[]).length;
+   if(open!==close)eErr.push('Ngoặc đơn () chưa đóng mở khớp');
+  }
+  var ee=$('#vg-effect-err');if(ee)ee.textContent=eErr.length?('⚠ '+eErr.join(' · ')):'';
+ }
+ validateSyntax();
+
+ function buildVfxDuelObj(){
+  var a=mblStatsOf(LAB.tlCast,S.P.lv),b=mblStatsOf(LAB.tlTarget,S.P.lv);if(!a||!b)return null;
+  return {mode:'vfx',wx:LAB.tlWx||'',a:{id:LAB.tlCast,lv:a.lv,moves:[LAB.tlMove,''],ab:LAB.tlAbA||'',stn:'near',st:a.st},b:{id:LAB.tlTarget,lv:b.lv,moves:[LAB.tlTargetMove,''],ab:LAB.tlAbB||'',stn:LAB.tlStnB||'near',st:b.st}};
+ }
  function url(){
   var p=['runtime=1','cast='+encodeURIComponent(LAB.tlCast),'target='+encodeURIComponent(LAB.tlTarget),'move='+encodeURIComponent(LAB.tlMove)];
   var cur=($('#vg-code')||{}).value||'';
-  if(cur.trim()!==String(sheetTl).trim())p.push('tl='+encodeURIComponent(cur.trim()));var ec=($('#vg-effect')||{}).value||'';if(ec.trim()!==String(sheetEffect).trim())p.push('effect='+encodeURIComponent(ec.trim()));
+  if(cur.trim()!==String(sheetTl).trim())p.push('tl='+encodeURIComponent(cur.trim()));
+  var ec=($('#vg-effect')||{}).value||'';if(ec.trim()!==String(sheetEffect).trim())p.push('effect='+encodeURIComponent(ec.trim()));
   var ct=String(LAB.tlCt||'').trim();if(ct!==''&&isFinite(+ct))p.push('ct='+encodeURIComponent(ct));
-  var vd=mblVfxDuel(LAB.tlCast,LAB.tlTarget,LAB.tlMove);if(vd)p.push('duel='+encodeURIComponent(vd));
+  var vd=buildVfxDuelObj();if(vd)p.push('duel='+encodeURIComponent(JSON.stringify(vd)));
   return LAB.scriptUrl+(LAB.scriptUrl.indexOf('?')<0?'?':'&')+p.join('&');
  }
- function refreshLink(){
-  var a=$('#vg-open'),m=$('#vg-msg');if(!a)return;
-  if(!LAB.scriptUrl){a.style.opacity='.5';a.style.pointerEvents='none';return;}
-  a.href=url();a.style.opacity='';a.style.pointerEvents='';if(m)m.textContent='Mở ngay bên dưới. Đổi mã hoặc CastTime thì bấm lại nút để áp dụng.';
+ var duelCh=(typeof BroadcastChannel!=='undefined')?new BroadcastChannel('mbl_duel_ch'):null;
+ var vfxUpd=0;
+ function openOrUpdate(){
+  var msg=$('#vg-msg');
+  var fr=root.querySelector('#vg-frame iframe');
+  var dObj=buildVfxDuelObj();
+  if(fr&&dObj){
+   var payload={type:'MBL_DUEL_UPDATE',duel:dObj};
+   if(duelCh)duelCh.postMessage(payload);
+   if(fr.contentWindow)fr.contentWindow.postMessage(payload,'*');
+   vfxUpd++;if(msg)msg.textContent='Đã cập nhật cài đặt ('+vfxUpd+').';
+   return;
+  }
+  if(!LAB.scriptUrl){if(msg)msg.textContent='Chưa lấy được địa chỉ web app.';return;}
+  LAB.vgOpen=true;if(msg)msg.textContent='';
+  mblArena($('#vg-frame'),url(),function(){LAB.vgOpen=false;});
  }
+
  if(LAB.scriptUrl===undefined&&typeof google!=='undefined'&&google.script){
   LAB.scriptUrl=null;
-  google.script.run.withSuccessHandler(function(u){LAB.scriptUrl=u||'';refreshLink();if(!u&&$('#vg-msg'))$('#vg-msg').textContent='Không lấy được địa chỉ web app. Hãy triển khai web app rồi tải lại trang.';})
+  google.script.run.withSuccessHandler(function(u){LAB.scriptUrl=u||'';if(LAB.vgOpen)openOrUpdate();})
    .withFailureHandler(function(e){LAB.scriptUrl='';if($('#vg-msg'))$('#vg-msg').textContent='Lỗi lấy địa chỉ: '+(e&&e.message||e);}).getScriptUrl();
- } else if(LAB.scriptUrl){refreshLink();}
- else if(LAB.scriptUrl===''){ $('#vg-msg').textContent='Không lấy được địa chỉ web app. Hãy triển khai web app rồi tải lại trang.'; }
- function openFrame(){if(!LAB.scriptUrl)return;LAB.vgOpen=true;mblArena($('#vg-frame'),url(),function(){LAB.vgOpen=false;});}
- $('#vg-open').onclick=function(e){e.preventDefault();openFrame();};
- if(LAB.vgOpen)openFrame();
- function setOpts(){var c=$('#vg-cast'),t=$('#vg-target');if(c)c.innerHTML=monOpts(LAB.tlCast);if(t)t.innerHTML=monOpts(LAB.tlTarget);}
- $('#vg-q').oninput=function(){LAB.tlMonQ=this.value;setOpts();};
- $('#vg-cast').onchange=function(){LAB.tlCast=this.value;refreshLink();};
- $('#vg-target').onchange=function(){LAB.tlTarget=this.value;refreshLink();};
+ } else if(LAB.vgOpen&&LAB.scriptUrl){openOrUpdate();}
+
+ function renderVCombo(kind,q){
+  var el=root.querySelector('[data-vcombo-list="'+kind+'"]');if(!el)return;
+  var nq=plain(q||''),curId=kind==='cast'?LAB.tlCast:LAB.tlTarget;
+  var hit=mons.filter(function(m){return !nq||plain(m.ten+' '+m.id).indexOf(nq)>=0;}).slice(0,80);
+  el.innerHTML=hit.length?hit.map(function(m){
+   return '<div class="mbl-combo-item'+(m.id===curId?' sel':'')+'" data-vcombo-pick="'+kind+'" data-id="'+esc(m.id)+'">'+esc(m.ten+' ('+m.id+')')+'</div>';
+  }).join(''):'<div class="mbl-combo-item">Không tìm thấy</div>';
+ }
+ root.addEventListener('focusin',function(e){
+  var k=e.target.dataset.vcomboIn;if(!k)return;
+  var w=e.target.closest('.mbl-combo');if(w){w.classList.add('open');renderVCombo(k,'');e.target.select();}
+ });
+ root.addEventListener('input',function(e){
+  var k=e.target.dataset.vcomboIn;if(!k)return;
+  var w=e.target.closest('.mbl-combo');if(w){w.classList.add('open');renderVCombo(k,e.target.value);}
+ });
+ root.addEventListener('click',function(e){
+  var pick=e.target.closest('[data-vcombo-pick]');
+  if(pick){
+   var k=pick.dataset.vcomboPick,id=pick.dataset.id;
+   if(k==='cast')LAB.tlCast=id;else LAB.tlTarget=id;
+   var inp=root.querySelector('[data-vcombo-in="'+k+'"]');if(inp)inp.value=monName(id);
+   var w=pick.closest('.mbl-combo');if(w)w.classList.remove('open');
+   return;
+  }
+  if(!e.target.closest('.mbl-combo'))$$('.mbl-combo.open',root).forEach(function(w){w.classList.remove('open');});
+ });
+
+ $('#vg-open').onclick=openOrUpdate;
+ $('#vg-rimg').onclick=function(){
+  IMG={};
+  var fr=root.querySelector('#vg-frame iframe');
+  if(duelCh)duelCh.postMessage({type:'MBL_DUEL_RELOAD_IMG'});
+  if(fr&&fr.contentWindow)fr.contentWindow.postMessage({type:'MBL_DUEL_RELOAD_IMG'},'*');
+  if($('#vg-msg'))$('#vg-msg').textContent='Đã gửi lệnh tải lại hình ảnh.';
+ };
+ $('#vg-wx').onchange=function(){LAB.tlWx=this.value;};
+ $('#vg-aba').onchange=function(){LAB.tlAbA=this.value;};
+ $('#vg-abb').onchange=function(){LAB.tlAbB=this.value;};
+ $('#vg-stnb').onchange=function(){LAB.tlStnB=this.value;};
+ $('#vg-tmove').onchange=function(){LAB.tlTargetMove=this.value;};
  $('#vg-move').onchange=function(){LAB.tlMove=this.value;LAB.tlCode='';LAB.tlCt='';LAB.tlEffect=undefined;render();};
- $('#vg-code').oninput=function(){LAB.tlCode=this.value;refreshLink();};$('#vg-effect').oninput=function(){LAB.tlEffect=this.value;refreshLink();};
- $('#vg-ct').oninput=function(){LAB.tlCt=this.value;refreshLink();};
+ $('#vg-code').oninput=function(){LAB.tlCode=this.value;validateSyntax();};
+ $('#vg-effect').oninput=function(){LAB.tlEffect=this.value;validateSyntax();};
+ $('#vg-ct').oninput=function(){LAB.tlCt=this.value;};
  Array.prototype.forEach.call(root.querySelectorAll('[data-preset]'),function(b){b.onclick=function(){LAB.tlCode=PRESETS[+b.getAttribute('data-preset')][1];render();};});
  $('#vg-reset').onclick=function(){LAB.tlCode='';LAB.tlCt='';LAB.tlEffect=undefined;render();};
  $('#vg-copy').onclick=function(){var v=$('#vg-code').value;try{navigator.clipboard.writeText(v);}catch(e){var ta=$('#vg-code');ta.select();try{document.execCommand('copy');}catch(e2){}}};
