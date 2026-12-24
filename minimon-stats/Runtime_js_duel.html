@@ -38,7 +38,7 @@
     if(u.clone)out.push('Clone');
     return out.length?out.join(' · '):'Không có trạng thái';
   }
-  function sideEvent(k,msg){SIDELOG[k].push(Math.floor(B.t-t0)+'s · '+msg);if(SIDELOG[k].length>30)SIDELOG[k].shift();}
+  function sideEvent(k,msg){SIDELOG[k].push(Math.floor(B.t-t0)+'s · '+msg);if(SIDELOG[k].length>30)SIDELOG[k].shift();logDirty=true;}
   function recordSideChanges(){
     [['A',A],['B',Z]].forEach(function(x){var k=x[0],u=x[1],hp=+u.hp||0,delta=hp-LASTHP[k],st=statusText(u);if(Math.abs(delta)>=1)sideEvent(k,(delta>0?'HP tăng +':'HP giảm ')+Math.round(Math.abs(delta))+' ('+Math.round(hp)+'/'+u.maxhp+')');if(st!==LASTST[k])sideEvent(k,'Trạng thái: '+st);LASTHP[k]=hp;LASTST[k]=st;});
   }
