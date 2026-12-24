@@ -201,6 +201,39 @@ tbody tr:hover td,tbody tr.sel td{background:#20364a}
 .duel-side h4{color:#edf4ff}
 .duel-side .kv{grid-template-columns:repeat(4,minmax(0,1fr))}
 .duel-side .tw{max-height:none}
+/* New Duel Layout */
+.duel-top-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;padding:8px 12px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);margin-bottom:10px}
+.duel-top-bar label{font-size:12px;color:var(--mute);font-weight:600}
+.duel-arena-grid{display:grid;grid-template-columns:minmax(240px,290px) minmax(0,1fr) minmax(240px,290px);gap:10px;align-items:stretch;margin-bottom:12px}
+.duel-hud-col{display:flex;flex-direction:column;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:10px;min-width:0}
+.duel-hud-head{border-bottom:1px solid var(--line2);padding-bottom:8px}
+.duel-hud-title{display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:14px;margin-bottom:4px}
+.duel-hpbar{height:10px;background:var(--panel2);border:1px solid var(--line);border-radius:99px;overflow:hidden;margin:4px 0}
+.duel-hpbar i{display:block;height:100%;background:linear-gradient(90deg,#2ecc71,#82e0aa);transition:width .12s}
+.duel-hud-col.b .duel-hpbar i{background:linear-gradient(90deg,#ff9f43,#ee5253)}
+.duel-status-line{font-size:12px;color:var(--mute);min-height:18px}
+.duel-cds{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}
+.duel-cd-item{background:var(--panel2);border:1px solid var(--line2);border-radius:6px;padding:4px 6px;font-size:11.5px;display:flex;justify-content:space-between;gap:4px}
+.duel-cd-item b{color:var(--accent);font-family:var(--mono)}
+.duel-log-sec h5{margin:0 0 4px;font-size:11.5px;color:var(--mute);text-transform:uppercase;letter-spacing:.3px}
+.duel-log-box{background:var(--panel2);border:1px solid var(--line2);border-radius:6px;padding:6px 8px;font-size:11.5px;line-height:1.4;height:86px;overflow:auto;font-family:var(--mono)}
+.duel-chart{display:flex;flex-direction:column;gap:4px}
+.duel-chart-row{display:grid;grid-template-columns:68px minmax(0,1fr) 54px;gap:6px;align-items:center;font-size:11.5px}
+.duel-chart-bar{height:8px;background:var(--panel2);border-radius:99px;overflow:hidden}
+.duel-chart-bar i{display:block;height:100%;background:var(--accent);border-radius:99px}
+.duel-center-stage{min-width:0;display:flex;flex-direction:column}
+.duel-cfg-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.duel-cfg-box{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:12px;display:flex;flex-direction:column;gap:8px}
+.duel-cfg-box h4{margin:0 0 2px;font-size:14px;display:flex;justify-content:space-between;align-items:center}
+.duel-cfg-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.duel-cfg-row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.mbl-combo{position:relative;flex:1;min-width:160px}
+.mbl-combo input{width:100%}
+.mbl-combo-list{display:none;position:absolute;top:calc(100% + 2px);left:0;right:0;max-height:220px;overflow:auto;background:var(--panel);border:1px solid var(--accent);border-radius:8px;z-index:50;box-shadow:0 10px 25px rgba(0,0,0,.35)}
+.mbl-combo.open .mbl-combo-list{display:block}
+.mbl-combo-item{padding:6px 10px;cursor:pointer;font-size:13px;border-bottom:1px solid var(--line2)}
+.mbl-combo-item:hover,.mbl-combo-item.sel{background:var(--accent-bg);color:var(--accent)}
+@media(max-width:1100px){.duel-arena-grid{grid-template-columns:1fr}.duel-cfg-grid{grid-template-columns:1fr}}
 @media(max-width:760px){.duel-toolbar{grid-template-columns:1fr}.duel-vs{text-align:center;padding:0}.duel-stage{min-height:330px}.duel-combatants{inset:70px 2% 18px;gap:2%}.duel-unit .ico{width:100px;height:100px}.duel-stats{grid-template-columns:1fr}.duel-side .kv{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 </style>
@@ -226,11 +259,22 @@ th,.card>h3,.kv small,.edit label,.dan b,.duel-pick label{text-transform:none;le
 .mbl-q{width:24px;height:24px;border-radius:50%;border:1px solid var(--accent);background:transparent;color:var(--accent);font-weight:800;cursor:help}
 .mbl-note{display:none}
 #mbl-pop{position:fixed;z-index:300;max-width:min(420px,92vw);max-height:60vh;overflow:auto;background:#0b1019;border:1px solid var(--accent);border-radius:10px;padding:10px 14px;font-size:14px}
+/* Toggle Sidebar Menu */
+.app-shell{display:flex;min-height:calc(100vh - 56px);position:relative}
+.nav-sidebar{width:230px;flex:0 0 230px;background:var(--panel);border-right:1px solid var(--line);padding:10px 8px;display:flex;flex-direction:column;gap:4px;transition:margin-left .2s ease,opacity .2s ease}
+.app-shell.nav-collapsed .nav-sidebar{margin-left:-230px;opacity:0;pointer-events:none}
+.nav-sidebar .tabs{display:flex;flex-direction:column;gap:4px;border-bottom:0;margin:0}
+.nav-sidebar .tabs button{text-align:left;border:0;border-radius:8px;padding:10px 12px;font-size:14px;font-weight:600;color:var(--mute);background:transparent;border-bottom:0;margin:0}
+.nav-sidebar .tabs button:hover{background:var(--panel2);color:var(--text)}
+.nav-sidebar .tabs button.on{background:var(--accent-bg);color:var(--accent)}
+.app-main{flex:1;min-width:0}
+@media(max-width:900px){.nav-sidebar{position:fixed;top:56px;bottom:0;left:0;z-index:60;box-shadow:6px 0 24px rgba(0,0,0,.35)}.app-shell.nav-collapsed .nav-sidebar{margin-left:-240px}}
 @media(max-width:600px){.card>.bd{position:fixed;top:auto;left:8px;right:8px;bottom:8px;width:auto}}
 </style>
 </head>
 <body>
 <header class="top">
+  <button class="btn sm" id="menuToggle" title="Ẩn/hiện menu">☰ Menu</button>
   <div class="brand"><i></i>Minimon Balance Lab</div>
   <div class="stat" id="stat"></div>
   <div class="sp"></div>
@@ -238,12 +282,18 @@ th,.card>h3,.kv small,.edit label,.dan b,.duel-pick label{text-transform:none;le
   <button class="btn" id="reload">⟳ Tải lại dữ liệu</button>
 </header>
 <div id="err" style="padding:0 16px"></div>
-<div class="layout">
-  <aside class="side" id="side"></aside>
-  <main>
+<div class="app-shell" id="appShell">
+  <aside class="nav-sidebar" id="navSidebar">
     <nav class="tabs" id="tabs"></nav>
-    <section id="view"></section>
-  </main>
+  </aside>
+  <div class="app-main">
+    <div class="layout">
+      <aside class="side" id="side"></aside>
+      <main>
+        <section id="view"></section>
+      </main>
+    </div>
+  </div>
 </div>
 <div class="drawer" id="drawer"></div>
 <div class="tip" id="tip"></div>
@@ -519,10 +569,22 @@ function recompute() {
 function render() {
   $('#tabs').innerHTML = TABS.map(function (t) { return '<button data-t="' + t[0] + '" class="' + (S.U.tab === t[0] ? 'on' : '') + '">' + t[1] + '</button>'; }).join('');
   $$('#tabs button').forEach(function (b) { b.onclick = function () { S.U.tab = b.dataset.t; save(); render(); }; });
+  var shell = $('#appShell'), mt = $('#menuToggle');
+  if (shell) shell.classList.toggle('nav-collapsed', S.U.menuOpen === false);
+  if (mt && !mt._bound) {
+    mt._bound = true;
+    mt.onclick = function () {
+      S.U.menuOpen = S.U.menuOpen === false ? true : false;
+      if (shell) shell.classList.toggle('nav-collapsed', S.U.menuOpen === false);
+      save();
+    };
+  }
   var v = $('#view');
   if (window.MBL_LAB_RAF) { cancelAnimationFrame(window.MBL_LAB_RAF); window.MBL_LAB_RAF = 0; }
   if (window.MBL_VFX_STOP) window.MBL_VFX_STOP();
   if (!S.R) { v.innerHTML = ''; return; }
+  var sideEl = $('#side');
+  if (sideEl) sideEl.style.display = (S.U.tab === 'duel') ? 'none' : '';
   var fn = { bal: viewBal, sc: viewScatter, lv: viewLevels, evo: viewEvo, grp: viewGroups, mv: viewMoves, duel: viewDuel, chg: viewChg, anim: viewAnim, vfx: viewVfxGame }[S.U.tab] || viewBal;
   v.innerHTML = ''; fn(v);
   paintIcons(v);
@@ -933,61 +995,103 @@ function mblVfxDuel(castId,targetId,moveId){
   return JSON.stringify({mode:'vfx',a:{id:castId,lv:a.lv,moves:[moveId,''],ab:'',stn:'near',st:a.st},b:{id:targetId,lv:b.lv,moves:['',''],ab:'',stn:'near',st:b.st}});
 }
 function mblDuelPanel(root){
-  var AUTO_HELP='Tank nhất = chiêu cộng nhiều điểm TANK nhất: tăng Def/SpDef, giảm sát thương, miễn sát thương, hồi máu (tính theo hồi chiêu), shield, giảm chỉ số và gây trạng thái cho địch. Buff tấn công = tăng Atk, Satk, Spe, tính theo thời gian bật: buff tạm (ngắn hơn chu kỳ dùng chiêu) và buff vĩnh viễn (&0) chấm riêng, mỗi loại có hệ số ở khối «Điểm POW · TANK». Chu kỳ dùng chiêu = hồi chiêu + thời gian niệm.';
   var M=S.M,ids=Object.keys(M.mons),C={};try{C=JSON.parse(localStorage.getItem('mbl_duel2')||'{}');}catch(e){}
   C.a=C.a||{id:ids[0],lv:S.P.lv};C.b=C.b||{id:ids[1]||ids[0],lv:S.P.lv};
-  var box=document.createElement('div');box.className='panel';root.insertBefore(box,root.firstChild);
+  var box=document.createElement('div');box.className='duel-wrap';root.insertBefore(box,root.firstChild);
   function opts(list,val){return list.map(function(o){return '<option value="'+esc(o[0])+'"'+(o[0]===val?' selected':'')+(o[2]?' disabled':'')+'>'+esc(o[1])+'</option>';}).join('');}
-  function sel(s,k,label,list,val){return '<div class="row"><label>'+label+'</label><select class="grow" data-s="'+s+'" data-k="'+k+'">'+opts(list,val)+'</select></div>';}
   function pool(c){var m=M.mons[c.id],lv=clamp(+c.lv||1,S.P.start,S.data.maxLevel);c._lock={};c._nlock=0;
     if(c.all)return Object.keys(M.moves).filter(function(i){return i!=='MV000';});
     var L=E.learnable(M,m,lv);L.forEach(function(x){if(!x.ok){c._lock[x.id]=x.need;c._nlock++;}});
     return L.filter(function(x){return x.ok;}).map(function(x){return x.id;});}
-  function side(s){
+  function plain(t){return String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d');}
+
+  function sideBox(s){
     var c=C[s];if(!M.mons[c.id])c.id=ids[0];
-    var mv=pool(c),list=mv.map(function(i){var m=S.data.moves[i]||{};return [i,m.ten||m.name||i];}).concat(Object.keys(c._lock||{}).map(function(i){var m=S.data.moves[i]||{};return [i,'🔒 Lv '+c._lock[i]+' · '+(m.ten||m.name||i),true];})),iv=[['','—']].concat(E.KEYS.map(function(k){return [k,k.toUpperCase()];}));
+    var mv=pool(c),list=mv.map(function(i){var m=S.data.moves[i]||{};return [i,m.ten||m.name||i];}).concat(Object.keys(c._lock||{}).map(function(i){var m=S.data.moves[i]||{};return [i,'🔒 Lv '+c._lock[i]+' · '+(m.ten||m.name||i),true];})),iv=[['','IV: —']].concat(E.KEYS.map(function(k){return [k,k.toUpperCase()];}));
     if(mv.indexOf(c.m1)<0)c.m1=mv[0];if(mv.indexOf(c.m2)<0)c.m2=mv[1]||mv[0];
-    return '<div><h4>Bên '+s.toUpperCase()+'</h4><div class="row"><label>Tìm tên</label><input type="search" class="grow" data-find="'+s+'" placeholder="Gõ tên hoặc mã…"></div>'+sel(s,'id','Minimon',ids.map(function(i){return [i,M.mons[i].ten+' ('+i+')'];}),c.id)+
-      '<div class="row"><label>Level</label><input type="number" min="1" max="'+S.data.maxLevel+'" data-s="'+s+'" data-k="lv" value="'+c.lv+'"></div>'+
-      '<div class="row"><span class="hint grow">Học được '+mv.length+' chiêu'+(c._nlock?' · '+c._nlock+' khóa level':'')+'</span><label class="hint"><input type="checkbox" data-s="'+s+'" data-k="all"'+(c.all?' checked':'')+'> hiện tất cả (bỏ qua điều kiện)</label></div>'+'<div class="row"><label>Auto chiêu</label><select class="grow" data-s="'+s+'" data-k="auto"><option value="">Chọn kiểu…</option><option value="dame">Dame: 2 chiêu Power cao nhất</option><option value="dps">DPS: 2 chiêu DPS cao nhất</option><option value="balance">Balance: DPS + Tank</option><option value="mixdame">Mix Dame: DPS + buff tấn công</option><option value="strongest">Strongest: Power + buff tấn công</option><option value="tank">Tank: 2 chiêu Tank nhất</option></select><span class="hint">'+AUTO_HELP+'</span></div>'+sel(s,'m1','Chiêu 1',list,c.m1)+sel(s,'m2','Chiêu 2',list,c.m2)+
-      sel(s,'ab','Ability',[['','Không']].concat(M.abilities.map(function(a){return [a.id,a.ten||a.id];})),c.ab||'')+
-      sel(s,'iv1','IV 1',iv,c.iv1||'')+sel(s,'iv2','IV 2',iv,c.iv2||'')+
-      '<div class="row"><label>Đan</label><span class="grow">'+E.KEYS.map(function(k){return '<label class="hint">'+k.toUpperCase()+' <input type="number" min="0" style="width:64px" data-s="'+s+'" data-k="dan_'+k+'" value="'+(c['dan_'+k]||0)+'"></label> ';}).join('')+'</span></div>'+
-      sel(s,'stn','Phong cách',[['near','Gần'],['snipe','Tỉa'],['mage','Phép']],c.stn||'near')+'</div>';
+    var curMon=M.mons[c.id],curLabel=curMon?(curMon.ten+' ('+c.id+')'):c.id;
+    var abOpts=[['','Ability: Không']].concat(M.abilities.map(function(a){return [a.id,a.ten||a.id];}));
+    var stnOpts=[['near','Phong cách: Gần'],['snipe','Phong cách: Tỉa'],['mage','Phong cách: Phép']];
+    var danOpen=!!c._danOpen;
+    return '<div class="duel-cfg-box" data-side="'+s+'">'+
+      '<h4><span>Bên '+s.toUpperCase()+'</span><span class="hint">Học được '+mv.length+' chiêu'+(c._nlock?' · '+c._nlock+' khóa':'')+'</span></h4>'+
+      /* Dòng 1: Combobox Minimon (search + dropdown) + Level */
+      '<div class="duel-cfg-row">'+
+        '<div class="mbl-combo" data-combo="'+s+'">'+
+          '<input type="text" data-combo-in="'+s+'" value="'+esc(curLabel)+'" placeholder="Tìm hoặc chọn Minimon…">'+
+          '<div class="mbl-combo-list" data-combo-list="'+s+'"></div>'+
+        '</div>'+
+        '<input type="number" min="1" max="'+S.data.maxLevel+'" data-s="'+s+'" data-k="lv" value="'+c.lv+'" style="width:76px" title="Level">'+
+      '</div>'+
+      /* Dòng 2: Gom phương án + tất cả + Chiêu 1 + Chiêu 2 thành 1 dòng */
+      '<div class="duel-cfg-row">'+
+        '<select data-s="'+s+'" data-k="auto" style="min-width:130px;flex:1" title="Phương án chiêu">'+
+          '<option value="manual"'+(c.auto==='manual'||!c.auto?' selected':'')+'>Manual (Tự chọn)</option>'+
+          '<option value="dame"'+(c.auto==='dame'?' selected':'')+'>Dame (2 Power cao)</option>'+
+          '<option value="dps"'+(c.auto==='dps'?' selected':'')+'>DPS (2 DPS cao)</option>'+
+          '<option value="balance"'+(c.auto==='balance'?' selected':'')+'>Balance (DPS + Tank)</option>'+
+          '<option value="mixdame"'+(c.auto==='mixdame'?' selected':'')+'>Mix Dame (DPS + Buff)</option>'+
+          '<option value="strongest"'+(c.auto==='strongest'?' selected':'')+'>Strongest (Power + Buff)</option>'+
+          '<option value="tank"'+(c.auto==='tank'?' selected':'')+'>Tank (2 Tank nhất)</option>'+
+        '</select>'+
+        '<label class="hint" style="white-space:nowrap"><input type="checkbox" data-s="'+s+'" data-k="all"'+(c.all?' checked':'')+'> Tất cả</label>'+
+        '<select data-s="'+s+'" data-k="m1" title="Chiêu 1" style="flex:1;min-width:110px">'+opts(list,c.m1)+'</select>'+
+        '<select data-s="'+s+'" data-k="m2" title="Chiêu 2" style="flex:1;min-width:110px">'+opts(list,c.m2)+'</select>'+
+      '</div>'+
+      /* Dòng 3: Ability, IV1, IV2, nút đan dược, Phong cách trên cùng 1 dòng */
+      '<div class="duel-cfg-row" style="flex-wrap:nowrap">'+
+        '<select data-s="'+s+'" data-k="ab" title="Ability" style="flex:1;min-width:90px">'+opts(abOpts,c.ab||'')+'</select>'+
+        '<select data-s="'+s+'" data-k="iv1" title="IV 1" style="width:72px">'+opts(iv,c.iv1||'')+'</select>'+
+        '<select data-s="'+s+'" data-k="iv2" title="IV 2" style="width:72px">'+opts(iv,c.iv2||'')+'</select>'+
+        '<button type="button" class="btn sm" data-dan-btn="'+s+'" style="white-space:nowrap">💊 Đan</button>'+
+        '<select data-s="'+s+'" data-k="stn" title="Phong cách" style="width:110px">'+opts(stnOpts,c.stn||'near')+'</select>'+
+      '</div>'+
+      '<div class="dan" data-dan-box="'+s+'" style="'+(danOpen?'':'display:none')+'">'+
+        E.KEYS.map(function(k){return '<div><b>'+k.toUpperCase()+'</b><input type="number" min="0" data-s="'+s+'" data-k="dan_'+k+'" value="'+(c['dan_'+k]||0)+'"></div>';}).join('')+
+      '</div>'+
+    '</div>';
   }
+
+  function hudCol(s){
+    var cls=s==='a'?'a':'b',lbl=s==='a'?'Bên A':'Bên B';
+    return '<div class="duel-hud-col '+cls+'" data-hud="'+s+'">'+
+      '<div class="duel-hud-head">'+
+        '<div class="duel-hud-title"><span data-h="name">'+lbl+'</span><span class="num" data-h="hp">0 / 0</span></div>'+
+        '<div class="duel-hpbar"><i data-h="hpbar" style="width:100%"></i></div>'+
+        '<div class="duel-status-line" data-h="status">Chưa bắt đầu</div>'+
+        '<div class="duel-cds" data-h="cds"><div class="duel-cd-item"><span>Chiêu 1</span><b>—</b></div><div class="duel-cd-item"><span>Chiêu 2</span><b>—</b></div></div>'+
+      '</div>'+
+      '<div class="duel-log-sec"><h5>Log Máu & Trạng thái</h5><div class="duel-log-box" data-h="sidelog">Chưa có dữ liệu</div></div>'+
+      '<div class="duel-log-sec"><h5>Log Sát thương</h5><div class="duel-log-box" data-h="dmglog">Chưa có dữ liệu</div></div>'+
+      '<div class="duel-log-sec"><h5>Tổng hợp Dame theo Move</h5><div class="duel-chart" data-h="chart"></div></div>'+
+    '</div>';
+  }
+
+  function renderComboList(s,q){
+    var el=box.querySelector('[data-combo-list="'+s+'"]');if(!el)return;
+    var nq=plain(q||'');
+    var hit=ids.filter(function(i){return !nq||plain(M.mons[i].ten+' '+i).indexOf(nq)>=0;}).slice(0,80);
+    el.innerHTML=hit.length?hit.map(function(i){
+      return '<div class="mbl-combo-item'+(i===C[s].id?' sel':'')+'" data-combo-pick="'+s+'" data-id="'+esc(i)+'">'+esc(M.mons[i].ten+' ('+i+')')+'</div>';
+    }).join(''):'<div class="mbl-combo-item">Không tìm thấy</div>';
+  }
+
+  box.innerHTML=
+    '<div class="duel-top-bar" data-a="topbar"></div>'+
+    '<div class="duel-center-stage" style="margin-bottom:12px"><div data-a="frame"></div></div>'+
+    '<div class="duel-cfg-grid" data-a="cfg"></div>';
+
   function draw(){
     var wx=[['','Không']].concat((S.data.weather||[]).map(function(w){return [w.code,w.name||w.code];}));
-    box.innerHTML='<div class="row" style="justify-content:space-between"><h4 style="margin:0">Đấu thật trong arena</h4><span><button class="btn sm pri" data-a="update">✓ Cập nhật</button> <button class="btn sm" data-a="rdata">↻ Dữ liệu</button> <button class="btn sm" data-a="rimg">↻ Hình ảnh</button> <button class="btn sm" data-a="fold">'+(C.fold?'Mở ▾':'Thu gọn ▴')+'</button></span></div><div data-a="body"'+(C.fold?' hidden':'')+'><div class="grid2">'+side('a')+side('b')+'</div>'+sel('x','wx','Thời tiết',wx,C.wx||'')+'<button class="btn pri" data-a="go">⚔ Bắt đầu đấu</button><div data-a="msg">'+((S.data.learnWarnings||[]).length?'<span style="color:#ffc857" title="'+esc((S.data.learnWarnings||[]).slice(0,20).join('\n'))+'">⚠ Sheet Learn có '+S.data.learnWarnings.length+' dòng có vấn đề (rê chuột để xem)</span>':'')+'</div></div><div data-a="frame"></div>';
+    var warn=(S.data.learnWarnings||[]).length?'<span style="color:#ffc857" title="'+esc((S.data.learnWarnings||[]).slice(0,20).join('\n'))+'">⚠ Sheet Learn có '+S.data.learnWarnings.length+' dòng lỗi</span>':'';
+    box.querySelector('[data-a="topbar"]').innerHTML=
+      '<label>Thời tiết</label><select data-s="x" data-k="wx">'+opts(wx,C.wx||'')+'</select>'+
+      '<button type="button" class="btn sm" data-a="rimg">↻ Tải lại hình ảnh</button>'+
+      '<button type="button" class="btn sm pri" data-a="update">✓ Cập nhật cài đặt</button>'+
+      '<span class="hint" data-a="msg">'+warn+'</span>';
+    box.querySelector('[data-a="cfg"]').innerHTML=sideBox('a')+sideBox('b');
   }
-  function plain(t){return String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d');}
-  box.addEventListener('input',function(e){
-    var s=e.target.dataset.find;if(!s)return;var q=plain(e.target.value);
-    var hit=ids.filter(function(i){return plain(M.mons[i].ten+' '+i).indexOf(q)>=0;}),el=box.querySelector('select[data-s="'+s+'"][data-k="id"]');
-    el.innerHTML=opts(hit.map(function(i){return [i,M.mons[i].ten+' ('+i+')'];}),C[s].id);
-    if(hit.length&&hit.indexOf(C[s].id)<0)el.options[0].selected=false,el.selectedIndex=-1;
-  });
-  box.addEventListener('keydown',function(e){
-    var s=e.target.dataset.find;if(!s||e.key!=='Enter')return;var el=box.querySelector('select[data-s="'+s+'"][data-k="id"]');
-    if(el.options.length){C[s].id=el.options[0].value;draw();}
-  });
-  box.addEventListener('click',function(e){
-    var t=e.target.closest('button');if(!t)return;
-    if(t.dataset.a==='update'){
-      var a=build(C.a),b=build(C.b),fr=box.querySelector('[data-a="frame"] iframe');
-      if(!a||!b||!a.moves[0]){box.querySelector('[data-a="msg"]').textContent='Cấu hình chưa hợp lệ hoặc chưa có chiêu.';return;}
-      try{localStorage.setItem('mbl_duel2',JSON.stringify(C));}catch(x){}
-      if(fr&&fr.contentWindow){fr.contentWindow.postMessage({type:'MBL_DUEL_UPDATE',duel:{a:a,b:b,wx:C.wx||''}},'*');box.querySelector('[data-a="msg"]').textContent='Đã cập nhật cấu hình trong Arena Runtime.';}
-      else box.querySelector('[data-a="msg"]').textContent='Chưa có trận để cập nhật. Bấm Bắt đầu đấu trước.';
-      return;
-    }
-    if(t.dataset.a==='rdata'){var rb=document.getElementById('reload');if(rb)rb.click();return;}
-    if(t.dataset.a==='rimg'){IMG={};if(window.mblRecompute)window.mblRecompute();return;}
-    if(t.dataset.a==='fold'){C.fold=!C.fold;box.querySelector('[data-a="body"]').hidden=C.fold;t.textContent=C.fold?'Mở ▾':'Thu gọn ▴';}
-    else if(t.dataset.pick){var c=C[t.dataset.side],b=build(c);if(!b){box.querySelector('[data-a="msg"]').textContent='Level chưa đủ cho dạng này.';return;}
-      var two=E.pickMoves(M,b.st,M.mons[c.id],b.lv,{},t.dataset.pick);c.m1=two[0];c.m2=two[1];draw();}
-    else return;
-    try{localStorage.setItem('mbl_duel2',JSON.stringify(C));}catch(x){}
-  });
+
   function build(c){
     var path=M.paths.filter(function(p){return p.ids[p.ids.length-1]===c.id;})[0];if(!path)return null;
     var P=Pm(S.P),dan={};E.KEYS.forEach(function(k){dan[k]=+c['dan_'+k]||0;});
@@ -996,26 +1100,121 @@ function mblDuelPanel(root){
     var st={};E.KEYS.forEach(function(k){st[k]=Math.round(r.final[k]*10)/10;});
     return {id:c.id,lv:P.lv,moves:[c.m1,c.m2===c.m1?'':c.m2],ab:c.ab||'',stn:c.stn||'near',st:st};
   }
+
+  var duelCh=(typeof BroadcastChannel!=='undefined')?new BroadcastChannel('mbl_duel_ch'):null;
+  var updCount=0;
+  function startOrUpdate(){
+    var msg=box.querySelector('[data-a="msg"]'),a=build(C.a),b=build(C.b);
+    if(!a||!b||!a.moves[0]||!b.moves[0]){msg.textContent='Cấu hình chưa hợp lệ hoặc chưa có chiêu.';return;}
+    try{localStorage.setItem('mbl_duel2',JSON.stringify(C));}catch(x){}
+    var fr=box.querySelector('[data-a="frame"] iframe');
+    var payload={type:'MBL_DUEL_UPDATE',duel:{a:a,b:b,wx:C.wx||''}};
+    if(fr){
+      if(duelCh)duelCh.postMessage(payload);
+      if(fr.contentWindow)fr.contentWindow.postMessage(payload,'*');
+      updCount++;
+      msg.textContent='Đã cập nhật cài đặt ('+updCount+').';
+    }else{
+      msg.textContent='Đang mở arena…';
+      mblScriptUrl(function(base){
+        if(!base){msg.textContent='Chưa lấy được địa chỉ web app.';return;}
+        msg.textContent='';
+        mblArena(box.querySelector('[data-a="frame"]'),mblRunUrl(base,'cast='+encodeURIComponent(a.id)+'&target='+encodeURIComponent(b.id)+'&duel='+encodeURIComponent(JSON.stringify({a:a,b:b,wx:C.wx||''}))));
+      });
+    }
+  }
+
+  /* Combobox events */
+  box.addEventListener('focusin',function(e){
+    var s=e.target.dataset.comboIn;if(!s)return;
+    var wrap=e.target.closest('.mbl-combo');if(wrap){wrap.classList.add('open');renderComboList(s,'');e.target.select();}
+  });
+  box.addEventListener('input',function(e){
+    var s=e.target.dataset.comboIn;if(!s)return;
+    var wrap=e.target.closest('.mbl-combo');if(wrap){wrap.classList.add('open');renderComboList(s,e.target.value);}
+  });
+  document.addEventListener('click',function(e){
+    if(!e.target.closest('.mbl-combo'))$$('.mbl-combo.open',box).forEach(function(w){w.classList.remove('open');});
+  });
+
+  box.addEventListener('click',function(e){
+    var pick=e.target.closest('[data-combo-pick]');
+    if(pick){
+      var s=pick.dataset.comboPick,id=pick.dataset.id;
+      if(M.mons[id]){C[s].id=id;try{localStorage.setItem('mbl_duel2',JSON.stringify(C));}catch(x){}draw();}
+      return;
+    }
+    var db=e.target.closest('[data-dan-btn]');
+    if(db){
+      var s=db.dataset.danBtn;C[s]._danOpen=!C[s]._danOpen;
+      var dbox=box.querySelector('[data-dan-box="'+s+'"]');if(dbox)dbox.style.display=C[s]._danOpen?'':'none';
+      return;
+    }
+    var t=e.target.closest('button');if(!t)return;
+    if(t.dataset.a==='update'){startOrUpdate();return;}
+    if(t.dataset.a==='rimg'){
+      IMG={};
+      var fr=box.querySelector('[data-a="frame"] iframe');
+      if(duelCh)duelCh.postMessage({type:'MBL_DUEL_RELOAD_IMG'});
+      if(fr&&fr.contentWindow)fr.contentWindow.postMessage({type:'MBL_DUEL_RELOAD_IMG'},'*');
+      var msg=box.querySelector('[data-a="msg"]');if(msg)msg.textContent='Đã gửi lệnh tải lại hình ảnh.';
+      return;
+    }
+  });
+
   box.addEventListener('change',function(e){
     var s=e.target.dataset.s,k=e.target.dataset.k;if(!k)return;
-    if(k==='auto'){var ac=C[s],ab=build(ac),mg=box.querySelector('[data-a="msg"]');
-      if(!e.target.value)return;if(!ab){mg.textContent='Level chưa đủ cho dạng này.';return;}
+    if(k==='auto'){
+      var ac=C[s],ab=build(ac),mg=box.querySelector('[data-a="msg"]');
+      ac.auto=e.target.value;
+      if(!e.target.value||e.target.value==='manual'){try{localStorage.setItem('mbl_duel2',JSON.stringify(C));}catch(x){}return;}
+      if(!ab){mg.textContent='Level chưa đủ cho dạng này.';return;}
       var two=E.autoMoves(M,ab.st,M.mons[ac.id],ab.lv,{},e.target.value);ac.m1=two[0];ac.m2=two[1];
-      try{localStorage.setItem('mbl_duel2',JSON.stringify(C));}catch(x){}draw();return;}
-    if(s==='x')C.wx=e.target.value;else C[s][k]=e.target.type==='checkbox'?e.target.checked:e.target.value;
+      try{localStorage.setItem('mbl_duel2',JSON.stringify(C));}catch(x){}draw();return;
+    }
+    if(s==='x')C.wx=e.target.value;else{
+      C[s][k]=e.target.type==='checkbox'?e.target.checked:e.target.value;
+      if(k==='m1'||k==='m2'){C[s].auto='manual';var asel=box.querySelector('select[data-s="'+s+'"][data-k="auto"]');if(asel)asel.value='manual';}
+    }
     try{localStorage.setItem('mbl_duel2',JSON.stringify(C));}catch(x){}
     if(k==='id'||k==='all'||k==='lv')draw();
   });
-  box.addEventListener('click',function(e){
-    if(!e.target.closest('[data-a="go"]'))return;
-    var msg=box.querySelector('[data-a="msg"]'),a=build(C.a),b=build(C.b);
-    if(!a||!b||!a.moves[0]||!b.moves[0]){msg.textContent='Bên '+(!a||!a.moves[0]?'A':'B')+': level chưa đủ để có dạng này, hoặc chưa có chiêu.';return;}
-    msg.textContent='Đang mở arena…';
-    mblScriptUrl(function(base){
-      if(!base){msg.textContent='Chưa lấy được địa chỉ web app. Hãy mở app bằng link đã triển khai.';return;}
-      msg.textContent='';mblArena(box.querySelector('[data-a="frame"]'),mblRunUrl(base,'cast='+encodeURIComponent(a.id)+'&target='+encodeURIComponent(b.id)+'&duel='+encodeURIComponent(JSON.stringify({a:a,b:b,wx:C.wx||''}))));
-    });
-  });
+
+  /* Telemetry listener from Runtime_js_duel */
+  function updateHudSide(s,d){
+    var col=box.querySelector('[data-hud="'+s+'"]');if(!col||!d)return;
+    col.querySelector('[data-h="name"]').textContent=(s==='a'?'Bên A: ':'Bên B: ')+d.name;
+    col.querySelector('[data-h="hp"]').textContent=Math.round(d.hp)+' / '+Math.round(d.maxhp);
+    var pct=d.maxhp>0?clamp(d.hp/d.maxhp*100,0,100):0;
+    col.querySelector('[data-h="hpbar"]').style.width=pct+'%';
+    col.querySelector('[data-h="status"]').textContent=d.status||'Không có trạng thái';
+    var cds=col.querySelector('[data-h="cds"]');
+    if(d.moves&&d.moves.length){
+      cds.innerHTML=d.moves.map(function(m){
+        return '<div class="duel-cd-item"><span>'+esc(m.name)+'</span><b>'+(m.cd>0?m.cd.toFixed(1)+'s':'Sẵn sàng')+'</b></div>';
+      }).join('');
+    }
+    var sl=col.querySelector('[data-h="sidelog"]');
+    sl.innerHTML=d.sidelog&&d.sidelog.length?d.sidelog.map(function(x){return '<div>'+esc(x)+'</div>';}).join(''):'Chưa có biến động';
+    sl.scrollTop=sl.scrollHeight;
+    var dl=col.querySelector('[data-h="dmglog"]');
+    dl.innerHTML=d.dmgLog&&d.dmgLog.length?d.dmgLog.map(function(x){return '<div>'+esc(x)+'</div>';}).join(''):'Chưa gây sát thương';
+    dl.scrollTop=dl.scrollHeight;
+    var bm=d.dmgByMove||{tackle:0,m1:0,m2:0,other:0};
+    var tot=bm.tackle+bm.m1+bm.m2+bm.other;
+    var rows=[['Tackle',bm.tackle],['Move 1',bm.m1],['Move 2',bm.m2],['Other',bm.other]];
+    col.querySelector('[data-h="chart"]').innerHTML=rows.map(function(r){
+      var p=tot>0?(r[1]/tot*100):0;
+      return '<div class="duel-chart-row"><span>'+r[0]+'</span><div class="duel-chart-bar"><i style="width:'+p.toFixed(1)+'%"></i></div><span class="num">'+Math.round(r[1])+'</span></div>';
+    }).join('');
+  }
+  if(window._mblDuelMsg)window.removeEventListener('message',window._mblDuelMsg);
+  window._mblDuelMsg=function(e){
+    var d=e.data;if(!d||d.type!=='MBL_DUEL_TELEMETRY')return;
+    updateHudSide('a',d.a);updateHudSide('b',d.b);
+  };
+  window.addEventListener('message',window._mblDuelMsg);
+
   draw();
 }
 function viewDuel(v){mblDuelPanel(v);}
@@ -1440,10 +1639,9 @@ function mblScriptUrl(cb){
 }
 function mblRunUrl(base,params){return base+(base.indexOf('?')<0?'?':'&')+'runtime=1&'+params;}
 function mblArena(box,url,onClose){
-  box.innerHTML='<div style="display:flex;gap:8px;align-items:center;justify-content:flex-end;margin:10px 0 6px"><a class="btn sm" target="_blank" rel="noopener">Mở tab mới ↗</a><button class="btn sm" data-a="reload">↻ Nạp lại</button><button class="btn sm" data-a="close">✕ Đóng</button></div><iframe title="Arena" allow="autoplay; fullscreen" allowfullscreen style="display:block;width:100%;height:78vh;min-height:520px;border:1px solid #34445a;border-radius:12px;background:#0d1420"></iframe>';
+  box.innerHTML='<div style="display:flex;gap:8px;align-items:center;justify-content:flex-end;margin:10px 0 6px"><a class="btn sm" target="_blank" rel="noopener">Mở tab mới ↗</a><button class="btn sm" data-a="close">✕ Đóng</button></div><iframe title="Arena" allow="autoplay; fullscreen" allowfullscreen style="display:block;width:100%;height:78vh;min-height:520px;border:1px solid #34445a;border-radius:12px;background:#0d1420"></iframe>';
   var f=box.querySelector('iframe');f.src=url;
   box.querySelector('a').href=url;
-  box.querySelector('[data-a="reload"]').onclick=function(){f.src=url;};
   box.querySelector('[data-a="close"]').onclick=function(){box.innerHTML='';if(onClose)onClose();};return f;
 }
 

@@ -4,6 +4,11 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Lilita+One&display=swap" rel="stylesheet">
 <?!= include('Runtime_css'); ?>
+<style>
+.duel-standalone .top,.duel-standalone #tabs,.duel-standalone #login,.duel-standalone #loader,.duel-standalone #prep,.duel-standalone #dock,.duel-standalone #v-arena .hud{display:none!important}
+.duel-standalone .wrap{padding:0!important;max-width:none!important}
+</style>
+<script>if((window.MBL_PARAMS&&window.MBL_PARAMS.duel)||location.search.indexOf('duel=')>=0)document.documentElement.classList.add('duel-standalone');</script>
 
 <div class="wrap">
   <header class="top">
