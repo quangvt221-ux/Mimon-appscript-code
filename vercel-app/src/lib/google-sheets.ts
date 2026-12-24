@@ -101,6 +101,12 @@ function abilityModeEffects(row: Record<string, unknown>) {
   return result;
 }
 
+// Giống abGoldCap_ (GAS): nhận '100', '100%', '12,5'; trống/sai/âm -> 100.
+function abilityGoldCap(value: unknown) {
+  const parsed = parseFloat(text(value).replace('%', '').replace(',', '.'));
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : 100;
+}
+
 function assetRef(value: unknown, names: Set<string>) {
   const raw = text(value);
   if (!raw) return '';
@@ -529,7 +535,7 @@ function buildCatalog(sheets: Record<string, unknown[][]>) {
       cols: Math.max(1, number(config.TypeIconsCols, 6)), rows: Math.max(1, number(config.TypeIconsRows, 3)),
       order: text(config.TypeIconsOrder).split(/[,;\n]/).map((part) => part.trim()).filter(Boolean).length
         ? text(config.TypeIconsOrder).split(/[,;\n]/).map((part) => part.trim()).filter(Boolean) : TYPES },
-    abilities, abilityOnly, abilityGoldCap: Math.max(0, number(config.AbilityGoldCap, 100)), weather };
+    abilities, abilityOnly, abilityGoldCap: abilityGoldCap(config.AbilityGoldCap), weather };
 }
 
 async function fetchCatalog() {

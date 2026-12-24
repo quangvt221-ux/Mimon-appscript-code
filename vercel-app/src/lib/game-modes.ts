@@ -407,7 +407,7 @@ function buildTdData(catalog: any) {
 }
 function tdStats(owned: any, level: number, catalog: any) {
   const stats = powerStats(owned, level, catalog);
-  return abilityStats(stats, owned, '', catalog);
+  return abilityStats(stats, owned, 'td', catalog);
 }
 function tdPoolSpecs(run: any, inventory: any[], catalog: any) {
   const evo = catalog.evolutions || [], monMap: any = {};

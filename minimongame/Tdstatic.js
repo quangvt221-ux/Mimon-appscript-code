@@ -119,7 +119,7 @@ function tdDraw_(inv, n, exclude) {
 
 /* ---------------- Dựng tháp từ kho ---------------- */
 function tdStats_(i, lv) {
-  return abApplyStats_(holdApply_(rpgScaled({ hp: i.hp, atk: i.atk, def: i.def, satk: i.satk, sdef: i.sdef, spe: i.spe, crit: i.crit, grow: i.grow, gd: i.gd }, lv), i.holdItem), i);
+  return abApplyStats_(holdApply_(rpgScaled({ hp: i.hp, atk: i.atk, def: i.def, satk: i.satk, sdef: i.sdef, spe: i.spe, crit: i.crit, grow: i.grow, gd: i.gd }, lv), i.holdItem), i, 'td');
 }
 /** Thông số mô phỏng của từng Minimon trong pool: bảng chỉ số theo cấp TD 1..cap (đã gồm đan / vật phẩm cầm / ability), chiêu, ability. */
 function tdPoolSpecs_(run, inv, mons) {

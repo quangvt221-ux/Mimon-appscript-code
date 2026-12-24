@@ -254,9 +254,11 @@ function abRuleOk_(rule, mon) {
 function abOnlyRead_() {
   var map = {};
   try {
-    table_('AbilityOnly').forEach(function (r) {
-      var mon = str_(r[0]).toLowerCase();
-      var ids = str_(r[1]).split(/[;,\s]+/).filter(Boolean);
+    var v = sheet_('AbilityOnly').getDataRange().getValues(), head = v[0].map(abKey_);
+    var cMon = head.indexOf('monid'), cList = head.indexOf('abilityonly');   // theo tên cột, giống Vercel
+    v.slice(1).forEach(function (r) {
+      var mon = str_(r[cMon]).toLowerCase();
+      var ids = str_(r[cList]).split(/[;,\s]+/).filter(Boolean);
       if (mon && ids.length) map[mon] = (map[mon] || []).concat(ids);
     });
   } catch (e) { /* chưa có sheet */ }
