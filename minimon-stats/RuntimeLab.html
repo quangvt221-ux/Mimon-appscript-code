@@ -249,7 +249,6 @@ window.MBL_PARAMS=<?!= params ?>;
     S.minimon=d.mons.map(function(m){return m.g||legacyMon(m);});
     SPMAP={};S.minimon.forEach(function(m){SPMAP[m.id]=m;});
     MOVES={};S.rawMoves={};Object.keys(d.moves).forEach(function(id){var m=d.moves[id].g||legacyMove(d.moves[id]);S.rawMoves[id]=m;MOVES[id]={tags:m.tags||[],name:m.ten,type:m.he,cat:m.category,power:m.power,range:m.range,cd:m.cooldown,effect:m.effect,acc:(m.accuracy===undefined||m.accuracy===null)?100:m.accuracy,fx:parseFx(m.effect),target:String(m.target||'Single').trim().toLowerCase(),id:m.id,fxId:m.fxSheetId||'',fxN:m.fxFrames||6,fxW:m.fxFrameW||128,fxH:m.fxFrameH||128,vfxC:m.vfxCast||'',vfxP:m.vfxProj||'',vfxH:m.vfxHit||'',vfxFlow:m.vfxFlow||'',vfxMode:m.vfxMode||'',vfxTl:m.vfxTl||'',castId:m.castFxId||'',castN:m.castFxFrames||6,projId:m.projFxId||'',projN:m.projFxFrames||6,castT:(m.castTime==null?null:m.castTime),actionType:String(m.actionType||'').toLowerCase(),actionSpeed:Math.max(0,Number(m.actionSpeed)||0),actionRadius:Math.max(0,Number(m.actionRadius)||0)};});
-    if(d.effect!=null&&d.effect!==''&&MOVES[SIM.mv]){MOVES[SIM.mv].effect=String(d.effect);MOVES[SIM.mv].fx=parseFx(MOVES[SIM.mv].effect);}
     CHART=d.chart||{};S.evos=d.evo||[];S.movePool=d.movePool||{};S.items=[];S.myItems={};S.inv=[];S.team=[];
     S.abil={};abSet((d.abilities||[]).map(function(a){return {id:a.id,ten:a.ten,mota:a.mota,effect:a.effect};}));
     S.weather=d.weather||[];S.assets=d.assets||{};setAssets(d.assets||{});
@@ -259,6 +258,7 @@ window.MBL_PARAMS=<?!= params ?>;
     SIM.a=d.cast&&SPMAP[d.cast]?d.cast:(S.minimon[0]&&S.minimon[0].id);
     SIM.d=d.target&&SPMAP[d.target]?d.target:(S.minimon[1]&&S.minimon[1].id)||SIM.a;
     SIM.mv=d.move&&MOVES[d.move]?d.move:(SPMAP[SIM.a]&&SPMAP[SIM.a].move1)||Object.keys(MOVES)[0];
+    if(d.effect!=null&&d.effect!==''&&MOVES[SIM.mv]){MOVES[SIM.mv].effect=String(d.effect);MOVES[SIM.mv].fx=parseFx(MOVES[SIM.mv].effect);}
     SIM.stage='LAB';SIM.auto=false;SIM.loop=false;SIM.nd=1;SIM.na=0;
     if(!SIM.mv||!SIM.a||!SIM.d){toast('Thiếu Minimon hoặc Move để mô phỏng.');return;}
     if(d.tl!=null&&String(d.tl)!==''&&MOVES[SIM.mv]){MOVES[SIM.mv].vfxTl=String(d.tl);MOVES[SIM.mv].vfxMode='tl';}
