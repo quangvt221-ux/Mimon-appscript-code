@@ -1,41 +1,52 @@
 # Current Handoff
 
-## Trình tự tiếp nhận
-1. Đọc README và package liên quan trong project_knowledge.
-2. Kiểm tra task đang mở trong hệ thống quản lý task hiện hành.
-3. Đối chiếu source, branch và commit thực tế.
-4. Đọc decision log trước khi thay đổi behavior hoặc kiến trúc.
-5. Báo cáo fact, unknown, risk và đề xuất tách biệt.
+**Cập nhật:** 2026-12-24  
+**Mục đích:** Điểm vào ngắn gọn cho chat/agent tiếp theo. Đây là snapshot; luôn kiểm tra GitHub, source và runtime trước khi kết luận.
 
-Không coi handoff là bằng chứng thay thế source hiện hành.
+## Quy tắc không được bỏ qua
 
-## Move learning data migration — 2026-12-22
+- Owner quyết định cuối cùng về gameplay, scope, ưu tiên, nghiệm thu, merge và deploy.
+- Không tự ý đổi gameplay/data hoặc merge/deploy khi chưa được Owner cho phép.
+- Tách biệt GAS và Vercel. Commit GitHub không chứng minh đã deploy.
+- Phân biệt code review, automated test, build, manual gameplay test và deployment verification.
+- Chỉ ghi PASS trong đúng phạm vi đã có bằng chứng.
 
-- The normalized `Learn` tab is now the authoritative source for move eligibility. Columns A-D are `MinimonID`, `MoveID`, `LearnType`, `RequiredLevel`; E-F are user-owned formula columns and must never be written by automation.
-- Wildcards: `MinimonID=Any`; `MoveID=Any`, element, or Category (`Physical`, `Special`, `Status`). Exact selectors override broader selectors.
-- Basic/current and inherited moves are derived from Minimon + Evolution. Do not generate or restore b/y rows in Learn.
-- GAS and Vercel catalog readers were migrated to Learn. Old Movesheet matrix / Move Pool readers remain compatibility fallbacks only when Learn is absent. `setupMovesheet()` is retired and throws instead of rewriting the old matrix.
-- QA/build/runtime parity and deployment are still pending; do not claim production deployment from source commits alone.
+## Trạng thái công việc
 
-### Live Learn data audit — 22/12/2026
+### Đang theo dõi
 
-- SheetDB snapshot: 1,428 Learn records; 215 Move records; 217 Minimon records.
-- LearnType counts: blank 1,055; b 236; y 126; x 11. Reader uses blank + positive RequiredLevel as numeric gate, x as no-level-gate permission, and ignores legacy b/y rows because basic/inherited moves are derived.
-- Four current global species rows use MinimonID=Any (MV000 level 0, MV014 level 10, MV047 level 12, MV038 level 10). No MoveID=Any row was present in the snapshot; code supports it, as well as element and Category selectors.
-- No duplicate MinimonID/MoveID pairs; no unknown Minimon/Move references among non-b/y rows; no malformed LearnType/RequiredLevel values found in the snapshot.
-- E-F formula columns were read only; no workbook write was performed during code migration.
-- Live data audit is not a substitute for executing the automated test, build, runtime parity or deployment checks.
+- **MOVE-LEARNSET-001:** Source đã commit trên `main`; đang In Review. Syntax và kiểm tra trực tiếp helper định giá đã PASS. Còn pending: chạy self-test đầy đủ, Vercel build/runtime, gameplay QA và xác minh deploy. Chi tiết: `project_tracking/TASKS/MOVE-LEARNSET-001.md`.
+- **TASK-0028 — Complete Minimon Movesets:** GitHub Issue [#65](https://github.com/quangvt221-ux/Mimon-appscript-code/issues/65), trạng thái Ready, Phase A (Discovery & Code). Phase B chỉ thay dữ liệu và có code freeze. Chi tiết: `project_tracking/TASKS/TASK-0028-MOVESET-COMPLETE.md`.
+- **Damage config cache:** Commit `076057b28275a6e52282a76e15bbd65a0fd69f19` đổi cache Config Vercel từ 300 giây về 60 giây để khớp TTL GAS. Source đã commit; chưa có bằng chứng deploy/retest runtime. Không kết luận đây là nguyên nhân chắc chắn của chênh lệch damage.
 
-- Audit note: 5 legacy b/y rows do not match the current Minimon.Move1/Move2 or ancestor chain: rows 20 (M094/MV010), 21 (M095/MV010), 441 (M094/MV027), 442 (M095/MV027), and 753 (M048/MV051). The old runtime already derived free moves from Minimon + Evolution, so the new reader ignoring these rows preserves runtime behavior; these records were not deleted or changed. Owner review is recommended only if they were intended as extra free-move overrides.
+### Đã được Owner xác nhận
 
-- Production GAS parser smoke test: PASS on the live snapshot and synthetic wildcard fixture. Expanded 1,713 eligible species–move pairs across 217 Minimon, with 1,702 numeric gates. Synthetic Any/element/Category/exact-level/invalid-row checks and production price-helper checks all passed. The committed Node self-test command itself, Vercel TypeScript/build and GAS/Vercel runtime parity are still pending.
+- **Raid TASK-0024 và TASK-0026:** Owner xác nhận GAS test thành công ngày 2026-12-22, sau đó xác nhận Vercel tạm ổn và yêu cầu đóng task. PR #64 merge vào `main` tại `6fb0709d4342a3e19329500cb0195fbbce11da63`. Hồ sơ cũ được lưu trong `DONE/`. TASK-0027 pixel atlas vẫn là việc riêng, trạng thái planned.
+- **DamageCore:** Source chung `minimongame/DamageCore.js` được dùng trong luồng GAS/browser và được Vercel build nhúng. GAS có truyền `damageFormulaDivisor` và `damageLevelCoefficient`; không lặp lại nhận định GAS chưa tích hợp nếu chưa có source evidence mới.
 
+## Manual test
 
-## Raid closure — 2026-12-22
+Nhật ký chính thức: `project_tracking/MANUAL_TEST_LOG.md`.
 
-- Owner confirmed: Raid GAS test successful; TASK-0024 and TASK-0026 accepted for closure. Owner then confirmed Vercel is temporarily OK and instructed to close the tasks.
-- TASK-0024 and TASK-0026 are archived under `DONE/`; do not reopen for the same accepted scope. New Raid features, balance revisions, or pixel atlas work require a new task/decision.
-- PR #64 is merged into `main` at `6fb0709d4342a3e19329500cb0195fbbce11da63`.
-- Supabase RAID-03 settlement migration and supplemental service_role grants were applied and verified. Raid daily-use table, RLS, privileges, RPC signatures and immutable snapshot trigger exist; schema cache reload was requested.
-- Current platform status for Raid: GAS tested successfully by Owner; Vercel temporarily accepted by Owner. This is the latest Owner status and supersedes the earlier “Vercel smoke test pending” notes in historical QA reports.
-- TASK-0027 remains PLANNED; it is not a blocker to the closed Raid scope.
+Mỗi lần test cần ghi tối thiểu: thời gian (UTC+7), nền tảng, mode/màn hình, phiên bản/commit hoặc deployment nếu biết, kịch bản, expected/actual, kết quả, vấn đề và cách xử lý, evidence. GAS và Vercel là hai record riêng. Retest tạo record mới, không ghi đè lịch sử.
+
+## Quy ước dữ liệu Learn
+
+- Sheet `Learn` là nguồn eligibility theo quyết định/migration hiện hành; A-D là dữ liệu, E-F là công thức do người dùng quản lý, automation không được ghi vào E-F.
+- `MinimonID=Any`; `MoveID=Any`, element hoặc Category là wildcard selectors; selector cụ thể ưu tiên selector rộng.
+- Không tự tạo/khôi phục b/y rows trong Learn; basic/current và inherited moves được suy ra từ Minimon + Evolution.
+- Trước khi sửa Learn, đọc `project_knowledge/05_MOVE_LEARNING.md` và decision log liên quan.
+
+## Tài liệu cần đọc theo nhiệm vụ
+
+1. `project_knowledge/README.md`
+2. `project_knowledge/OPERATIONS/DECISION_LOG.md`
+3. `project_knowledge/OPERATIONS/WORK_REGISTER.md`
+4. `project_tracking/README.md`
+5. Domain spec/task liên quan.
+
+Không đọc toàn bộ tài liệu nếu nhiệm vụ hẹp. Kiểm tra branch, SHA, diff và runtime thực tế trước khi làm.
+
+## Prompt ngắn cho chat mới
+
+Tiếp tục Minimon Battle từ GitHub hiện tại. Đọc file này trước, sau đó chỉ đọc tài liệu liên quan. Kiểm tra source/branch/commit thực tế; phân biệt fact, report, proposal và unknown. Không tự đổi gameplay/data, không merge/deploy nếu chưa được Owner cho phép. Ghi test evidence vào Manual Test Log và cập nhật handoff sau thay đổi quan trọng.

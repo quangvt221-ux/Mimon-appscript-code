@@ -42,3 +42,12 @@ assert.strictEqual(rpg.mods[0].v,50); assert.strictEqual(rpg.mods[0].c.length,1)
 assert.strictEqual(run("abOf_({ability:'Q'},'td')").stat.atk,5);   // mã TD thiếu số -> giữ hiệu ứng chung
 assert(run('abilityRead_()')[1].codeError);
 console.log('OK mode');
+
+// Trần xu cả đội
+ctx.configGet_=()=>'';
+sheets.Ability=[['ID','Effect','Weight'],['G','gain:gold+60',1]];
+assert.strictEqual(run("abGoldMul_([{ability:'G'},{ability:'G'},{ability:'G'}],'arena')"),2);
+assert.strictEqual(run("abGoldMul_([{ability:'G'}],'rpg')"),1.6);
+ctx.configGet_=()=>'250';
+assert(Math.abs(run("abGoldMul_([{ability:'G'},{ability:'G'},{ability:'G'}],'arena')")-2.8)<1e-9);
+console.log('OK cap');

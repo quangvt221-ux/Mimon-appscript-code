@@ -218,7 +218,7 @@ function abilityGoldMul(team: any[], mode: string, catalog: any) {
     const p = abilityFor(owned, mode, catalog);
     if (p) p.gain.forEach((g: any) => { if (g.k === 'gold' && (!g.scope || g.scope === mode)) pct += g.pct; });
   });
-  return Math.max(0, 1 + pct / 100);
+  return Math.max(0, 1 + Math.min(pct, Number(catalog.abilityGoldCap ?? 100)) / 100);
 }
 function abilityXpMul(owned: any, mode: string, catalog: any) {
   const p = abilityFor(owned, mode, catalog); let pct = 0;
@@ -407,7 +407,7 @@ function buildTdData(catalog: any) {
 }
 function tdStats(owned: any, level: number, catalog: any) {
   const stats = powerStats(owned, level, catalog);
-  return abilityStats(stats, owned, '', catalog);
+  return abilityStats(stats, owned, 'td', catalog);
 }
 function tdPoolSpecs(run: any, inventory: any[], catalog: any) {
   const evo = catalog.evolutions || [], monMap: any = {};
@@ -553,7 +553,7 @@ async function rpgAct(db: any, playerId: string, args: any[], catalog: any) {
   if (monError || !monRow) throw new Error(monError?.message || 'Không tìm thấy Minimon trong kho.');
   let owned = ownedView(monRow, catalog), xpResult: any = null;
   if (xpGain > 0) {
-    xpResult = awardXp(owned, xpGain, catalog);
+    xpResult = awardXp(owned, Math.round(xpGain * abilityXpMul(owned, 'rpg', catalog)), catalog);
     owned.level = xpResult.level; owned.exp = xpResult.exp; owned.state = xpResult.state;
   }
   const now = Date.now(), initialState = rpgInitialState(st, undefined);
@@ -580,7 +580,7 @@ async function rpgAct(db: any, playerId: string, args: any[], catalog: any) {
     p_player_id: playerId, p_run_id: run.run_id, p_expected_revision: Number(run.revision || 0),
     p_snapshot: { ...run.snapshot, lastActivityAt: now, state: st },
     p_state_units: stateUnits, p_xp_units: xpUnits,
-    p_gold_delta: Math.max(0, Math.round(gain)),
+    p_gold_delta: Math.max(0, Math.round(gain * abilityGoldMul([owned], 'rpg', catalog))),
     p_drops: drops.map((drop) => ({ id: drop.id, quantity: 1 })),
     p_xp_total: st.over ? Math.max(0, Math.round(num(st.xp))) : 0,
     p_xp_charge: xpCharge, p_candy_id: candyItem(catalog),

@@ -284,7 +284,7 @@ function syncResume(){
     syncRun(p)});
 }
 window.addEventListener('online',function(){try{syncResume()}catch(e){}});
-/* Thẻ thông báo kiểu điện tử: o={tone:'ok'|'warn'|'err', icon, title, sub, rows:[[nhãn,giá trị,lớp g|x|u|m]], onClick} - tự đóng sau 20 giây, bấm để mở chi tiết */
+/* Thẻ thông báo gọn: tự đóng sau 6,5 giây; bấm để mở onClick hoặc mặc định vào Trung tâm. */
 function syncToast(o){
   var box=document.getElementById('synt');if(!box)return;
   while(box.children.length>=4)box.removeChild(box.firstChild);
