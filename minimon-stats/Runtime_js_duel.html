@@ -3,6 +3,7 @@
 (function(){
   var open=simOpen,tickSim=simTick,revive=simRevive,brain=simBrain,up=update,hitC=hitCommitOutcome,fixD=arenaApplyFixedDamage;
   var C=null,A=null,Z=null,hud=null,speed=1,paused=false,done=false,t0=0,shown=0,LOG=[],logOpen=true,logDirty=false,auto=true,castNow=false,vfx=false;
+  var SIDELOG={A:[],B:[]},LASTHP={A:0,B:0},LASTST={A:'',B:''};
   var SRC={BURN:'Burn',POISON:'Poison',BLIND:'Blind',WEATHER:'Thời tiết',REFLECT:'Reflect',THORN:'Thorn',RECOIL:'Recoil',CLONE:'Clone',CONFUSED:'Confused'};
   var DOT=['BURN','POISON','BLIND','WEATHER','CONFUSED'];
   function e2(t){return String(t).replace(/[&<>"]/g,function(c){return '&#'+c.charCodeAt(0)+';';});}
@@ -37,11 +38,15 @@
     if(u.clone)out.push('Clone');
     return out.length?out.join(' · '):'Không có trạng thái';
   }
+  function sideEvent(k,msg){SIDELOG[k].push(Math.floor(B.t-t0)+'s · '+msg);if(SIDELOG[k].length>30)SIDELOG[k].shift();}
+  function recordSideChanges(){
+    [['A',A],['B',Z]].forEach(function(x){var k=x[0],u=x[1],hp=+u.hp||0,delta=hp-LASTHP[k],st=statusText(u);if(Math.abs(delta)>=1)sideEvent(k,(delta>0?'HP tăng +':'HP giảm ')+Math.round(Math.abs(delta))+' ('+Math.round(hp)+'/'+u.maxhp+')');if(st!==LASTST[k])sideEvent(k,'Trạng thái: '+st);LASTHP[k]=hp;LASTST[k]=st;});
+  }
   function drawLog(){
     var sum={A:0,B:0};LOG.forEach(function(e){var k=e.dot?'':e.by;if(k)sum[k]+=e.sum;});
     el('.dl h5').textContent='Log tổng · A gây '+Math.round(sum.A)+' · B gây '+Math.round(sum.B);
     var b=el('.dl .lb');b.innerHTML=LOG.slice(-80).map(function(e){return '<div>'+e2(fmt(e))+'</div>';}).join('');b.scrollTop=b.scrollHeight;
-    [['.da','A'],['.dz','B']].forEach(function(x){var box=el(x[0]+' .dlog');if(!box)return;var rows=LOG.filter(function(e){return e.by===x[1]||e.to===x[1];}).slice(-8);box.innerHTML=rows.length?rows.map(function(e){return '<div>'+e2(fmt(e))+'</div>';}).join(''):'Chưa có biến động HP / hiệu ứng';});logDirty=false;
+    [['.da','A'],['.dz','B']].forEach(function(x){var box=el(x[0]+' .dlog');if(!box)return;var rows=SIDELOG[x[1]].slice(-8);box.innerHTML=rows.length?rows.map(function(e){return '<div>'+e2(e)+'</div>';}).join(''):'Chưa có biến động HP / hiệu ứng';});logDirty=false;
   }
   hitCommitOutcome=function(ctx,r,o){
     if(!B||!B.duel)return hitC(ctx,r,o);
@@ -83,7 +88,7 @@
     if(!vfx&&!done&&(pa<=0||pz<=0||sec>180)){done=true;var r=el('.dr');r.hidden=false;
       r.querySelector('b').textContent=pa===pz?'Hòa':(pa>pz?'A thắng: '+A.name:'B thắng: '+Z.name);
       r.querySelector('p').textContent=Math.round(sec)+' giây · A còn '+Math.ceil(pa*100)+'% · B còn '+Math.ceil(pz*100)+'%';}
-    if(!done&&performance.now()-shown<100)return;shown=performance.now();
+    if(!done&&performance.now()-shown<100)return;shown=performance.now();recordSideChanges();
     el('.dt').textContent=Math.floor(sec)+'s';
     [['.da',A],['.dz',Z]].forEach(function(p){
       var u=p[1],c=el(p[0]);
@@ -105,7 +110,7 @@
   }
   function reloadData(){if(window.MBL_RELOAD)window.MBL_RELOAD(true);else toast('Chỉ dùng được trong Apps Script.');}
   function start(){
-    cancelAnimationFrame(raf);done=false;paused=false;LOG=[];logDirty=true;castNow=false;vfx=C.mode==='vfx';
+    cancelAnimationFrame(raf);done=false;paused=false;LOG=[];SIDELOG={A:[],B:[]};LASTHP={A:A?A.hp:0,B:Z?Z.hp:0};LASTST={A:A?statusText(A):'',B:Z?statusText(Z):''};logDirty=true;castNow=false;vfx=C.mode==='vfx';
     B={fok:1,sim:1,duel:1,bg:null,pt:[],sfx:[],idx:-1,stage:simStageObj(),t:0,portrait:false,units:[],creeps:[],proj:[],fl:[],fx:[],flows:[],tls:[],wx:[],weather:null,wave:0,phase:'sim',restT:0,mark:null,over:false,endT:0,result:null,banner:'',bannerT:0,later:[]};
     $$('.view').forEach(function(v){v.hidden=true;});$('#tabs').hidden=true;$('#login').hidden=true;$('#loader').hidden=true;$('#v-arena').hidden=false;$('#result').hidden=true;$('#prep').hidden=true;
     $('#v-arena .hud').style.display='none';$('#dock').style.display='none';
