@@ -4,7 +4,7 @@
    Đấu trường / Tháp thủ / Chiến thuật kết thúc -> máy chủ ghi 1 dòng log. Vào tab này bấm Nhận để cộng xu, XP chung (kẹo), XP riêng từng Minimon, vật phẩm.
    Minimon còn thưởng chờ nhận không thể thả / tiến hoá / dùng kẹo cho tới khi nhận.
    ===================================================================== */
-var HUB={items:[],n:0,lock:{},busy:false,loaded:false,fetching:0,t:0,sig:''};
+var HUB={items:[],n:0,lock:{},busy:false,loaded:false,fetching:0,claimedAt:0,t:0,sig:''};
 function hubSig(){return HUB.items.map(function(x){return x.id+':'+x.status}).join('|')}
 (function(){
   var st=document.createElement('style');
