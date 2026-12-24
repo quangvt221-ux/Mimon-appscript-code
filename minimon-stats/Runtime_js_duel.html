@@ -1,7 +1,7 @@
 <script>
 /* MBL_ROOM_V3: phòng arena độc lập (Đối đầu và VFX), không dùng giao diện Gallery */
 (function(){
-  var open=simOpen,tickSim=simTick,revive=simRevive,brain=simBrain,up=update,hitC=hitCommitOutcome,fixD=arenaApplyFixedDamage;
+  var open=simOpen,tickSim=simTick,revive=simRevive,brain=simBrain,up=update,hitC=hitCommitOutcome,fixD=arenaApplyFixedDamage,csp=(typeof cloneSpawn==='function'?cloneSpawn:null),ssp=(typeof summonSpawn==='function'?summonSpawn:null);
   var C=null,A=null,Z=null,hud=null,speed=1,paused=false,done=false,t0=0,shown=0,LOG=[],logOpen=true,logDirty=false,auto=true,castNow=false,vfx=false;
   var SRC={BURN:'Burn',POISON:'Poison',BLIND:'Blind',WEATHER:'Thời tiết',REFLECT:'Reflect',THORN:'Thorn',RECOIL:'Recoil',CLONE:'Clone',CONFUSED:'Confused'};
   var DOT=['BURN','POISON','BLIND','WEATHER','CONFUSED'];
@@ -45,6 +45,28 @@
     var b=target?target.hp:0,res=fixD.apply(null,arguments);
     if(target)logDmg(owner,target,SRC[source]||source||'Sát thương',Math.max(0,b-Math.max(0,target.hp)),DOT.indexOf(source)>=0);return res;
   };
+  /* ---- MBL_CLONE_GUARD: giới hạn clone/summon theo gốc, không phụ thuộc phiên bản Runtime ---- */
+  function capOk(a,max){
+    var base=a.cloneBase||a.name,n=0,list=(B.units||[]).concat(B.creeps||[]);
+    if(list.length>=24)return false;
+    list.forEach(function(u){if(u.clone&&u.side===a.side&&(u.cloneBase||u.name)===base&&u.hp>0)n++;});
+    return n<max;
+  }
+  function maxOf(){return (typeof FX_CFG!=='undefined'&&FX_CFG.cloneMax)||3;}
+  if(csp)cloneSpawn=function(a){if(B&&B.duel&&!capOk(a,maxOf())){floater(a.x,a.y-a.r-14,'CLONE MAX','#c8c8c8',13);return;}return csp.apply(null,arguments);};
+  if(ssp)summonSpawn=function(a){if(B&&B.duel&&!capOk(a,maxOf())){floater(a.x,a.y-a.r-14,'SUMMON MAX','#c8c8c8',13);return;}return ssp.apply(null,arguments);};
+  function crash(e){
+    paused=true;try{console.error(e);}catch(x){}
+    var r=el('.dr');r.hidden=false;r.querySelector('b').textContent='Trận bị dừng vì lỗi';
+    r.querySelector('p').textContent=String((e&&e.message)||e).slice(0,160)+' · '+((e&&e.stack)||'').split('\n')[1];
+  }
+  /* MBL_VFX_LIVE: move tùy chỉnh + cập nhật trực tiếp từ Lab */
+  function mkMove(m){return {tags:m.tags||[],name:m.ten,type:m.he,cat:m.category,power:m.power,range:m.range,cd:m.cooldown,effect:m.effect,acc:(m.accuracy==null?100:m.accuracy),fx:parseFx(m.effect),target:String(m.target||'Single').trim().toLowerCase(),id:m.id,fxId:m.fxSheetId||'',fxN:m.fxFrames||6,fxW:m.fxFrameW||128,fxH:m.fxFrameH||128,vfxC:m.vfxCast||'',vfxP:m.vfxProj||'',vfxH:m.vfxHit||'',vfxFlow:m.vfxFlow||'',vfxMode:m.vfxMode||'',vfxTl:m.vfxTl||'',castId:m.castFxId||'',castN:m.castFxFrames||6,projId:m.projFxId||'',projN:m.projFxFrames||6,castT:(m.castTime==null?null:m.castTime),actionType:String(m.actionType||'').toLowerCase(),actionSpeed:Math.max(0,Number(m.actionSpeed)||0),actionRadius:Math.max(0,Number(m.actionRadius)||0)};}
+  function applyMove(m){var g=m.g;g.id=m.id||g.id;MOVES[g.id]=mkMove(g);try{S.rawMoves[g.id]=g;}catch(e){}return g.id;}
+  window.addEventListener('message',function(e){
+    var d=e.data;if(!d||d.type!=='MBL_VFX_UPDATE'||!C||C.mode!=='vfx'||!B||!B.duel)return;
+    try{var id=applyMove(d.move);C.move=d.move;A.moves=[id,''];A.mcd=[0,0];castNow=true;toast('Đã áp dụng move «'+(d.move.g.ten||id)+'»');}catch(x){crash(x);}
+  });
   /* ---- Hành vi ---- */
   simRevive=function(u){if(!u.duel)revive(u);};
   simBrain=function(u,dt,foes,mode){
@@ -68,7 +90,7 @@
     if(e<=u.range){setFace(u,en.x-u.x,en.y-u.y);if(u.cd<=0)tackle(u,en);return;}
     moveToward(u,en.x,en.y,dt,chaseMul(u));
   };
-  update=function(dt){if(!B||!B.duel)return up(dt);if(paused||done)return;for(var i=0;i<speed;i++)up(dt);};
+  update=function(dt){if(!B||!B.duel)return up(dt);if(paused||done)return;try{for(var i=0;i<speed;i++)up(dt);}catch(e){crash(e);}};
   simTick=function(){
     if(!B||!B.duel)return tickSim.apply(null,arguments);
     var sec=B.t-t0,pa=Math.max(0,A.hp/A.maxhp),pz=Math.max(0,Z.hp/Z.maxhp);
@@ -104,6 +126,7 @@
     var box=$('.arena');B.portrait=box.clientHeight>box.clientWidth*1.05;W=B.portrait?540:960;H=B.portrait?960:540;
     cv=$('#cv');ctx=cv.getContext('2d');var dpr=Math.min(2,window.devicePixelRatio||1);cv.width=W*dpr;cv.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);
     SIM.always=false;SIM.auto=true;SIM.loop=false;SIM.amb=false;SIM.drag=null;BSPD=1;
+    if(C.mode==='vfx'&&C.move)applyMove(C.move);
     A=make('p',C.a,.25);Z=make('c',C.b,.75);
     if(vfx){A.vfxCaster=true;Z.passive=true;Z.maxhp=Z.hp=999999;}
     B.units=[A];B.creeps=[Z];

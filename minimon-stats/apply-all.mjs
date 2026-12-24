@@ -18,6 +18,8 @@ const STEPS = [   // [script, file kiểm tra, dấu hiệu đã áp, bỏ qua n
   ['apply-learn-sheet-fix.mjs', 'Mã.js', "getSheetByName('Learn')"],
   ['apply-score2-fix.mjs', 'Engine.html', 'function autoMoves('],
   ['apply-duel3-fix.mjs', 'Runtime_js_duel.html', 'MBL_ROOM_V3'],
+  ['apply-clone-fix.mjs', 'Runtime_js_duel.html', 'MBL_CLONE_GUARD'],
+  ['apply-vfxroom-fix.mjs', 'Runtime_js_duel.html', 'MBL_VFX_LIVE'],
 ];
 const stop = (m) => { console.error('\nDỪNG: ' + m + '\nCác file đã sao lưu dạng *.bak-all (bản trước khi chạy lệnh này).'); process.exit(1); };
 const TRACK = ['Mã.js', 'Index.html', 'Engine.html', 'RuntimeLab.html', 'Runtime_js_duel.html'];
