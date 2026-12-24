@@ -39,8 +39,9 @@
   }
   function drawLog(){
     var sum={A:0,B:0};LOG.forEach(function(e){var k=e.dot?'':e.by;if(k)sum[k]+=e.sum;});
-    el('.dl h5').textContent='Log sát thương · A gây '+Math.round(sum.A)+' · B gây '+Math.round(sum.B);
-    var b=el('.dl .lb');b.innerHTML=LOG.slice(-80).map(function(e){return '<div>'+e2(fmt(e))+'</div>';}).join('');b.scrollTop=b.scrollHeight;logDirty=false;
+    el('.dl h5').textContent='Log tổng · A gây '+Math.round(sum.A)+' · B gây '+Math.round(sum.B);
+    var b=el('.dl .lb');b.innerHTML=LOG.slice(-80).map(function(e){return '<div>'+e2(fmt(e))+'</div>';}).join('');b.scrollTop=b.scrollHeight;
+    [['.da','A'],['.dz','B']].forEach(function(x){var box=el(x[0]+' .dlog');if(!box)return;var rows=LOG.filter(function(e){return e.by===x[1]||e.to===x[1];}).slice(-8);box.innerHTML=rows.length?rows.map(function(e){return '<div>'+e2(fmt(e))+'</div>';}).join(''):'Chưa có biến động HP / hiệu ứng';});logDirty=false;
   }
   hitCommitOutcome=function(ctx,r,o){
     if(!B||!B.duel)return hitC(ctx,r,o);
@@ -95,7 +96,7 @@
   /* ---- Giao diện ---- */
   function card(cls,u,label){
     var st={near:'Gần',snipe:'Tỉa',mage:'Phép'}[u.stn]||'';
-    return '<div class="dc '+cls+'"><strong>'+label+' · '+e2(u.name)+'</strong><span>Lv '+u.lv+' · '+e2(u.type+(u.type2?'/'+u.type2:''))+(u.passive?'':' · '+st)+'</span><div class="hp"><i></i></div><small></small>'+
+    return '<div class="dc '+cls+'"><strong>'+label+' · '+e2(u.name)+'</strong><span>Lv '+u.lv+' · '+e2(u.type+(u.type2?'/'+u.type2:''))+(u.passive?'':' · '+st)+'</span><div class="hp"><i></i></div><small></small><div class="ds" style="font-size:11px;opacity:.85;margin:4px 0">Không có trạng thái</div><div class="dlog" style="font-size:10px;line-height:1.35;max-height:74px;overflow:auto;border-top:1px solid #34445a;padding-top:4px;margin-top:4px">Chưa có biến động HP / hiệu ứng</div>'+
       u.moves.filter(function(id){return MOVES[id];}).map(function(id){return '<div class="mv">'+e2(MOVES[id].name)+' <em></em></div>';}).join('')+'</div>';
   }
   function reloadImages(){
