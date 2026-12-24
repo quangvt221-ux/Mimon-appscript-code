@@ -232,7 +232,7 @@ window.MBL_PARAMS=<?!= params ?>;
       effectOn=false;setState('mbl-effect-state',false);showError('mbl-effect-error','');restartSimulation();
     };
     document.addEventListener('change',function(e){
-      if(e.target&&e.target.id==='sim-m'){
+      if(e.target&&(e.target.id==='sim-m'||e.target.id==='sim-a')){
         window.setTimeout(function(){fillDefaults();},0);
       }
     });
