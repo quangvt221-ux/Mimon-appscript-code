@@ -52,6 +52,7 @@ Independent small corrections made directly on `main`, as requested. No feature 
 - **Static source inspection:** Completed for the six GAS source/runtime files and Vercel API route.
 - **Behavioral parity checked:** Room collect readiness, pending-state guard, toast dismissal/click behavior, and stale-notification suppression.
 - **Vercel backend:** Inspected `roomPrepare`, `roomCollect`, `hubList`, and `hubClaim`; the room RPC settlement contract requires prepared summaries.
+- **Vercel client build path:** Inspected `vercel-app/scripts/build-client.mjs`; Vercel builds `public/game.html` by including the current `minimongame/*.html` sources, so the notification and room UI changes are in the Vercel build input. The build itself was not executed.
 - **GAS backend:** Inspected `TrainingRoom.js` collection fallback.
 - **Automated build/CI:** No GitHub Actions push workflow runs or commit status checks were returned for the inspected commits.
 - **Live runtime QA:** Not performed. No signed-in GAS/Vercel gameplay session was available for exercising these interactions end-to-end.
