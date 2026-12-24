@@ -138,6 +138,109 @@ window.MBL_PARAMS=<?!= params ?>;
   /* Dự phòng khi dữ liệu cache cũ chưa có bản ghi dạng game (.g) */
   function legacyMon(m){return {id:m.id,ten:m.ten,he:(m.types&&m.types[0])||'Normal',he2:(m.types&&m.types[1])||'',iconId:m.icon||'',hp_base:m.hp,atk_base:m.atk,def_base:m.def,satk_base:m.satk,sdef_base:m.sdef,spe_base:m.spe,crit_base:m.crit,grow:m.grow,evoLev:m.evoLev||0,move1:m.move1||'',move2:m.move2||'',range_basic:m.range||50,gia:m.price||100,doHiem:m.rarity||'Common',moTa:'',spriteSheetId:m.spriteSheetId||'',spriteSheetUrl:'',sizeScale:1,animFps:8,frameW:256,frameH:256,sheetCols:m.sheetCols||4,sheetRows:m.sheetRows||6,stateRows:{front:0,side:1,back:2,attack:3,hurt:4,die:5}};}
   function legacyMove(m){return {id:m.id,ten:m.ten,he:m.he,power:m.power,accuracy:m.acc,category:m.cat,range:m.range,cooldown:m.cd,effect:m.effect,target:m.target,vfxMode:m.vfxMode,vfxTl:m.vfxTl,castTime:m.castT||null};}
+  /* ===== MoveEffect / VFX manual override editor: dùng parser thật của runtime ===== */
+  function installMoveEffectEditor(){
+    var old=document.getElementById('mbl-move-editor');
+    if(old&&old.parentNode)old.parentNode.removeChild(old);
+    var acts=document.querySelector('#simbar .simacts');
+    if(!acts)return;
+    var toggle=document.createElement('button');
+    toggle.type='button';toggle.className='btn';toggle.id='mbl-move-editor-toggle';
+    toggle.textContent='✎ Sửa VFX / MoveEffect';
+    acts.appendChild(toggle);
+
+    var panel=document.createElement('section');
+    panel.id='mbl-move-editor';
+    panel.style.cssText='display:none;position:fixed;z-index:180;top:76px;right:12px;width:min(780px,calc(100vw - 24px));max-height:calc(100vh - 92px);overflow:auto;padding:14px;background:#151e2b;border:1px solid #52647d;border-radius:12px;box-shadow:0 16px 48px #000b;color:#edf4ff;font:13px/1.45 system-ui,sans-serif';
+    panel.innerHTML='<div style="display:flex;align-items:center;gap:10px;margin-bottom:12px"><b style="font-size:15px;flex:1">MoveEffect Editor · Override tạm thời</b><button type="button" id="mbl-editor-close" class="btn">✕</button></div>'+
+      '<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px" id="mbl-editor-grid">'+
+      '<section style="min-width:0;padding:10px;border:1px solid #35465d;border-radius:9px;background:#101824">'+
+      '<div style="display:flex;align-items:center;gap:8px;margin-bottom:7px"><b style="flex:1">VFX · VfxTl</b><span id="mbl-vfx-state" style="font-size:11px;color:#9eacc1">Mặc định</span></div>'+
+      '<textarea id="mbl-vfx-input" spellcheck="false" rows="7" style="display:block;width:100%;box-sizing:border-box;resize:vertical;padding:9px;border:1px solid #40516a;border-radius:7px;background:#0b121d;color:#eaf2ff;font:12px/1.5 ui-monospace,monospace"></textarea>'+
+      '<div id="mbl-vfx-error" role="alert" style="display:none;margin-top:7px;padding:8px;border-radius:7px;background:#3b2028;color:#ffaaaa;white-space:pre-wrap"></div>'+
+      '<div style="display:flex;gap:7px;flex-wrap:wrap;margin-top:9px"><button type="button" class="btn pri" id="mbl-vfx-apply">Áp dụng VFX</button><button type="button" class="btn" id="mbl-vfx-remove">Bỏ áp dụng</button></div>'+
+      '</section>'+
+      '<section style="min-width:0;padding:10px;border:1px solid #35465d;border-radius:9px;background:#101824">'+
+      '<div style="display:flex;align-items:center;gap:8px;margin-bottom:7px"><b style="flex:1">MoveEffect · Effect</b><span id="mbl-effect-state" style="font-size:11px;color:#9eacc1">Mặc định</span></div>'+
+      '<textarea id="mbl-effect-input" spellcheck="false" rows="7" style="display:block;width:100%;box-sizing:border-box;resize:vertical;padding:9px;border:1px solid #40516a;border-radius:7px;background:#0b121d;color:#eaf2ff;font:12px/1.5 ui-monospace,monospace"></textarea>'+
+      '<div id="mbl-effect-error" role="alert" style="display:none;margin-top:7px;padding:8px;border-radius:7px;background:#3b2028;color:#ffaaaa;white-space:pre-wrap"></div>'+
+      '<div style="display:flex;gap:7px;flex-wrap:wrap;margin-top:9px"><button type="button" class="btn pri" id="mbl-effect-apply">Áp dụng MoveEffect</button><button type="button" class="btn" id="mbl-effect-remove">Bỏ áp dụng</button></div>'+
+      '</section></div>'+
+      '<div style="margin-top:10px;color:#9eacc1;font-size:11px">Hai override độc lập. Chỉ cập nhật Simulation trong phiên hiện tại; không ghi Google Sheets. Áp dụng thành công sẽ chạy lại mô phỏng, không tải lại trang.</div>';
+    document.body.appendChild(panel);
+    var $e=function(id){return panel.querySelector('#'+id)};
+    var vfxOn=false,effectOn=false;
+    function rawMove(){return (S.rawMoves&&S.rawMoves[SIM.mv])||{};}
+    function setState(id,on){var el=$e(id);el.textContent=on?'Đã áp dụng':'Mặc định';el.style.color=on?'#78e2a1':'#9eacc1';}
+    function showError(id,msg){var el=$e(id);el.textContent=msg||'';el.style.display=msg?'block':'none';}
+    function fillDefaults(){
+      var raw=rawMove();
+      $e('mbl-vfx-input').value=String(raw.vfxTl||'');
+      $e('mbl-effect-input').value=String(raw.effect||'');
+      vfxOn=false;effectOn=false;
+      setState('mbl-vfx-state',false);setState('mbl-effect-state',false);
+      showError('mbl-vfx-error','');showError('mbl-effect-error','');
+    }
+    function validateVfx(code){
+      var parsed;
+      try{parsed=tlParse(code);}catch(e){return ['Không phân tích được VfxTl: '+(e&&e.message||e)];}
+      var errors=(parsed.bad||[]).map(function(x){return 'Cú pháp không hợp lệ: '+x;});
+      (parsed.layers||[]).forEach(function(layer,i){
+        try{if(!vfxParse(layer.code))errors.push('Lớp '+(i+1)+' ('+layer.role+'): mã asset/VFX không hợp lệ: '+layer.code);}
+        catch(e){errors.push('Lớp '+(i+1)+' ('+layer.role+'): '+(e&&e.message||e));}
+      });
+      return errors;
+    }
+    function validateMoveEffect(code){
+      var parts=String(code||'').split(/[;,|]/).map(function(x){return x.trim();}).filter(Boolean),errors=[],parsed=[];
+      parts.forEach(function(token,i){
+        try{
+          var one=parseFx(token);
+          if(!one||one.length!==1)errors.push('Token '+(i+1)+' không hợp lệ hoặc không được hỗ trợ: '+token);
+          else parsed.push(one[0]);
+        }catch(e){errors.push('Token '+(i+1)+' ('+token+'): '+(e&&e.message||e));}
+      });
+      return {errors:errors,parsed:parsed};
+    }
+    function restartSimulation(){
+      if(typeof simPlay==='function'&&B&&B.sim)simPlay();
+    }
+    toggle.onclick=function(){panel.style.display=panel.style.display==='none'?'block':'none';};
+    $e('mbl-editor-close').onclick=function(){panel.style.display='none';};
+    $e('mbl-vfx-apply').onclick=function(){
+      var code=$e('mbl-vfx-input').value,errors=validateVfx(code);
+      showError('mbl-vfx-error',errors.join('\n'));
+      if(errors.length)return;
+      var mv=MOVES[SIM.mv];if(!mv){showError('mbl-vfx-error','Không tìm thấy Move đang chọn.');return;}
+      mv.vfxTl=code;mv.vfxMode='tl';vfxOn=true;setState('mbl-vfx-state',true);restartSimulation();
+    };
+    $e('mbl-effect-apply').onclick=function(){
+      var code=$e('mbl-effect-input').value,result=validateMoveEffect(code);
+      showError('mbl-effect-error',result.errors.join('\n'));
+      if(result.errors.length)return;
+      var mv=MOVES[SIM.mv];if(!mv){showError('mbl-effect-error','Không tìm thấy Move đang chọn.');return;}
+      mv.effect=code;mv.fx=result.parsed;effectOn=true;setState('mbl-effect-state',true);restartSimulation();
+    };
+    $e('mbl-vfx-remove').onclick=function(){
+      var mv=MOVES[SIM.mv],raw=rawMove();if(!mv)return;
+      mv.vfxTl=String(raw.vfxTl||'');mv.vfxMode=String(raw.vfxMode||'');
+      vfxOn=false;setState('mbl-vfx-state',false);showError('mbl-vfx-error','');restartSimulation();
+    };
+    $e('mbl-effect-remove').onclick=function(){
+      var mv=MOVES[SIM.mv],raw=rawMove();if(!mv)return;
+      mv.effect=String(raw.effect||'');mv.fx=parseFx(mv.effect);
+      effectOn=false;setState('mbl-effect-state',false);showError('mbl-effect-error','');restartSimulation();
+    };
+    document.addEventListener('change',function(e){
+      if(e.target&&e.target.id==='sim-m'){
+        window.setTimeout(function(){fillDefaults();},0);
+      }
+    });
+    fillDefaults();
+    if(window.matchMedia&&window.matchMedia('(max-width:620px)').matches){
+      $e('mbl-editor-grid').style.gridTemplateColumns='1fr';
+    }
+  }
   function initRuntime(d){
     if(d&&d.data&&!d.mons)d=Object.assign({},d.data,{cast:d.cast,target:d.target,move:d.move,tl:d.tl,ct:d.ct});
     if(!d||!d.mons||!d.moves){toast('Dữ liệu mô phỏng không hợp lệ.');return;}
@@ -161,6 +264,7 @@ window.MBL_PARAMS=<?!= params ?>;
     if(d.ct!=null&&String(d.ct)!==''&&MOVES[SIM.mv]&&isFinite(+d.ct)){MOVES[SIM.mv].castT=+d.ct;}
     var login=$('#login'),loader=$('#loader');if(login)login.hidden=true;if(loader)loader.hidden=true;
     simOpen();
+    installMoveEffectEditor();
   }
   window.addEventListener('message',function(e){if(e.data&&e.data.type==='MBL_RUNTIME_INIT')initRuntime(e.data);});
   /* Tự lấy dữ liệu từ máy chủ (không cần trang cha): ?runtime=1&cast=..&target=..&move=..&tl=..&ct=.. */
