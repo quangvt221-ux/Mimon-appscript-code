@@ -12,7 +12,7 @@
     <div class="brand"><span class="logo">MINIMON</span><span class="sub">BATTLE v2</span><span id="demo-badge" class="chip" hidden style="background:var(--gold);color:#2b1f00" title="Dữ liệu chỉ lưu trong trình duyệt này, không nối Google Sheet">DEMO</span><button class="btn small" id="b-demo-reset" hidden>Xóa dữ liệu demo</button></div>
     <div class="row"><div class="coins" id="coins" title="Xu">0 xu</div><span class="track-info" id="bgm-track" title="Bài nhạc đang phát">🎵 Chưa có bài đang phát</span><button class="btn small" id="b-next-track" type="button" title="Đổi sang bài khác">⏭ Đổi bài</button><button class="btn small" id="b-perf" title="Đo thời gian phản hồi">⏱</button><button class="btn small b-vol" title="Âm lượng">🎚️</button><button class="btn small b-mute" title="Âm thanh">🔊</button><button class="btn" id="b-logout">Đăng xuất</button></div>
   </header>
-  <nav class="tabs" id="tabs">
+  <nav class="tabs" id="tabs" aria-label="Điều hướng chính"><button class="tabs-toggle" id="tabs-toggle" type="button" aria-label="Mở rộng menu" aria-expanded="false" title="Mở rộng / thu gọn menu">☰</button>
   <div class="tgrp play" role="tablist" aria-label="Chế độ chơi"><span class="tgl">Chế độ chơi</span><div class="tgr">
     <button class="tab" role="tab" data-v="battle" style="--tc:#ff7a59"><i class="ti">⚔️</i><span>Đấu trường</span></button>
     <button class="tab" role="tab" data-v="rpg" style="--tc:#3fbf7f"><i class="ti">🗺️</i><span>Phiêu lưu</span></button>
