@@ -1,16 +1,19 @@
 <script>
 /* Thả Minimon: luôn hỏi xác nhận 1 lần. Dùng chung cho Quản lý và Gacha. done(ok) gọi sau khi thả xong/thất bại. */
-function releaseAsk(sid,done){
+function releaseAsk(sid,done,beforeRelease){
   var sit=S.inv.filter(function(i){return i.iid===sid})[0],ssp=sit&&getSp(sit.sid);if(!sit||sit.busy){done&&done(false);return}
   var refund=ssp?Math.floor(ssp.gia/2):0,nm=ssp?monName(sit,ssp):'Minimon';
   gconfirm('Thả Minimon?','Thả '+nm+' '+iidTag(sit)+' (Lv'+sit.level+') và nhận +'+refund+' xu. Không thể hoàn tác.','Thả (+'+refund+' xu)',function(){
     sit=S.inv.filter(function(i){return i.iid===sid})[0];if(!sit||sit.busy){done&&done(false);return}
-    var oldTeam=S.team.slice(),k0=S.inv.indexOf(sit);
-    S.inv.splice(k0,1);S.coins+=refund;S.team=S.team.filter(function(x){return x!==sid});S.sel=null;refreshCoins();playSfx('click');if(CUR==='inv')renderInv();toast('Đã thả Minimon, +'+refund+' xu');
-    api('releaseMinimon',[S.token,sid]).then(function(r){
-      if(!r.success){S.inv.splice(k0,0,sit);S.coins-=refund;S.team=oldTeam;refreshCoins();toast(r.message||'Không thả được, đã hoàn lại.');if(CUR==='inv')renderInv();done&&done(false);return}
-      S.coins=r.newGold;S.team=r.team;refreshCoins();if(CUR==='inv')renderInv();done&&done(true);
-    }).catch(function(e){S.inv.splice(k0,0,sit);S.coins-=refund;S.team=oldTeam;refreshCoins();netErr(e);if(CUR==='inv')renderInv();done&&done(false)});
+    var proceed=function(){
+      var oldTeam=S.team.slice(),k0=S.inv.indexOf(sit);
+      S.inv.splice(k0,1);S.coins+=refund;S.team=S.team.filter(function(x){return x!==sid});S.sel=null;refreshCoins();playSfx('click');if(CUR==='inv')renderInv();toast('Đã thả Minimon, +'+refund+' xu');
+      api('releaseMinimon',[S.token,sid]).then(function(r){
+        if(!r.success){S.inv.splice(k0,0,sit);S.coins-=refund;S.team=oldTeam;refreshCoins();toast(r.message||'Không thả được, đã hoàn lại.');if(CUR==='inv')renderInv();done&&done(false);return}
+        S.coins=r.newGold;S.team=r.team;refreshCoins();if(CUR==='inv')renderInv();done&&done(true);
+      }).catch(function(e){S.inv.splice(k0,0,sit);S.coins-=refund;S.team=oldTeam;refreshCoins();netErr(e);if(CUR==='inv')renderInv();done&&done(false)});
+    };
+    if(typeof beforeRelease==='function')beforeRelease(proceed);else proceed();
   });
 }
 
