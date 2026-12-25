@@ -26,6 +26,7 @@ for(const [ten,files] of [['server',['DamageCore.js','Rpgengine.js','Tsengine.js
   ok('đòn phản không bị phản tiếp', run(`var o=setup(1),ev=act(o,0);ev.filter(function(x){return x.t==='counter'}).length===1&&!o.p.ct`));
   ok('hạ gục thì không phản', run(`var o=setup(1);o.e.hp=1;n(act(o,0))===0&&o.e.hp===0`));
   ok('người chơi phản đòn hạ được quái: tính công', run(`var o=setup(1);o.e.hp=1;var ev=[];tsDoAct_(o.st,D,o.e,o.e.pos,0,o.p.pos,ev);n(ev)===1&&o.e.hp===0&&o.st.kills.length===1&&o.st.kills[0].by===o.p.uid`));
+  ok('Tackle không có hồi chiêu, chiêu khác vẫn hồi', run(`D.moves.MV000.cooldown=60;D.moves.M2.cooldown=60;var o=setup(1);act(o,0);var a=o.p.mv[0].cd===0&&tsBlock(o.st,D,o.p,0)==='';var q=setup(1);act(q,1);var b=q.p.mv[1].cd===12;D.moves.MV000.cooldown=0;D.moves.M2.cooldown=0;a&&b`));
   ok('StaticMove được ưu tiên hơn SPE', run(`tsStepsOf(D,'B')===2&&tsStepsOf(D,'A')===4`));
   ok('chơi tự động 40 ván không lỗi, cùng seed cùng kết quả', run(`(function(){function play(seed){var D2=JSON.parse(JSON.stringify(D));D2.moves.M2.srange='A1';D2.stage.waves=[{n:4,lv:10}];D2.mons.B.hp_base=600;D2.mons.A.hp_base=600;var st=tsNew(D2,[0,1,2].map(function(i){return Object.assign({},T3[0],{iid:'i'+i,stats:Object.assign({},T3[0].stats,{hp:500})})}),seed),c=0,g=0;
     while(!st.over&&g++<600){var u=tsSide(st,'p').filter(function(u){return !u.done&&tsCanAct(st,D2,u)})[0];var r;if(u){var pl=tsAiPlan(st,D2,u);r=tsStep(st,D2,{k:'act',u:u.uid,to:pl.to,mi:pl.mi,tg:pl.tg})}else r=tsStep(st,D2,{k:'end'});if(r.error)throw new Error(r.error);c+=n(r.ev)}

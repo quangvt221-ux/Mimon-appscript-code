@@ -14,7 +14,7 @@
  * ===================================================================== */
 
 var TS_N = 10;
-var TS_ENG = 7;      // phiên bản luật chơi: máy chủ và trình duyệt phải cùng số này
+var TS_ENG = 8;      // phiên bản luật chơi: máy chủ và trình duyệt phải cùng số này
 var TS_DR = [-1, 1, 0, 0], TS_DC = [0, 0, -1, 1];
 var TS_BAD = ['burn', 'poison', 'para', 'confuse', 'slow', 'freeze', 'sleep', 'silent', 'chill'];      // chill = ô Băng I: -1 bước đi
 
@@ -90,7 +90,7 @@ function tsSelfMv(mv, fx) {
 function tsMoveInfo(st, D, u, mi) {
   var mv = tsMoveDef(u, D, mi), fx = rpgParseFx(mv.effect), self = tsSelfMv(mv, fx), sh = tsParseRange(mv.srange), slot = u.mv[mi] || u.mv[0];
   return { mv: mv, fx: fx, self: self, shape: sh, rng: sh.t + (sh.t === 'F' ? '' : sh.r), splash: sh.t === 'G', aoe: sh.t !== 'G' && String(mv.target || '').toLowerCase() === 'aoe',
-    cd: slot.cd || 0, cdTurns: Math.max(1, Math.ceil((mv.cooldown > 0 ? mv.cooldown : 0) / D.cfg.cdSec)) };
+    cd: slot.cd || 0, cdTurns: mi <= 0 ? 0 : Math.max(1, Math.ceil((mv.cooldown > 0 ? mv.cooldown : 0) / D.cfg.cdSec)) };      // Tackle (mi 0) không có hồi chiêu
 }
 /* Chiêu (info) đánh tới ô to từ ô from? */
 /* Đánh trúng đơn vị u (kể cả boss 2x2) từ ô from? Trả ô của u nằm trong tầm (ưu tiên ô đầu tiên) hoặc -1. */
