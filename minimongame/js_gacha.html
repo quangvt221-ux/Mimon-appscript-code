@@ -29,7 +29,7 @@ var GC = { info: null, busy: false, hist: [] };
     '@keyframes gcPop{0%{transform:scale(1)}40%{transform:scale(1.25) rotate(0)}100%{transform:scale(2.6);opacity:0}}' +
     '.gcov .flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:5}.gcov.pop .flash{animation:gcFlash .7s forwards}@keyframes gcFlash{0%{opacity:0}25%{opacity:.95}100%{opacity:0}}' +
     '.gcov .mon{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;opacity:0;transform:scale(.4) translateY(30px);filter:brightness(0) drop-shadow(0 0 14px var(--rc,#8a5cff))}.gcov.m1 .mon{opacity:1;transform:none;transition:transform .8s cubic-bezier(.2,1.4,.4,1),opacity .5s}' +
-    '.gcov.m2 .mon{filter:drop-shadow(0 0 18px var(--rc,#8a5cff));transition:filter .8s}.gcov .mon .avatar{width:100%!important;height:100%!important;font-size:min(110px,26vw)!important;border-radius:28%}' +
+    '.gcov.m2 .mon{filter:drop-shadow(0 0 18px var(--rc,#8a5cff));transition:filter .8s}.gcov .mon .avatar{width:100%!important;height:100%!important;font-size:min(110px,26vw)!important;border-radius:28%;background-color:transparent!important;box-shadow:none!important}.gcov .release-ball{position:absolute;z-index:12;left:50%;top:32%;width:min(150px,38vw);height:min(100px,25vw);pointer-events:none;filter:drop-shadow(0 8px 16px #8a5cff88);animation:gcReleaseFly 1.05s cubic-bezier(.2,.75,.25,1) forwards}@keyframes gcReleaseFly{0%{opacity:1;transform:translate(-50%,0) scale(.85) rotate(0)}25%{opacity:1;transform:translate(-50%,-12px) scale(1.08) rotate(-12deg)}100%{opacity:0;transform:translate(calc(-50% + 34vw),-70vh) scale(.22) rotate(560deg)}}' +
     '.gcov .nm{font-size:clamp(22px,6vw,30px);font-weight:900;text-align:center;opacity:0;transform:translateY(10px);transition:.5s}.gcov.m2 .nm{opacity:1;transform:none}.gcov .nm small{display:block;font-size:.5em;font-weight:700;opacity:.8;margin-top:4px}' +
     '.gcov .ivs{display:flex;gap:10px;min-height:52px;justify-content:center;flex-wrap:wrap}.gcov .iv{padding:8px 16px;border-radius:14px;font-weight:900;font-size:18px;color:#10131a;background:linear-gradient(180deg,#ffe98a,#ffb734);box-shadow:0 0 0 2px #fff6,0 0 24px #ffc23399;animation:gcIv .6s cubic-bezier(.2,1.6,.4,1) both}.gcov .iv small{display:block;font-size:11px;font-weight:700;opacity:.7;text-align:center}@keyframes gcIv{from{opacity:0;transform:scale(.2) rotate(-12deg)}}' +
     '.gcov .ivt,.gcov .abt{font-size:12px;letter-spacing:.14em;text-transform:uppercase;opacity:0;transition:.4s;color:#c9cffa}.gcov.m3 .ivt,.gcov.m4 .abt{opacity:.85}' +
@@ -140,6 +140,16 @@ function gcRoll() {
     GC.tm.push(setTimeout(function () { gate.then(function () { clearInterval(tick); if (o.isConnected) gcReveal(o, r); }); }, wait));
   }).catch(function (e) { clearInterval(tick); gcClose(); toast('Mất kết nối khi quay. Đang kiểm tra lại vé…'); refreshData(function () { GC.info = null; if (CUR === 'gacha') renderGacha(); }); });
 }
+function gcReleaseAnimation(next) {
+  var o=$('#gcov');if(!o){next();return}
+  var ball=document.createElement('div');ball.className='gcb release-ball';o.appendChild(ball);
+  var tap=o.querySelector('#gc-tap'),again=o.querySelector('#gc-again'),rel=o.querySelector('#gc-rel'),ok=o.querySelector('#gc-ok');
+  if(tap)tap.textContent='Đang thả Minimon…';
+  [again,rel,ok].forEach(function(b){if(b)b.disabled=true});
+  gcSetGachaAsset(ball);
+  playSfx('select');
+  setTimeout(function(){if(ball.parentNode)ball.remove();next()},1050);
+}
 function gcReveal(o, r) {
   var inst = mapInst(r.instance); inst.fresh = true; S.inv.push(inst); GC.last = inst.iid; S.myItems = r.myItems || S.myItems; if (GC.info && GC.info.ticketId) S.myItems[GC.info.ticketId] = r.tickets;
   var sp = getSp(inst.sid) || { id: inst.sid, ten: inst.sid, he: 'Normal' }, tier = gcTier(r.chance), ab = abGet(inst.ability), ivs = inst.iv || [];
@@ -168,7 +178,10 @@ document.addEventListener('click', function (e) {
   else if (t.id === 'gc-ok') { gcClose(); refreshCoins(); }
   else if (t.id === 'gc-rel') {
     if (!GC.last || t.disabled) return;
-    releaseAsk(GC.last, function (ok) { if (!ok) return; GC.last = null; t.disabled = true; t.textContent = 'Đã thả'; var a = $('#gc-again'); if (a) a.disabled = gcTickets() < 1 || invCount() >= S.player.invCap; });
+    releaseAsk(GC.last, function (ok) {
+      if (!ok) { t.disabled = false; t.textContent = 'Thả'; var a0=$('#gc-again'),o0=$('#gc-ok'),tap0=$('#gc-tap');if(a0)a0.disabled=gcTickets()<1||invCount()>=S.player.invCap;if(o0)o0.disabled=false;if(tap0)tap0.textContent='';return; }
+      GC.last = null; t.disabled = true; t.textContent = 'Đã thả'; var a = $('#gc-again'); if (a) a.disabled = gcTickets() < 1 || invCount() >= S.player.invCap;
+    }, gcReleaseAnimation);
   }
   else if (t.id === 'gc-again') { gcClose(); setTimeout(gcRoll, 50); }
 });
