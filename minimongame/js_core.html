@@ -216,13 +216,13 @@ function refreshData(cb){
   return api('bootstrap',[S.token]).then(function(r){if(r.success){saveBootCache(r);applyBoot(r);refreshCoins()}if(cb)cb(r)}).catch(netErr);
 }
 function showLogin(msg){
-  $('#login').hidden=false;loginMode('login',true);lClear();
+  $('#login').hidden=false;$('#tabs').hidden=true;loginMode('login',true);lClear();
   if(msg){$('#l-msg').className='msg err';$('#l-msg').textContent=msg}
   var last='';try{last=localStorage.getItem('minimon.lastid')||''}catch(e){}
   if(last&&!$('#l-id').value)$('#l-id').value=last;      /* nhớ ID lần trước (không lưu mật khẩu) */
   try{if(window.matchMedia&&matchMedia('(pointer:fine)').matches)($('#l-id').value?$('#l-pw'):$('#l-id')).focus()}catch(e){}
 }
-function hideLogin(){$('#login').hidden=true}
+function hideLogin(){$('#login').hidden=true;$('#tabs').hidden=false;}
 /* Màn chờ có animation khi đăng nhập / tải lần đầu (không còn chờ tải sprite) */
 function showAuthLoader(title,sub){
   var ld=$('#loader');$('#ld-title').textContent=title||'Đang tải';$('#ld-sub').textContent=sub||'';

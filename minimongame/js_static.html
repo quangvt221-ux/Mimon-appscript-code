@@ -116,6 +116,20 @@ var TS_TERR = { M: ['🪨', 'Tường: không đi vào được'], N: ['〰', '�
     /* Minimon đã hành động trong lượt / lượt địch / hết ván: mờ hẳn để biết không bấm được nữa */
     '.tsteam button.done{opacity:.32!important;filter:grayscale(1)}.tsteam button.done::after{content:"✔ đã đánh";font-size:10px;color:var(--mute)}.tov.done{opacity:.55}.tu.done{opacity:.8}'+
     '#tsg.busy .tsact .btn,#tsg.busy .tsmv button{opacity:.38;filter:grayscale(.7);pointer-events:none}';
+  st.textContent += `
+  @media(max-width:560px){
+    .tsg-top{flex-wrap:wrap;gap:5px;padding:6px 7px}
+    .tsg-top .ttl{flex:1 1 100%;font-size:14px}
+    .tsg-top .ttl small{font-size:11px}
+    .tsg-top .btn{flex:1 1 auto;min-width:0;min-height:40px;padding:0 7px;font-size:13px}
+    .tsg-main{min-width:0}
+    .tsg-side{max-width:100%;min-width:0}
+    .tsg-panel{padding:6px 7px;gap:6px}
+    .tslog{margin:0 7px max(7px,env(safe-area-inset-bottom,0px))}
+    .tslog .lgb{height:82px}
+  }
+  @media(max-width:360px){.tsg-top .btn{font-size:12px;padding:0 5px}.tslog .lgb{height:70px}}
+  `;
   document.head.appendChild(st);
 })();
 

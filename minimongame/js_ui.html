@@ -70,6 +70,9 @@ document.head.appendChild(st)})();
 function showView(v){
   modeArrivalBegin(v);CUR=v;document.body.dataset.view=v;playMusic('menu');
   $$('.tab').forEach(function(t){t.setAttribute('aria-selected',t.dataset.v===v?'true':'false')});
+  var nav=$('#tabs'),grpMap={battle:'play',rpg:'play',ts:'play',td:'play',gc:'play',raid:'play',dungeon:'play',action:'play',gacha:'shopgrp',shopi:'shopgrp',shop:'shopgrp',bag:'managegrp',inv:'managegrp',team:'managegrp',manage:'managegrp',room:'roomgrp',hub:'hubgrp',gal:'galgrp'},activeGroup=grpMap[v]||'play';
+  if(nav){$$('.tabs .tgrp').forEach(function(g){var active=g.classList.contains(activeGroup);g.classList.toggle('active-group',active);if(active){g.classList.add('open')}else{g.classList.remove('open')}var b=g.querySelector('[data-nav-group]');if(b)b.setAttribute('aria-expanded',active?'true':'false')});}
+
   ['battle','ts','td','gacha','shop','shopi','bag','rpg','inv','team','hub','gc','raid','dungeon','action','room','gal','manage'].forEach(function(n){var e=$('#v-'+n);if(e)e.hidden=(n!==v)});
   if(v==='battle'){renderBattle();modeArrivalDone('battle')}if(v==='ts'){renderTs();modeArrivalDone('ts')}if(v==='td')renderTd();if(v==='gacha')renderGacha();if(v==='shop')renderShop();if(v==='shopi')renderShopI();if(v==='bag')renderBag();if(v==='rpg')renderRpg();if(v==='inv')renderInv();if(v==='team')renderTeamView();if(v==='hub')renderHub();if(v==='gc')renderGc();if(v==='raid')renderRaid();if(v==='dungeon')renderDungeon();if(v==='action'){renderAction();modeArrivalDone('action')}if(v==='room')renderRoom();if(v==='gal')renderGallery();if(v==='manage')renderManage();
 }
@@ -1036,16 +1039,23 @@ function importJson(txt){
 }
 
 
-/* Thanh menu dọc: mở rộng/thu gọn bằng nút ☰; chọn mục vẫn dùng showView hiện có. */
+/* Sidebar groups: one parent open at a time in collapsed and expanded layouts. */
 document.addEventListener('click',function(e){
-  var b=e.target&&e.target.closest?e.target.closest('#tabs-toggle'):null;
-  if(b){
-    var n=document.getElementById('tabs'),on=n&&n.classList.toggle('expanded');
-    b.setAttribute('aria-expanded',on?'true':'false');
-    b.setAttribute('aria-label',on?'Thu gọn menu':'Mở rộng menu');
-    b.title=on?'Thu gọn menu':'Mở rộng menu';
-    return;
-  }
+ var toggle=e.target&&e.target.closest?e.target.closest('#tabs-toggle'):null;
+ if(toggle){
+  var nav=document.getElementById('tabs'),on=nav&&nav.classList.toggle('expanded');
+  toggle.setAttribute('aria-expanded',on?'true':'false');
+  toggle.setAttribute('aria-label',on?'Thu gọn menu':'Mở rộng menu');
+  toggle.title=on?'Thu gọn menu':'Mở rộng menu';
+  return;
+ }
+ var parent=e.target&&e.target.closest?e.target.closest('[data-nav-group]'):null;
+ if(parent){
+  var nav2=document.getElementById('tabs'),target=parent.closest('.tgrp'),was=target.classList.contains('open');
+  nav2.querySelectorAll('.tgrp').forEach(function(g){g.classList.remove('open');var b=g.querySelector('[data-nav-group]');if(b)b.setAttribute('aria-expanded','false')});
+  if(!was){target.classList.add('open');parent.setAttribute('aria-expanded','true')}
+  return;
+ }
 });
 
 </script>
