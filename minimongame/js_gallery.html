@@ -13,7 +13,8 @@ var GAL_ROWS=[['Nhìn trước',0],['Nhìn ngang',1],['Nhìn sau',2],['Tấn cô
   'body[data-view="gal"] .wrap{max-width:1440px}.gal{display:flex;flex-direction:column;gap:8px;min-height:500px}'+
   '.gal-anim{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.gal-anim button{background:var(--panel2);border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-weight:800;color:var(--mute);cursor:pointer}'+
   '.gal-anim button.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}.gal-anim button[disabled]{opacity:.35;cursor:default}.gal-anim .cur{margin-left:auto;color:var(--mute);font-size:12px;font-weight:700}'+
-  '.gal-main{flex:1;min-height:0;display:grid;gap:10px;grid-template-columns:minmax(280px,320px) minmax(0,1fr) minmax(220px,260px);align-items:start}.gal-col1{display:flex;flex-direction:column;gap:10px;min-width:0}'+
+  /* Gallery desktop: thu gọn cột chiêu, dành phần rộng cho cây tiến hóa. */
+  '.gal-main{flex:1;min-height:0;display:grid;gap:10px;grid-template-columns:minmax(230px,260px) minmax(260px,.82fr) minmax(390px,1.18fr);align-items:start}.gal-col1{display:flex;flex-direction:column;gap:10px;min-width:0}'+
   '.gal-main .panel{margin:0;padding:8px 12px}.gal-moves,.gal-evo{max-height:calc(100vh - 230px);overflow:auto}'+
   '.gal-hero{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center}'+
   '.gal-cvw{position:relative;width:min(100%,22vh,190px);aspect-ratio:1;border-radius:16px;overflow:hidden;flex:none}.gal-cvw canvas{width:100%;height:100%;display:block}'+
@@ -24,9 +25,10 @@ var GAL_ROWS=[['Nhìn trước',0],['Nhìn ngang',1],['Nhìn sau',2],['Tấn cô
   '.gal h3{margin:0 0 6px;font-size:.95rem}.gal-sec{margin:8px 0 4px;font-size:11px;font-weight:800;letter-spacing:.06em;color:var(--mute);text-transform:uppercase}'+
   '.gal-mv{display:grid;gap:1px;padding:5px 8px;border-radius:8px;background:var(--panel2);margin-bottom:4px}.gal-mv .r1{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.gal-mv .r1 b{flex:1;min-width:80px}'+
   '.gal-mv .tag{font-size:10px;font-weight:800;padding:1px 6px;border-radius:5px;background:#ffffff14;color:var(--mute)}.gal-mv .d{font-size:11.5px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'+
-  '.gal-evo-row{display:flex;flex-direction:column;align-items:stretch;gap:4px}.gal-lv{display:flex;flex-direction:column;gap:6px;justify-content:center}.gal-arrow{align-self:center;font-size:20px;color:var(--mute);transform:rotate(90deg);line-height:1}'+
-  '.gal-node{display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:12px;background:var(--panel2);border:2px solid transparent;cursor:pointer;min-width:0;text-align:left}'+
-  '.gal-node .avatar{width:48px;height:48px;flex:none}.gal-node.cur{border-color:var(--gold);box-shadow:0 0 12px #ffc23355}.gal-node .rq{font-size:11px;color:var(--mute);display:flex;align-items:center;gap:4px;flex-wrap:wrap}'+
+  '.gal-evo-row{display:flex;align-items:stretch;gap:8px;min-width:max-content;padding:5px 2px 10px}.gal-lv{display:flex;flex-direction:column;gap:12px;justify-content:center;min-width:176px;max-width:210px}.gal-branch{display:flex;align-items:center;justify-content:center;min-width:24px;color:var(--accent);font-size:26px;font-weight:900;opacity:.85}'+
+  '.gal-node{display:flex;align-items:center;gap:8px;padding:7px 9px;border-radius:12px;background:var(--panel2);border:2px solid transparent;cursor:pointer;min-width:0;width:100%;text-align:left;color:inherit;font:inherit}'+
+  '.gal-node .avatar{width:48px;height:48px;flex:none}.gal-node.cur{border-color:var(--gold);box-shadow:0 0 12px #ffc23355}.gal-node .rq{font-size:11px;color:var(--mute);display:flex;align-items:center;gap:4px;flex-wrap:wrap}.gal-node .gal-node-info{min-width:0}.gal-node .gal-node-name{display:block;overflow-wrap:anywhere}'+
+  '.gal-evo-hint{font-size:11px;color:var(--mute);margin:2px 0 8px}.gal-evo-note{margin-top:8px;padding-top:8px;border-top:1px solid var(--line);font-size:11px;color:var(--mute)}'+
   '.gal-bottom{display:flex;flex-direction:column;gap:6px}.gal-filter{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.gal-filter input[type=search]{flex:1;min-width:140px}.gal-filter label{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--mute)}'+
   '.gal-strip{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 8px;scroll-snap-type:x proximity}'+
   '.gal-it{flex:none;width:82px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 4px;border-radius:12px;background:var(--panel2);border:2px solid transparent;cursor:pointer;scroll-snap-align:center}'+
@@ -34,7 +36,8 @@ var GAL_ROWS=[['Nhìn trước',0],['Nhìn ngang',1],['Nhìn sau',2],['Tấn cô
   '.gal-it .avatar:not([data-img]){position:relative;overflow:hidden}.gal-it .avatar:not([data-img])::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,#ffffff35 50%,transparent 70%);transform:translateX(-100%);animation:galsh 1.2s infinite}'+
   '@keyframes galsh{to{transform:translateX(100%)}}'+
   '.gal-empty{padding:18px;text-align:center;color:var(--mute)}'+
-  '@media (max-width:860px){.gal{min-height:0}.gal-main{display:flex;flex-direction:column}.gal-moves,.gal-evo{max-height:none;overflow:visible}.gal-bottom{order:-1}.gal-lv{flex-direction:column}.gal-node{min-width:0}.gal-cvw{max-width:260px}}';
+  '@media (max-width:1100px){.gal-main{grid-template-columns:minmax(210px,240px) minmax(230px,.82fr) minmax(320px,1.18fr)}}'+
+  '@media (max-width:860px){.gal{min-height:0}.gal-main{display:flex;flex-direction:column}.gal-moves,.gal-evo{max-height:none;overflow:visible}.gal-bottom{order:-1}.gal-lv{flex-direction:column}.gal-node{min-width:0}.gal-cvw{max-width:260px}.gal-evo-row{max-width:100%;overflow-x:auto}.gal-evo{width:100%}}';
   document.head.appendChild(st);
 })();
 
@@ -116,24 +119,38 @@ function galDetail(){
   if(pool.length)mh+='<div class="gal-sec">Move pool (có thể học)</div>'+pool.map(function(id){return galMoveRow(id,((S.moveLearnLevels||{})[sp.id]||{})[id]||0)}).join('');
   else mh+='<div class="gal-sec">Move pool</div><div class="small muted">Chưa có Move pool cho Minimon này.</div>';
   $('#gal-moves').innerHTML=mh;
-  /* evolution */
+  /* Evolution tree: mỗi cột là một thế hệ, các nhánh cùng cấp nằm cạnh nhau.
+     Hướng đọc trái -> phải như cây tiến hóa tham chiếu; click node để xem Minimon đó. */
   var root=sp.id,g2=0,p;while((p=galParent(root))&&g2++<8)root=p;
   var levels=[[root]],seen={};seen[root]=1;
-  for(var d=0;d<5;d++){var nx=[];levels[d].forEach(function(id){galKids(id).forEach(function(e){if(!seen[e.to]){seen[e.to]=1;nx.push(e.to)}})});if(!nx.length)break;levels.push(nx)}
-  var eh='<h3>Quy trình tiến hóa</h3>';
-  if(levels.length===1){eh+='<div class="small muted">Minimon này không có tiến hóa.'+((sp.evoLev>0)?' (Có cấp tiến hóa Lv '+sp.evoLev+' nhưng chưa khai báo trong sheet Evolution.)':'')+'</div>'}
-  else{
-    eh+='<div class="gal-evo-row">';
-    levels.forEach(function(lv,i){
-      if(i)eh+='<div class="gal-arrow">➜</div>';
-      eh+='<div class="gal-lv">'+lv.map(function(id){
-        var s=getSp(id);if(!s)return '';var e=i?S.evos.filter(function(x){return x.to===id&&x.from===galParent(id)}).concat(S.evos.filter(function(x){return x.to===id}))[0]:null,rq='';
-        if(e){var from=getSp(e.from),it=e.item?itemById(e.item):null;
-          rq='<div class="rq">Lv ≥ '+(from?from.evoLev:'?')+'</div><div class="rq">'+(e.item?(it?itemIcon(it,18)+' '+esc(it.ten):esc(e.item)):'Không cần vật phẩm')+'</div>'}
-        else rq='<div class="rq">Dạng gốc</div>';
-        return '<div class="gal-node'+(id===sp.id?' cur':'')+'" data-galsel="'+esc(id)+'">'+avatar(s)+'<div><b class="small">'+esc(s.ten)+'</b><span class="mid">'+esc(s.id)+'</span>'+rq+'</div></div>'}).join('')+'</div>';
+  for(var d=0;d<7;d++){
+    var nx=[];
+    levels[d].forEach(function(id){
+      galKids(id).forEach(function(e){
+        if(!seen[e.to]&&getSp(e.to)){seen[e.to]=1;nx.push(e.to)}
+      });
     });
-    eh+='</div><div class="small muted" style="margin-top:6px">Khi tiến hóa: chỉ số nhân theo tỉ lệ chỉ số gốc của dạng mới, cộng thêm '+Math.round((S.evoBonus||0)*100)+'%; chỉ số nào dạng mới thấp hơn dạng cũ thì hồi lại '+Math.round((((S.evoHeri||{}).rec||{}).hp||0)*100)+'% phần tụt (SPE '+Math.round((((S.evoHeri||{}).rec||{}).spe||0)*100)+'%, CRIT '+Math.round((((S.evoHeri||{}).rec||{}).crit||0)*100)+'%); mỗi quãng level được tính Grow của dạng đang giữ lúc đó (tiến hóa sớm thì hưởng Grow cao lâu hơn)); được chọn 2 chiêu trong 4 chiêu của dạng cũ và mới.</div>';
+    if(!nx.length)break;
+    levels.push(nx);
+  }
+  var eh='<h3>Cây tiến hóa</h3>';
+  if(levels.length===1){
+    eh+='<div class="small muted">Minimon này không có nhánh tiến hóa.'+((sp.evoLev>0)?' (Có cấp tiến hóa Lv '+sp.evoLev+' nhưng chưa khai báo trong sheet Evolution.)':'')+'</div>';
+  }else{
+    eh+='<div class="gal-evo-hint">Dạng gốc ở bên trái · các nhánh tiến hóa mở rộng sang bên phải · chọn một Minimon để xem thông tin.</div><div class="gal-evo-row">';
+    levels.forEach(function(lv,i){
+      if(i)eh+='<div class="gal-branch" aria-hidden="true">➜</div>';
+      eh+='<div class="gal-lv" aria-label="Thế hệ '+(i+1)+'">'+lv.map(function(id){
+        var node=getSp(id);if(!node)return '';
+        var incoming=i?(S.evos||[]).filter(function(x){return x.to===id})[0]:null,rq='';
+        if(incoming){
+          var from=getSp(incoming.from),item=incoming.item?itemById(incoming.item):null;
+          rq='<div class="rq">Lv ≥ '+(from?from.evoLev:'?')+'</div><div class="rq">'+(incoming.item?(item?itemIcon(item,16)+' '+esc(item.ten):esc(incoming.item)):'Không cần vật phẩm')+'</div>';
+        }else rq='<div class="rq">Dạng gốc</div>';
+        return '<button type="button" class="gal-node'+(id===sp.id?' cur':'')+'" data-galsel="'+esc(id)+'" title="Xem '+esc(node.ten)+'">'+avatar(node)+'<span class="gal-node-info"><b class="small gal-node-name">'+esc(node.ten)+'</b><span class="mid">'+esc(node.id)+'</span>'+rq+'</span></button>';
+      }).join('')+'</div>';
+    });
+    eh+='</div><div class="gal-evo-note">Khi tiến hóa: chỉ số nhân theo tỉ lệ chỉ số gốc của dạng mới, cộng thêm '+Math.round((S.evoBonus||0)*100)+'%; chỉ số thấp hơn được hồi lại theo quy tắc thừa hưởng (SPE '+Math.round((((S.evoHeri||{}).rec||{}).spe||0)*100)+'%, CRIT '+Math.round((((S.evoHeri||{}).rec||{}).crit||0)*100)+'%). Mỗi quãng level tính Grow của dạng đang giữ; được chọn 2 chiêu trong 4 chiêu của dạng cũ và mới.</div>';
   }
   $('#gal-evo').innerHTML=eh;
   galFit();
