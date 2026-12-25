@@ -653,6 +653,52 @@ function tsPickMove(mi) {
   }
   sel.mi = sel.mi === mi ? -1 : mi; playSfx('select'); tsRefreshHl(); tsPanel();     // chưa có mục tiêu: lọc vùng đỏ theo chiêu
 }
+/* Số hiển thị ở ô dự báo: dùng ĐÚNG công thức đòn thật (rpgCalc + tsHit_), không gọi RNG, không đổi ván.
+   tsForecast (engine) giữ nguyên vì AI quái dùng nó và máy chủ chạy lại ván bằng cùng phép tính.
+   lo/hi = máu địch mất khi KHÔNG chí mạng (đã trừ giáp đỡ); critHi = mức tối đa khi chí mạng. */
+function tsDmgPreview(st, D, a, d, mi) {
+  var fc = tsForecast(st, D, a, d, mi), info = tsMoveInfo(st, D, a, mi), mv = info.mv, fx = info.fx;
+  var fixF = fx.filter(function (f) { return f.k === 'fix'; })[0];
+  fc.why = ''; fc.extra = fx.some(function (f) { return f.k === 're'; });
+  if (info.self) return fc;
+  if (d.s.shield > 0) fc.why = 'Địch đang được khiên chắn: đòn này không có tác dụng.';
+  else if (d.s.hidden > 0 && !fx.some(function (f) { return f.pierce; })) fc.why = 'Địch đang ẩn: đòn này sẽ trượt.';
+  else if (!fc.status && mi !== 0 && d.s.mirror > 0) fc.why = 'Địch đang phản chiếu: miễn sát thương chiêu này.';
+  if (fc.why || fc.status) return fc;
+  var sp_ = mv.category === 'Special', mult = rpgTypeMult(D.chart, mv.he, d.type, d.type2);
+  if (rpgAbAbsorb_(d, mv.he) > 0) mult = 0;
+  var sb = rpgSummonBonus_(st, a, d, D);
+  function one(pw, roll, crit) {
+    var n, m = 1;
+    if (fixF) n = fixF.n;
+    else {
+      var mm = rpgModMul(a, d, mv.he, mv.category) * rpgWxMul(st, a, d, mv.he, mv.category); m = mm === 0 ? 0 : mult;
+      var ab = rpgAbMods_(a, d, { type: mv.he, power: pw, mult: m, cat: mv.category, tags: mv.tags });
+      var hd = (a.hd && a.hd.type === mv.he) ? 1 + a.hd.pct / 100 : 1;
+      var stab = (mv.he && (a.type === mv.he || a.type2 === mv.he)) ? 1 + (((D.cfg && D.cfg.stab != null) ? D.cfg.stab : 20) + ab.stabAdd) / 100 : 1;
+      var dby = 0;      // dby có tỉ lệ < 100%: chỉ tính vào mức cao nhất
+      fx.forEach(function (f) {
+        if (f.k !== 'dby' || (f.rate < 100 && roll < 1)) return;
+        var u = f.scopes.indexOf('self') >= 0 && f.scopes.indexOf('target') < 0 ? a : d;
+        if (f.by.some(function (c) { return u.s[c] > 0; })) dby += f.n;
+      });
+      var v = rpgBaseDamage_(a.lv, pw, rpgEff(a, sp_ ? 'satk' : 'atk'), rpgEff(d, sp_ ? 'sdef' : 'def'), D) * m * (crit ? rpgCritDmgMult() : 1) * roll * (st.dm || 1) * mm * hd * stab * (1 + dby / 100) * ab.mul;
+      n = Math.max(m === 0 ? 0 : 1, Math.round(v));
+    }
+    return n > 0 ? n + sb : n;
+  }
+  function total(roll, crit) {
+    var n = one(mv.power, roll, crit);
+    if (!fixF && String(mv.target || '').toLowerCase() === 'double') n += one(mv.power * RPG_FX.doubleHit2, roll, crit);
+    return n;
+  }
+  var guard = d.s.armor > 0 && d.armorHp > 0 ? d.armorHp : 0, lo = total(0.85, false), hi = total(1, false);
+  fc.mult = fixF ? 1 : mult;
+  fc.lo = Math.round(Math.max(0, lo - guard)); fc.hi = Math.round(Math.max(0, hi - guard));
+  fc.critHi = Math.round(Math.max(0, total(1, true) - guard)); fc.guard = Math.round(Math.min(guard, hi));
+  if (fixF) fc.crit = 0;
+  return fc;
+}
 function tsPanel() {
   var g = TS.g, p = $('#tg-pn'); if (!p) return; var st = g.st, h = '';
   var sel = g.sel, u = sel && tsUnit(st, sel.uid);
@@ -677,8 +723,8 @@ function tsPanel() {
       if (mi2 && mi2.self) h += '<div class="tsfc">Dùng <b>' + esc(mi2.mv.ten) + '</b> lên chính mình' + (sel.to != null ? ' sau khi đi' : '') + '.</div>';
       else if (tgU && mi2) {
         var aoeN = 0; if (mi2.aoe) st.units.forEach(function (o) { if (o.hp > 0 && o !== u && o.side !== u.side && tsHitCell(mi2, atFrom, o) >= 0) aoeN++; });
-        var fc = tsForecast(st, g.D, u, tgU, sel.mi), nm = fc.mult > 1 ? '<span class="up">▲ Hiệu quả</span>' : (fc.mult === 0 ? '<span class="dn">Vô hiệu</span>' : (fc.mult < 1 ? '<span class="dn">▼ Ít hiệu quả</span>' : 'Bình thường'));
-        h += '<div class="tsfc"><b>' + esc(mi2.mv.ten) + '</b> → <b>' + esc(tgU.ten) + '</b> Lv' + tgU.lv + '<br>' + (fc.status ? 'Chiêu trạng thái' : 'Sát thương <b>' + fc.lo + '–' + fc.hi + '</b> · ' + nm + ' · Trúng ' + fc.hit + '% · Chí mạng ' + fc.crit + '%<br>Máu địch: ' + Math.round(tgU.hp) + ' → <b>' + Math.max(0, Math.round(tgU.hp - fc.hi)) + '–' + Math.max(0, Math.round(tgU.hp - fc.lo)) + '</b>') + (mi2.splash ? '<br>✸ Nổ lan sang 4 ô quanh mục tiêu' : '') + (mi2.aoe ? '<br>✸ AoE: đánh ' + aoeN + ' kẻ địch trong tầm, mỗi mục tiêu tung xúc xắc trúng riêng' : '') + '</div>';
+        var fc = tsDmgPreview(st, g.D, u, tgU, sel.mi), nm = fc.mult > 1 ? '<span class="up">▲ Hiệu quả</span>' : (fc.mult === 0 ? '<span class="dn">Vô hiệu</span>' : (fc.mult < 1 ? '<span class="dn">▼ Ít hiệu quả</span>' : 'Bình thường'));
+        h += '<div class="tsfc"><b>' + esc(mi2.mv.ten) + '</b> → <b>' + esc(tgU.ten) + '</b> Lv' + tgU.lv + '<br>' + (fc.why ? '<span class="dn">' + fc.why + '</span>' : fc.status ? 'Chiêu trạng thái' : 'Sát thương <b>' + fc.lo + '–' + fc.hi + '</b> · ' + nm + ' · Trúng ' + fc.hit + '% · Chí mạng ' + fc.crit + '%' + (fc.crit > 0 ? ' (tới ' + fc.critHi + ')' : '') + (fc.guard ? '<br>🛡 Giáp địch đỡ ' + fc.guard : '') + (fc.extra ? '<br>Chiêu có thể đánh thêm đòn (chưa cộng vào số trên)' : '') + '<br>Máu địch: ' + Math.round(tgU.hp) + ' → <b>' + Math.max(0, Math.round(tgU.hp - fc.hi)) + '–' + Math.max(0, Math.round(tgU.hp - fc.lo)) + '</b>') + (mi2.splash ? '<br>✸ Nổ lan sang 4 ô quanh mục tiêu' : '') + (mi2.aoe ? '<br>✸ AoE: đánh ' + aoeN + ' kẻ địch trong tầm, mỗi mục tiêu tung xúc xắc trúng riêng' : '') + '</div>';
       } else if (mi2) h += '<div class="tsfc muted">Vùng đỏ: ' + esc(mi2.mv.ten) + ' (tầm ' + esc(tsRangeName(mi2.shape)) + '). Chạm lại chiêu để bỏ lọc.</div>';
       var canAtk = (mi2 && mi2.self) || (tgU && sel.mi >= 0);
       h += '<div class="tsact">';

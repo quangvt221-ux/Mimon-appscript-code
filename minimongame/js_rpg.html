@@ -43,17 +43,26 @@ function rgCss(){
   '@media (max-width:720px){.rg-field{min-height:0;padding:8px;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"fi fi fs" "ms mi mi";gap:8px 10px}.rg-sp{width:clamp(92px,30vw,140px)}.rg-sp.me{justify-self:start}.rg-sp.foe{justify-self:end}}'+
   '@media (max-width:560px){.rg-moves.n4{grid-template-columns:repeat(2,minmax(0,1fr))}.rg-info{padding:5px 8px}.rg-info b{font-size:13px}.rg-mv{padding:6px 7px}.rg-mv b{font-size:12.5px}.rg-mv .pw{display:none}.rg-mv .ew{display:none}.rg-mv small{font-size:10.5px}.rg-mv .eff{font-size:10.5px}.rg-mv .tg{font-size:9px;padding:1px 5px}.rg-moves{gap:5px}.rg-log{font-size:13px;min-height:46px}.rg-hud{padding:6px 10px;font-size:13px}}';
   s.textContent+=
-  '.rg-ld{display:flex!important;align-items:center;justify-content:center;min-height:clamp(220px,34vh,300px)}.rg-ldc{text-align:center;display:flex;flex-direction:column;align-items:center;gap:10px}'+
+  '.rg-cv{position:relative;border-radius:14px;overflow:hidden;height:clamp(280px,52vh,420px);background:#1b2644}.rg-cv svg{position:absolute;inset:0;width:100%;height:100%}'+
+  '@media (max-width:720px){.rg-cv{height:230px}}.rg-cv .rg-ldh{color:#e9edf5}'+
+  '.rg-cvt{position:absolute;left:0;right:0;top:14px;text-align:center;padding:0 12px;text-shadow:0 2px 6px #000}'+
+  '.rg-cvbar{position:absolute;left:12%;right:12%;bottom:12px;height:6px;border-radius:3px;background:rgba(255,255,255,.22)}.rg-cvbar i{display:block;height:100%;width:0;border-radius:3px;background:var(--gold);transition:width .25s}.rg-cvbar::after{content:"🚩";position:absolute;right:-18px;bottom:0;font-size:16px}'+
+  '.cv-far{animation:cvScroll 24s linear infinite}.cv-mid{animation:cvScroll 11s linear infinite}.cv-near{animation:cvScroll 3.2s linear infinite}@keyframes cvScroll{to{transform:translateX(-400px)}}'+
+  '.cv-road{stroke-dasharray:14 26;animation:cvRoad .5s linear infinite}@keyframes cvRoad{to{stroke-dashoffset:-40}}'+
+  '.cv-wheel{animation:cvSpin 1.1s linear infinite}@keyframes cvSpin{to{transform:rotate(360deg)}}'+
+  '.cv-bob{animation:cvBob .42s ease-in-out infinite alternate}@keyframes cvBob{to{transform:translateY(-2.5px)}}'+
+  '.cv-leg{animation:cvLeg .42s ease-in-out infinite alternate}.cv-leg.b{animation-delay:-.42s}@keyframes cvLeg{from{transform:rotate(17deg)}to{transform:rotate(-17deg)}}'+
+  '.cv-hop{animation:cvHop .55s ease-in-out infinite alternate}@keyframes cvHop{to{transform:translateY(-10px)}}'+
+  '.cv-dust{opacity:0;animation:cvDust 1.2s ease-out infinite}@keyframes cvDust{0%{opacity:.55;transform:translate(0,0)}100%{opacity:0;transform:translate(-34px,-12px)}}'+
   '.rg-ring{width:54px;height:54px;border-radius:50%;border:5px solid rgba(255,255,255,.12);border-top-color:var(--accent);border-right-color:var(--gold);animation:rgSpin .85s linear infinite}'+
   '.rg-ldt{font-size:17px;font-weight:700}.rg-ldh{font-size:12.5px;color:var(--mute)}'+
   '.rg-dots::after{content:"";animation:rgDots 1.2s steps(4) infinite}'+
-  '.rg-sk{height:14px;border-radius:7px;background:linear-gradient(90deg,rgba(255,255,255,.06),rgba(255,255,255,.16),rgba(255,255,255,.06));background-size:200% 100%;animation:rgSh 1.2s linear infinite}.rg-sk.big{height:64px;border-radius:12px}'+
   '.rg-savebox{position:absolute;inset:0;background:rgba(8,11,18,.82);display:flex;align-items:center;justify-content:center;z-index:9;border-radius:14px}.rg-savebox .box{background:var(--panel);border-radius:14px;padding:20px 26px;display:flex;flex-direction:column;align-items:center;gap:10px;min-width:220px}'+
   '.rg-coins{display:flex;gap:6px;height:26px;align-items:flex-end}.rg-coins i{width:14px;height:14px;border-radius:50%;background:var(--gold);box-shadow:inset -2px -2px 0 rgba(0,0,0,.25);animation:rgBounce .9s ease-in-out infinite}.rg-coins i:nth-child(2){animation-delay:.15s}.rg-coins i:nth-child(3){animation-delay:.3s}'+
   '.rg-ok{width:46px;height:46px;border-radius:50%;background:var(--good);color:#10131a;display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:900;animation:rgPop .35s ease-out}'+
   '@keyframes rgSpin{to{transform:rotate(360deg)}}@keyframes rgDots{0%{content:""}25%{content:"."}50%{content:".."}75%{content:"..."}}@keyframes rgSh{to{background-position:-200% 0}}'+
   '@keyframes rgBounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-12px)}}@keyframes rgPop{from{transform:scale(.3);opacity:0}to{transform:scale(1);opacity:1}}'+
-  '@media (prefers-reduced-motion:reduce){.rg-ring,.rg-sk,.rg-coins i{animation:none!important}}';
+  '@media (prefers-reduced-motion:reduce){.rg-ring,.rg-coins i,.rg-cv svg *{animation:none!important}.cv-dust{display:none}}';
   s.textContent+=
   '.rg-doors{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%}.rg-door{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 6px;border-radius:12px;border:2px solid var(--gold);background:linear-gradient(#2a2216,#1a150d);color:var(--fg);cursor:pointer}.rg-door:disabled{opacity:.5}.rg-door .dm{display:grid;grid-template-columns:1fr 1fr;gap:4px}.rg-door .dmi{width:42px;height:42px;display:block}.rg-door .dmi .avatar{width:100%;height:100%}.rg-door small{font-size:11px;opacity:.75;text-align:center}'+
   '.rg-body{position:relative}.rg-body.dr{min-height:min(600px,calc(100vw*.58 + 130px))}.rg-ovl{position:absolute;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;padding:8px;background:#05080fd9;backdrop-filter:blur(3px);border-radius:14px;overflow:auto;animation:rgOvIn .25s ease-out}.rg-ovl.out{animation:rgOvOut .2s ease-in forwards;pointer-events:none}.rg-ovl.go{pointer-events:none}.rg-ovl.go .rg-fork{filter:brightness(.7);transition:filter .2s}.rg-ovl.go::after{content:"";position:absolute;width:42px;height:42px;border-radius:50%;border:4px solid #fff4;border-top-color:var(--gold);animation:rgSpin .7s linear infinite}.rg-ovc{width:100%;max-width:780px;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center}.rg-ovc h3{margin:0}@keyframes rgOvIn{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:none}}@keyframes rgOvOut{to{opacity:0;transform:scale(1.02)}}@keyframes rgSpin{to{transform:rotate(360deg)}}'+
@@ -97,7 +106,7 @@ function renderRpg(){
   if(RPG.st){
     var need=rgAssets(RPG.st),show=function(){drawArena();if(CUR==='rpg')modeArrivalDone('rpg')};
     if(AssetGate.ready(need))show();
-    else AssetGate.run(need,{title:'Đang tải trận phiêu lưu',exitLabel:'Ra Đấu trường'}).then(function(ok){if(ok&&RPG.st)show();else showView('battle')});
+    else{rgLoading();if(CUR==='rpg')modeArrivalDone('rpg');AssetGate.run(need,{title:'Đang tải trận phiêu lưu',exitLabel:'Ra Đấu trường',bar:rgLoadBar}).then(function(ok){if(ok&&RPG.st)show();else showView('battle')})}
     return}
   var live=S.inv.filter(function(i){return i.status==='Live'}).sort(function(a,b){return b.level-a.level}),c=rgCfg();
   var h='<div class="panel"><h2>Phiêu lưu <span class="muted small">chế độ theo lượt</span></h2><p class="hint">Đưa 1 Minimon đi một mình, đánh vô hạn tầng. Mỗi lượt chọn 1 trong 4 chiêu (Tackle không giới hạn; 2 chiêu của Minimon tốn PP; 1 chiêu “mượn” cùng hệ, chỉ 5 lần mỗi trận). Bên nào SPE cao hơn ra đòn trước. Hạ quái nhận xu, quái càng lên tầng càng mạnh. HP hồi 1 điểm mỗi '+c.hpMin+' phút; PP chỉ hồi khi qua tầng. Cần HP từ '+c.minHpPct+'% trở lên mới được vào. Có thể rút lui bất cứ lúc nào và giữ xu đã kiếm.</p></div>';
@@ -129,11 +138,40 @@ function rgAssets(st,D){
   return out;
 }
 /* ---------- Vào / tiếp tục ---------- */
-function rgLoading(){
-  var v=rgEl('v-rpg');if(!v)return;
-  v.innerHTML='<div class="rpg"><div class="rg-hud"><span>Đang chuẩn bị trận...</span></div><div class="rg-field rg-ld"><div class="rg-ldc"><div class="rg-ring"></div><div class="rg-ldt">Đang vào Phiêu lưu<span class="rg-dots"></span></div><div class="rg-ldh">Kiểm tra HP, PP và tìm đối thủ</div></div></div>'+
-    '<div class="rg-log"><div class="rg-sk" style="width:70%"></div></div><div class="rg-moves"><div class="rg-sk big"></div><div class="rg-sk big"></div><div class="rg-sk big"></div></div></div>';
+/* Hoạt cảnh đoàn caravan lên đường (vẽ bằng SVG, không cần tải ảnh) */
+function rgCaravan(){
+  function twice(cls,body){return '<g class="'+cls+'">'+body+'<g transform="translate(400 0)">'+body+'</g></g>'}
+  function wheel(x,r){return '<g transform="translate('+x+' '+(178-r)+')"><g class="cv-wheel"><circle r="'+r+'" fill="#3b2715" stroke="#1d1209" stroke-width="3"/><path d="M-'+r+' 0H'+r+'M0 -'+r+'V'+r+'M-'+(r*.7)+' -'+(r*.7)+'L'+(r*.7)+' '+(r*.7)+'M-'+(r*.7)+' '+(r*.7)+'L'+(r*.7)+' -'+(r*.7)+'" stroke="#c99a5b" stroke-width="2"/><circle r="3" fill="#e8c27d"/></g></g>'}
+  function wagon(x,d,flag){return '<g transform="translate('+x+' 0)"><g class="cv-bob" style="animation-delay:'+d+'s">'+
+    '<path d="M6 150C6 108 22 100 42 100S80 108 80 150Z" fill="#efe3c4" stroke="#8a7650" stroke-width="2"/><path d="M24 150C24 112 30 104 34 102M58 150C58 112 54 104 50 102" fill="none" stroke="#b9a577" stroke-width="2"/>'+
+    '<path d="M34 150c0-24 4-32 9-32s9 8 9 32Z" fill="#4a3a24"/><rect y="148" width="86" height="17" rx="3" fill="#8a5a2e" stroke="#3b2715" stroke-width="2"/><path d="M4 156H82" stroke="#b47c42" stroke-width="2"/>'+
+    (flag?'<path d="M44 100V80" stroke="#3b2715" stroke-width="2"/><path d="M44 80l-20 6 20 6Z" fill="#ff5d73"/>':'')+
+    '</g>'+wheel(18,13)+wheel(68,13)+'</g>'}
+  function leg(x,b){return '<g transform="translate('+x+' 160)"><g class="cv-leg'+(b?' b':'')+'"><path d="M0 0V17" stroke="#6b4424" stroke-width="5" stroke-linecap="round"/></g></g>'}
+  var far='<path d="M0 140L60 82L105 128L170 70L240 135L300 95L350 125L400 140V200H0Z" fill="#33456d"/>';
+  var mid='<path d="M0 158Q50 118 100 146T200 148T300 140T400 158V200H0Z" fill="#25403f"/>';
+  var tree=function(x,h){return '<path d="M'+x+' '+(166-h)+'l'+(h*.3)+' '+h+'h-'+(h*.6)+'Z" fill="#1c3330"/>'};
+  var near=tree(30,44)+tree(58,30)+tree(150,38)+tree(245,52)+tree(270,32)+tree(360,40);
+  return '<svg viewBox="0 0 400 200" preserveAspectRatio="xMidYMax slice" aria-hidden="true">'+
+    '<defs><linearGradient id="cvsky" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#1b2644"/><stop offset=".55" stop-color="#6b5080"/><stop offset=".8" stop-color="#f09a63"/></linearGradient></defs>'+
+    '<rect x="-200" y="-200" width="800" height="400" fill="url(#cvsky)"/><circle cx="292" cy="92" r="19" fill="#ffd166"/>'+
+    twice('cv-far',far)+twice('cv-mid',mid)+twice('cv-near',near)+
+    '<rect x="-200" y="166" width="800" height="240" fill="#6d5236"/><path class="cv-road" d="M-40 188H440" stroke="#d9bd86" stroke-width="3" fill="none"/>'+
+    [0,1,2].map(function(i){return '<circle class="cv-dust" cx="'+(76-i*5)+'" cy="'+(174-i*2)+'" r="'+(4+i)+'" fill="#d9bd86" style="animation-delay:'+(i*.4)+'s"/>'}).join('')+
+    /* slime đi bộ phía sau, đeo ba lô */
+    '<g transform="translate(58 165)"><g class="cv-hop"><rect x="-15" y="-10" width="9" height="13" rx="3" fill="#8a5a2e"/><path d="M-11 10C-13 -6 -5 -12 2 -12S14 -5 13 10Z" fill="#5aa9ff" stroke="#1d3f66" stroke-width="1.5"/><circle cx="3" cy="-2" r="2" fill="#0d1220"/><circle cx="9" cy="-2" r="2" fill="#0d1220"/></g></g>'+
+    wagon(80,0,false)+'<path d="M166 160H180M266 160H288" stroke="#3b2715" stroke-width="3"/>'+wagon(178,-.21,true)+
+    /* ngựa kéo */
+    leg(291,0)+leg(299,1)+leg(315,1)+leg(323,0)+
+    '<g class="cv-bob"><ellipse cx="307" cy="155" rx="23" ry="12" fill="#a8703c"/><path d="M318 152L330 130L340 134L330 158Z" fill="#a8703c"/><path d="M329 128l5-9 3 10 13 9q1 7-7 6l-12-6Z" fill="#a8703c"/><path d="M329 129q-11 8-12 21" fill="none" stroke="#3b2715" stroke-width="4" stroke-linecap="round"/><path d="M285 151q-12 3-11 19" fill="none" stroke="#3b2715" stroke-width="4" stroke-linecap="round"/><circle cx="340" cy="136" r="1.8" fill="#0d1220"/>'+
+    '<path d="M342 148v7" stroke="#3b2715" stroke-width="1.5"/><circle cx="342" cy="159" r="4" fill="#ffd166"/><circle cx="342" cy="159" r="9" fill="#ffd166" opacity=".28"/></g></svg>';
 }
+function rgLoading(){
+  var v=rgEl('v-rpg');if(!v)return;rgCss();
+  v.innerHTML='<div class="rpg" style="width:100%"><div class="rg-cv" role="status" aria-live="polite">'+rgCaravan()+'<div class="rg-cvt"><div class="rg-ldt">Đoàn caravan lên đường<span class="rg-dots"></span></div><div class="rg-ldh">Kiểm tra HP, PP và tìm đối thủ</div></div><div class="rg-cvbar"><i></i></div></div></div>';
+  if(CUR==='rpg')v.scrollIntoView({block:'nearest'});
+}
+function rgLoadBar(n,t){var b=document.querySelector('.rg-cvbar i');if(b)b.style.width=(t?Math.round(100*n/t):100)+'%'}
 RPG.buffSel=RPG.buffSel||[];
 function rgStart(iid,btn){
   var unavailable=minimonBusyReason(iid,{training:true,raid:true});if(unavailable){toast(unavailable);return}
@@ -150,7 +188,7 @@ function rgStart(iid,btn){
       if(r.resumed)toast('Tiếp tục lượt phiêu lưu đang chơi.');else if(r.state.buffs&&r.state.buffs.length)toast('Buff: '+r.state.buffs.join(', '));
       renderRpg();
     };
-    AssetGate.run(rgAssets(r.state,r.data),{title:'Đang tải trận phiêu lưu',exitLabel:'Để sau'}).then(function(ok){if(ok)go();else renderRpg()});      /* thoát: lượt vẫn được giữ, bấm Tiếp tục */
+    AssetGate.run(rgAssets(r.state,r.data),{title:'Đang tải trận phiêu lưu',exitLabel:'Để sau',bar:rgLoadBar}).then(function(ok){if(ok)go();else renderRpg()});      /* thoát: lượt vẫn được giữ, bấm Tiếp tục */
   }).catch(function(e){netErr(e);renderRpg()});
 }
 /* ---------- Giao diện trận ---------- */
