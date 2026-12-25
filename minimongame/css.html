@@ -576,4 +576,18 @@ body.logging .slimes.mini{height:70px;opacity:1}
   .panel{padding:10px}
 }
 
+/* Điện thoại xoay ngang (màn thấp): menu chia 2 cột để nhóm Chiến đấu không phải cuộn */
+@media(max-height:520px) and (orientation:landscape){
+ .wrap{width:calc(100% - 108px);margin-left:108px}
+ #tabs{display:grid;grid-template-columns:1fr 1fr;grid-auto-flow:row dense;align-content:start;gap:3px;width:96px;padding:5px}
+ #tabs.expanded{width:246px}
+ #tabs .tabs-toggle{grid-column:1/-1;height:34px;margin:0 auto}
+ #tabs .tgrp.open{grid-column:1/-1}
+ #tabs .tgrp .tgl{width:100%!important;height:32px!important;min-height:32px!important}
+ #tabs .tgrp .tgl:after{display:none}
+ #tabs:not(.expanded) .tgrp .tgl{justify-content:center}
+ #tabs.expanded .tgrp .tgl{gap:6px;padding:2px 6px;font-size:10px;letter-spacing:.02em;text-align:left;line-height:1.1}
+ #tabs .tgrp.open .tgr{display:grid!important;grid-template-columns:1fr 1fr;gap:3px;padding:2px 0!important}
+ #tabs .tgrp .tab{width:100%!important;min-width:0!important;height:32px!important;min-height:32px!important;margin:0!important}
+}
 </style>
