@@ -207,7 +207,7 @@ function buildCatalog(sheets: Record<string, unknown[][]>) {
     return { id: text(field(row, 'ID')), ten: text(field(row, 'Ten')), he: speciesTypes[0], he2: speciesTypes[1] || '',
       hp_base: number(field(row, 'HP_base'), 450), atk_base: number(field(row, 'ATK_base'), 40), def_base: number(field(row, 'DEF_base'), 40),
       satk_base: number(field(row, 'SATK_base'), number(field(row, 'ATK_base'), 40)), sdef_base: number(field(row, 'SDEF_base'), number(field(row, 'DEF_base'), 40)),
-      spe_base: number(field(row, 'SPE_base'), 40), crit_base: number(field(row, 'CRIT_base'), 5), grow: number(field(row, 'Grow'), 7), evoLev: number(field(row, 'EvoLev')),
+      spe_base: number(field(row, 'SPE_base'), 40), steps: number(field(row, 'StaticMove'), 0), crit_base: number(field(row, 'CRIT_base'), 5), grow: number(field(row, 'Grow'), 7), evoLev: number(field(row, 'EvoLev')),
       move1: text(field(row, 'Move1')), move2: text(field(row, 'Move2')), range_basic: number(field(row, 'Range_basic'), 50), gia: number(field(row, 'GiaMua'), 100),
       doHiem: text(field(row, 'DoHiem'), 'Common'), moTa: text(field(row, 'MoTa')), spriteSheetId: sprite === 'PASTE_DRIVE_FILE_ID_OF_PNG_HERE' ? '' : assetRef(sprite, assetNames),
       iconId: text(field(row, 'IconId')), sizeScale: Math.max(.3, Math.min(4, size >= 10 ? size / 100 : size)),

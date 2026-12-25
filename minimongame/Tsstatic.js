@@ -52,7 +52,7 @@ function tsData_(stage, monList) {
     });
     (monList || minimonList_()).forEach(function (s) {
       mons[s.id] = { id: s.id, ten: s.ten, he: s.he, he2: s.he2, hp_base: s.hp_base, atk_base: s.atk_base, def_base: s.def_base, satk_base: s.satk_base, sdef_base: s.sdef_base,
-        spe_base: s.spe_base, crit_base: s.crit_base, grow: s.grow, move1: s.move1, move2: s.move2, doHiem: s.doHiem };
+        spe_base: s.spe_base, steps: s.steps, crit_base: s.crit_base, grow: s.grow, move1: s.move1, move2: s.move2, doHiem: s.doHiem };
       ids.push(s.id);
     });
     var drops = [];

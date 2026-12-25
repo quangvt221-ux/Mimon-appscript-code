@@ -378,6 +378,7 @@ function minimonRead_() {
       satk_base: num_(g(r, 'SATK_base'), num_(g(r, 'ATK_base'), 40)),   // trống thì lấy bằng ATK_base
       sdef_base: num_(g(r, 'SDEF_base'), num_(g(r, 'DEF_base'), 40)),   // trống thì lấy bằng DEF_base
       spe_base: num_(g(r, 'SPE_base'), 40),
+      steps: num_(g(r, 'StaticMove'), 0),      // số ô đi ở Chiến thuật (trống = theo SPE)
       crit_base: num_(g(r, 'CRIT_base'), 5),
       grow: num_(g(r, 'Grow'), 7),
       evoLev: num_(g(r, 'EvoLev'), 0),
