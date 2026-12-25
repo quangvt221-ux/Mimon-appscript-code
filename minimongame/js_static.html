@@ -981,6 +981,10 @@ function tsCounterHtml(a, d, mi, aPos, fc) {
   if (back.why) return '';
   return '<br><span class="dn">⟲ Bị phản đòn: ' + back.lo + '–' + back.hi + '</span> (máu bạn ' + Math.round(a.hp) + (back.hi >= a.hp ? ', <span class="dn">có thể gục</span>' : '') + ')';
 }
+/* Thông số đối thủ đang chọn đánh (S3) */
+function tsFoeHtml(u) {
+  return '<div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--line)"><div style="display:flex;gap:6px;justify-content:space-between;flex-wrap:wrap"><span>Đối thủ: <b>' + esc(u.ten) + '</b> ' + chips({ he: u.type, he2: u.type2 }) + '</span><span>' + Math.round(u.hp) + '/' + Math.round(u.maxhp) + ' HP</span></div><div>' + (tsBadges(u) ? tsBadgesText(u) : '<span class="muted small">Không có hiệu ứng</span>') + '</div>' + tsStatsHtml(u) + '</div>';
+}
 function tsPanel() {
   var g = TS.g, p = $('#tg-pn'); if (!p) return; var st = g.st, h = '';
   var sel = g.sel, u = sel && tsUnit(st, sel.uid);
@@ -1000,7 +1004,7 @@ function tsPanel() {
       else if (tgU && mi2) {
         var aoeN = 0; if (mi2.aoe) st.units.forEach(function (o) { if (o.hp > 0 && o !== u && o.side !== u.side && tsHitCell(mi2, atFrom, o) >= 0) aoeN++; });
         var fc = tsDmgPreview(st, g.D, u, tgU, sel.mi), nm = fc.mult > 1 ? '<span class="up">▲ Hiệu quả</span>' : (fc.mult === 0 ? '<span class="dn">Vô hiệu</span>' : (fc.mult < 1 ? '<span class="dn">▼ Ít hiệu quả</span>' : 'Bình thường'));
-        h += '<div class="tsfc"><b>' + esc(mi2.mv.ten) + '</b> → <b>' + esc(tgU.ten) + '</b> Lv' + tgU.lv + '<br>' + (fc.why ? '<span class="dn">' + fc.why + '</span>' : fc.status ? 'Chiêu trạng thái' : 'Sát thương <b>' + fc.lo + '–' + fc.hi + '</b> · ' + nm + ' · Trúng ' + fc.hit + '% · Chí mạng ' + fc.crit + '%' + (fc.crit > 0 ? ' (tới ' + fc.critHi + ')' : '') + (fc.guard ? '<br>🛡 Giáp địch đỡ ' + fc.guard : '') + (fc.extra ? '<br>Chiêu có thể đánh thêm đòn (chưa cộng vào số trên)' : '') + '<br>Máu địch: ' + Math.round(tgU.hp) + ' → <b>' + Math.max(0, Math.round(tgU.hp - fc.hi)) + '–' + Math.max(0, Math.round(tgU.hp - fc.lo)) + '</b>') + (mi2.splash ? '<br>✸ Nổ lan sang 4 ô quanh mục tiêu' : '') + tsCounterHtml(u, tgU, sel.mi, atFrom, fc) + (mi2.aoe ? '<br>✸ AoE: đánh ' + aoeN + ' kẻ địch trong tầm, mỗi mục tiêu tung xúc xắc trúng riêng' : '') + '</div>';
+        h += '<div class="tsfc"><b>' + esc(mi2.mv.ten) + '</b> → <b>' + esc(tgU.ten) + '</b> Lv' + tgU.lv + '<br>' + (fc.why ? '<span class="dn">' + fc.why + '</span>' : fc.status ? 'Chiêu trạng thái' : 'Sát thương <b>' + fc.lo + '–' + fc.hi + '</b> · ' + nm + ' · Trúng ' + fc.hit + '% · Chí mạng ' + fc.crit + '%' + (fc.crit > 0 ? ' (tới ' + fc.critHi + ')' : '') + (fc.guard ? '<br>🛡 Giáp địch đỡ ' + fc.guard : '') + (fc.extra ? '<br>Chiêu có thể đánh thêm đòn (chưa cộng vào số trên)' : '') + '<br>Máu địch: ' + Math.round(tgU.hp) + ' → <b>' + Math.max(0, Math.round(tgU.hp - fc.hi)) + '–' + Math.max(0, Math.round(tgU.hp - fc.lo)) + '</b>') + (mi2.splash ? '<br>✸ Nổ lan sang 4 ô quanh mục tiêu' : '') + tsCounterHtml(u, tgU, sel.mi, atFrom, fc) + (mi2.aoe ? '<br>✸ AoE: đánh ' + aoeN + ' kẻ địch trong tầm, mỗi mục tiêu tung xúc xắc trúng riêng' : '') + tsFoeHtml(tgU) + '</div>';
       }
       if (mi2) h += '<div class="tsmi"><b>' + esc(mi2.mv.ten) + '</b> ' + chip(mi2.mv.he) + '<br>' + (mi2.mv.power > 0 ? 'Mạnh ' + mi2.mv.power + (mi2.mv.category ? ' · ' + mi2.mv.category : '') : 'Hiệu ứng') + (mi2.mv.accuracy ? ' · Chính xác ' + mi2.mv.accuracy + '%' : '') + ' · ' + (mi2.self ? 'tự dùng' : 'tầm ' + esc(tsRangeName(mi2.shape)) + (mi2.aoe ? ' (AoE)' : '') + (mi2.splash ? ' (nổ lan)' : '')) + (mi2.cdTurns > 1 ? ' · hồi ' + mi2.cdTurns + ' lượt' : '') + tsFxHtml(mi2) + '</div>';
     } else if (side && u.done) h += '<div class="muted small" style="margin-top:6px">Minimon này đã hành động.</div><div class="tsact"><button class="btn" data-tcancel="1">Đóng</button></div>';
