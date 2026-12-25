@@ -87,6 +87,61 @@ function rgCss(){
   '.rg-log .u{color:#9ecbff;font-weight:700}.rg-log .o{color:#ffb28a;font-weight:700}.rg-log .hit{padding-left:12px}.rg-log .sup{color:#ff7b7b;font-weight:800}.rg-log .wk{color:#ffb454}.rg-log .zr{color:#9aa5b8}.rg-log .cr{color:#ffe45c;font-weight:800}'+
   '.rg-log .stt{padding-left:12px;color:#d6a6ff}.rg-log .gd{padding-left:12px;color:#7dffa6}.rg-log .bd{padding-left:12px;color:#ff9a9a}.rg-log .gl{color:var(--gold);font-weight:700}';
   s.textContent+='.rg-wxb,.rg-wxf{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;border-radius:14px}.rg-wxb{z-index:0}.rg-wxf{z-index:1}.rg-wxc{font-size:12px;font-weight:800;color:#cfe8ff;background:rgba(40,90,130,.55);border:1px solid rgba(160,210,255,.45);border-radius:999px;padding:1px 9px;white-space:nowrap}.rg-wxc:empty{display:none}';
+
+  /* ===== RPG wide battle stage: info left, battlefield center, moves/log right ===== */
+  s.textContent+='
+  .rpg{width:100%;max-width:none;margin:0;display:grid;grid-template-columns:176px minmax(0,1fr);gap:10px;align-items:stretch}
+  .rg-meta{min-width:0;grid-column:1;grid-row:1}
+  .rg-meta .rg-hud{height:100%;min-height:220px;display:flex;flex-direction:column;align-items:stretch;gap:9px;padding:12px;background:linear-gradient(160deg,#1a2335,var(--panel));border:1px solid var(--line)}
+  .rg-meta-title{font-size:10px;letter-spacing:.14em;font-weight:900;color:var(--mute)}
+  .rg-meta-row{display:flex;flex-direction:column;gap:0;padding:7px 8px;border-radius:9px;background:rgba(255,255,255,.045)}
+  .rg-meta-row span{font-size:10px;color:var(--mute)}.rg-meta-row b{font-size:18px;line-height:1.2}
+  .rg-meta-state{font-size:11px;line-height:1.35;color:#b9c8e2;overflow-wrap:anywhere}
+  .rg-meta-foot{margin-top:auto;display:flex;flex-direction:column;align-items:stretch;gap:7px}
+  .rg-meta-foot #rg-sync{min-height:14px;font-size:10px}
+  .rg-meta-foot #rg-fast{width:100%}
+  .rg-meta .rg-wxc{align-self:flex-start;white-space:normal}
+  .rg-body{grid-column:2;grid-row:1;display:grid;grid-template-columns:minmax(0,1fr) minmax(270px,310px);grid-template-rows:minmax(0,1fr);gap:10px;align-items:stretch;min-width:0}
+  .rg-body>.rg-field{grid-column:1;grid-row:1;min-height:clamp(390px,68vh,760px);height:100%;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"mi fi" "ms fs";align-items:start;align-content:space-between;padding:14px}
+  .rg-body .rg-sp.me,.rg-body .rg-sp.foe{align-self:end;justify-self:center;width:calc(clamp(145px,17vw,245px)*var(--sz,1))}
+  .rg-body .rg-info{background:rgba(10,14,22,.82);padding:9px 11px}
+  .rg-controls{grid-column:2;grid-row:1;min-width:0;display:flex;flex-direction:column;gap:8px}
+  .rg-controls>#rg-ctl{min-width:0}
+  .rg-controls .rg-moves{display:grid;grid-template-columns:minmax(0,1fr);gap:7px}
+  .rg-controls .rg-mv{min-height:68px;padding:8px 10px}
+  .rg-controls .rg-mv b{font-size:13px}
+  .rg-controls .rg-act{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .rg-controls .rg-act>span{flex:1 1 100%;font-size:10px}
+  .rg-controls .rg-log{min-height:110px;max-height:clamp(130px,26vh,250px);overflow:auto;padding:8px 10px;font-size:12px}
+  .rg-controls .rg-ovl{position:relative;inset:auto;min-height:220px}
+  @media(max-width:1050px){
+    .rpg{grid-template-columns:150px minmax(0,1fr);gap:8px}
+    .rg-body{grid-template-columns:minmax(0,1fr) 260px;gap:8px}
+    .rg-body .rg-sp.me,.rg-body .rg-sp.foe{width:calc(clamp(120px,15vw,190px)*var(--sz,1))}
+  }
+  @media(max-width:760px){
+    .rpg{grid-template-columns:minmax(0,1fr)}
+    .rg-meta{grid-column:1;grid-row:1}
+    .rg-meta .rg-hud{height:auto;min-height:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:8px}
+    .rg-meta-title{grid-column:1/-1}
+    .rg-meta-row{padding:5px 7px}
+    .rg-meta-row b{font-size:15px}
+    .rg-meta-state,.rg-meta .rg-wxc{grid-column:1/-1}
+    .rg-meta-foot{grid-column:1/-1;display:flex;flex-direction:row;align-items:center;justify-content:space-between;margin:0}
+    .rg-meta-foot #rg-fast{width:auto}
+    .rg-body{grid-column:1;grid-row:2;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto}
+    .rg-body>.rg-field{grid-column:1;grid-row:1;min-height:clamp(300px,52vh,520px)}
+    .rg-controls{grid-column:1;grid-row:2}
+    .rg-controls .rg-moves{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .rg-controls .rg-log{max-height:180px}
+  }
+  @media(max-width:440px){
+    .rg-controls .rg-moves{grid-template-columns:minmax(0,1fr)}
+    .rg-body>.rg-field{min-height:280px}
+    .rg-body .rg-sp.me,.rg-body .rg-sp.foe{width:calc(clamp(95px,26vw,135px)*var(--sz,1))}
+  }
+  @media(prefers-reduced-motion:reduce){.rg-body .rg-bar i{transition:none}}
+  ';
   document.head.appendChild(s);
 }
 rgCss();
@@ -284,9 +339,9 @@ function rgSide(side){
 }
 function drawArena(){
   var v=rgEl('v-rpg'),st=RPG.st;
-  v.innerHTML='<div class="rpg"><div class="rg-hud"><span>Tầng <b id="rg-fl"></b></span><span>Xu kiếm được: <b id="rg-gold" style="color:var(--gold)">'+st.gold+'</b></span><span class="muted small" id="rg-ord"></span><span class="rg-wxc" id="rg-wx"></span><span class="sp"></span><span class="muted small" id="rg-sync"></span><button class="btn small" id="rg-fast" data-rgfast="1">'+(RPG.fast?'Nhanh: bật':'Nhanh: tắt')+'</button></div>'+
+  v.innerHTML='<div class="rpg"><aside class="rg-meta"><div class="rg-hud"><div class="rg-meta-title">PHIÊU LƯU</div><div class="rg-meta-row"><span>Tầng</span><b id="rg-fl"></b></div><div class="rg-meta-row"><span>Xu kiếm được</span><b id="rg-gold" style="color:var(--gold)">'+st.gold+'</b></div><div class="rg-meta-state" id="rg-ord"></div><div class="rg-wxc" id="rg-wx"></div><div class="rg-meta-foot"><span class="muted small" id="rg-sync"></span><button class="btn small" id="rg-fast" data-rgfast="1">'+(RPG.fast?'Nhanh: bật':'Nhanh: tắt')+'</button></div></div></aside>'+
     '<div class="rg-body"><div class="rg-field" id="rg-field">'+rgSide('foe')+'<div class="rg-sp foe" id="rg-foes"></div><div class="rg-sp me" id="rg-mes"></div>'+rgSide('me')+'</div>'+
-    '<div id="rg-ctl"></div><div class="rg-act"><span class="muted small">Phím 1-4 chọn chiêu · chiêu có nhãn “mượn” chỉ dùng được 5 lần</span><button class="btn small" id="rg-retire" data-rgretire="1">Rút lui</button></div><div class="rg-log" id="rg-log"></div></div></div>';
+    '<aside class="rg-controls"><div id="rg-ctl"></div><div class="rg-act"><span class="muted small">Phím 1-4 chọn chiêu · “mượn” tối đa 5 lần</span><button class="btn small" id="rg-retire" data-rgretire="1">Rút lui</button></div><div class="rg-log" id="rg-log"></div></aside></div></div>';
   rgPlace('me',st.me);rgPlace('foe',st.foe);rgSetInfo('me',st.me);rgSetInfo('foe',st.foe);rgBg();
   if(rgIsTr(st))rgShowTreasure();else if((st.phase==='cont'||st.phase==='door')&&!st.over){var d=rgEl('rg-foes');if(d)d.classList.add('faint');rgState('foe','die')}
   var fi0=rgEl('rg-foei');if(fi0)fi0.style.visibility=(st.phase==='door'&&!st.over)?'hidden':'';
