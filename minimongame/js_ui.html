@@ -69,7 +69,10 @@ document.head.appendChild(st)})();
 
 function showView(v){
   modeArrivalBegin(v);CUR=v;document.body.dataset.view=v;playMusic('menu');
-  $$('.tab').forEach(function(t){t.setAttribute('aria-selected',t.dataset.v===v?'true':'false')});
+  $('.tab').forEach(function(t){t.setAttribute('aria-selected',t.dataset.v===v?'true':'false')});
+  var nav=$('#tabs'),grp=(v==='battle'||v==='rpg'||v==='ts'||v==='td'||v==='gc'||v==='raid'||v==='dungeon'||v==='action')?'play':'mng';
+  if(nav){$('.tabs .tgrp').forEach(function(g){var active=g.classList.contains(grp);g.classList.toggle('active-group',active);if(nav.classList.contains('expanded'))g.classList.toggle('open',active)});}
+
   ['battle','ts','td','gacha','shop','shopi','bag','rpg','inv','team','hub','gc','raid','dungeon','action','room','gal','manage'].forEach(function(n){var e=$('#v-'+n);if(e)e.hidden=(n!==v)});
   if(v==='battle'){renderBattle();modeArrivalDone('battle')}if(v==='ts'){renderTs();modeArrivalDone('ts')}if(v==='td')renderTd();if(v==='gacha')renderGacha();if(v==='shop')renderShop();if(v==='shopi')renderShopI();if(v==='bag')renderBag();if(v==='rpg')renderRpg();if(v==='inv')renderInv();if(v==='team')renderTeamView();if(v==='hub')renderHub();if(v==='gc')renderGc();if(v==='raid')renderRaid();if(v==='dungeon')renderDungeon();if(v==='action'){renderAction();modeArrivalDone('action')}if(v==='room')renderRoom();if(v==='gal')renderGallery();if(v==='manage')renderManage();
 }
@@ -1036,14 +1039,23 @@ function importJson(txt){
 }
 
 
-/* Thanh menu dọc: mở rộng/thu gọn bằng nút ☰; chọn mục vẫn dùng showView hiện có. */
+/* Sidebar: chỉ mở một nhóm tại một thời điểm, không cuộn dọc. */
 document.addEventListener('click',function(e){
-  var b=e.target&&e.target.closest?e.target.closest('#tabs-toggle'):null;
-  if(b){
-    var n=document.getElementById('tabs'),on=n&&n.classList.toggle('expanded');
-    b.setAttribute('aria-expanded',on?'true':'false');
-    b.setAttribute('aria-label',on?'Thu gọn menu':'Mở rộng menu');
-    b.title=on?'Thu gọn menu':'Mở rộng menu';
+  var toggle=e.target&&e.target.closest?e.target.closest('#tabs-toggle'):null;
+  if(toggle){
+    var nav=document.getElementById('tabs'),on=nav&&nav.classList.toggle('expanded');
+    toggle.setAttribute('aria-expanded',on?'true':'false');
+    toggle.setAttribute('aria-label',on?'Thu gọn menu':'Mở rộng menu');
+    toggle.title=on?'Thu gọn menu':'Mở rộng menu';
+    if(nav&&on){var active=nav.querySelector('.tgrp.active-group');nav.querySelectorAll('.tgrp').forEach(function(g){g.classList.toggle('open',g===active)})}
+    return;
+  }
+  var group=e.target&&e.target.closest?e.target.closest('[data-nav-group]'):null;
+  if(group){
+    var nav2=document.getElementById('tabs'),target=group.closest('.tgrp'),was=target.classList.contains('open');
+    nav2.querySelectorAll('.tgrp').forEach(function(g){g.classList.remove('open')});
+    if(!was)target.classList.add('open');
+    nav2.querySelectorAll('[data-nav-group]').forEach(function(b){b.setAttribute('aria-expanded',b.closest('.tgrp').classList.contains('open')?'true':'false')});
     return;
   }
 });
