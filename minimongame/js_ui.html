@@ -71,7 +71,7 @@ function showView(v){
   modeArrivalBegin(v);CUR=v;document.body.dataset.view=v;playMusic('menu');
   $('.tab').forEach(function(t){t.setAttribute('aria-selected',t.dataset.v===v?'true':'false')});
   var nav=$('#tabs'),grp=(v==='battle'||v==='rpg'||v==='ts'||v==='td'||v==='gc'||v==='raid'||v==='dungeon'||v==='action')?'play':'mng';
-  if(nav){$('.tabs .tgrp').forEach(function(g){var active=g.classList.contains(grp);g.classList.toggle('active-group',active);if(nav.classList.contains('expanded'))g.classList.toggle('open',active)});}
+  if(nav){$('.tabs .tgrp').forEach(function(g){var active=g.classList.contains(grp);g.classList.toggle('active-group',active);if(nav.classList.contains('expanded'))g.classList.toggle('open',active);var b=g.querySelector('[data-nav-group]');if(b)b.setAttribute('aria-expanded',nav.classList.contains('expanded')&&active?'true':'false')});}
 
   ['battle','ts','td','gacha','shop','shopi','bag','rpg','inv','team','hub','gc','raid','dungeon','action','room','gal','manage'].forEach(function(n){var e=$('#v-'+n);if(e)e.hidden=(n!==v)});
   if(v==='battle'){renderBattle();modeArrivalDone('battle')}if(v==='ts'){renderTs();modeArrivalDone('ts')}if(v==='td')renderTd();if(v==='gacha')renderGacha();if(v==='shop')renderShop();if(v==='shopi')renderShopI();if(v==='bag')renderBag();if(v==='rpg')renderRpg();if(v==='inv')renderInv();if(v==='team')renderTeamView();if(v==='hub')renderHub();if(v==='gc')renderGc();if(v==='raid')renderRaid();if(v==='dungeon')renderDungeon();if(v==='action'){renderAction();modeArrivalDone('action')}if(v==='room')renderRoom();if(v==='gal')renderGallery();if(v==='manage')renderManage();
