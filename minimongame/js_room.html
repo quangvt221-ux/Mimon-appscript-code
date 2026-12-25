@@ -323,9 +323,24 @@ function roomDrawDummy(g,rm,W,H,wob){
   else{g.fillStyle='#6b4a2b';g.fillRect(-4,-120,8,120);g.fillStyle='#c8553d';g.beginPath();g.ellipse(0,-70,26,44,0,0,Math.PI*2);g.fill();g.strokeStyle='#00000040';g.lineWidth=2;g.stroke();g.fillStyle='#ffffff30';g.beginPath();g.ellipse(-8,-86,8,16,.3,0,Math.PI*2);g.fill()}
   g.restore();
 }
+/* Điểm chân dùng chung cho vẽ bóng và tính thứ tự che khuất.
+   Sprite chuẩn chiếm khoảng 70% khung; chân nằm gần 90% chiều cao frame.
+   Với Minimon mẫu (không có spritesheet), lấy đáy thân elip làm điểm tiếp đất. */
+function roomMonFootY(u,sp,t){
+  var R=34*sizeOf(sp),dw=R*3.4,use=u.st==='use',moving=u.st==='walk'||u.st==='approach'||u.st==='tofurn';
+  var ub=(use&&u.fid==='F_TA')?Math.abs(Math.sin(t*5))*7:(use&&u.fid==='F_RUN'?Math.abs(Math.sin(t*9))*3:0);
+  if(sp&&spriteFor(sp))return u.y-ub+dw*.10;
+  var bob=moving?Math.sin(t*14)*3:Math.sin(t*3)*1.5;
+  return u.y-ub+R*.02+bob;
+}
+function roomFurnFootY(f,W,H){
+  var p=RF.pos[f.id];if(!p)return H;
+  var sc=p[2]*H/300;
+  return p[1]*H+4*sc; /* cạnh đáy ảnh dụng cụ / điểm chạm sàn */
+}
 function roomDrawMon(g,u,sp,t){
-  var R=34*sizeOf(sp),dw=R*3.4,img=sp?spriteFor(sp):null,use=u.st==='use',moving=u.st==='walk'||u.st==='approach'||u.st==='tofurn',atk=u.st==='attack',lx=(atk?(u.lunge||0)*u.face:0),ub=(use&&u.fid==='F_TA')?Math.abs(Math.sin(t*5))*7:(use&&u.fid==='F_RUN'?Math.abs(Math.sin(t*9))*3:0);
-  g.fillStyle='rgba(0,0,0,.28)';g.beginPath();g.ellipse(u.x,u.y+4,R*.8,R*.28,0,0,Math.PI*2);g.fill();
+  var R=34*sizeOf(sp),dw=R*3.4,img=sp?spriteFor(sp):null,use=u.st==='use',moving=u.st==='walk'||u.st==='approach'||u.st==='tofurn',atk=u.st==='attack',lx=(atk?(u.lunge||0)*u.face:0),ub=(use&&u.fid==='F_TA')?Math.abs(Math.sin(t*5))*7:(use&&u.fid==='F_RUN'?Math.abs(Math.sin(t*9))*3:0),footY=roomMonFootY(u,sp,t);
+  g.fillStyle='rgba(0,0,0,.28)';g.beginPath();g.ellipse(u.x,footY,R*.8,R*.28,0,0,Math.PI*2);g.fill();
   g.save();g.translate(u.x+lx,u.y-ub);
   if(img){
     var fw=sp.frameW||256,fh=sp.frameH||256,fps=sp.animFps||8,kk=img.naturalWidth/((sp.sheetCols||4)*fw)||1;fw*=kk;fh*=kk;
@@ -353,10 +368,22 @@ function roomLoop(ts){
     rm.slots.forEach(function(s,i){if(!s)return;var u=roomUnit(rm,s,i,W,H);roomUpdateUnit(u,dt,rm,W,H,key+s.iid);list.push(u)});
     roomDrawBg(g,rm,W,H);roomDrawDummy(g,rm,W,H,wob);
     var ld=ROOM.imgs[rm.imageId];if(rm.imageId&&ld&&!ld.done){g.fillStyle='rgba(10,14,22,.75)';g.fillRect(8,8,150,22);g.fillStyle='#cfd8ea';g.font='bold 12px sans-serif';g.fillText('Đang tải hình phòng'+'...'.slice(0,1+Math.floor(t*2)%3),16,23);LoadFx.egg(g,W/2,H*.4,22,t)}
+    /* Sắp xếp theo chân Minimon và chân đế dụng cụ, không dùng tâm/gốc sprite.
+       Y nhỏ (phía sau) vẽ trước; Y lớn (phía trước) vẽ sau. */
     var dr=[];
-    list.forEach(function(u){dr.push({y:u.y,u:u})});
-    ((ROOM.st&&ROOM.st.furnCat)||[]).forEach(function(f,i){var p=RF.pos[f.id];if(!p)return;var own=(rm.furn||[]).indexOf(f.id)>=0,act=own&&list.some(function(u){return u.st==='use'&&u.fid===f.id});dr.push({y:p[1]*H,f:f,own:own,act:act,i:i})});
-    dr.sort(function(a,b){return a.y-b.y}).forEach(function(o){if(o.u)roomDrawMon(g,o.u,getSp(o.u.sid),t);else roomDrawFurn(g,o.f,o.i,o.own,o.act,W,H,t)});
+    list.forEach(function(u){
+      var sp=getSp(u.sid);
+      dr.push({depthY:roomMonFootY(u,sp,t),tie:1,u:u});
+    });
+    ((ROOM.st&&ROOM.st.furnCat)||[]).forEach(function(f,i){
+      if(!RF.pos[f.id])return;
+      var own=(rm.furn||[]).indexOf(f.id)>=0,act=own&&list.some(function(u){return u.st==='use'&&u.fid===f.id});
+      dr.push({depthY:roomFurnFootY(f,W,H),tie:0,f:f,own:own,act:act,i:i});
+    });
+    dr.sort(function(a,b){return (a.depthY-b.depthY)||(a.tie-b.tie)}).forEach(function(o){
+      if(o.u)roomDrawMon(g,o.u,getSp(o.u.sid),t);
+      else roomDrawFurn(g,o.f,o.i,o.own,o.act,W,H,t);
+    });
     roomDrawLv(g,rm,W,H);
     var ps=ROOM.parts[key]||[];
     ps.forEach(function(p){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=260*dt;p.l-=dt;g.globalAlpha=Math.max(0,p.l*2);g.fillStyle=p.c;g.fillRect(p.x-2,p.y-2,5,5)});
