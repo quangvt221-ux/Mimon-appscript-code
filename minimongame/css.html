@@ -549,7 +549,8 @@ body.logging .slimes.mini{height:70px;opacity:1}
 #tabs.expanded .tgrp.play .tab{flex-basis:31px!important;height:31px!important;min-height:31px!important}
 #tabs:not(.expanded) .tgrp.play .tab{flex-basis:34px!important;height:34px!important;min-height:34px!important}
 @media(max-width:700px){
-  body{padding-bottom:max(14px,env(safe-area-inset-bottom,0px))}
+  body{padding-top:max(14px,env(safe-area-inset-top,0px));padding-bottom:max(14px,env(safe-area-inset-bottom,0px))}
+  #tabs{left:max(5px,env(safe-area-inset-left,0px));top:max(6px,env(safe-area-inset-top,0px));bottom:max(6px,env(safe-area-inset-bottom,0px))}
   .wrap{min-width:0}
   .top{align-items:flex-start;gap:8px}
   .top>.row{width:100%;min-width:0;gap:6px}
