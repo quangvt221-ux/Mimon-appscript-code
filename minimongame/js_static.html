@@ -107,7 +107,16 @@ var TS_TERR = { M: ['🪨', 'Tường: không đi vào được'], N: ['〰', '�
     '.tsteam{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.tsteam button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 4px;border-radius:12px;border:2px solid var(--line);background:var(--panel2);color:var(--fg);font:inherit;min-height:84px}'+
     '.tsteam button .avatar{width:44px;height:44px}.tsteam button.done{opacity:.5}.tsteam button.on{border-color:#ffe45e}.tsteam button small{font-size:11px;color:var(--mute)}.tsteam .bar{width:100%;height:7px;border-radius:4px;background:#0b0e16;overflow:hidden}.tsteam .bar i{display:block;height:100%;background:#2fbf62}'+
     '.tsbadge{display:inline-flex;align-items:center;gap:2px;font-size:12px;background:#10131a;border:1px solid var(--line);border-radius:999px;padding:1px 7px;margin:2px 3px 0 0}'+
-    '@media (min-aspect-ratio:13/10){.tsg-main{flex-direction:row;align-items:flex-start;justify-content:center;gap:10px;padding:6px}.tsg-side{max-width:420px;height:100%}.tslog .lgb{height:150px}}'+
+    '.tsg.wide .tsg-main{flex-direction:row;align-items:flex-start;justify-content:center;gap:10px;padding:6px;min-height:0}.tsg.wide .tsg-side{flex:none;width:var(--sw);max-width:none;height:100%}.tsg.wide .tsg-panel{flex:0 1 auto}.tsg.wide .tslog{flex:1 1 130px;min-height:130px}.tsg.wide .tslog .lgb{flex:1;height:auto;min-height:0}.tsg.wide .tslog.min{flex:none;min-height:0}'+
+    '.tu:not(.hascv) .sp>.avatar{transform:scale(.62)!important}'+
+    '#tsb-bb{position:absolute;left:0;top:0;width:0;height:0;z-index:220}#tsg.busy #tsb-bb{display:none}.tsbb{position:absolute;display:flex;gap:5px;align-items:center;transform:translate(-50%,-100%);white-space:nowrap}.tsbb.feet{transform:translate(-50%,0)}'+
+    '.tsbb button{min-height:42px;min-width:42px;padding:3px 11px;border-radius:999px;border:2px solid #fff;background:#1c2438f2;color:#fff;font:inherit;font-size:13px;font-weight:800;line-height:1.1;box-shadow:0 4px 12px #000a;display:flex;flex-direction:column;align-items:center;justify-content:center}.tsbb button small{font-size:10px;font-weight:700;opacity:.8}.tsbb button.pri{background:#d9443c}.tsbb button.go{background:#2fae5c}.tsbb button.on{background:#ffe45e;color:#10131a;border-color:#fff}.tsbb button.x{padding:0;border-width:1px;opacity:.9}'+
+    '.tov.atk::before{content:"⚔️";position:absolute;left:50%;top:0;transform:translate(-50%,-75%);font-size:calc(var(--cs)*.5);line-height:1;filter:drop-shadow(0 0 3px #000);animation:tsSw2 .6s infinite alternate;z-index:3}@keyframes tsSw2{to{transform:translate(-50%,-95%) scale(1.12)}}'+
+    '.tsst{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-top:8px}.tsst div{background:#10131a;border:1px solid var(--line);border-radius:9px;padding:4px 8px;display:flex;justify-content:space-between;align-items:baseline;gap:6px;font-size:13px}.tsst b{font-size:11px;color:var(--mute)}.tsst .up{color:#7dffa0}.tsst .dn{color:#ff8a8a}'+
+    '#tsg:not(.wide) .tspn{display:flex;flex-direction:column}#tsg:not(.wide) .tspn>*{flex:none}#tsg:not(.wide) .tspn>.tsfc{order:-1;margin:0 0 8px}'+
+    '.tsmi{margin-top:8px;padding:8px 10px;border-radius:12px;background:var(--panel2);border:1px solid var(--line);line-height:1.45;font-size:13px}'+
+    '.tsas{position:absolute;left:6px;top:6px;z-index:210;display:flex;align-items:center;gap:7px;padding:4px 10px;border-radius:999px;background:#0b0e16e6;border:1px solid var(--line);font-size:12px;font-weight:800}.tsas i{width:70px;height:6px;border-radius:4px;background:#2a3147;overflow:hidden}.tsas i b{display:block;height:100%;background:#ffe45e}.tsas.err{border-color:#ff8a8a}.tsas button{min-height:30px;padding:0 10px;font-size:12px}'+
+
     '.tsres{position:fixed;inset:0;z-index:90;background:rgba(6,8,14,.94);overflow-y:auto;display:flex;justify-content:center;padding:14px;animation:ubFade .2s}'+
     '.tsres .tsbx{width:min(560px,100%);margin:auto;display:flex;flex-direction:column;gap:12px;text-align:center;aspect-ratio:auto;overflow:visible}.tsres h2{font-family:var(--f-display);font-size:clamp(34px,11vw,54px);margin:0}'+
     '.tsres .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;text-align:left}.tsres .rw{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid #ffffff12;font-size:17px}.tsres .rw:last-child{border:0}'+
@@ -119,7 +128,8 @@ var TS_TERR = { M: ['🪨', 'Tường: không đi vào được'], N: ['〰', '�
   st.textContent += `
   @media(max-width:560px){
     .tsg-top{flex-wrap:wrap;gap:5px;padding:6px 7px}
-    .tsg-top .ttl{flex:1 1 100%;font-size:14px}
+    .tsg-top .ttl{flex:1 1 calc(100% - 60px);font-size:14px}
+    .tsg-top #tg-quit{flex:0 0 44px}
     .tsg-top .ttl small{font-size:11px}
     .tsg-top .btn{flex:1 1 auto;min-width:0;min-height:40px;padding:0 7px;font-size:13px}
     .tsg-main{min-width:0}
@@ -307,25 +317,28 @@ function tsOpen(st, D) {
   document.body.classList.add('ts-on'); playMusic('battle');
   var o = document.createElement('div'); o.className = 'tsg'; o.id = 'tsg';
   o.innerHTML = '<div class="tsg-top"><button class="btn" id="tg-quit" title="Rút lui">✕</button><div class="ttl"><span id="tg-t"></span><small id="tg-s"></small></div><button class="btn" id="tg-auto" title="Tự động chơi">🤖</button><button class="btn" id="tg-fast" title="Tăng tốc hoạt ảnh">⏩</button><button class="btn" id="tg-3d" title="Góc nhìn 3D / 2D">🧊</button><button class="btn pri" id="tg-end">Kết thúc lượt</button></div>' +
-    '<div class="tsg-main"><div class="tsg-bw"><div class="tsb" id="tsb"></div><button class="btn tsg-corner" id="tg-rot" title="Xoay bản đồ 90°">⟳ Xoay</button><button class="btn tsg-corner" id="tg-dz" title="Bật/tắt vùng nguy hiểm">⚠ Nguy hiểm</button></div><div class="tsg-side"><div class="tsg-panel" id="tg-pn"></div><div class="tslog" id="tg-log"><div class="lgh" id="tg-lgh"><b>📜 Nhật ký chiến đấu</b><span>▾</span></div><div class="lgb" id="tg-lgb"></div></div></div></div>';
+    '<div class="tsg-main"><div class="tsg-bw"><div class="tsb" id="tsb"></div><button class="btn tsg-corner" id="tg-rot" title="Xoay bản đồ 90°">⟳ Xoay</button><button class="btn tsg-corner" id="tg-dz" title="Bật/tắt vùng nguy hiểm">⚠ Nguy hiểm</button><div id="tsb-bb"></div><div class="tsas" id="tg-as" hidden></div></div><div class="tsg-side"><div class="tsg-panel" id="tg-pn"></div><div class="tslog" id="tg-log"><div class="lgh" id="tg-lgh"><b>📜 Nhật ký chiến đấu</b><span>▾</span></div><div class="lgb" id="tg-lgb"></div></div></div></div>';
   document.body.appendChild(o);
   isoLoad(); tsBuildBoard(); tsLayout(); tsHud(); tsPanel(); isoRefresh();
   tsLog('Bắt đầu: <b>' + esc(D.stage.ten || 'Chiến thuật') + '</b>', 'ph'); tsLog('Lượt ' + st.turn + ' · PLAYER PHASE', 'ph');
   if (!TS.raf) TS.raf = requestAnimationFrame(tsDrawLoop);
   window.addEventListener('resize', tsLayout);
+  tsAssetsWatch();
   o.addEventListener('click', tsClick);
   tsBanner('PLAYER PHASE', 'p');
 }
 /* tính sẵn kích thước ô + hình học 3D: phải có TRƯỚC khi đặt Minimon lên bàn (tsBuildBoard), nếu không ở chế độ 3D mọi thứ dồn về một chỗ */
+function tsWide() { var W = window.innerWidth, H = window.innerHeight; return W / H >= 1.3 || (W >= 820 && W / H >= 1.0); }
+function tsSideW() { return Math.round(Math.max(300, Math.min(420, window.innerWidth * .34))); }
+function tsAvail() { var W = window.innerWidth, H = window.innerHeight, wide = tsWide(); return { wide: wide, w: wide ? W - tsSideW() - 24 : W - 12, h: H - 56 - (wide ? 12 : 220) }; }
 function tsIsoGeom() {
-  var g = TS.g, wide = window.innerWidth / window.innerHeight >= 1.3, W = window.innerWidth, H = window.innerHeight;
-  var avW = wide ? W - 440 : W - 12, avH = H - 56 - (wide ? 12 : 220), cs = isoCsFit(10, 10, avW, avH, 70);
+  var g = TS.g, a = tsAvail(), cs = isoCsFit(10, 10, a.w, a.h, 70);
   g.cs = cs; g.G = isoGeom(10, 10, cs); return g.G;
 }
 function tsLayout() {
   var g = TS.g, o = $('#tsg'); if (!g || !o) return;
-  var wide = window.innerWidth / window.innerHeight >= 1.3, W = window.innerWidth, H = window.innerHeight;
-  var avW = wide ? W - 440 : W - 12, avH = H - 56 - (wide ? 12 : 220);
+  var a = tsAvail(), avW = a.w, avH = a.h;
+  o.classList.toggle('wide', a.wide); o.style.setProperty('--sw', tsSideW() + 'px');
   var cs = Math.max(26, Math.min(Math.floor(Math.min(avW, avH) / 10), 70)), b = $('#tsb');
   if (g.iso) { cs = isoCsFit(10, 10, avW, avH, 70); g.G = isoGeom(10, 10, cs); b.style.width = g.G.W + 'px'; b.style.height = g.G.H + 'px'; }
   else b.style.width = b.style.height = (cs * 10) + 'px';
@@ -579,7 +592,7 @@ function tsDangerPaint() {
   if (!g || !TS_DZ || !$('#tsb-hl')) return;
   Object.keys(tsThreatMap(g.st, g.D, 'p')).forEach(function (c) { if (g.st.terrain.charAt(+c) !== 'M') tsHl(+c, 'dz'); });
 }
-function tsRefreshHl() { tsRefreshSel(); tsDangerPaint(); }
+function tsRefreshHl() { tsRefreshSel(); tsDangerPaint(); tsSwords(); tsBubbles(); }
 function tsRefreshSel() {
   var g = TS.g; if (!g) return; var box = $('#tsb-hl'); if (!box) return; box.innerHTML = ''; tsArrow(null, null);
   var sel = g.sel, tb = $('#tsb'), tgU0 = sel && sel.tg >= 0 ? tsAt(g.st, sel.tg) : null;
@@ -637,12 +650,9 @@ function tsClick(e) {
   if ((b = t.closest('#tg-rot'))) { tsRotate(); return; }
   if ((b = t.closest('#tg-dz'))) { TS_DZ = !TS_DZ; try { localStorage.setItem('minimon.tsdanger', TS_DZ ? '1' : '0'); } catch (x) { } tsRefreshHl(); return; }
   if ((b = t.closest('[data-tpick]'))) { tsSelect(b.dataset.tpick); return; }
-  if ((b = t.closest('[data-tmv]'))) { tsPickMove(+b.dataset.tmv); return; }
-  if ((b = t.closest('[data-tdo]'))) { tsCommit(); return; }
-  if ((b = t.closest('[data-tgo2]'))) { tsCommitMove(); return; }
-  if ((b = t.closest('[data-tstay]'))) { var s0 = g.sel; if (s0 && !s0.committed) { var u0 = tsUnit(g.st, s0.uid); tsPreviewMove(u0.pos); } return; }
+  if ((b = t.closest('[data-tb]'))) { tsBubbleTap(b.dataset.tb, +b.dataset.mi); return; }
+  if ((b = t.closest('#tg-reload'))) { tsAssetsReload(); return; }
   if ((b = t.closest('[data-tcancel]'))) { tsDeselect(); return; }
-  if ((b = t.closest('[data-twait]'))) { tsFinishUnit(); return; }
   var c = t.closest('#tsb [data-c]'); if (c) { tsBoardTap(+c.dataset.c); return; }
   if (g.sel && !g.sel.committed && !t.closest('#tg-pn') && !t.closest('.tsg-top') && !t.closest('#tsb') && !t.closest('.gcf')) tsDeselect();   // chạm ra ngoài bản đồ: về đầu bước chọn Minimon
 }
@@ -656,17 +666,18 @@ function tsBoardTap(pos) {
   }
   if (o && o.side === 'p') { tsSelect(o.uid); return; }
   if (o) { tsSelect(o.uid); return; }
+  if (sel && su && su.side === 'p' && !su.done && !sel.committed && (sel.to != null || sel.tg >= 0 || sel.mi >= 0 || sel.menu)) { tsSelect(sel.uid); return; }      // chạm ô không tác dụng: về bước chọn hành động
   if (sel) tsDeselect();
 }
 function tsPreviewMove(pos) {
   var g = TS.g, sel = g.sel, u = tsUnit(g.st, sel.uid);
-  sel.to = pos; sel.path = pos === u.pos ? null : tsPath(sel.reach, u.pos, pos); sel.tg = -1;
+  sel.to = pos; sel.base = pos; sel.path = pos === u.pos ? null : tsPath(sel.reach, u.pos, pos); sel.tg = -1; sel.mi = -1; sel.menu = false;
   playSfx('click'); tsRefreshHl(); tsPanel();
 }
 /* Xác nhận đi tới sel.to (S2 -> S3). Không còn kẻ địch nào đánh được thì hết lượt Minimon luôn. */
 function tsCommitMove() {
   var g = TS.g, sel = g.sel; if (!sel || sel.to == null || g.busy) return; var u = tsUnit(g.st, sel.uid);
-  sel.committed = true; sel.tg = -1;
+  sel.committed = true; sel.base = sel.to; sel.tg = -1; sel.mi = -1; sel.menu = false;
   if (!tsEnemyIn(tsRedCells(u, [sel.to], -1)).length) { toast('Không có kẻ địch trong tầm: hết lượt Minimon này.'); sel.mi = -1; tsCommit(); return; }
   playSfx('select'); tsRefreshHl(); tsPanel();
 }
@@ -684,6 +695,7 @@ function tsTapEnemy(o) {
   if (!sel.thr) sel.thr = tsThreatMap(g.st, g.D, 'p');
   if (sel.to != null && !sel.committed) p = tsPlanAttack(g.st, g.D, u, o.pos, sel.reach, sel.mi, sel.to, sel.thr);
   if (!p) p = tsPlanAttack(g.st, g.D, u, o.pos, sel.reach, sel.mi, from, sel.thr);
+  if (sel.to == null && !sel.committed) p = tsPlanAttack(g.st, g.D, u, o.pos, sel.reach, sel.mi, u.pos, sel.thr) || p;      // đánh được từ ô đang đứng thì đứng yên mà đánh
   if (!p && sel.mi >= 0) p = tsPlanAttack(g.st, g.D, u, o.pos, sel.reach, -1, from, sel.thr);
   if (!p) { toast('Chưa có chiêu nào với tới mục tiêu này' + (sel.committed ? ' từ ô đang đứng.' : '.')); return; }
   tsSetPlan(u, p.tg != null ? p.tg : o.pos, p, true);
@@ -692,19 +704,6 @@ function tsSetPlan(u, tgPos, p, auto) {
   var g = TS.g, sel = g.sel; if (auto) sel.sug = p.mi;
   if (!sel.committed) { sel.to = p.to; sel.path = p.to === u.pos ? null : tsPath(sel.reach, u.pos, p.to); }
   sel.mi = p.mi; sel.tg = tgPos; playSfx('select'); tsRefreshHl(); tsPanel();
-}
-function tsPickMove(mi) {
-  var g = TS.g, sel = g.sel; if (!sel) return; var u = tsUnit(g.st, sel.uid); if (!u) return;
-  var why = tsBlock(g.st, g.D, u, mi); if (why) { toast(why === 'cd' ? 'Chiêu đang hồi.' : 'Không dùng được chiêu này.'); return; }
-  var info = tsMoveInfo(g.st, g.D, u, mi);
-  if (info.self) { sel.mi = sel.mi === mi ? -1 : mi; sel.tg = -1; playSfx('select'); tsRefreshHl(); tsPanel(); return; }
-  if (sel.tg >= 0) {                    // đã có mục tiêu: đổi sang chiêu này (và ô đứng hợp lý)
-    if (!sel.thr) sel.thr = tsThreatMap(g.st, g.D, 'p');
-    var from = sel.committed ? sel.to : (sel.to != null && tsCanHit(info, sel.to, sel.tg) ? sel.to : null), p = tsPlanAttack(g.st, g.D, u, sel.tg, sel.reach, mi, from, sel.thr);
-    if (!p) { toast('Chiêu này không với tới mục tiêu đang chọn.'); return; }
-    tsSetPlan(u, sel.tg, p); return;
-  }
-  sel.mi = sel.mi === mi ? -1 : mi; playSfx('select'); tsRefreshHl(); tsPanel();     // chưa có mục tiêu: lọc vùng đỏ theo chiêu
 }
 /* Số hiển thị ở ô dự báo: dùng ĐÚNG công thức đòn thật (rpgCalc + tsHit_), không gọi RNG, không đổi ván.
    tsForecast (engine) giữ nguyên vì AI quái dùng nó và máy chủ chạy lại ván bằng cùng phép tính.
@@ -752,6 +751,138 @@ function tsDmgPreview(st, D, a, d, mi) {
   if (fixF) fc.crit = 0;
   return fc;
 }
+/* ---------------- Bong bóng hành động ---------------- */
+function tsOwnSel() {
+  var g = TS.g, sel = g && g.sel; if (!sel || g.busy || g.over || g.auto || g.st.phase !== 'p') return null;
+  var u = tsUnit(g.st, sel.uid); return u && u.side === 'p' && !u.done && u.hp > 0 ? u : null;
+}
+function tsFroms(u) { var sel = TS.g.sel; return sel.committed ? [sel.to] : (sel.base != null ? [sel.base] : sel.reach.dest); }
+/* kẻ địch được phép đánh (đang bị khiêu khích thì chỉ kẻ khiêu khích) */
+function tsFoes(u) {
+  var g = TS.g, sel = g.sel, tnt = tsTaunters(g.st, g.D, u, sel.reach);
+  return g.st.units.filter(function (o) { return o.hp > 0 && o.side === 'e' && (!tnt.length || tnt.some(function (f) { return f.uid === o.uid; })); });
+}
+/* các chiêu khả thi ở trạng thái hiện tại: chiêu tự dùng, hoặc với tới ít nhất một kẻ địch */
+function tsFeasible(u) {
+  var g = TS.g, froms = tsFroms(u), foes = tsFoes(u);
+  return tsUsableMoves(u).filter(function (mi) {
+    var inf = tsMoveInfo(g.st, g.D, u, mi);
+    return inf.self || foes.some(function (o) { return froms.some(function (f) { return tsHitCell(inf, f, o) >= 0; }); });
+  });
+}
+/* Kiếm chéo trên đầu kẻ địch đánh được ngay từ ô đang đứng (S1) hoặc từ ô đến (S2) */
+function tsSwords() {
+  var u = tsOwnSel(), set = {};
+  if (u && TS.g.sel.tg < 0) {
+    var g = TS.g, from = g.sel.base != null ? g.sel.base : u.pos, foes = tsFoes(u);
+    tsUsableMoves(u).forEach(function (mi) { var inf = tsMoveInfo(g.st, g.D, u, mi); if (!inf.self) foes.forEach(function (o) { if (tsHitCell(inf, from, o) >= 0) set[o.uid] = 1; }); });
+  }
+  $$('#tsb-ov .tov').forEach(function (e) { e.classList.toggle('atk', !!set[e.dataset.o]); });
+}
+function tsBub(pos, html, feet, clear) {
+  var g = TS.g, box = $('#tsb-bb'), b = $('#tsb'), ct = tsCtr(tsCell(pos)), ys = (clear || []).map(function (c) { return tsCtr(tsCell(c))[1]; }), d = document.createElement('div');
+  d.className = 'tsbb' + (feet ? ' feet' : ''); d.innerHTML = html; box.appendChild(d);
+  var x = b.offsetLeft + b.clientLeft + ct[0], y = b.offsetTop + b.clientTop + ct[1] + (feet ? g.cs * .42 : -g.cs * (g.iso ? 1.15 : .7));
+  if (ys.length) y = b.offsetTop + b.clientTop + Math.min.apply(null, ys.concat(ct[1])) - g.cs * (g.iso ? .65 : .55);
+  if (!feet) { var minY = d.offsetHeight + 4 - (box.parentNode.getBoundingClientRect().top - $('.tsg-main').getBoundingClientRect().top); y = Math.max(y, minY); }      // sát mép trên thì ghìm trong màn
+  var half = d.offsetWidth / 2, r = box.parentNode.getBoundingClientRect(), lo = 4 - r.left + half, hi = window.innerWidth - 4 - r.left - half;
+  d.style.left = Math.max(lo, Math.min(hi, x)) + 'px'; d.style.top = y + 'px';
+  return d;
+}
+function tsBubbles() {
+  var box = $('#tsb-bb'); if (!box) return; box.innerHTML = '';
+  var u = tsOwnSel(); if (!u) return;
+  var g = TS.g, sel = g.sel, at = sel.base != null ? sel.base : u.pos, mis = tsFeasible(u), h = '';
+  function btn(k, label, cls, sub, mi) { return '<button data-tb="' + k + '"' + (mi != null ? ' data-mi="' + mi + '"' : '') + ' class="' + (cls || '') + '">' + label + (sub ? '<small>' + sub + '</small>' : '') + '</button>'; }
+  if (sel.menu || sel.mi >= 0) {
+    mis.forEach(function (mi) {
+      var inf = tsMoveInfo(g.st, g.D, u, mi);
+      h += btn('mv', esc(inf.mv.ten), mi === sel.mi ? 'on' : '', inf.self ? 'tự dùng' : 'tầm ' + inf.rng + (inf.mv.power > 0 ? ' · ' + inf.mv.power : ''), mi);
+    });
+  } else {
+    if (mis.length) h += btn('atk', '⚔ Tấn công', 'pri');
+    h += btn('stay', sel.committed ? '✔ Kết thúc' : (sel.base != null ? '✔ Đứng đây' : '💤 Đứng yên'), 'go');
+  }
+  h += btn('x', '✕', 'x');
+  var tgU = sel.tg >= 0 ? tsAt(g.st, sel.tg) : null, self = sel.mi >= 0 && tsMoveInfo(g.st, g.D, u, sel.mi).self;
+  // đang chọn mục tiêu: chiêu nổi phía trên chỗ đứng đánh, nút xác nhận ở chân mục tiêu
+  var from = sel.to != null && sel.mi >= 0 ? sel.to : at, clear = [];
+  if (sel.tg >= 0) clear = [from, sel.tg];
+  else if (sel.base == null && !sel.committed) clear = sel.reach.dest.concat($$('#tsb-ov .tov.atk').map(function (e) { return tsUnit(g.st, e.dataset.o).pos; }));
+  tsBub(from, h, false, clear);
+  if (self) tsBub(sel.to != null ? sel.to : at, btn('go', '✔ Dùng chiêu', 'go'), true);
+  else if (tgU && sel.mi >= 0) tsBub(sel.tg, btn('go', '✔ Đánh', 'pri'), true);
+}
+function tsBubbleTap(k, mi) {
+  var g = TS.g, sel = g.sel, u = tsOwnSel(); if (!u) return;
+  if (k === 'atk') { sel.menu = true; playSfx('select'); tsRefreshHl(); tsPanel(); return; }
+  if (k === 'stay') { tsFinishUnit(); return; }
+  if (k === 'go') { tsCommit(); return; }
+  if (k === 'x') {
+    if (sel.committed) { if (sel.menu || sel.mi >= 0) { sel.menu = false; sel.mi = -1; sel.tg = -1; tsRefreshHl(); tsPanel(); } return; }
+    if (sel.menu || sel.mi >= 0 || sel.to != null) tsSelect(sel.uid); else tsDeselect();
+    return;
+  }
+  var inf = tsMoveInfo(g.st, g.D, u, mi);
+  if (inf.self) {
+    sel.mi = mi; sel.tg = -1; sel.menu = true;
+    if (!sel.committed) { sel.to = sel.base; sel.path = sel.base != null && sel.base !== u.pos ? tsPath(sel.reach, u.pos, sel.base) : null; }
+    playSfx('select'); tsRefreshHl(); tsPanel(); return;
+  }
+  // chọn mục tiêu: giữ mục tiêu đang chọn nếu được, không thì kẻ địch gần nhất (ưu tiên đánh được từ ô đang đứng)
+  var from = sel.committed ? sel.to : sel.base, o0 = from != null ? from : u.pos, cur = sel.tg >= 0 ? tsAt(g.st, sel.tg) : null;
+  function dist(o) { return Math.abs(Math.floor(o.pos / 10) - Math.floor(o0 / 10)) + Math.abs(o.pos % 10 - o0 % 10); }
+  var foes = tsFoes(u).sort(function (a, b) { return (b === cur) - (a === cur) || (tsHitCell(inf, o0, b) >= 0) - (tsHitCell(inf, o0, a) >= 0) || dist(a) - dist(b); });
+  if (!sel.thr) sel.thr = tsThreatMap(g.st, g.D, 'p');
+  for (var i = 0; i < foes.length; i++) {
+    var f = foes[i], fr = from != null ? from : (tsHitCell(inf, u.pos, f) >= 0 ? u.pos : null);
+    var p = tsPlanAttack(g.st, g.D, u, f.pos, sel.reach, mi, fr, sel.thr);
+    if (p) { sel.menu = true; tsSetPlan(u, p.tg != null ? p.tg : f.pos, p); return; }
+  }
+  toast('Chiêu này không với tới kẻ địch nào.');
+}
+/* ---------------- Tiến trình tải hình của trận + tải lại khi lỗi ---------------- */
+function tsAssetList() {
+  var g = TS.g, out = [], seen = {};
+  g.st.units.forEach(function (u) {
+    var sp = getSp(u.sid); if (!sp || seen[sp.id] || !sp.spriteSheetId || sp.spriteSheetId === PLACEHOLDER_ID) return; seen[sp.id] = 1;
+    spriteFor(sp); var e = IMGS[sp.id];
+    out.push({ done: e.done, ok: e.ok, retry: function () { delete IMGS[sp.id]; delete ICONS[sp.id]; spriteFor(sp); } });
+  });
+  if (ISO.pref === '1') {
+    var bad = !ISO.ok && !ISO.loading && !!(ISO.e && ISO.e.done);
+    out.push({ done: ISO.ok || bad, ok: ISO.ok, retry: isoLoad });
+  }
+  var as = g.D && g.D.stage && tsArenaStage(g.D.stage.id);
+  if (as && (as.img || as.imgM)) {
+    var bg = stageImg(as, true);
+    out.push({ done: bg.done, ok: bg.ok, retry: function () { Object.keys(STG_IMG).forEach(function (k) { if (STG_IMG[k] === bg) delete STG_IMG[k]; }); tsRebuild(); } });
+  }
+  return out;
+}
+function tsAssetsPaint() {
+  var g = TS.g, el = $('#tg-as'); if (!g || !el) return false;
+  var a = tsAssetList(), done = a.filter(function (x) { return x.done; }).length, err = a.filter(function (x) { return x.done && !x.ok; }).length, key = done + '/' + a.length + '/' + err;
+  el.hidden = done === a.length && !err;
+  if (el.dataset.key !== key) {
+    el.dataset.key = key; el.classList.toggle('err', done === a.length && err > 0);
+    el.innerHTML = done < a.length ? '⏳ Tải hình ' + done + '/' + a.length + '<i><b style="width:' + Math.round(done / Math.max(1, a.length) * 100) + '%"></b></i>'
+      : (err ? '⚠ Lỗi ' + err + ' hình <button class="btn" id="tg-reload">↻ Tải lại</button>' : '');
+  }
+  return true;
+}
+function tsAssetsWatch() {
+  clearInterval(TS.asT);
+  var tick = function () { if (!TS.g || !tsAssetsPaint()) clearInterval(TS.asT); };
+  TS.asT = setInterval(tick, 500); tick();
+}
+function tsAssetsReload() { tsAssetList().forEach(function (x) { if (x.done && !x.ok) x.retry(); }); tsAssetsWatch(); }
+function tsStatsHtml(u) {
+  return '<div class="tsst">' + [['ATK', 'atk'], ['DEF', 'def'], ['SPE', 'spe'], ['SATK', 'satk'], ['SDEF', 'sdef'], ['CRIT', 'crit']].map(function (x) {
+    var v = Math.round(rpgEff(u, x[1])), base = Math.round(u[x[1]]), c = v > base ? 'up' : (v < base ? 'dn' : '');
+    return '<div><b>' + x[0] + '</b><span class="' + c + '">' + v + (x[1] === 'crit' ? '%' : '') + '</span></div>';
+  }).join('') + '</div>';
+}
 function tsPanel() {
   var g = TS.g, p = $('#tg-pn'); if (!p) return; var st = g.st, h = '';
   var sel = g.sel, u = sel && tsUnit(st, sel.uid);
@@ -759,33 +890,20 @@ function tsPanel() {
     var side = u.side === 'p';
     h += '<div class="tspn' + (side ? '' : ' en') + '"><div class="hd">' + tsAv(u) + '<div style="flex:1;min-width:0"><b>' + esc(u.ten) + '</b> <span class="muted small">Lv' + u.lv + (side ? ' ' + iidTag(tsInstOf(u)) : '') + '</span> ' + chips({ he: u.type, he2: u.type2 }) +
       '<div class="bar"><i style="width:' + Math.max(0, Math.round(u.hp / u.maxhp * 100)) + '%"></i></div><span class="small">' + Math.round(u.hp) + '/' + Math.round(u.maxhp) + ' HP · đi ' + tsStepsNow(g.D, u) + ' bước' + (u.s && u.s.chill > 0 ? ' 🧊' : '') + '</span></div></div>' +
-      '<div>' + (tsBadges(u) ? tsBadgesText(u) : '<span class="muted small">Không có hiệu ứng</span>') + '</div>';
+      '<div>' + (tsBadges(u) ? tsBadgesText(u) : '<span class="muted small">Không có hiệu ứng</span>') + '</div>' + tsStatsHtml(u);
     if (side && !u.done && st.phase === 'p') {
-      var hint = sel.tg >= 0 ? 'Chạm lại kẻ địch hoặc bấm Tấn công để xác nhận. Chạm chiêu có viền sáng để đổi chiêu.' : sel.committed ? 'Đã đến ô. Chạm kẻ địch trên ô xanh lam để đánh, hoặc kết thúc lượt Minimon.'
-        : (sel.to == null ? 'Chạm ô xanh lá để đi (chạm lần nữa để xác nhận), chạm kẻ địch để tự chọn chiêu + chỗ đứng, hoặc chạm chiêu để lọc vùng xanh lam.' : 'Đang xem thử ô đến. Chạm lại ô đó để xác nhận, chạm ô xanh lá khác để đổi, chạm ngoài bản đồ để hủy.');
-      h += '<div class="muted small" style="margin-top:6px">' + hint + '</div><div class="tsmv">';
+      var hint = sel.tg >= 0 ? 'Bấm "✔ Đánh" ở chân địch (hoặc chạm địch lần nữa). Đổi chiêu bằng bong bóng.' : sel.menu || sel.mi >= 0 ? 'Chọn chiêu trên bong bóng.' : sel.committed ? 'Đã đến ô. Chọn hành động trên bong bóng.'
+        : (sel.to == null ? 'Chạm ô xanh lá để xem thử ô đến, chạm địch có ⚔️ để đánh, hoặc chọn bong bóng.' : 'Chạm lại ô đó để đi tới, hoặc chọn bong bóng.');
+      h += '<div class="muted small" style="margin-top:6px">' + hint + '</div>';
       var tgU = sel.tg >= 0 ? tsAt(st, sel.tg) : null, atFrom = sel.to != null ? sel.to : u.pos;
-      for (var mi = 0; mi < u.mv.length; mi++) {
-        var inf = tsMoveInfo(st, g.D, u, mi), why = tsBlock(st, g.D, u, mi), mv = inf.mv;
-        var glow = !why && !inf.self && (tgU ? tsHitCell(inf, atFrom, tgU) >= 0 || (!sel.committed && sel.reach.dest.some(function (c) { return tsHitCell(inf, c, tgU) >= 0; })) : false);
-        var stc = why ? '' : (mi === sel.mi ? 'on' : (mi === sel.sug && sel.tg >= 0 ? 'sug' : (glow ? 'can' : 'rdy'))), stt = { on: '✔ Đang chọn', sug: '⭐ Gợi ý', can: 'Đánh được', rdy: 'Sẵn sàng' }[stc] || '';
-        h += '<button data-tmv="' + mi + '" class="' + stc + '"' + (why ? ' disabled' : '') + '><em>' + stt + '</em><b>' + esc(mv.ten) + '</b>' + chip(mv.he) + '<small>' + (mv.power > 0 ? 'Mạnh ' + mv.power + ' · ' : 'Hiệu ứng · ') + (inf.self ? 'tự dùng' : 'tầm ' + inf.rng + (inf.splash || inf.aoe ? ' ✸' : '') + (inf.aoe ? ' AoE' : '')) + '<br>' + (why === 'cd' ? '⏳ còn ' + (u.mv[mi].cd) + ' lượt' : (why === 'silent' ? 'bị câm' : (inf.cdTurns > 1 ? 'hồi ' + inf.cdTurns + ' lượt' : 'luôn dùng được'))) + '</small></button>';
-      }
-      h += '</div><div class="tslg"><span class="l1">⭐ Gợi ý tự động</span><span class="l2">✔ Đang chọn</span><span class="l3">Đánh được mục tiêu</span><span class="l4">Sẵn sàng</span></div>';
       var mi2 = sel.mi >= 0 ? tsMoveInfo(st, g.D, u, sel.mi) : null;
       if (mi2 && mi2.self) h += '<div class="tsfc">Dùng <b>' + esc(mi2.mv.ten) + '</b> lên chính mình' + (sel.to != null ? ' sau khi đi' : '') + '.</div>';
       else if (tgU && mi2) {
         var aoeN = 0; if (mi2.aoe) st.units.forEach(function (o) { if (o.hp > 0 && o !== u && o.side !== u.side && tsHitCell(mi2, atFrom, o) >= 0) aoeN++; });
         var fc = tsDmgPreview(st, g.D, u, tgU, sel.mi), nm = fc.mult > 1 ? '<span class="up">▲ Hiệu quả</span>' : (fc.mult === 0 ? '<span class="dn">Vô hiệu</span>' : (fc.mult < 1 ? '<span class="dn">▼ Ít hiệu quả</span>' : 'Bình thường'));
         h += '<div class="tsfc"><b>' + esc(mi2.mv.ten) + '</b> → <b>' + esc(tgU.ten) + '</b> Lv' + tgU.lv + '<br>' + (fc.why ? '<span class="dn">' + fc.why + '</span>' : fc.status ? 'Chiêu trạng thái' : 'Sát thương <b>' + fc.lo + '–' + fc.hi + '</b> · ' + nm + ' · Trúng ' + fc.hit + '% · Chí mạng ' + fc.crit + '%' + (fc.crit > 0 ? ' (tới ' + fc.critHi + ')' : '') + (fc.guard ? '<br>🛡 Giáp địch đỡ ' + fc.guard : '') + (fc.extra ? '<br>Chiêu có thể đánh thêm đòn (chưa cộng vào số trên)' : '') + '<br>Máu địch: ' + Math.round(tgU.hp) + ' → <b>' + Math.max(0, Math.round(tgU.hp - fc.hi)) + '–' + Math.max(0, Math.round(tgU.hp - fc.lo)) + '</b>') + (mi2.splash ? '<br>✸ Nổ lan sang 4 ô quanh mục tiêu' : '') + (mi2.aoe ? '<br>✸ AoE: đánh ' + aoeN + ' kẻ địch trong tầm, mỗi mục tiêu tung xúc xắc trúng riêng' : '') + '</div>';
-      } else if (mi2) h += '<div class="tsfc muted">Vùng xanh lam: ' + esc(mi2.mv.ten) + ' (tầm ' + esc(tsRangeName(mi2.shape)) + '). Chạm lại chiêu để bỏ lọc.</div>';
-      var canAtk = (mi2 && mi2.self) || (tgU && sel.mi >= 0);
-      h += '<div class="tsact">';
-      if (canAtk) h += '<button class="btn pri" data-tdo="1">⚔ ' + (mi2 && mi2.self ? 'Dùng chiêu' : 'Tấn công') + '</button>';
-      else if (sel.to != null && !sel.committed) h += '<button class="btn pri" data-tgo2="1">✔ Đến ô này</button>';
-      if (sel.committed) h += '<button class="btn" data-twait="1">Kết thúc lượt Minimon</button>';
-      else { if (sel.to == null) h += '<button class="btn" data-tstay="1">Giữ nguyên chỗ</button>'; h += '<button class="btn" data-twait="1">Bỏ lượt</button><button class="btn" data-tcancel="1">Hủy</button>'; }
-      h += '</div>';
+      }
+      if (mi2) h += '<div class="tsmi"><b>' + esc(mi2.mv.ten) + '</b> ' + chip(mi2.mv.he) + '<br>' + (mi2.mv.power > 0 ? 'Mạnh ' + mi2.mv.power + (mi2.mv.category ? ' · ' + mi2.mv.category : '') : 'Hiệu ứng') + (mi2.mv.accuracy ? ' · Chính xác ' + mi2.mv.accuracy + '%' : '') + ' · ' + (mi2.self ? 'tự dùng' : 'tầm ' + esc(tsRangeName(mi2.shape)) + (mi2.aoe ? ' (AoE)' : '') + (mi2.splash ? ' (nổ lan)' : '')) + (mi2.cdTurns > 1 ? ' · hồi ' + mi2.cdTurns + ' lượt' : '') + (mi2.mv.effect ? '<br><span class="muted">Hiệu ứng: ' + esc(mi2.mv.effect) + '</span>' : '') + '</div>';
     } else if (side && u.done) h += '<div class="muted small" style="margin-top:6px">Minimon này đã hành động.</div><div class="tsact"><button class="btn" data-tcancel="1">Đóng</button></div>';
     else h += '<div class="tsact"><button class="btn" data-tcancel="1">Đóng</button></div>';
     h += '</div>';
