@@ -222,7 +222,7 @@ var RaidEngine = (function () {
       if (v.openingActionAdvantage !== undefined) { rolls.openingActionAdvantage = rollVar(S, v.openingActionAdvantage, 0); warn.push('⚠ openingActionAdvantage chưa được hỗ trợ (Owner chưa định nghĩa) — bỏ qua'); }
       if (!(S.combat && S.combatOk)) return { text: (ev.name || ev.id) + ': chưa có dữ liệu combat nên bỏ qua.', details: ['⚠ Không có dữ liệu combat (snapshot/ctx) — event bỏ qua an toàn'], rolls: rolls };
       var r = combatEnemy(S, { params: {}, text: '' }, { count: rolls.count, levelOffset: rolls.levelOffset, statRate: rolls.enemyStatRate });
-      if (r.combat && !r.combat.skipped && ev.text) r.details.unshift(catIntro(ev, { creepName: r.combat.foes.length ? r.combat.foes[0].name : '', creepLevel: r.combat.level }));
+      if (r.combat && !r.combat.skipped && ev.text) r.details.unshift(catIntro(ev, { creepName: r.combat.foes.length ? r.combat.foes[0].name : '', creepLevel: r.combat.level, count: r.combat.foes.length }));
       r.details = r.details.concat(warn); r.rolls = rolls; return r;
     },
     REST: function (S, ev) {

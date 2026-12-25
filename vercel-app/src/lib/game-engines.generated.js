@@ -2449,11 +2449,12 @@ function rpgStep(st, D, act) {
  *  Ô: chỉ số = hàng*10 + cột (hàng A..J = 0..9 từ trên xuống, cột 1..10 = 0..9 từ trái sang). Địa hình: . M N P Q R
  *  Hành động: { k:'act', u:uid, to:ô đến, mi:số chiêu hoặc -1 (không đánh), tg:ô mục tiêu } | { k:'end' } | { k:'quit' }
  *  Dữ liệu D: { moves:{id:{..,srange,cooldown}}, mons:{id:{..,spe_base}}, chart, cfg:{...}, stage:{id,map,waves:[{n,lv}],pool:[ids]} }
- *  Đi: 4 hướng (không chéo), số bước = floor(spe_base / stepDiv), -1 khi slow, -1 khi chill (ô Băng), +1 khi có buff SPE, blind / sleep / freeze = đứng yên. Tầm đánh: theo cột StaticRange của chiêu: [Loại A-G][R 1-10] (xem tsInShape).
+ *  Phản đòn: đơn vị bị một đòn gây sát thương nhắm vào (mục tiêu chính) đánh trả bằng Tackle nếu Tackle với tới; mỗi đơn vị 1 lần trong một lượt đối thủ; đòn phản không bị phản.
+ *  Đi: 4 hướng (không chéo), số bước = cột StaticMove của Minimon (nếu có), không thì floor(spe_base / stepDiv), -1 khi slow, -1 khi chill (ô Băng), +1 khi có buff SPE, blind / sleep / freeze = đứng yên. Tầm đánh: theo cột StaticRange của chiêu: [Loại A-G][R 1-10] (xem tsInShape).
  * ===================================================================== */
 
 var TS_N = 10;
-var TS_ENG = 6;      // phiên bản luật chơi: máy chủ và trình duyệt phải cùng số này
+var TS_ENG = 7;      // phiên bản luật chơi: máy chủ và trình duyệt phải cùng số này
 var TS_DR = [-1, 1, 0, 0], TS_DC = [0, 0, -1, 1];
 var TS_BAD = ['burn', 'poison', 'para', 'confuse', 'slow', 'freeze', 'sleep', 'silent', 'chill'];      // chill = ô Băng I: -1 bước đi
 
@@ -2485,6 +2486,7 @@ function tsSide(st, side) { return st.units.filter(function (u) { return u.side 
 /* ---- Số bước đi và tầm đánh ---- */
 function tsStepsOf(D, sid) {
   var sp = D.mons[sid] || {};
+  if (sp.steps > 0) return Math.max(1, Math.min(10, Math.round(sp.steps)));      // cột StaticMove trong sheet Minimon
   return Math.max(1, Math.floor((sp.spe_base || 0) / Math.max(1, D.cfg.stepDiv || 10)));
 }
 /* StaticRange "[Loại][R]": A bước ngang/dọc (Manhattan<=R) | B vuông (Chebyshev<=R) | C dấu cộng | D dấu nhân (chéo) | E viền vuông (Chebyshev = R) | F toàn bản đồ | G như A + nổ 4 ô quanh mục tiêu. Trống/sai = A1. */
@@ -3034,6 +3036,32 @@ function tsAttack_(st, D, a, mi, d, ev) {
   tsNorm_(a);
 }
 
+/* ---- Phản đòn bằng Tackle ---- */
+/* d (đứng ở ô của nó) có đánh trả được a khi a đứng ở ô aPos không? mi = chiêu a vừa dùng. */
+function tsCounterCan(st, D, a, d, mi, aPos) {
+  if (!d || d.hp <= 0 || d.side === a.side || d.ct) return false;
+  if (d.s.sleep > 0 || d.s.freeze > 0 || d.s.flinch > 0 || d.s.recharge > 0) return false;
+  var info = tsMoveInfo(st, D, a, mi); if (info.self) return false;
+  if (!(info.mv.power > 0 || info.fx.some(function (f) { return f.k === 'fix'; }))) return false;      // chiêu trạng thái không bị phản
+  var sh = tsParseRange(tsMoveDef(d, D, 0).srange), at = a.big ? tsBossCells_(aPos === undefined ? a.pos : aPos) : [aPos === undefined ? a.pos : aPos];
+  return tsCells(d).some(function (from) { return at.some(function (to) { return tsInShape(sh.t, sh.r, from, to); }); });
+}
+function tsCounter_(st, D, d, a, ev) {
+  RPG_CURD = D; RPG_CURST = st; RPG_SUMD = D;
+  var mv = tsMoveDef(d, D, 0), fx = rpgParseFx(mv.effect);
+  d.ct = 1;
+  ev.push({ t: 'counter', who: d.uid, tgt: a.uid, from: d.pos, to: a.pos, type: mv.he, name: mv.ten });
+  if (a.s.hidden > 0 && !fx.some(function (f) { return f.pierce; })) { ev.push({ t: 'miss', who: d.uid, why: 'hidden', tgt: a.uid }); return; }
+  if (a.s.shield > 0) { ev.push({ t: 'shield', who: a.uid }); return; }
+  var acc = (mv.accuracy === undefined || mv.accuracy === null) ? 100 : mv.accuracy;
+  if (!(rpgRand(st) < rpgHitPct(d, a, acc, mv.he) / 100)) { ev.push({ t: 'miss', who: d.uid, why: 'miss', tgt: a.uid }); return; }
+  var dmg = tsHit_(st, D, d, a, mv, 0, mv.power, cbAll_(fx), ev, fx);
+  if (a.hp > 0) rpgFx(st, d, d.uid, a, a.uid, fx, dmg, ev);
+  if (a.hp <= 0 && !a.faint_) { a.faint_ = 1; tsKill_(st, a, ev, d); }
+  if (d.hp <= 0 && !d.faint_) { d.faint_ = 1; tsKill_(st, d, ev, a); }      // gai / phản sát thương
+  tsNorm_(a); tsNorm_(d);
+}
+
 /* ---- Quét hết lượt của một phe: sát thương theo thời gian, hiệu ứng ô P/Q/R, trừ lượt hộ vệ ---- */
 /* Ability: ON_ENTER (lần đầu đơn vị có mặt ở một nhịp/hành động) và ON_TURN_END (cuối phase / nhịp hiệu ứng TD). Đối thủ = mọi đơn vị còn sống của phe kia. */
 function tsAbId_(o) { return o.uid; }
@@ -3143,6 +3171,7 @@ function tsTeleport_(st, u, to, ev) {
   if (typeof tsPickItem_ === 'function') tsPickItem_(st, u, ev);
 }
 function tsStartPhase_(st, side) {
+  st.units.forEach(function (u) { delete u.ct; });      // phản đòn: mỗi lượt đối thủ được 1 lần
   st.units.forEach(function (u) {
     if (u.side !== side || u.hp <= 0) return;
     u.done = false;
@@ -3183,7 +3212,13 @@ function tsDoAct_(st, D, u, to, mi, tgPos, ev, reach) {
   u.done = true;
   if (mi >= 0) {
     var info = tsMoveInfo(st, D, u, mi), d = info.self ? null : tsAt(st, tgPos);
+    // chỉ phản khi đòn thật sự được tung ra (không bị ngủ / tê / rối tự đánh...)
+    var n0 = ev.length, cmi = mi;
     tsAttack_(st, D, u, mi, d, ev);
+    if (!d || u.hp <= 0 || d.hp <= 0) return;
+    var used = false;
+    for (var k = n0; k < ev.length; k++) { if (ev[k].t === 'silenced') cmi = 0; if (ev[k].t === 'use' && ev[k].who === u.uid) used = true; }
+    if (used && tsCounterCan(st, D, u, d, cmi)) tsCounter_(st, D, d, u, ev);
   }
 }
 
@@ -3233,6 +3268,7 @@ function tsAiPlan(st, D, e) {
         var p = foes[j]; if (!tsCanHit(info, dc, p.pos)) continue;
         var fc = tsForecast(st, D, e, p, mi), val = fc.status ? 5 : fc.dmg * fc.hit / 100;
         if (!fc.status && fc.dmg >= p.hp) val += 1000;
+        else if (tsCounterCan(st, D, e, p, mi, dc)) { var cf = tsForecast(st, D, p, e, 0), cv = cf.status ? 0 : cf.dmg * cf.hit / 100; val -= Math.min(val * 0.8, cv * 0.35) + (cv >= e.hp ? val * 0.15 : 0); }      // trừ điểm nếu sẽ ăn đòn phản
         val -= tsDist(dc, p.pos) * 0.01;
         cands.push({ val: val, to: dc, mi: mi, tg: p.pos, hp: p.hp, ratio: p.hp / Math.max(1, p.maxhp), cost: Math.max(0, mp - (reach.rem[dc] === undefined ? mp : reach.rem[dc])), d: tsDist(dc, p.pos) });
       }
@@ -3295,7 +3331,7 @@ function tsPlanAttack(st, D, u, tgPos, reach, onlyMi, from, thr) {
     var cells = from !== undefined && from !== null && from >= 0 ? [from] : reach.dest;
     for (i = 0; i < cells.length; i++) {
       var c = cells[i], tc = tsHitCell(info, c, foe); if (tc < 0) continue;
-      var cost = reach.rem[c] === undefined ? 0 : (u.steps - reach.rem[c]), key = [val, -(thr[c] || 0), -cost, -tsDist(c, tc)];
+      var cost = reach.rem[c] === undefined ? 0 : (u.steps - reach.rem[c]), key = [val, tsCounterCan(st, D, u, foe, mi, c) ? 0 : 1, -(thr[c] || 0), -cost, -tsDist(c, tc)];      // cùng sát thương: ưu tiên ô không bị phản
       if (!best || tsKeyGt_(key, best.key)) best = { mi: mi, to: c, tg: tc, key: key };
     }
   }
@@ -3979,4 +4015,206 @@ function tdSimReplay(sim, acts) {
   return { res: tdSimResult(sim) };
 }
 
-export { setRpgGrowConfig, rpgScaled, rpgRegen, rpgKillReward_, rpgNew, rpgStep, rpgSig, TS_ENG, TS_N, tsNew, tsStep, TD_ENG, TD_DT, tdParseMap, tdLineage, tdShownSid, tdWaveSpec, tdSimNew, tdSimResult, tdSimReplay };
+/* =====================================================================
+ *  RAID COMBAT (RaidCombat.js) - RAID-04: trận đánh bằng Minimon + Move thật, tất định, thuần (không sheet, không Math.random).
+ *  Nối vào Raid (GAS) từ RAID-04 đợt 2: Raid.js truyền `combat` cho RaidEngine.run; chưa nối bên Vercel (Owner chỉ test GAS).
+ *  Quy tắc combat chưa được Owner chốt (STAB, crit, accuracy, biến thiên, số hiệp, chọn Move/mục tiêu/thứ tự, DOWN/WIPE chi tiết)
+ *  KHÔNG có giá trị mặc định ở đây: tất cả là `policy` BẮT BUỘC do người gọi truyền; thiếu trường nào thì ném lỗi nêu tên trường.
+ *  Quyết định Owner đã chốt (TASK-0024 §13.2): dùng Damage Core qua adapter này (Core không sửa); Minimon dùng 2 Move đang mang;
+ *  Creep dùng Move cơ bản; level Creep tham chiếu trung bình level con còn sống; chọn loài Creep theo hệ + độ hiếm.
+ *  HP là HP riêng của Raid: hàm KHÔNG sửa đầu vào, trả HP mới; không đụng HP/chỉ số/level/XP dùng chung.
+ *  Đầu vào đưa vào: units (party/foes), catalog.chart (TypeChart), policy, rng ({next():[0,1)}), deps.processRequest (= damageCoreProcessRequest).
+ * ===================================================================== */
+var RaidCombat = (function () {
+  'use strict';
+  var CATEGORY_TO_DAMAGE_TYPE = { Physical: 'PHY', Special: 'SPE' };   /* True/Fixed: chưa có ánh xạ được duyệt -> cảnh báo, không tự bịa */
+
+  function isNum(v) { return typeof v === 'number' && isFinite(v); }
+  function clone(o) { return JSON.parse(JSON.stringify(o)); }
+
+  /* Giá trị Owner đã duyệt 21/12/2026 (TASK-0024 §13.4-13.5). Giá trị khác (STAB, công thức) đọc từ Config do Raid.js truyền vào. */
+  var APPROVED = { critBasePct: 5, critMultiplier: 1.5, varianceMin: 0.85, varianceMax: 1, creepLevelOffset: -2, creepRarities: ['Common', 'Rare'], maxStepsEnv: 3, postCombatHealPct: 10 };
+  /* Môi trường -> hệ Creep (Owner cung cấp). Tên hệ theo TYPES trong game. Owner ghi "lửa" hai lần ở Rừng; đã gộp. */
+  var ENVIRONMENTS = [
+    { id: 'forest', name: 'Rừng', types: ['Grass', 'Bug', 'Poison', 'Normal', 'Fire', 'Fighting', 'Psychic', 'Steel'] },
+    { id: 'bridge', name: 'Cầu', types: ['Flying', 'Rock', 'Electric', 'Normal', 'Fairy', 'Dragon', 'Dark', 'Ice'] },
+    { id: 'cave', name: 'Hang', types: ['Dark', 'Ghost', 'Ground', 'Water', 'Fire', 'Psychic', 'Steel', 'Dragon', 'Rock', 'Poison'] }
+  ];
+  var POLICY_NUMBERS = ['stabMultiplier', 'critMultiplier', 'varianceMin', 'varianceMax', 'maxRounds'];
+  var POLICY_HOOKS = ['pickMove', 'pickTarget', 'order'];
+  /** Ném lỗi nêu tên trường nếu thiếu/không hợp lệ. Không có mặc định. */
+  function checkPolicy(p) {
+    if (!p || typeof p !== 'object') throw new Error('RaidCombat: thiếu policy');
+    POLICY_NUMBERS.forEach(function (k) { if (!isNum(p[k])) throw new Error('RaidCombat: policy.' + k + ' bắt buộc (số hữu hạn), Owner chưa chốt giá trị'); });
+    if (!isNum(p.critChancePct) && typeof p.critChancePct !== 'function') throw new Error('RaidCombat: policy.critChancePct bắt buộc (số hoặc hàm (unit,move)=>%)');
+    POLICY_HOOKS.forEach(function (k) { if (typeof p[k] !== 'function') throw new Error('RaidCombat: policy.' + k + ' bắt buộc (hàm), Owner chưa chốt quy tắc'); });
+    if (!p.formula || !isNum(p.formula.divisor) || !isNum(p.formula.levelCoefficient)) throw new Error('RaidCombat: policy.formula.{divisor,levelCoefficient} bắt buộc');
+    if (p.varianceMin > p.varianceMax) throw new Error('RaidCombat: policy.varianceMin > varianceMax');
+    if (p.maxRounds < 1) throw new Error('RaidCombat: policy.maxRounds phải >= 1');
+  }
+
+  /** Nhân hệ: chart[atkType][defType], thiếu = 1, 0 = miễn nhiễm (không ép tối thiểu 1). */
+  function typeMult(chart, atkType, types) {
+    var m = 1, row = chart && chart[atkType];
+    (types || []).forEach(function (t) { if (!t) return; var v = row && row[t]; m *= isNum(v) ? v : 1; });
+    return m;
+  }
+
+  function moveProblem(m) {
+    if (!m || !m.id) return 'thiếu Move';
+    if (!isNum(m.power) || m.power < 0) return 'power không hợp lệ';
+    if (!isNum(m.accuracy) || m.accuracy < 0) return 'accuracy không hợp lệ';
+    if (!m.type) return 'thiếu hệ của Move';
+    if (!CATEGORY_TO_DAMAGE_TYPE[m.category]) return 'category "' + m.category + '" chưa hỗ trợ (chờ Owner/Core)';
+    return '';
+  }
+
+  /** Một hành động: accuracy -> (crit, biến thiên, hệ, STAB) -> Damage Core -> HP Raid-local. Trả bản ghi log; sửa `def.hp` (bản sao trong trận). */
+  function act(ctx, round, a, d) {
+    var p = ctx.policy, rec = { round: round, actor: a.id, target: d.id, moveId: null, category: null, type: null, accuracy: null, accuracyRoll: null, hit: false,
+      critRoll: null, critPct: null, crit: false, variance: null, typeMult: null, stab: null, baseDamage: 0, damage: 0, hpBefore: d.hp, hpAfter: d.hp, down: false, warnings: [] };
+    var mv = p.pickMove(a, { round: round, rng: ctx.rng, target: d });
+    var prob = moveProblem(mv);
+    if (prob && p.fallbackMove && !moveProblem(p.fallbackMove)) { rec.warnings.push('Move lỗi (' + prob + '), dùng Move dự phòng ' + p.fallbackMove.id); mv = p.fallbackMove; prob = ''; }
+    if (prob) { rec.warnings.push('Move bị bỏ qua: ' + prob); return rec; }
+    rec.moveId = mv.id; rec.category = mv.category; rec.type = mv.type; rec.accuracy = mv.accuracy;
+    rec.accuracyRoll = ctx.rng.next() * 100;
+    if (!(rec.accuracyRoll < mv.accuracy)) return rec;                              /* trượt = 0 sát thương */
+    rec.hit = true;
+    rec.critRoll = ctx.rng.next() * 100; rec.critPct = Math.max(0, Math.min(100, typeof p.critChancePct === 'function' ? p.critChancePct(a, mv) : p.critChancePct)); rec.crit = rec.critRoll < rec.critPct;
+    rec.variance = p.varianceMin + ctx.rng.next() * (p.varianceMax - p.varianceMin);
+    rec.typeMult = typeMult(ctx.chart, mv.type, d.types);
+    rec.stab = (a.types || []).indexOf(mv.type) >= 0 ? p.stabMultiplier : 1;
+    var spc = mv.category === 'Special';
+    var req = { requestId: 'raid-' + round + '-' + a.id + '-' + d.id, source: 'MOVE', mode: 'NORMAL', damageType: CATEGORY_TO_DAMAGE_TYPE[mv.category],
+      attacker: { id: String(a.id) }, target: { id: String(d.id), hp: d.hp }, attribution: { originalAttackerId: String(a.id), damageOwnerId: String(a.id) },
+      base: { level: a.level, power: mv.power, attack: spc ? a.stats.satk : a.stats.atk, defense: spc ? d.stats.sdef : d.stats.def, formulaConfig: { divisor: p.formula.divisor, levelCoefficient: p.formula.levelCoefficient } },
+      trueRatio: 0, modifiers: { typeEffectiveness: rec.typeMult, stab: rec.stab, criticalMultiplier: rec.crit ? p.critMultiplier : 1, randomMultiplier: rec.variance } };
+    var res = ctx.deps.processRequest(req, { shieldActive: false, immunityActive: rec.typeMult === 0 }, {});
+    if (!res || res.status === 'INVALID') { rec.warnings.push('Damage Core từ chối request: ' + JSON.stringify(res && res.errors || [])); return rec; }
+    rec.baseDamage = res.baseDamage; rec.damage = res.finalDamage; rec.hpAfter = res.hpAfter; d.hp = res.hpAfter;
+    rec.down = d.hp <= 0;
+    return rec;
+  }
+
+  /**
+   * Chạy một trận. input = { party:[unit], foes:[unit], chart, policy, rng, deps:{processRequest} }.
+   * unit = { id, name, level, types:[t1,t2?], hp (HP Raid-local hiện tại), maxHp, stats:{atk,def,satk,sdef,spe,crit}, moves:[{id,power,type,category,accuracy,...}] }.
+   * Trả { outcome:'win'|'wipe'|'timeout', rounds, party:[{id,hp,maxHp,alive}], foes:[...], log:[...] }. Không sửa input.
+   */
+  function battle(input) {
+    if (!input || typeof input !== 'object') throw new Error('RaidCombat: thiếu input');
+    checkPolicy(input.policy);
+    if (!input.rng || typeof input.rng.next !== 'function') throw new Error('RaidCombat: thiếu rng có seed');
+    if (!input.deps || typeof input.deps.processRequest !== 'function') throw new Error('RaidCombat: thiếu deps.processRequest (damageCoreProcessRequest)');
+    if (!Array.isArray(input.party) || !input.party.length || !Array.isArray(input.foes) || !input.foes.length) throw new Error('RaidCombat: party và foes không được rỗng');
+    var ctx = { policy: input.policy, rng: input.rng, chart: input.chart || {}, deps: input.deps };
+    var party = clone(input.party), foes = clone(input.foes), log = [], round = 0, outcome = 'timeout';
+    party.forEach(function (u, i) { u.side = 'party'; u.pos = i; }); foes.forEach(function (u, i) { u.side = 'foe'; u.pos = i; });
+    function alive(l) { return l.filter(function (u) { return u.hp > 0; }); }
+    while (round < input.policy.maxRounds) {
+      if (!alive(party).length) { outcome = 'wipe'; break; }
+      if (!alive(foes).length) { outcome = 'win'; break; }
+      round++;
+      var order = input.policy.order(alive(party).concat(alive(foes)).map(function (u) { return u; }), { round: round, rng: ctx.rng });
+      order.forEach(function (u) {
+        if (u.hp <= 0) return;
+        var mine = party.indexOf(u) >= 0, foesOf = alive(mine ? foes : party);
+        if (!foesOf.length) return;
+        var t = input.policy.pickTarget(u, foesOf, { round: round, rng: ctx.rng });
+        if (!t || foesOf.indexOf(t) < 0) { log.push({ round: round, actor: u.id, target: null, warnings: ['pickTarget trả mục tiêu không hợp lệ'] }); return; }
+        log.push(act(ctx, round, u, t));
+      });
+      if (!alive(party).length) { outcome = 'wipe'; break; }
+      if (!alive(foes).length) { outcome = 'win'; break; }
+    }
+    function out(l) { return l.map(function (u) { return { id: u.id, hp: Math.max(0, u.hp), maxHp: u.maxHp, alive: u.hp > 0 }; }); }
+    return { outcome: outcome, rounds: round, party: out(party), foes: out(foes), log: log };
+  }
+
+  /** Level tham chiếu thô = trung bình level các con còn sống (Owner chốt). Làm tròn và độ lệch: Owner chưa chốt -> do người gọi quyết. */
+  function teamLevelReference(party) {
+    var live = (party || []).filter(function (u) { return u.hp > 0; });
+    if (!live.length) return null;
+    var s = 0; live.forEach(function (u) { s += Number(u.level) || 0; });
+    return s / live.length;
+  }
+
+  /** Lọc loài Creep hợp lệ theo hệ và độ hiếm (Owner chốt nguồn). Bảng hệ->môi trường do Owner cung cấp (`types`, `rarities`). */
+  function eligibleSpecies(species, filter) {
+    filter = filter || {};
+    return (species || []).filter(function (s) {
+      var ts = [s.he, s.he2].filter(Boolean);
+      var okType = !filter.types || ts.some(function (t) { return filter.types.indexOf(t) >= 0; });
+      var okRare = !filter.rarities || filter.rarities.indexOf(s.doHiem) >= 0;
+      return okType && okRare && s.id;
+    });
+  }
+
+  /** Dựng unit từ dữ liệu thật. `moveIds` do người gọi chỉ định rõ (Minimon: move1/move2; Creep: "Move cơ bản" - trường nào là chuyện Owner chưa chốt). */
+  function buildUnit(o) {
+    var w = [], mv = (o.moveIds || []).map(function (id) { var m = o.moveById && o.moveById[id]; if (!m) { w.push('Move ' + id + ' không có trong catalog'); return null; } return m; }).filter(Boolean);
+    var u = { id: o.id, name: o.name, level: o.level, types: [o.species && o.species.he, o.species && o.species.he2].filter(Boolean), hp: o.hp, maxHp: o.maxHp, stats: o.stats, moves: mv };
+    return { unit: u, warnings: w };
+  }
+
+  /** Luật Owner đã duyệt (21/12): Minimon chọn Move kỳ vọng cao nhất (hòa: move đầu); Minimon đánh con HP THẤP nhất, Creep đánh con HP CAO nhất (hòa: vị trí đầu);
+   *  thứ tự theo SPE giảm dần, hòa: bên người chơi trước rồi theo vị trí. Bỏ qua PP/cooldown. `ctx.target` do battle() truyền. */
+  function ownerHooks(chart, stabMultiplier) {
+    function expected(u, m, t) {
+      if (moveProblem(m)) return -1;
+      return m.power * typeMult(chart, m.type, t && t.types) * ((u.types || []).indexOf(m.type) >= 0 ? stabMultiplier : 1) * (m.accuracy / 100);
+    }
+    return {
+      pickMove: function (u, c) { var best = null, bv = -1; (u.moves || []).forEach(function (m) { var v = expected(u, m, c && c.target); if (v > bv) { bv = v; best = m; } }); return best || (u.moves || [])[0]; },
+      pickTarget: function (u, cands) {
+        var best = null; cands.forEach(function (t) { if (!best) { best = t; return; } if (u.side === 'party' ? t.hp < best.hp : t.hp > best.hp) best = t; }); return best;
+      },
+      order: function (units) { return units.slice().sort(function (a, b) { return (b.stats.spe - a.stats.spe) || ((a.side === 'party' ? 0 : 1) - (b.side === 'party' ? 0 : 1)) || (a.pos - b.pos); }); }
+    };
+  }
+  /** Môi trường theo thời gian chuyến đi: chia đều 3 phần (Rừng, Cầu, Hang). step 1..steps theo kế hoạch (không phụ thuộc gọi về sớm). */
+  function environmentAt(step, steps, twoLeg) {
+    if (twoLeg) {   /* RAID-06: lượt đi Rừng→Cầu→Hang, lượt về Hang→Cầu→Rừng, mỗi lượt chia đều theo thời gian */
+      var half = Math.max(1, steps / 2), s = Math.max(0, step - 1),   /* step của engine đếm từ 1 */
+ n2 = ENVIRONMENTS.length, back = s >= half, k = Math.floor((back ? s - half : s) * n2 / half);
+      k = Math.max(0, Math.min(n2 - 1, k)); return ENVIRONMENTS[back ? n2 - 1 - k : k];
+    }
+    var n = ENVIRONMENTS.length, i = Math.floor((Math.max(1, step) - 1) * n / Math.max(1, steps));
+    return ENVIRONMENTS[Math.max(0, Math.min(n - 1, i))];
+  }
+  /** Level Creep = round(trung bình level con còn sống) + offset, kẹp 1..maxLevel (Owner duyệt offset -2). null nếu không ai sống. */
+  function creepLevel(party, maxLevel) {
+    var avg = teamLevelReference(party); if (avg === null) return null;
+    return Math.max(1, Math.min(Math.max(1, maxLevel || 1), Math.round(avg) + APPROVED.creepLevelOffset));
+  }
+  /**
+   * Một cuộc chạm trán: chọn loài theo môi trường + độ hiếm bằng rng, dựng Creep thật, đánh bằng battle().
+   * o = { party:[unit], species:[...], moveById, tackle, chart, env, count, maxLevel, scale(base,level)->stats, policy, rng, deps }.
+   * Trả { skipped:'lý do' } khi không có loài phù hợp / không ai sống (KHÔNG tự bịa Creep), hoặc { foes, level, env, battle }.
+   */
+  function encounter(o) {
+    var lv = creepLevel(o.party, o.maxLevel); if (lv === null) return { skipped: 'Không còn Minimon nào sống.' };
+    if (typeof o.levelOffset === 'number') lv = Math.max(1, Math.min(Math.max(1, o.maxLevel || 1), Math.round(teamLevelReference(o.party)) + Math.round(o.levelOffset)));   /* RAID-05: Event Catalog đưa levelOffset riêng (thay cho −2 cố định) */
+    var rate = typeof o.statRate === 'number' && o.statRate > 0 ? o.statRate : 1;
+    var pool = eligibleSpecies(o.species, { types: o.env.types, rarities: APPROVED.creepRarities });
+    if (!pool.length) return { skipped: 'Không có loài Creep hợp lệ cho môi trường ' + o.env.name + '.' };
+    var count = Math.max(1, Math.round(o.count || 1)), foes = [], warnings = [], i;
+    for (i = 0; i < count; i++) {
+      var sp = pool[Math.floor(o.rng.next() * pool.length)], st = o.scale(sp, lv);
+      if (rate !== 1) { ['hp', 'atk', 'def', 'satk', 'sdef'].forEach(function (k) { st[k] = Math.max(1, Math.round(st[k] * rate)); }); }   /* RAID-05: enemyStatRate nhân HP/ATK/DEF/SATK/SDEF; SPE/crit giữ nguyên (giả định, chờ Owner) */
+      var built = buildUnit({ id: 'foe' + i, name: sp.ten || sp.id, level: lv, species: sp, hp: st.hp, maxHp: st.hp, stats: { atk: st.atk, def: st.def, satk: st.satk, sdef: st.sdef, spe: st.spe, crit: st.crit },
+        moveIds: [sp.move1, sp.move2].filter(Boolean), moveById: o.moveById });
+      built.unit.speciesId = sp.id; warnings = warnings.concat(built.warnings); foes.push(built.unit);
+    }
+    var policy = o.policy; if (o.tackle && !policy.fallbackMove) policy = Object.assign({}, policy, { fallbackMove: o.tackle });
+    var res = battle({ party: o.party, foes: foes, chart: o.chart, policy: policy, rng: o.rng, deps: o.deps });
+    return { level: lv, env: o.env, foes: foes, warnings: warnings, battle: res };
+  }
+
+  return { approved: APPROVED, environments: ENVIRONMENTS, ownerHooks: ownerHooks, environmentAt: environmentAt, creepLevel: creepLevel, encounter: encounter, battle: battle, typeMult: typeMult, teamLevelReference: teamLevelReference, eligibleSpecies: eligibleSpecies, buildUnit: buildUnit, checkPolicy: checkPolicy };
+})();
+
+
+
+export { setRpgGrowConfig, rpgScaled, rpgRegen, rpgKillReward_, rpgNew, rpgStep, rpgSig, TS_ENG, TS_N, tsNew, tsStep, TD_ENG, TD_DT, tdParseMap, tdLineage, tdShownSid, tdWaveSpec, tdSimNew, tdSimResult, tdSimReplay, RaidCombat, damageCoreProcessRequest };

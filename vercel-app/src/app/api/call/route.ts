@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase-admin';
 import { loadGameCatalog } from '@/lib/google-sheets';
 import RaidEngine from '@/lib/raid-engine.js';
+import * as SharedEngine from '@/lib/game-engines.generated.js';
 import { abilityStats, handleGameModeCall } from '@/lib/game-modes';
 
 export const runtime = 'nodejs';
@@ -53,10 +54,31 @@ function arenaAbilityGain(ability: Record<string, any> | undefined, kind: 'xp' |
 
 function gameDay(now = new Date()) { return new Intl.DateTimeFormat('en-CA', { timeZone: GAME_TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now); }
 
+/** Move trong catalog -> dạng RaidCombat cần. */
+function raidMoveSnap(m: Record<string, any> | undefined) { return m ? { id: String(m.id), power: m.power, type: m.he, category: m.category, accuracy: m.accuracy } : null; }
+
+/** Ngữ cảnh combat thật của Raid: chép theo raidCombatCtx_ trong minimongame/Raid.js. */
+function raidCombatCtx(catalog: Record<string, any>) {
+  const { RaidCombat, damageCoreProcessRequest } = SharedEngine as any;
+  const moves: Record<string, any> = {};
+  (catalog.moves || []).forEach((move: Record<string, any>) => { moves[move.id] = raidMoveSnap(move); });
+  const A = RaidCombat.approved, chart = catalog.typeChart || {}, cfg = catalog.arenaCfg || {};
+  const stab = 1 + Math.max(0, Number(catalog.rpgCfg?.stab ?? 20)) / 100;
+  const hooks = RaidCombat.ownerHooks(chart, stab);
+  const base = { stabMultiplier: stab, critChancePct: (unit: any) => A.critBasePct + Number(unit.stats?.crit || 0), critMultiplier: A.critMultiplier,
+    varianceMin: A.varianceMin, varianceMax: A.varianceMax, formula: { divisor: Number(cfg.damageFormulaDivisor ?? 3), levelCoefficient: Number(cfg.damageLevelCoefficient ?? 2) },
+    pickMove: hooks.pickMove, pickTarget: hooks.pickTarget, order: hooks.order };
+  const deps = { processRequest: (request: any, defaults: any, extra: any) => damageCoreProcessRequest(request, defaults, extra) };
+  const scale = (sp: Record<string, any>, level: number) => growStats({ hp: sp.hp_base, atk: sp.atk_base, def: sp.def_base, satk: sp.satk_base, sdef: sp.sdef_base, spe: sp.spe_base, crit: sp.crit_base, grow: sp.grow }, level, catalog.dungeonCfg?.grow || {});
+  return { postCombatHealPct: A.postCombatHealPct, encounter: (a: Record<string, any>) => RaidCombat.encounter({ party: a.party, species: catalog.minimon || [], moveById: moves,
+    tackle: moves.MV000 || null, chart, env: RaidCombat.environmentAt(a.step, a.steps, a.twoLeg), count: a.count, levelOffset: a.levelOffset, statRate: a.statRate,
+    maxLevel: 50, scale, policy: { ...base, maxRounds: a.maxRounds }, rng: a.rng, deps }) };
+}
+
 function raidRunView(catalog: Record<string, any>, run: Record<string, any>, now: number, since = 0) {
   const started = epochMillis(run.started_at), recallAt = epochMillis(run.recall_at);
   const result = RaidEngine.run(catalog.raidData, { seed: run.seed, squad: run.squad || [], durationSec: run.duration_sec,
-    autoRecallHpPct: run.auto_pct, elapsedSec: Math.max(0, (now - started) / 1000), recallSec: recallAt ? (recallAt - started) / 1000 : null });
+    autoRecallHpPct: run.auto_pct, combat: raidCombatCtx(catalog), elapsedSec: Math.max(0, (now - started) / 1000), recallSec: recallAt ? (recallAt - started) / 1000 : null });
   const from = Math.max(0, Math.min(result.log.length, Math.floor(Number(since) || 0)));
   return { id: run.run_id, startAt: started, durationSec: run.duration_sec, autoPct: run.auto_pct, recallAt, serverNow: now,
     status: result.status, endReason: result.endReason, returnAtSec: result.returnAtSec, plannedEndSec: result.plannedEndSec,
@@ -977,7 +999,14 @@ export async function POST(request: NextRequest) {
           if (held.stat === 'hp') stats.hp = Math.round(stats.hp);
         }
         abilityStats(stats, { ability: state.ability }, 'raid', catalog);
+        /* Snapshot chiêu cho combat: 2 chiêu đang mang, không có thì dùng Tackle MV000 */
+        const moveById = new Map<string, any>((catalog.moves || []).map((move: Record<string, any>) => [String(move.id), move]));
+        const carried = [state.move1 || sp.move1, state.move2 || sp.move2].filter(Boolean)
+          .map((moveId) => raidMoveSnap(moveById.get(String(moveId)))).filter((move: any) => move && move.power >= 0 && move.type);
+        const tackle = raidMoveSnap(moveById.get('MV000'));
+        if (!carried.length && tackle && tackle.power > 0) carried.push(tackle);
         return { id, sid: entry.minimon_id, name: entry.nickname || sp.ten || id, level: Number(entry.level || 1),
+          types: [sp.he, sp.he2].filter(Boolean), stats: { atk: stats.atk, def: stats.def, satk: stats.satk, sdef: stats.sdef, spe: stats.spe, crit: stats.crit }, moves: carried,
           maxHp: Math.max(1, Math.round(stats.hp * Number(cfg.hpMul || 1))),
           atk: Math.max(1, Math.round((stats.atk + stats.satk) / 2 * Number(cfg.atkMul || 1))),
           def: Math.max(0, Math.round((stats.def + stats.sdef) / 2 * Number(cfg.defMul || 1))) };

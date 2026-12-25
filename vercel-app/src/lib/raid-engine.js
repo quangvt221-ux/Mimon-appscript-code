@@ -44,8 +44,9 @@ var RaidEngine = (function () {
     }).filter(function (e) { return e.id && e.type; });
     /* RAID-05: tab 'Raid' (Event Catalog). Mặc định TẮT (enabled trống = 0) và không có trọng số (weight trống = 0 = không bao giờ được chọn). */
     catalogRows.forEach(function (r) {
-      var id = str(r.id), fam = str(r.family).toUpperCase(); if (!id || !fam) return;
-      events.push({ id: id, type: 'catalog', family: fam, weight: num(r.weight, 0), enabled: num(r.enabled, 0) !== 0, params: {}, vars: parseVars(r.randomvariables), text: str(r.logtemplate), name: str(r.name) });
+      /* Tên cột của sheet thật (EventID/EventFamily/EventName/DisplayText/EffectParams) và tên cột của bản TSV cũ (Id/Family/…) đều đọc được. */
+      var id = str(r.id || r.eventid), fam = str(r.family || r.eventfamily).toUpperCase(); if (!id || !fam) return;
+      events.push({ id: id, type: 'catalog', family: fam, weight: num(r.weight, 0), enabled: num(r.enabled, 0) !== 0, params: {}, vars: parseVars(r.randomvariables || r.effectparams), text: str(r.logtemplate || r.displaytext), name: str(r.name || r.eventname) });
     });
     var items = {};
     rows(sh.items).forEach(function (r) {
@@ -221,7 +222,7 @@ var RaidEngine = (function () {
       if (v.openingActionAdvantage !== undefined) { rolls.openingActionAdvantage = rollVar(S, v.openingActionAdvantage, 0); warn.push('⚠ openingActionAdvantage chưa được hỗ trợ (Owner chưa định nghĩa) — bỏ qua'); }
       if (!(S.combat && S.combatOk)) return { text: (ev.name || ev.id) + ': chưa có dữ liệu combat nên bỏ qua.', details: ['⚠ Không có dữ liệu combat (snapshot/ctx) — event bỏ qua an toàn'], rolls: rolls };
       var r = combatEnemy(S, { params: {}, text: '' }, { count: rolls.count, levelOffset: rolls.levelOffset, statRate: rolls.enemyStatRate });
-      if (r.combat && !r.combat.skipped && ev.text) r.details.unshift(catIntro(ev, { creepName: r.combat.foes.length ? r.combat.foes[0].name : '', creepLevel: r.combat.level }));
+      if (r.combat && !r.combat.skipped && ev.text) r.details.unshift(catIntro(ev, { creepName: r.combat.foes.length ? r.combat.foes[0].name : '', creepLevel: r.combat.level, count: r.combat.foes.length }));
       r.details = r.details.concat(warn); r.rolls = rolls; return r;
     },
     REST: function (S, ev) {
