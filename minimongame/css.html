@@ -40,14 +40,14 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .tab[aria-selected="true"]{background:var(--tc,var(--accent));border-color:var(--tc,var(--accent));color:#10131a;box-shadow:0 2px 10px color-mix(in srgb,var(--tc,#888) 55%,transparent);animation:tabPop .22s ease-out}
 @keyframes tabPop{0%{transform:scale(.93)}60%{transform:scale(1.04)}100%{transform:scale(1)}}
 /* Chế độ chơi: tab lớn, nổi bật */
-.tgrp.play .tab{flex:1 1 150px;max-width:260px;white-space:nowrap;min-height:58px;padding:12px 20px;font-size:17px;border-radius:14px;border-bottom-width:4px;background:linear-gradient(180deg,color-mix(in srgb,var(--tc,#888) 30%,var(--panel)),color-mix(in srgb,var(--tc,#888) 12%,var(--panel)))}
-.tgrp.play .tab .ti{font-size:1.5em}
+.tgrp.play .tab{flex:1 1 150px;max-width:260px;white-space:nowrap;min-height:42px;padding:8px 14px;font-size:14.5px;border-radius:10px;border-bottom-width:2px;background:linear-gradient(180deg,color-mix(in srgb,var(--tc,#888) 30%,var(--panel)),color-mix(in srgb,var(--tc,#888) 12%,var(--panel)))}
+.tgrp.play .tab .ti{font-size:1.2em}
 .tgrp.play .tab[aria-selected="true"]{background:var(--tc);box-shadow:0 4px 16px color-mix(in srgb,var(--tc,#888) 60%,transparent)}
 /* Quản lý Minimon: tab gọn, phẳng, tách khỏi chế độ chơi */
 .tgrp.mng .tab{min-height:42px;padding:8px 14px;font-size:14px;border-radius:9px;border-bottom-width:2px;background:color-mix(in srgb,var(--tc,#888) 8%,var(--panel2,var(--panel)))}
 .tgrp.mng .tab .ti{font-size:1.1em}
 .tgrp.mng .tab[aria-selected="true"]{background:var(--tc)}
-@media (max-width:560px){.tgrp.play .tab{flex:1 1 calc(50% - 8px);max-width:none;min-height:54px;padding:10px 12px;font-size:15.5px}.tgrp.mng .tab{flex:1 1 calc(33% - 8px);min-height:44px;padding:8px 8px;font-size:13px}.tab span{font-size:inherit}}
+@media (max-width:560px){.tgrp.play .tab{flex:1 1 calc(50% - 8px);max-width:none;min-height:42px;padding:7px 10px;font-size:14px}.tgrp.mng .tab{flex:1 1 calc(33% - 8px);min-height:44px;padding:8px 8px;font-size:13px}.tab span{font-size:inherit}}
 @media (prefers-reduced-motion:reduce){.tab,.tab[aria-selected="true"]{animation:none;transition:none}}
 .btn:active:not(:disabled){transform:scale(.97)}
 h2{font-family:var(--f-display);font-weight:800;font-size:22px;margin:0;text-wrap:balance}
