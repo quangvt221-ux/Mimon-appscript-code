@@ -1040,15 +1040,24 @@ function importJson(txt){
 
 
 /* Sidebar groups: one parent open at a time in collapsed and expanded layouts. */
+/* Ba chế độ menu, nhớ theo máy: hide (chỉ nút ☰) → mini (chỉ biểu tượng) → full (biểu tượng + chữ) */
+var NAV_NEXT={mini:'full',full:'hide',hide:'mini'},NAV_NAME={hide:'Ẩn',mini:'Gọn',full:'Đủ'};
+function navSet(mode,keep){
+ var nav=document.getElementById('tabs'),btn=document.getElementById('tabs-toggle');if(!nav||!NAV_NEXT[mode])return;
+ document.body.dataset.nav=mode;nav.classList.toggle('expanded',mode==='full');
+ if(btn){btn.setAttribute('aria-expanded',mode==='full'?'true':'false');btn.title='Menu: '+NAV_NAME[mode]+' · bấm để chuyển sang '+NAV_NAME[NAV_NEXT[mode]];btn.setAttribute('aria-label',btn.title)}
+ if(!keep){try{localStorage.setItem('minimon.nav',mode)}catch(e){}}
+ window.dispatchEvent(new Event('resize'));
+}
+(function(){var m=null;try{m=localStorage.getItem('minimon.nav')}catch(e){}if(m==='full'&&window.innerWidth<900)m='mini';navSet(NAV_NEXT[m]?m:'mini',true)})();
+/* Màn hẹp: menu Đủ nằm đè tạm thời, chọn xong một mục hoặc chạm ra ngoài thì thu về Gọn */
+document.addEventListener('click',function(e){
+ var t=e.target,nav=document.getElementById('tabs');if(!nav||window.innerWidth>=900||document.body.dataset.nav!=='full'||!t.closest||t.closest('#tabs-toggle'))return;
+ if(t.closest('#tabs .tab'))navSet('mini');else if(!t.closest('#tabs')){e.preventDefault();e.stopPropagation();navSet('mini')}
+},true);
 document.addEventListener('click',function(e){
  var toggle=e.target&&e.target.closest?e.target.closest('#tabs-toggle'):null;
- if(toggle){
-  var nav=document.getElementById('tabs'),on=nav&&nav.classList.toggle('expanded');
-  toggle.setAttribute('aria-expanded',on?'true':'false');
-  toggle.setAttribute('aria-label',on?'Thu gọn menu':'Mở rộng menu');
-  toggle.title=on?'Thu gọn menu':'Mở rộng menu';
-  return;
- }
+ if(toggle){navSet(NAV_NEXT[document.body.dataset.nav||'mini']);return}
  var parent=e.target&&e.target.closest?e.target.closest('[data-nav-group]'):null;
  if(parent){
   var nav2=document.getElementById('tabs'),target=parent.closest('.tgrp'),was=target.classList.contains('open');

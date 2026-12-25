@@ -590,4 +590,24 @@ body.logging .slimes.mini{height:70px;opacity:1}
  #tabs .tgrp.open .tgr{display:grid!important;grid-template-columns:1fr 1fr;gap:3px;padding:2px 0!important}
  #tabs .tgrp .tab{width:100%!important;min-width:0!important;height:32px!important;min-height:32px!important;margin:0!important}
 }
+/* ===== Ba chế độ menu: Ẩn (chỉ nút ☰) / Gọn (chỉ biểu tượng) / Đủ (biểu tượng + chữ). Đặt cuối để thắng các luật cũ. ===== */
+body{--navw:72px}
+body{padding-left:var(--navw)!important;padding-right:max(8px,env(safe-area-inset-right,0px))!important}
+.wrap{width:100%!important;margin:0 auto!important}
+#tabs{z-index:19}      /* thấp hơn mọi cửa sổ / màn chơi phủ (từ 20 trở lên) để menu không đè lên chúng */
+#v-arena:not([hidden]){left:var(--navw)}
+@media(max-width:700px){
+ body{--navw:56px}
+ #tabs{left:max(3px,env(safe-area-inset-left,0px))}
+ #tabs:not(.expanded){width:48px;padding:4px}
+}
+@media(max-height:520px) and (orientation:landscape){body{--navw:110px}}
+@media(min-width:900px){body[data-nav=full]{--navw:262px}}
+@media(max-width:899.98px){#tabs.expanded{box-shadow:0 0 0 100vmax #000a,0 12px 36px #0008}}
+body[data-nav=hide]{--navw:8px}
+body[data-nav=hide] #tabs{display:block;width:40px!important;height:40px;bottom:auto!important;padding:0;border:0;background:none;box-shadow:0 4px 14px #0008;overflow:hidden!important}
+body[data-nav=hide] #tabs[hidden]{display:none}
+body[data-nav=hide] #tabs .tgrp{display:none!important}
+body[data-nav=hide] #tabs .tabs-toggle{width:40px!important;height:40px!important;min-height:40px!important;margin:0}
+body[data-nav=hide] .wrap>.top,body[data-nav=hide] #v-arena .hud{padding-left:44px}
 </style>
