@@ -542,4 +542,37 @@ body.logging .slimes.mini{height:70px;opacity:1}
  .tabs:not(.expanded) .tgl,.tabs:not(.expanded) .tab{width:34px;min-width:34px;height:34px;min-height:34px}
 }
 
+/* Mobile QA pass: navigation sizing, scroll access and narrow content safeguards. */
+#tabs{overflow-x:hidden!important;overflow-y:auto!important;overscroll-behavior:contain;scrollbar-width:none}
+#tabs::-webkit-scrollbar{display:none}
+#tabs .tgrp.play .tab{flex:0 0 32px!important}
+#tabs.expanded .tgrp.play .tab{flex-basis:31px!important;height:31px!important;min-height:31px!important}
+#tabs:not(.expanded) .tgrp.play .tab{flex-basis:34px!important;height:34px!important;min-height:34px!important}
+@media(max-width:700px){
+  body{padding-bottom:max(14px,env(safe-area-inset-bottom,0px))}
+  .wrap{min-width:0}
+  .top{align-items:flex-start;gap:8px}
+  .top>.row{width:100%;min-width:0;gap:6px}
+  .track-info{max-width:min(300px,calc(100vw - 105px))}
+  .view{min-width:0;width:100%}
+  .panel{min-width:0}
+  .tabs{overscroll-behavior-y:contain}
+  .tabs.expanded{overflow-x:hidden!important;overflow-y:auto!important}
+}
+@media(max-width:560px){
+  .grid{grid-template-columns:minmax(0,1fr)}
+  .team-strip{gap:6px}
+  .slot{flex:1 1 100%;min-width:0}
+  .row>*{min-width:0}
+  input,select,textarea{max-width:100%}
+  #v-manage textarea{width:100%;min-width:0}
+}
+@media(max-width:360px){
+  .logo{font-size:23px}
+  .sub{font-size:10px;letter-spacing:.1em}
+  .top>.row{gap:5px}
+  .coins{font-size:17px;padding:3px 9px}
+  .panel{padding:10px}
+}
+
 </style>
