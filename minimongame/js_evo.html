@@ -26,7 +26,7 @@ function evoAvatar(sp,cls){
     an=!!img&&UI_CONFIG.frontAnim&&cols>1,dur=(cols/Math.max(1,sp.animFps||8)).toFixed(2);
   /* data-img="1": để updateAvatars() không thay lại bằng Icon; bảng tự vẽ lại khi sheet về (evoSheetWatch) */
   return '<div class="avatar'+(cls?' '+cls:'')+(an?' anim':'')+'" data-sp="'+esc(sp.id)+'" data-img="1" data-evosp="1" style="'+(an?'--dur:'+dur+'s;--n:'+cols+';--end:'+(cols/(cols-1)*100).toFixed(4)+'%;':'')+
-    'background:#10131a'+(img?' url(\''+esc(img.src)+'\') 0 0/'+(cols*100)+'% '+(rows*100)+'% no-repeat':'')+';box-shadow:inset 0 0 0 2px '+c+(c2?',inset 0 0 0 4px '+c2:'')+'"></div>';
+    'background-color:transparent'+(img?';background-image:url(\''+esc(img.src)+'\');background-position:0 0;background-size:'+(cols*100)+'% '+(rows*100)+'%;background-repeat:no-repeat':'')+';box-shadow:none"></div>';
 }
 function evoSheetState(sps){var ready=0,wait=0;sps.forEach(function(sp){if(!evoSheetOk(sp))return;var e=IMGS[sp.id];if(e&&e.ok)ready++;else if(!(e&&e.done))wait++});return {ready:ready,wait:wait}}
 /* Bảng chọn nhánh: sheet về muộn thì vẽ lại (tối đa 8 giây) */
