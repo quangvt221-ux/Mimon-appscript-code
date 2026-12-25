@@ -481,4 +481,28 @@ body.logging .slimes.mini{height:70px;opacity:1}
 @media (max-width:520px){.rmtools{grid-template-columns:1fr 1fr}.rmtools .btn{min-height:56px;font-size:15px}}
 
 
+
+/* ===== Compact left navigation rail ===== */
+.wrap{width:calc(100% - 72px);max-width:none;margin:0 0 0 72px}
+.tabs{position:fixed;z-index:120;left:8px;top:76px;bottom:10px;width:56px;display:flex;flex-direction:column;gap:8px;padding:7px;background:rgba(13,18,30,.96);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 36px #0008;overflow-x:hidden;overflow-y:auto;transition:width .18s ease}
+.tabs-toggle{position:sticky;top:0;z-index:2;flex:none;width:40px;height:40px;margin:0 auto 2px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);font-size:19px;font-weight:900}
+.tabs .tgrp{gap:5px}.tabs .tgl{display:none}.tabs .tgr{display:flex;flex-direction:column;gap:5px}
+.tabs .tab{width:40px;min-width:40px;height:40px;min-height:40px;padding:0;gap:0;justify-content:center;border-radius:10px;border-bottom-width:2px;font-size:0}
+.tabs .tab .ti{font-size:19px;line-height:1}.tabs .tab span{display:none}
+.tabs.expanded{width:238px;padding:8px}.tabs.expanded .tabs-toggle{margin-left:auto;margin-right:0}
+.tabs.expanded .tgl{display:flex;font-size:10px;margin:5px 3px 1px}
+.tabs.expanded .tgr{gap:5px}
+.tabs.expanded .tab{width:100%;height:auto;min-height:38px;padding:7px 10px;justify-content:flex-start;gap:9px;font-size:13px;text-align:left}
+.tabs.expanded .tab .ti{font-size:17px;flex:none}
+.tabs.expanded .tab span{display:inline;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:700px){
+  .wrap{width:calc(100% - 62px);margin-left:62px}
+  .tabs{left:5px;top:66px;bottom:6px;width:50px;padding:5px}
+  .tabs .tab,.tabs-toggle{width:38px;min-width:38px;height:38px;min-height:38px}
+  .tabs.expanded{width:min(232px,calc(100vw - 72px))}
+}
+@media(prefers-reduced-motion:reduce){.tabs{transition:none}}
+/* Compact global toast: brief feedback must not cover the play area. */
+.toast{font-size:12px;line-height:1.25;padding:5px 10px;border-radius:8px;max-width:min(340px,calc(100vw - 28px));width:max-content;box-shadow:0 5px 18px #0005}
+
 </style>
