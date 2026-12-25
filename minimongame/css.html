@@ -520,4 +520,26 @@ body.logging .slimes.mini{height:70px;opacity:1}
 /* Compact global toast: brief feedback must not cover the play area. */
 .toast{font-size:12px;line-height:1.25;padding:5px 10px;border-radius:8px;max-width:min(340px,calc(100vw - 28px));width:max-content;box-shadow:0 5px 18px #0005}
 
+
+/* Sidebar invariant: collapsed mode keeps the same parent/child accordion;
+   only labels disappear. Exactly one parent's children can be visible. */
+.tabs:not(.expanded){gap:3px}
+.tabs:not(.expanded) .tgrp{gap:2px}
+.tabs:not(.expanded) .tgl,
+.tabs:not(.expanded) .tab{width:34px;min-width:34px;height:34px;min-height:34px}
+.tabs:not(.expanded) .tgl .ti,
+.tabs:not(.expanded) .tab .ti{font-size:17px}
+.tabs:not(.expanded) .tgrp.open .tgr{display:flex;flex-direction:column;align-items:center;gap:2px;padding:1px 0 3px}
+.tabs:not(.expanded) .tgrp.open .tab{display:flex;justify-content:center;align-items:center;padding:0;font-size:0}
+.tabs:not(.expanded) .tgl span,
+.tabs:not(.expanded) .tab span{display:none!important}
+.tabs.expanded{overflow:hidden}
+.tabs.expanded .tgrp.open .tgr{display:flex;flex-direction:column;flex-wrap:nowrap;align-items:stretch}
+.tabs.expanded .tgrp:not(.open) .tgr{display:none}
+.tabs.expanded .tgl span{display:inline!important}
+.tabs.expanded .tab span{display:inline!important}
+@media(max-width:700px){
+ .tabs:not(.expanded) .tgl,.tabs:not(.expanded) .tab{width:34px;min-width:34px;height:34px;min-height:34px}
+}
+
 </style>
