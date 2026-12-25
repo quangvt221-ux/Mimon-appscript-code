@@ -1035,4 +1035,17 @@ function importJson(txt){
   }).catch(function(e){$('#m-import').disabled=false;m.className='msg err';m.textContent='Lỗi kết nối: '+((e&&e.message)||e)});
 }
 
+
+/* Thanh menu dọc: mở rộng/thu gọn bằng nút ☰; chọn mục vẫn dùng showView hiện có. */
+document.addEventListener('click',function(e){
+  var b=e.target&&e.target.closest?e.target.closest('#tabs-toggle'):null;
+  if(b){
+    var n=document.getElementById('tabs'),on=n&&n.classList.toggle('expanded');
+    b.setAttribute('aria-expanded',on?'true':'false');
+    b.setAttribute('aria-label',on?'Thu gọn menu':'Mở rộng menu');
+    b.title=on?'Thu gọn menu':'Mở rộng menu';
+    return;
+  }
+});
+
 </script>
