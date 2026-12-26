@@ -54,6 +54,21 @@ Không tự gán `sure`: metadata hiện có không đủ bằng chứng để k
 ## Files thực thi
 
 - `minimongame/js_action.html`: input, né, bot, telegraph và đạn của trận 1vs1.
-- `minimongame/js_battle.html`: nhánh hit/cast chỉ áp metadata mới khi trận 1vs1 chạy.
+- `minimongame/js_battle.html`: nhánh hit/cast áp dụng `ActionType` cho cả **1vs1** (`B.act`) và **Champion** (`B.mode === 'champion'`).
+- `minimongame/js_tsengine.html`, `minimongame/Tsengine.js`: xử lý `StaticRange` mới cho nhóm Block Turn-based (**Static**, **Dungeon**).
 - `minimongame/Code.js`, `minimongame/Players.js`, `minimongame/SetupSheet.js`: đọc cột Move và cấu hình Apps Script.
 - `vercel-app/src/lib/google-sheets.ts`, `vercel-app/src/app/api/call/route.ts`: đưa catalog/config chung vào frontend Vercel.
+
+## `StaticRange` mới (Nhóm Block Turn-based: Static, Dungeon)
+
+Cú pháp: `<Phạm vi><R>-<Đối tượng>` (nếu không có hậu tố thì mặc định là **Single**).
+
+- **Phạm vi:** `A` (Hình thoi), `B` (Hình vuông), `C` (Dấu cộng), `D` (Nhân chéo), `E` (Viền vuông), `F` (Toàn bản đồ). *(Đã bỏ `G`)*
+- **Đối tượng:**
+  - `S`: Self (chỉ bản thân)
+  - `D`: Double (mục tiêu chọn + 1 đối thủ ngẫu nhiên trong phạm vi; không tính lại độ chính xác cho mục tiêu thứ 2, bỏ qua mục tiêu đang ẩn thân, vẫn áp dụng khiên/mirror)
+  - `O`: AoE (toàn bộ phạm vi)
+  - `L`: Line (tâm ô cách tia thẳng `<= 1` ô mỗi bên, đi hết phạm vi)
+  - `Q`: Beam (tâm ô cách tia thẳng `<= 2` ô mỗi bên; với `F` đi hết bản đồ; với `E` chỉ tác động các ô thuộc viền `E`)
+  - `P` / `PP` / `PPP`: Splash hình thoi (`A1` / `A2` / `A3` quanh ô chọn)
+  - `M` / `MM` / `MMM`: Megablast hình vuông (`B1` / `B2` / `B3` quanh ô chọn)

@@ -142,10 +142,14 @@ function drawUnit(u){
   if(!dead){ctx.save();ctx.translate(u.x,u.y);vfxDrawStatus(ctx,function(c){return u[c+'T']>0&&!stHide(u,c)},0,-R*FX_LIFT,R*3.5,B.t||0,u);ctx.restore()}
   if(alive(u)){
     var FS=B.portrait?1.35:1,bw=R*1.9,bx=u.x-bw/2,by=u.y-R-22*FS;
+    if(u.immuneShakeT>0){var sk=Math.sin((B.t||0)*50)*2.5*clamp(u.immuneShakeT/.2,0,1);bx+=sk;}
     /* Size Shift phóng to (>1,0x): đẩy thanh máu + tên lên trên đỉnh hình đã phóng để không bị thân Minimon che (không đổi khi thu nhỏ); không vượt mép trên canvas */
     if(zs>1)by=Math.max(14*FS,by-(zs-1)*((u.sp&&spriteFor(u.sp))?3.42:1.9)*R);
     ctx.fillStyle='rgba(0,0,0,.65)';ctx.fillRect(bx-1,by-1,bw+2,6*FS+2);
     var p=u.hp/u.maxhp;ctx.fillStyle=u.side==='p'?(p>.5?'#6fdc8c':p>.25?'#ffc857':'#ff6b6b'):'#ff6b6b';ctx.fillRect(bx,by,bw*p,5*FS);
+    if(u.armorT>0&&u.armorHp>0){var ap=clamp(u.armorHp/u.maxhp,0,1);ctx.fillStyle='#5ad1ff';ctx.fillRect(bx,by,bw*ap,5*FS);}
+    var immCol=u.shieldT>0?'#68d8ff':(u.mirrorT>0?'#d6f0ff':(u.hiddenT>0?'#b39ddb':''));
+    if(immCol){ctx.strokeStyle=immCol;ctx.lineWidth=1.8;ctx.strokeRect(bx-1.5,by-1.5,bw+3,6*FS+3);}
     ctx.font='800 '+Math.round(11*FS)+'px '+FONT_UI;ctx.textAlign='center';ctx.fillStyle='rgba(255,255,255,.85)';
     ctx.fillText((u.boss?'':u.name+' ')+'Lv'+u.lv,u.x,by-4);
     drawBadges(u,u.y+R+8*FS,FS);

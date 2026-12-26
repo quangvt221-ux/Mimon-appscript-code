@@ -25,6 +25,8 @@ Chỉ dùng module này cho chế độ có đúng 1 Minimon của người chơ
 | 5 | Số sát thương | `-dmg` bay ra từ mép thanh |
 | 6 | Đổi màu | Theo phần trăm đang hiển thị: trên 0,6 xanh; trên 0,3 vàng; còn lại đỏ |
 | 7 | Hồi máu | `+heal` và 7 tia sáng ở mép thanh; vệt máu bị xóa ngay |
+| 8 | Lớp máu phụ (Armor) | Hiển thị lớp giáp (`armorHp`) nối tiếp/đè lên thanh HP (màu `#5ad1ff`); sát thương trừ vào Armor trước rồi mới trừ vào HP |
+| 9 | Miễn nhiễm sát thương | Tạo viền màu bo quanh thanh máu (`shield`: `#68d8ff`, `mirror`: `#d6f0ff`, `hidden`: `#b39ddb`); khi bị tấn công không giảm máu, thanh máu rung nhẹ |
 
 Điều chỉnh thêm (ngoài mô tả gốc):
 - Đòn dưới 10% máu tối đa rung, nảy, nháy nhẹ hơn theo tỉ lệ, tối thiểu 40%.
