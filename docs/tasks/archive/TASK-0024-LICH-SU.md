@@ -516,7 +516,7 @@ Diễn giải của Claude (chưa Owner xác nhận): (1) bắt đầu RAID-08 (
 ### 17.2 Kết quả RAID-08 — 21–22/12/2026
 QA tổng thể: toàn bộ bộ test Raid + chéo mode + SQL PGlite + UI Chromium + tsc PASS sau khi merge `origin/main@62702df`; thêm E2E toàn trình (9) và đo hiệu năng tham khảo. Damage Core không đổi. NOT RUN: GAS/Vercel/Supabase thật, di động, hiệu năng thật. Chưa nghiệm thu (thiếu số cân bằng + test thật + Owner). Task phụ TASK-0026/0027 đã ghi. Báo cáo: [RAID-08-QA-REPORT.md](RAID-08-QA-REPORT.md).
 ### 17.3 TASK-0026 (task phụ) — 22/12/2026
-Owner: "Làm cả task 26 nếu đơn giản" → làm xong code animation sự kiện bằng canvas (25 motif, 200 sự kiện). Chi tiết và giới hạn: [TASK-0026](TASK-0026.md). NOT RUN: game thật/di động.
+Owner: "Làm cả task 26 nếu đơn giản" → làm xong code animation sự kiện bằng canvas (25 motif, 200 sự kiện). Chi tiết và giới hạn: [TASK-0026](../../../project_tracking/TASKS/COMPLETED/TASK-0026-RAID-CANVAS.md). NOT RUN: game thật/di động.
 
 ## 18. Đồng bộ nhánh Raid với main@e4145a2 (22/12/2026)
 **Yêu cầu Owner:** chỉ cập nhật `feature/raid-01-audit-tests` từ `main`; không merge vào main, không deploy; file Raid ưu tiên bản nhánh feature; file dùng chung phải ghép; tạo checkpoint trước khi xử lý.
