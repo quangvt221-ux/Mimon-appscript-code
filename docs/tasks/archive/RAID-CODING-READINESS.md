@@ -13,8 +13,8 @@
 
 ## Latest implementation evidence — 2026-12-20
 
-- RAID-01 report: [RAID-01-AUDIT-REPORT.md](https://github.com/quangvt221-ux/Mimon-appscript-code/blob/feature/raid-01-audit-tests/docs/tasks/RAID-01-AUDIT-REPORT.md); deterministic harness **71 PASS / 0 FAIL**.
-- RAID-02 report: [RAID-02-INDEPENDENCE-REPORT.md](https://github.com/quangvt221-ux/Mimon-appscript-code/blob/feature/raid-01-audit-tests/docs/tasks/RAID-02-INDEPENDENCE-REPORT.md); static/sandbox suite **28 PASS / 0 FAIL / 0 SKIP**.
+- RAID-01 report: [RAID-01-AUDIT-REPORT.md](RAID-01-AUDIT-REPORT.md); deterministic harness **71 PASS / 0 FAIL**.
+- RAID-02 report: [RAID-02-INDEPENDENCE-REPORT.md](RAID-02-INDEPENDENCE-REPORT.md); static/sandbox suite **28 PASS / 0 FAIL / 0 SKIP**.
 - The branch has since been synced with `origin/main@cec177d` by merge `966abf7` (no conflict; no longer diverged) and includes runtime/client/SQL changes for RAID-02. Live GAS, Supabase, Vercel API, browser, gameplay and concurrency tests remain NOT RUN. The SQL migration is not confirmed applied.
 - Do not merge/deploy until Owner review and live validation. RAID-03 has not started.
 
@@ -48,7 +48,7 @@ Google Sheet: https://docs.google.com/spreadsheets/d/1Ql9KiPPXTg1Fq5542O3d7vOiSi
 
 ### 1.3 Existing static design artifacts on main
 
-- `docs/tasks/TASK-0024-RAID-COMBAT-AND-EVENTS.md`
+- `docs/tasks/archive/RAID-COMBAT-AND-EVENTS-PROPOSAL.md`
 - `docs/tasks/RAID-EVENT-CATALOG-01.jsonl` through `RAID-EVENT-CATALOG-04.jsonl` — 200 records total.
 - `docs/tasks/RAID-EVENT-CONFIG.json`
 - `docs/tasks/RAID-EVENT-ANIMATION-DESIGN.md`
@@ -273,7 +273,7 @@ Do not fill these gaps with guesses. Use measured baseline data and show a conci
 
 ## 7. Ready-to-send coding-agent instruction after the gate
 
-> Continue TASK-0024 Raid only after the Owner has explicitly confirmed TASK-0025 Weather is complete. First fetch latest main and re-check the shared files changed by Weather. Use `docs/tasks/RAID-CODING-READINESS.md` and `docs/tasks/TASK-0024-RAID-COMBAT-AND-EVENTS.md` as the handoff. Do not assume this pre-flight SHA is still current.
+> Continue TASK-0024 Raid only after the Owner has explicitly confirmed TASK-0025 Weather is complete. First fetch latest main and re-check the shared files changed by Weather. Use `docs/tasks/archive/RAID-CODING-READINESS.md` and `docs/tasks/archive/RAID-COMBAT-AND-EVENTS-PROPOSAL.md` as the handoff. Do not assume this pre-flight SHA is still current.
 >
 > Start with Raid-01 source/contract verification and deterministic RaidEngine tests. Then implement in the order Raid-02 independence, Raid-03 snapshot/reward integrity, Raid-04 real Minimon combat, Raid-05 event catalog adapter, Raid-06 approved timing/balance, Raid-07 Canvas playback and Raid-08 QA. Do not combine unrelated refactors.
 >
