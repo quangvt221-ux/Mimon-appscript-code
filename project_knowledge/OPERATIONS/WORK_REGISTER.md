@@ -13,13 +13,15 @@ Canonical project codes and external references are maintained in `project_track
 - **#0014 Dungeon** — TASK-0023 / Issue #52.
 - **#0015 Complete Minimon Movesets** — TASK-0028 / Issue #65; Phase A and QA pending.
 - **#0016 Move Learnset QA** — MOVE-LEARNSET-001; runtime verification pending.
-- **#0017 Critical Hit rebuild** — COMBAT-CRIT / Issue #44; GitHub Issue is closed. This package does not infer Owner acceptance; consult its closure record before any follow-up.
 - **#0018 Asset load gate** — ASSET-LOAD-001.
 - **#0019 Raid pixel atlas** — TASK-0027; planned.
 
 ## Owner-accepted / archived
 - **#0001 Weather, #0002 Size Shift, #0003 Clone, #0004 Summon, #0005 UI direction, #0006 Mobile UI, #0007 Arena Duel/VFX Lab:** accepted by Owner 2026-12-26. See `project_tracking/TASKS/COMPLETED/COMPLETION-PACK-2026-12-26.md`.
 - **#0020 Raid / TASK-0024** and **#0021 Raid Canvas / TASK-0026:** accepted 2026-12-22; existing completion archives remain authoritative.
+
+## Closed issue requiring record review
+- **#0017 Critical Hit rebuild** — COMBAT-CRIT / Issue #44 is closed on GitHub; acceptance evidence has not been re-audited in this package. Do not reopen without Owner direction.
 
 ## Project-wide workstreams
 Platform/architecture; core gameplay; content/economy; MoveEffect; UI/experience; art/audio; QA/operations. These are workstreams, not automatically separate tasks. Create a major task only for an independent deliverable; otherwise append a Minitask to `project_tracking/MINITASK_LOG.md`.
