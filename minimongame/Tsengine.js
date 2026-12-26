@@ -14,7 +14,7 @@
  * ===================================================================== */
 
 var TS_N = 10;
-var TS_ENG = 9;      // phiên bản luật chơi: máy chủ và trình duyệt phải cùng số này
+var TS_ENG = 10;      // phiên bản luật chơi: máy chủ và trình duyệt phải cùng số này
 var TS_DR = [-1, 1, 0, 0], TS_DC = [0, 0, -1, 1];
 var TS_BAD = ['burn', 'poison', 'para', 'confuse', 'slow', 'freeze', 'sleep', 'silent', 'chill'];      // chill = ô Băng I: -1 bước đi
 
@@ -570,10 +570,13 @@ function tsAttack_(st, D, a, mi, d, ev) {
       if (!((o.side !== a.side && foeOk2) || (o.side === a.side && allyOk2))) return;
       if (tsCells(o).some(function (c) { return !!lbSet[c]; })) { victims.push(o); vfx[o.uid] = 1; }
     });
-  } else if (info.pat === 'D') {
+  } else if (info.pat === 'D') {      // Double: chỉ tung độ trúng cho mục tiêu chính, trúng thì mục tiêu phụ trúng theo; ẩn thân không bị chọn (trừ pierce); khiên vẫn chặn riêng từng mục tiêu
+    var pierce = fx.some(function (f) { return f.pierce; });
+    if (d.s.hidden > 0 && !pierce) { ev.push({ t: 'miss', who: uid, why: 'hidden', tgt: d.uid }); return; }
+    if (!(rpgRand(st) < accPr_(d))) { ev.push({ t: 'miss', who: uid, why: 'miss', tgt: d.uid }); return; }
     var dList = [];
     st.units.forEach(function (o) {
-      if (o === a || o.hp <= 0 || o === d) return;
+      if (o === a || o.hp <= 0 || o === d || (o.s.hidden > 0 && !pierce)) return;
       if (!((o.side !== a.side && foeOk2) || (o.side === a.side && allyOk2))) return;
       if (tsHitCell(info, a.pos, o) >= 0) dList.push(o);
     });
@@ -605,6 +608,9 @@ function tsAttack_(st, D, a, mi, d, ev) {
       if (v.s.hidden > 0 && !fx.some(function (f) { return f.pierce; })) { ev.push({ t: 'miss', who: uid, why: 'hidden', tgt: v.uid }); return; }
       if (v.s.shield > 0) { ev.push({ t: 'shield', who: v.uid }); return; }
       if (!(rpgRand(st) < accPr_(v))) { ev.push({ t: 'miss', who: uid, why: 'miss', tgt: v.uid }); return; }
+    } else if (info.pat === 'D') {
+      ev.push({ t: 'aim', who: uid, tgt: v.uid });
+      if (v.s.shield > 0) { ev.push({ t: 'shield', who: v.uid }); return; }
     }
     var fxv = fx;
     if (vfx[v.uid]) fxv = fx.filter(function (f) { return f.scopes.some(function (sc) { return sc === 'all' || (v.side === a.side ? sc === 'ali' : sc === 'target'); }); }).map(function (f) { var g = {}; Object.keys(f).forEach(function (k) { g[k] = f[k]; }); g.scopes = ['target']; return g; });
