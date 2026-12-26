@@ -1,58 +1,95 @@
-# TASK-XXX — Title
+# #0123 — Tên nhiệm vụ lớn
 
-- **Status:** Backlog
-- **Priority:** P0 / P1 / P2 / P3
-- **Owner / Assignee:**
-- **Created / Updated:**
-- **Branch:**
-- **Related tasks / incidents:**
+> Dùng mã nhiệm vụ lớn tuần tự bốn chữ số (#0001, #0002, ...). Việc nhỏ ghi vào `project_tracking/MINITASK_LOG.md` theo mã Minitask.
 
-## Objective
+## Thông tin quản lý
 
-Kết quả cần đạt, diễn đạt cụ thể.
+- **Mã nhiệm vụ:** #0123
+- **Tên / kết quả cần đạt:**
+- **Trạng thái:** Backlog / Ready / In Progress / Blocked / In Review / Done / Cancelled
+- **Ưu tiên:** P0 / P1 / P2 / P3
+- **Owner / người thực hiện:**
+- **Ngày tạo / cập nhật:**
+- **GitHub Issue / PR:**
+- **Repository / branch / base SHA:**
+- **Runtime / mode:** GAS / Vercel / Shared; Arena / RPG / TD / ...
+- **Mã legacy / task liên quan:**
 
-## Scope
+## 1. Mục tiêu
 
-### In scope
+Nêu kết quả cụ thể cần đạt, không chỉ mô tả cách làm.
+
+## 2. Phạm vi
+
+### Bao gồm
 -
 
-### Out of scope
+### Không bao gồm
 -
 
-## Current facts
+## 3. Hiện trạng và căn cứ
 
-- Facts đã kiểm chứng:
-- Unknowns / cần xác minh:
+- **Đã xác minh từ source/data/runtime:**
+- **Owner-confirmed:**
+- **Agent-reported / historical:**
+- **Chưa rõ / cần xác minh:**
 
-## Dependencies and risks
+## 4. Phụ thuộc và rủi ro
 
--
+- **Dependencies:**
+- **Risks / blockers:**
+- **Quyết định Owner cần có:**
 
-## Acceptance criteria
+## 5. Tiêu chí nghiệm thu
 
-- [ ] Tiêu chí có thể kiểm chứng
-- [ ] Test evidence được liên kết
-- [ ] Known limitations được ghi nhận
+- [ ] Kết quả đúng phạm vi và rule đã được Owner duyệt.
+- [ ] Không phát sinh thay đổi ngoài phạm vi hoặc đã giải trình.
+- [ ] Có bằng chứng kiểm thử phù hợp từng runtime/mode.
+- [ ] Không có regression trong các hệ thống bị ảnh hưởng.
+- [ ] Giới hạn, lỗi còn lại và việc chưa chạy được ghi rõ.
+- [ ] Owner xác nhận hoàn thành.
 
-## Implementation notes
+## 6. Kết quả triển khai
 
-Ghi ngắn gọn các file/module liên quan và thay đổi thực tế.
+- **Tóm tắt:**
+- **Files / functions changed:**
+- **Commits:**
+- **PR / merge:**
+- **Deployment:** GAS / Vercel ghi riêng; không suy ra deployment từ merge.
 
-## Verification
+## 7. Kiểm thử và bằng chứng
 
-- **Commit SHA:**
-- **Test IDs:**
-- **Evidence:**
-- **Result:** Not Run
+| Lớp kiểm thử | Runtime / mode / commit | Kết quả | Bằng chứng / ghi chú |
+|---|---|---|---|
+| Static / code review | | NOT RUN | |
+| Unit / parser | | NOT RUN | |
+| Integration | | NOT RUN | |
+| Gallery / Preview / UI harness | | NOT RUN | |
+| Gameplay đúng mode | | NOT RUN | |
+| Cross-mode regression | | NOT RUN | |
+| Build | | NOT RUN | |
+| GAS deployment verification | | NOT RUN | |
+| Vercel deployment verification | | NOT RUN | |
+| Post-deploy smoke | | NOT RUN | |
 
-## Updates
+**Quy tắc:** NOT RUN không được ghi PASS. Test PASS chỉ chứng minh đúng lớp, môi trường, commit và phạm vi đã ghi.
 
-| Date/time | Update | Evidence / link |
-|---|---|---|
-| | | |
+## 8. Lịch sử giao việc và cập nhật
 
-## Closure
+| Ngày/giờ | Người giao / người cập nhật | AI / người thực hiện | Nội dung | Kết quả / link |
+|---|---|---|---|---|
+| | | | | |
 
-- **Final status:**
-- **Closed by / date:**
-- **Reason / evidence:**
+Không suy ra AI thực hiện từ người tạo Issue hoặc người đăng comment; thiếu bằng chứng ghi “Chưa xác minh”.
+
+## 9. Bàn giao / đóng nhiệm vụ
+
+- **Trạng thái cuối:**
+- **Owner chấp nhận:** Có / Chưa; ngày:
+- **Phạm vi được chấp nhận:**
+- **Việc còn lại / NOT RUN:**
+- **Rủi ro còn lại:**
+- **Hồ sơ lưu trữ:**
+- **Task/Minitask tiếp theo (nếu có):**
+
+Không tự mở lại nhiệm vụ đã được Owner chấp nhận. Công việc mới sau nghiệm thu phải có mã mới.
