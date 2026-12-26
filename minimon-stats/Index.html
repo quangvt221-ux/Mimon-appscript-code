@@ -631,7 +631,7 @@ function render() {
   if (window.MBL_GRASS_STOP) window.MBL_GRASS_STOP();
   if (!S.R) { v.innerHTML = ''; return; }
   var sideEl = $('#side');
-  if (sideEl) sideEl.style.display = (S.U.tab === 'duel') ? 'none' : '';
+  if (sideEl) sideEl.style.display = (S.U.tab === 'duel' || S.U.tab === 'grass') ? 'none' : '';
   var fn = { bal: viewBal, sc: viewScatter, lv: viewLevels, evo: viewEvo, grp: viewGroups, mv: viewMoves, duel: viewDuel, chg: viewChg, anim: viewAnim, vfx: viewVfxGame, grass: viewGrassLab }[S.U.tab] || viewBal;
   v.innerHTML = ''; fn(v);
   paintIcons(v);
