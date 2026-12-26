@@ -1,8 +1,12 @@
 # LEGACY TASK REGISTER — READ-ONLY SNAPSHOT
 
-> Superseded by `project_tracking/` for active work and `DONE/` for completed tasks. Do not use this file as the current task status source. Historical task descriptions remain for reference.
+> Superseded by `project_tracking/` for active work and `project_tracking/TASKS/COMPLETED/` for accepted work. Do not use this file as the current task status source. Historical task descriptions and event history remain for reference.
+
+> **Legacy numbering:** all TASK-xxxx entries below retain their historical identifiers. Current project codes use #0001, #0002, ...; small work uses Minitask #0001 onward. See `project_tracking/TASKS/README.md`.
 
 # MINIMON BATTLE — TASK REGISTER
+
+> **Lưu ý:** Phần bảng và diễn biến bên dưới là snapshot lịch sử ngày 22/12/2026; giữ nguyên để truy nguyên. Không dùng trạng thái cũ làm nguồn hiện hành.
 
 > **Một công việc độc lập = một mã TASK.** Các bước khảo sát, triển khai theo mode, kiểm thử và sửa lỗi con được ghi trong mục tiêu của task, không tạo mã task riêng.
 >
@@ -81,7 +85,7 @@ Task đã nghiệm thu được chuyển sang DONE/; danh sách tên chính th�
 
 ## Mẫu task
 
-Dùng [TASK_TEMPLATE.md](TASK_TEMPLATE.md). Không tạo mã mới cho cùng một mục tiêu đã có.
+Dùng mẫu chuẩn [project_tracking/templates/TASK_TEMPLATE.md](../../project_tracking/templates/TASK_TEMPLATE.md). Không tạo mã mới cho cùng một mục tiêu đã có.
 
 ## Release / hotfix 2026-12-17
 
