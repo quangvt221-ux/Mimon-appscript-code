@@ -4,7 +4,7 @@
 
 ## Governance and numbering
 - Owner-approved convention effective 2026-12-26: major tasks use permanent sequential four-digit codes `#0001`, `#0002`, ...; small work uses `Minitask #0001`, ... in `project_tracking/MINITASK_LOG.md`.
-- Canonical crosswalk: `project_tracking/TASKS/README.md`. Next available major code is `#0023`; next Minitask is `Minitask #0001`. GitHub Issue/PR numbers and legacy TASK-xxxx labels remain references and are not renumbered.
+- Canonical crosswalk: `project_tracking/TASKS/README.md`. Next available major code is `#0024`; next Minitask is `Minitask #0002`. GitHub Issue/PR numbers and legacy TASK-xxxx labels remain references and are not renumbered.
 - Owner acceptance is distinct from test evidence. NOT RUN never becomes PASS. No merge/deploy/publish without explicit approval.
 
 ## Completed on Owner instruction — 2026-12-26
@@ -27,6 +27,10 @@ Full records: `project_tracking/TASKS/COMPLETED/COMPLETION-PACK-2026-12-26.md` a
 | #0018 | Asset loading gate | ASSET-LOAD-001 |
 | #0020 | Raid | TASK-0024 / Issue #53 / PR #64 |
 | #0021 | Raid Canvas event animation | TASK-0026 / PR #64 |
+
+## Completed documentation update — 2026-12-26
+- **#0023 VFX Alignment Lab → Balance Lab:** completion dossier archived. Source-level checks PASS; direct browser/GAS runtime and GAS deployment remain NOT RUN.
+- **Minitask #0001:** renderer shadow and ground-ring Y center set to `+0.30R`; separate from #0023 scope.
 
 ## Active work
 - **#0022 Task-code migration and completion package:** PR #71 is open; documentation updates are prepared on branch `docs/task-id-registry-and-completions-20261226`, not yet merged to `main`.
