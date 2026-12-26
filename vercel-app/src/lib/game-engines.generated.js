@@ -1879,7 +1879,7 @@ function rpgSig(st) { return [st.n, st.floor, st.gold, st.me.hp, st.foe.hp, st.o
 function rpgTackle_(D) {
   var t = D && D.moves && D.moves.MV000;
   if (!t || !(t.power > 0)) return RPG_TACKLE;
-  return { id: 'TACKLE', ten: t.ten || 'Tackle', he: t.he || 'Normal', power: t.power, accuracy: t.accuracy > 0 ? t.accuracy : 100, effect: '', priority: 0, pp: -1, target: 'single', category: t.category === 'Special' ? 'Special' : 'Physical' };
+  return { id: 'TACKLE', ten: t.ten || 'Tackle', he: t.he || 'Normal', power: t.power * 2, accuracy: t.accuracy > 0 ? t.accuracy : 100, effect: '', priority: 0, pp: -1, target: 'single', category: t.category === 'Special' ? 'Special' : 'Physical' };
 }
 function rpgMoveOf(u, i, D) {
   if (i <= 0 || u.s.silent > 0) return rpgTackle_(D);

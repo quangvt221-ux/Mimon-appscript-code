@@ -405,7 +405,7 @@ function raidDur(ms){var s=Math.max(0,Math.ceil(ms/1000)),h=Math.floor(s/3600),m
 function raidClock(t){var m=Math.floor(t/60),h=Math.floor(m/60);return (h?h+':'+(m%60<10?'0':''):'')+(h?m%60:m)+':'+(t%60<10?'0':'')+(t%60)}
 function renderRaid(){
   var v=$('#v-raid');if(!v)return;
-  if(!RAID.info){v.innerHTML='<div class="panel"><h2>🧭 Raid</h2>'+loadingHtml('Đang tải Raid thám hiểm',3)+'</div>';raidLoad(true);return}
+  if(!RAID.info){v.innerHTML='<div class="panel" style="text-align:center;padding:24px 16px"><div style="position:relative;width:100%;max-width:340px;height:130px;margin:0 auto 14px;border-radius:14px;background:radial-gradient(circle at 50% 50%,rgba(90,209,255,.16),rgba(18,24,38,.9));border:1px solid var(--line);overflow:hidden"><svg viewBox="0 0 340 130" style="width:100%;height:100%;opacity:.55"><path d="M0 35H340M0 70H340M0 105H340M60 0V130M140 0V130M220 0V130M290 0V130" stroke="rgba(255,255,255,.12)" stroke-width="1"/><path d="M30 95 Q110 25 180 68 T310 38" fill="none" stroke="#ffd34e" stroke-width="2.5" stroke-dasharray="6 5"><animate attributeName="stroke-dashoffset" from="44" to="0" dur="1.2s" repeatCount="indefinite"/></path></svg><div style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:28px;animation:pulse 1s infinite">🧭</div></div><h3 style="margin:0 0 6px">Đang tìm chuyến Raid trên bản đồ...</h3><div style="color:var(--mute);font-size:13px">Đang đồng bộ dữ liệu và tài nguyên thám hiểm</div></div>';raidLoad(true);return}
   raidDraw();raidLoad(false);
 }
 function raidLoad(full){

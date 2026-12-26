@@ -860,12 +860,13 @@ function tsBubbles() {
   var box = $('#tsb-bb'); if (!box) return; box.innerHTML = '';
   var u = tsOwnSel(); if (!u) return;
   var g = TS.g, sel = g.sel, at = sel.base != null ? sel.base : u.pos, mis = tsFeasible(u), menu = sel.menu || sel.mi >= 0, list = [];
-  function btn(k, label, cls, sub, mi) { return '<button data-tb="' + k + '"' + (mi != null ? ' data-mi="' + mi + '"' : '') + ' class="' + (cls || '') + '">' + label + (sub ? '<small>' + sub + '</small>' : '') + '</button>'; }
+  function btn(k, label, cls, sub, mi, dis) { return '<button data-tb="' + k + '"' + (mi != null ? ' data-mi="' + mi + '"' : '') + (dis ? ' disabled style="opacity:.45;filter:grayscale(1)"' : '') + ' class="' + (cls || '') + '">' + label + (sub ? '<small>' + sub + '</small>' : '') + '</button>'; }
   if (menu) {
-    mis.forEach(function (mi) {
-      var inf = tsMoveInfo(g.st, g.D, u, mi);
-      list.push({ k: 'mv', h: btn('mv', esc(inf.mv.ten), mi === sel.mi ? 'on' : '', inf.self ? 'tự dùng' : 'tầm ' + inf.rng + (inf.mv.power > 0 ? ' · ' + inf.mv.power : ''), mi) });
-    });
+    for (var mi = 0; mi < u.mv.length; mi++) {
+      var inf = tsMoveInfo(g.st, g.D, u, mi), blk = tsBlock(g.st, g.D, u, mi), ok = !blk && mis.indexOf(mi) >= 0;
+      var sub = inf.cd > 0 ? 'CD ' + inf.cd + ' lượt' : (inf.self ? 'tự dùng' : 'tầm ' + inf.rng + (inf.mv.power > 0 ? ' · ' + inf.mv.power : ''));
+      list.push({ k: 'mv', h: btn('mv', esc(inf.mv.ten), ok && mi === sel.mi ? 'on' : '', sub, mi, !ok) });
+    }
   } else {
     if (mis.length) list.push({ k: 'atk', h: btn('atk', '⚔ Tấn công', 'pri') });
     list.push({ k: 'stay', h: btn('stay', sel.committed ? '✔ Kết thúc' : (sel.base != null ? '✔ Đứng đây' : '💤 Đứng yên'), 'go') });

@@ -10,11 +10,12 @@
  *  Ô: chỉ số = hàng*10 + cột (hàng A..J = 0..9 từ trên xuống, cột 1..10 = 0..9 từ trái sang). Địa hình: . M N P Q R
  *  Hành động: { k:'act', u:uid, to:ô đến, mi:số chiêu hoặc -1 (không đánh), tg:ô mục tiêu } | { k:'end' } | { k:'quit' }
  *  Dữ liệu D: { moves:{id:{..,srange,cooldown}}, mons:{id:{..,spe_base}}, chart, cfg:{...}, stage:{id,map,waves:[{n,lv}],pool:[ids]} }
- *  Đi: 4 hướng (không chéo), số bước = floor(spe_base / stepDiv), -1 khi slow, -1 khi chill (ô Băng), +1 khi có buff SPE, blind / sleep / freeze = đứng yên. Tầm đánh: theo cột StaticRange của chiêu: [Loại A-G][R 1-10] (xem tsInShape).
+ *  Phản đòn: đơn vị bị một đòn gây sát thương nhắm vào (mục tiêu chính) đánh trả bằng Tackle nếu Tackle với tới; mỗi đơn vị 1 lần trong một lượt đối thủ; đòn phản không bị phản.
+ *  Đi: 4 hướng (không chéo), số bước = cột StaticMove của Minimon (nếu có), không thì floor(spe_base / stepDiv), -1 khi slow, -1 khi chill (ô Băng), +1 khi có buff SPE, blind / sleep / freeze = đứng yên. Tầm đánh: theo cột StaticRange của chiêu: [Loại A-G][R 1-10] (xem tsInShape).
  * ===================================================================== */
 
 var TS_N = 10;
-var TS_ENG = 6;      // phiên bản luật chơi: máy chủ và trình duyệt phải cùng số này
+var TS_ENG = 11;      // phiên bản luật chơi: máy chủ và trình duyệt phải cùng số này
 var TS_DR = [-1, 1, 0, 0], TS_DC = [0, 0, -1, 1];
 var TS_BAD = ['burn', 'poison', 'para', 'confuse', 'slow', 'freeze', 'sleep', 'silent', 'chill'];      // chill = ô Băng I: -1 bước đi
 
@@ -46,6 +47,7 @@ function tsSide(st, side) { return st.units.filter(function (u) { return u.side 
 /* ---- Số bước đi và tầm đánh ---- */
 function tsStepsOf(D, sid) {
   var sp = D.mons[sid] || {};
+  if (sp.steps > 0) return Math.max(1, Math.min(10, Math.round(sp.steps)));      // cột StaticMove trong sheet Minimon
   return Math.max(1, Math.floor((sp.spe_base || 0) / Math.max(1, D.cfg.stepDiv || 10)));
 }
 /* StaticRange "[Phạm vi][R]-[Đối tượng]": A thoi | B vuông | C cộng | D chéo | E viền vuông | F toàn bản đồ. Đối tượng: (trống)=Single | S=Self | D=Double | O=AoE | L=Line(<=1ô) | Q=Beam(<=2ô) | P/PP/PPP=Splash thoi A1/A2/A3 | M/MM/MMM=Megablast vuông B1/B2/B3. */
@@ -110,7 +112,7 @@ function tsMoveInfo(st, D, u, mi) {
   var self = sh.pat === 'S' || (!sh.pat && tsSelfMv(mv, fx));
   var pat = sh.pat || (String(mv.target || '').toLowerCase() === 'aoe' ? 'O' : '');
   return { mv: mv, fx: fx, self: self, shape: sh, pat: pat, rng: sh.t + (sh.t === 'F' ? '' : sh.r) + (sh.pat ? '-' + sh.pat : ''), splash: /^P+$|^M+$/.test(pat), aoe: pat === 'O' || pat === 'L' || pat === 'Q',
-    cd: slot.cd || 0, cdTurns: Math.max(1, Math.ceil((mv.cooldown > 0 ? mv.cooldown : 0) / D.cfg.cdSec)) };
+    cd: slot.cd || 0, cdTurns: mi <= 0 ? 0 : Math.max(1, Math.ceil((mv.cooldown > 0 ? mv.cooldown : 0) / D.cfg.cdSec)) };      // Tackle (mi 0) không có hồi chiêu
 }
 /* Chiêu (info) đánh tới ô to từ ô from? */
 /* Đánh trúng đơn vị u (kể cả boss 2x2) từ ô from? Trả ô của u nằm trong tầm (ưu tiên ô đầu tiên) hoặc -1. */
@@ -238,7 +240,7 @@ function tsNew(D, team, seed) {
   var cfg = D.cfg, S = D.stage;
   var st = { dm: cfg.dmgMul > 0 ? cfg.dmgMul : 1, hm: cfg.healMul > 0 ? cfg.healMul : 1, rng: seed | 0, turn: 1, wave: 1, phase: 'p', over: false, result: '', n: 0,
     terrain: '', starts: [], zone: [], units: [], queue: [], kills: [], tot: 0, nid: 1, cp: [], items: [], ic: { turns: cfg.itemTurns > 0 ? cfg.itemTurns : 5, heal: cfg.itemHeal >= 0 ? cfg.itemHeal : 30 }, ch: cfg.corpseHeal >= 0 ? cfg.corpseHeal : 10,
-    wx: null, wxCycle: { phase: 'off', left: Math.max(1, Math.ceil((S.weatherOff || 10) / RPG_FX.secPerTurn)) } };
+    wx: null, wxCycle: { phase: 'off', left: 5 } };
   RPG_CURD = D; RPG_CURST = st;
   var M = tsBuildMap(st, S.map);
   st.terrain = M.terrain; st.starts = M.starts; st.zone = M.zone; st.tp = tsPortals_(M.terrain);
@@ -569,10 +571,13 @@ function tsAttack_(st, D, a, mi, d, ev) {
       if (!((o.side !== a.side && foeOk2) || (o.side === a.side && allyOk2))) return;
       if (tsCells(o).some(function (c) { return !!lbSet[c]; })) { victims.push(o); vfx[o.uid] = 1; }
     });
-  } else if (info.pat === 'D') {
+  } else if (info.pat === 'D') {      // Double: chỉ tung độ trúng cho mục tiêu chính, trúng thì mục tiêu phụ trúng theo; ẩn thân không bị chọn (trừ pierce); khiên vẫn chặn riêng từng mục tiêu
+    var pierce = fx.some(function (f) { return f.pierce; });
+    if (d.s.hidden > 0 && !pierce) { ev.push({ t: 'miss', who: uid, why: 'hidden', tgt: d.uid }); return; }
+    if (!(rpgRand(st) < accPr_(d))) { ev.push({ t: 'miss', who: uid, why: 'miss', tgt: d.uid }); return; }
     var dList = [];
     st.units.forEach(function (o) {
-      if (o === a || o.hp <= 0 || o === d) return;
+      if (o === a || o.hp <= 0 || o === d || (o.s.hidden > 0 && !pierce)) return;
       if (!((o.side !== a.side && foeOk2) || (o.side === a.side && allyOk2))) return;
       if (tsHitCell(info, a.pos, o) >= 0) dList.push(o);
     });
@@ -604,6 +609,9 @@ function tsAttack_(st, D, a, mi, d, ev) {
       if (v.s.hidden > 0 && !fx.some(function (f) { return f.pierce; })) { ev.push({ t: 'miss', who: uid, why: 'hidden', tgt: v.uid }); return; }
       if (v.s.shield > 0) { ev.push({ t: 'shield', who: v.uid }); return; }
       if (!(rpgRand(st) < accPr_(v))) { ev.push({ t: 'miss', who: uid, why: 'miss', tgt: v.uid }); return; }
+    } else if (info.pat === 'D') {
+      ev.push({ t: 'aim', who: uid, tgt: v.uid });
+      if (v.s.shield > 0) { ev.push({ t: 'shield', who: v.uid }); return; }
     }
     var fxv = fx;
     if (vfx[v.uid]) fxv = fx.filter(function (f) { return f.scopes.some(function (sc) { return sc === 'all' || (v.side === a.side ? sc === 'ali' : sc === 'target'); }); }).map(function (f) { var g = {}; Object.keys(f).forEach(function (k) { g[k] = f[k]; }); g.scopes = ['target']; return g; });
@@ -613,7 +621,7 @@ function tsAttack_(st, D, a, mi, d, ev) {
     if ((mv.power > 0 || fixM) && !mir) {
       var cb = 0; fx.forEach(function (f) { if (f.k === 'movecrit') cb += f.n; });
       dmg = tsHit_(st, D, a, v, mv, mi, mv.power, cb, ev, fxv);
-      if (tgt === 'double' && v.hp > 0 && !fixM) dmg += tsHit_(st, D, a, v, mv, mi, mv.power * F.doubleHit2, cb, ev, fxv);
+      if (st.tdMode && tgt === 'double' && v.hp > 0 && !fixM) dmg += tsHit_(st, D, a, v, mv, mi, mv.power * F.doubleHit2, cb, ev, fxv);      // Chiến thuật: Double không đánh 2 lần (chỉ Tháp thủ còn giữ)
       if (v.hp <= 0 && !v.faint_) { v.faint_ = 1; tsKill_(st, v, ev, a); }
     }
     if (v.hp > 0 || mv.power <= 0) rpgFx(st, a, uid, v, v.uid, fxv, dmg, ev);
@@ -632,6 +640,32 @@ function tsAttack_(st, D, a, mi, d, ev) {
     tsNorm_(v);
   });
   tsNorm_(a);
+}
+
+/* ---- Phản đòn bằng Tackle ---- */
+/* d (đứng ở ô của nó) có đánh trả được a khi a đứng ở ô aPos không? mi = chiêu a vừa dùng. */
+function tsCounterCan(st, D, a, d, mi, aPos) {
+  if (!d || d.hp <= 0 || d.side === a.side || d.ct) return false;
+  if (d.s.sleep > 0 || d.s.freeze > 0 || d.s.flinch > 0 || d.s.recharge > 0) return false;
+  var info = tsMoveInfo(st, D, a, mi); if (info.self) return false;
+  if (!(info.mv.power > 0 || info.fx.some(function (f) { return f.k === 'fix'; }))) return false;      // chiêu trạng thái không bị phản
+  var sh = tsParseRange(tsMoveDef(d, D, 0).srange), at = a.big ? tsBossCells_(aPos === undefined ? a.pos : aPos) : [aPos === undefined ? a.pos : aPos];
+  return tsCells(d).some(function (from) { return at.some(function (to) { return tsInShape(sh.t, sh.r, from, to); }); });
+}
+function tsCounter_(st, D, d, a, ev) {
+  RPG_CURD = D; RPG_CURST = st; RPG_SUMD = D;
+  var mv = tsMoveDef(d, D, 0), fx = rpgParseFx(mv.effect);
+  d.ct = 1;
+  ev.push({ t: 'counter', who: d.uid, tgt: a.uid, from: d.pos, to: a.pos, type: mv.he, name: mv.ten });
+  if (a.s.hidden > 0 && !fx.some(function (f) { return f.pierce; })) { ev.push({ t: 'miss', who: d.uid, why: 'hidden', tgt: a.uid }); return; }
+  if (a.s.shield > 0) { ev.push({ t: 'shield', who: a.uid }); return; }
+  var acc = (mv.accuracy === undefined || mv.accuracy === null) ? 100 : mv.accuracy;
+  if (!(rpgRand(st) < rpgHitPct(d, a, acc, mv.he) / 100)) { ev.push({ t: 'miss', who: d.uid, why: 'miss', tgt: a.uid }); return; }
+  var dmg = tsHit_(st, D, d, a, mv, 0, mv.power, cbAll_(fx), ev, fx);
+  if (a.hp > 0) rpgFx(st, d, d.uid, a, a.uid, fx, dmg, ev);
+  if (a.hp <= 0 && !a.faint_) { a.faint_ = 1; tsKill_(st, a, ev, d); }
+  if (d.hp <= 0 && !d.faint_) { d.faint_ = 1; tsKill_(st, d, ev, a); }      // gai / phản sát thương
+  tsNorm_(a); tsNorm_(d);
 }
 
 /* ---- Quét hết lượt của một phe: sát thương theo thời gian, hiệu ứng ô P/Q/R, trừ lượt hộ vệ ---- */
@@ -714,10 +748,10 @@ function tsWxTurnEnd_(st, D, ev) {
   if (--c.left > 0) return;
   if (c.phase === 'on') {
     if (st.wx && st.wx.stage) rpgWxEnd_(st, 'time', ev);
-    c.phase = 'off'; c.left = Math.max(1, Math.ceil((stage.weatherOff || 10) / RPG_FX.secPerTurn)); return;
+    c.phase = 'off'; c.left = 5; return;
   }
   if (st.wx) { c.left = 1; return; }
-  var code = tsWxPick_(stage.weather, st); c.phase = 'on'; c.left = Math.max(1, Math.ceil((stage.weatherOn || 10) / RPG_FX.secPerTurn));
+  var code = tsWxPick_(stage.weather, st); c.phase = 'on'; c.left = 5;
   if (!code) return;
   var rule = rpgWxRules_(D)[code]; if (!rule) { ev.push({ t: 'wxerror', code: code }); return; }
   st.wx = { code: code, left: c.left, mult: 1, src: 'stage', stage: true };
@@ -743,6 +777,7 @@ function tsTeleport_(st, u, to, ev) {
   if (typeof tsPickItem_ === 'function') tsPickItem_(st, u, ev);
 }
 function tsStartPhase_(st, side) {
+  st.units.forEach(function (u) { delete u.ct; });      // phản đòn: mỗi lượt đối thủ được 1 lần
   st.units.forEach(function (u) {
     if (u.side !== side || u.hp <= 0) return;
     u.done = false;
@@ -783,7 +818,13 @@ function tsDoAct_(st, D, u, to, mi, tgPos, ev, reach) {
   u.done = true;
   if (mi >= 0) {
     var info = tsMoveInfo(st, D, u, mi), d = info.self ? null : tsAt(st, tgPos);
+    // chỉ phản khi đòn thật sự được tung ra (không bị ngủ / tê / rối tự đánh...)
+    var n0 = ev.length, cmi = mi;
     tsAttack_(st, D, u, mi, d, ev);
+    if (!d || u.hp <= 0 || d.hp <= 0) return;
+    var used = false;
+    for (var k = n0; k < ev.length; k++) { if (ev[k].t === 'silenced') cmi = 0; if (ev[k].t === 'use' && ev[k].who === u.uid) used = true; }
+    if (used && tsCounterCan(st, D, u, d, cmi)) tsCounter_(st, D, d, u, ev);
   }
 }
 
@@ -833,6 +874,7 @@ function tsAiPlan(st, D, e) {
         var p = foes[j]; if (!tsCanHit(info, dc, p.pos)) continue;
         var fc = tsForecast(st, D, e, p, mi), val = fc.status ? 5 : fc.dmg * fc.hit / 100;
         if (!fc.status && fc.dmg >= p.hp) val += 1000;
+        else if (tsCounterCan(st, D, e, p, mi, dc)) { var cf = tsForecast(st, D, p, e, 0), cv = cf.status ? 0 : cf.dmg * cf.hit / 100; val -= Math.min(val * 0.8, cv * 0.35) + (cv >= e.hp ? val * 0.15 : 0); }      // trừ điểm nếu sẽ ăn đòn phản
         val -= tsDist(dc, p.pos) * 0.01;
         cands.push({ val: val, to: dc, mi: mi, tg: p.pos, hp: p.hp, ratio: p.hp / Math.max(1, p.maxhp), cost: Math.max(0, mp - (reach.rem[dc] === undefined ? mp : reach.rem[dc])), d: tsDist(dc, p.pos) });
       }
@@ -895,7 +937,7 @@ function tsPlanAttack(st, D, u, tgPos, reach, onlyMi, from, thr) {
     var cells = from !== undefined && from !== null && from >= 0 ? [from] : reach.dest;
     for (i = 0; i < cells.length; i++) {
       var c = cells[i], tc = tsHitCell(info, c, foe); if (tc < 0) continue;
-      var cost = reach.rem[c] === undefined ? 0 : (u.steps - reach.rem[c]), key = [val, -(thr[c] || 0), -cost, -tsDist(c, tc)];
+      var cost = reach.rem[c] === undefined ? 0 : (u.steps - reach.rem[c]), key = [val, tsCounterCan(st, D, u, foe, mi, c) ? 0 : 1, -(thr[c] || 0), -cost, -tsDist(c, tc)];      // cùng sát thương: ưu tiên ô không bị phản
       if (!best || tsKeyGt_(key, best.key)) best = { mi: mi, to: c, tg: tc, key: key };
     }
   }

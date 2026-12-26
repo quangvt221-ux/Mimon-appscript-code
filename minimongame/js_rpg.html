@@ -259,7 +259,7 @@ function rgCaravan(){
 }
 function rgLoading(){
   var v=rgEl('v-rpg');if(!v)return;rgCss();
-  v.innerHTML='<div class="rpg" style="width:100%"><div class="rg-cv" role="status" aria-live="polite">'+rgCaravan()+'<div class="rg-cvt"><div class="rg-ldt">Minimon lên đường<span class="rg-dots"></span></div><div class="rg-ldh">Kiểm tra HP, PP và tìm đối thủ</div></div><div class="rg-cvbar"><i></i></div></div></div>';
+  v.innerHTML='<div class="rpg" style="width:100%"><div class="rg-cv" style="width:100%;max-width:100%;box-sizing:border-box" role="status" aria-live="polite">'+rgCaravan()+'<div class="rg-cvt"><div class="rg-ldt">Minimon lên đường<span class="rg-dots"></span></div><div class="rg-ldh">Kiểm tra HP, PP và tìm đối thủ</div></div><div class="rg-cvbar"><i></i></div></div></div>';
   if(CUR==='rpg')v.scrollIntoView({block:'nearest'});
 }
 function rgLoadBar(n,t){var b=document.querySelector('.rg-cvbar i');if(b)b.style.width=(t?Math.round(100*n/t):100)+'%'}
@@ -591,7 +591,7 @@ function rgMoves(){
     var blk=rpgBlock(st,i,RPG.D),off=!!blk||RPG.busy||st.over,mult=mv.power>0?rpgTypeMult(RPG.D.chart,mv.he,st.foe.type,st.foe.type2):1;
 
     var eff=mv.power>0?(mult>1?'<span class="eff s">×'+mult+'<span class="ew"> Hiệu quả</span></span>':mult===0?'<span class="eff z">Vô hiệu</span>':mult<1?'<span class="eff w">×'+mult+'<span class="ew"> Yếu</span></span>':''):'<span class="eff z">Hỗ trợ</span>';
-    h+='<button class="rg-mv" data-rgmv="'+i+'" style="border-color:'+tcol(mv.he)+'"'+(off?' disabled':'')+' title="'+esc(mv.ten)+' · sức mạnh '+mv.power+' · chính xác '+(mv.accuracy==null?100:mv.accuracy)+'%'+(i>0?(blk==='silent'?' · đang bị câm':blk==='taunt'?' · bị khiêu khích':''):'')+'">'+
+    h+='<button class="rg-mv" data-rgmv="'+i+'" style="border-color:'+tcol(mv.he)+'"'+(off?' disabled':'')+' title="'+esc(mv.ten)+' · sức mạnh '+mv.power+' · chính xác '+(mv.accuracy==null?100:mv.accuracy)+'%'+(i>0?(blk==='silent'?' · đang bị câm':blk==='taunt'?' · bị khiêu khích':''):'')+(mv.moTa?'\n'+esc(mv.moTa):'')+'">'+
       '<b>'+(i+1)+'. '+esc(mv.ten)+'</b><span class="tg" style="background:'+tcol(mv.he)+'">'+esc(mv.he)+(m.borrowed?' · MƯỢN':'')+'</span>'+
       '<small class="pw">Sức mạnh '+mv.power+' · '+(mv.accuracy==null?100:mv.accuracy)+'%</small><small>'+(st.me.charge&&st.me.charge.mi===i?'▶ RA ĐÒN':'PP '+(m.pp<0?'∞':m.pp+'/'+m.max))+'</small>'+eff+'</button>';
   });
