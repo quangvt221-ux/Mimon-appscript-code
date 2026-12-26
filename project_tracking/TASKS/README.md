@@ -26,6 +26,7 @@
 Full evidence and limitations: [Completion package 2026-12-26](COMPLETED/COMPLETION-PACK-2026-12-26.md).
 
 ## Active / planned major tasks
+| #0022 | Task-code migration and completion package | PR #71 | Documentation PR open; pending merge |
 | New code | Scope | Legacy / external reference | Status |
 |---|---|---|---|
 | #0008 | Arena mode | TASK-0017 / Issue #46 | Open |
