@@ -20,5 +20,6 @@ for(const [ten,files] of [['server',['DamageCore.js','Rpgengine.js','Tsengine.js
   ok('mục tiêu phụ có khiên: được miễn', run(`var o=setup();o.b.s.shield=2;var ev=act(o);o.a.hp<5000&&o.b.hp===5000&&has(ev,'shield',o.b)`));
   ok('mục tiêu chính có khiên: được miễn, mục tiêu phụ vẫn chịu đòn', run(`var o=setup();o.a.s.shield=2;var ev=act(o);o.a.hp===5000&&o.b.hp<5000&&has(ev,'shield',o.a)`));
   ok('mục tiêu phụ có mirror: được miễn', run(`var o=setup();o.b.s.mirror=2;var ev=act(o);o.a.hp<5000&&o.b.hp===5000&&has(ev,'mirror',o.b)`));
+  ok('Target=Double: Chiến thuật chỉ đánh 1 lần, Tháp thủ vẫn 2 lần', run(`(function(){mv.srange='A4';function dame(td){mv.target=td===null?'':'double';var o=setup(9);if(td)o.st.tdMode=1;var n=act(o).filter(function(x){return x.t==='hit'||x.t==='dmg'}).length,h=5000-o.a.hp;mv.target='';return [n,h]}var one=dame(null),ts=dame(false),td=dame(true);mv.srange='A4-D';return ts[1]===one[1]&&ts[1]>0&&td[1]>ts[1]})()`));
 }
 console.log('TsDouble: PASS');

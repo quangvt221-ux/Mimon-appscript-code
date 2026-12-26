@@ -809,7 +809,6 @@ function tsDmgPreview(st, D, a, d, mi) {
   }
   function total(roll, crit) {
     var n = one(mv.power, roll, crit);
-    if (!fixF && String(mv.target || '').toLowerCase() === 'double') n += one(mv.power * RPG_FX.doubleHit2, roll, crit);
     return n;
   }
   var guard = d.s.armor > 0 && d.armorHp > 0 ? d.armorHp : 0, lo = total(0.85, false), hi = total(1, false);

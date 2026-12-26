@@ -2454,7 +2454,7 @@ function rpgStep(st, D, act) {
  * ===================================================================== */
 
 var TS_N = 10;
-var TS_ENG = 10;      // phiên bản luật chơi: máy chủ và trình duyệt phải cùng số này
+var TS_ENG = 11;      // phiên bản luật chơi: máy chủ và trình duyệt phải cùng số này
 var TS_DR = [-1, 1, 0, 0], TS_DC = [0, 0, -1, 1];
 var TS_BAD = ['burn', 'poison', 'para', 'confuse', 'slow', 'freeze', 'sleep', 'silent', 'chill'];      // chill = ô Băng I: -1 bước đi
 
@@ -3060,7 +3060,7 @@ function tsAttack_(st, D, a, mi, d, ev) {
     if ((mv.power > 0 || fixM) && !mir) {
       var cb = 0; fx.forEach(function (f) { if (f.k === 'movecrit') cb += f.n; });
       dmg = tsHit_(st, D, a, v, mv, mi, mv.power, cb, ev, fxv);
-      if (tgt === 'double' && v.hp > 0 && !fixM) dmg += tsHit_(st, D, a, v, mv, mi, mv.power * F.doubleHit2, cb, ev, fxv);
+      if (st.tdMode && tgt === 'double' && v.hp > 0 && !fixM) dmg += tsHit_(st, D, a, v, mv, mi, mv.power * F.doubleHit2, cb, ev, fxv);      // Chiến thuật: Double không đánh 2 lần (chỉ Tháp thủ còn giữ)
       if (v.hp <= 0 && !v.faint_) { v.faint_ = 1; tsKill_(st, v, ev, a); }
     }
     if (v.hp > 0 || mv.power <= 0) rpgFx(st, a, uid, v, v.uid, fxv, dmg, ev);
