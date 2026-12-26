@@ -12,7 +12,7 @@ Canonical project codes and external references are maintained in `project_track
 - **#0014 Dungeon** — TASK-0023 / Issue #52.
 - **#0015 Complete Minimon Movesets** — TASK-0028 / Issue #65; Phase A and QA pending.
 - **#0016 Move Learnset QA** — MOVE-LEARNSET-001; runtime verification pending.
-- **#0017 Critical Hit rebuild** — COMBAT-CRIT / Issue #44.
+- **#0017 Critical Hit rebuild** — COMBAT-CRIT / Issue #44; GitHub Issue is closed. This package does not infer Owner acceptance; consult its closure record before any follow-up.
 - **#0018 Asset load gate** — ASSET-LOAD-001.
 - **#0019 Raid pixel atlas** — TASK-0027; planned.
 
