@@ -14,7 +14,7 @@
  * ===================================================================== */
 
 var TS_N = 10;
-var TS_ENG = 13;      // phiên bản luật chơi: máy chủ và trình duyệt phải cùng số này
+var TS_ENG = 14;      // phiên bản luật chơi: máy chủ và trình duyệt phải cùng số này
 var TS_DR = [-1, 1, 0, 0], TS_DC = [0, 0, -1, 1];
 var TS_BAD = ['burn', 'poison', 'para', 'confuse', 'slow', 'freeze', 'sleep', 'silent', 'chill'];      // chill = ô Băng I: -1 bước đi
 
@@ -248,7 +248,8 @@ function tsNew(D, team, seed) {
     var u = tsMakeUnit(st, D, 'p' + i, 'p', sp, t.lv, t.stats, [t.move1, t.move2], st.starts[i]);
     u.iid = t.iid; u.hd = t.hd || null; if (t.ab) u.ab = t.ab; st.units.push(u);
   });
-  (S.waves || []).forEach(function (w) { st.tot += w.boss ? 4 : w.n; });
+  if (S.arena) st.plan = tsPlanWaves_(st, D);
+  (st.plan || S.waves || []).forEach(function (w) { if (Array.isArray(w)) w.forEach(function (q) { st.tot += q.boss ? 4 : 1; }); else st.tot += w.boss ? 4 : w.n; });
   tsQueueWave(st, D);
   tsFillZone(st, D, []);
   return st;
@@ -256,8 +257,42 @@ function tsNew(D, team, seed) {
 function tsQueueWave(st, D) {
   var w = (D.stage.waves || [])[st.wave - 1] || { n: 0, lv: 1 }, pool = D.stage.pool && D.stage.pool.length ? D.stage.pool : Object.keys(D.mons);
   st.queue = [];
+  if (st.plan) { st.queue = (st.plan[st.wave - 1] || []).map(function (q) { return { sid: q.sid, lv: q.lv, boss: q.boss }; }); return; }
   if (w.boss) { st.queue.push({ sid: tsBossSid_(D, pool), lv: w.lv, boss: 1 }); return; }
   for (var i = 0; i < w.n; i++) st.queue.push({ sid: pool[Math.floor(rpgRand(st) * pool.length)], lv: w.lv });
+}
+/* Lập trước mọi wave theo luật Đấu trường (stageBuildWavePlan_): wave 1 toàn Common; wave 2 có 1 Rare; wave 3 có 1 Rare + boss Ultra/Legend.
+   Số quái mỗi wave = số của màn x TsEnemyMul (boss tính thêm). Level creep = arena.creep + số thứ tự wave (0,1,2); boss = arena.boss.
+   Chọn hệ theo trọng số Type Pool, không trùng loài trong 1 wave; thiếu loài đúng độ hiếm thì lấy loài bất kỳ trong pool (không làm hỏng ván). */
+function tsPlanWaves_(st, D) {
+  var S = D.stage, A = S.arena, pool = S.pool && S.pool.length ? S.pool : Object.keys(D.mons);
+  var has = function (id, he) { var m = D.mons[id]; return [m.he, m.he2].some(function (h) { return String(h || '').trim().toLowerCase() === he; }); };
+  function pick(rar, used) {
+    var fit = pool.filter(function (id) { return D.mons[id] && rar.indexOf(String(D.mons[id].doHiem || '').trim().toLowerCase()) >= 0; });
+    var list = fit.filter(function (id) { return !used[id]; });
+    if (!list.length) list = fit;
+    if (!list.length) return '';
+    var buckets = [], total = 0;
+    (S.typePool || []).forEach(function (tp) {
+      var he = String(tp.type || '').trim().toLowerCase(), w = Number(tp.weight) > 0 ? Number(tp.weight) : 1;
+      var c = list.filter(function (id) { return has(id, he); });
+      if (c.length) { buckets.push({ w: w, c: c }); total += w; }
+    });
+    if (buckets.length) {
+      var roll = rpgRand(st) * total; list = buckets[buckets.length - 1].c;
+      for (var i = 0; i < buckets.length; i++) { roll -= buckets[i].w; if (roll < 0) { list = buckets[i].c; break; } }
+    }
+    var id = list[Math.floor(rpgRand(st) * list.length)]; used[id] = 1; return id;
+  }
+  return (S.waves || []).map(function (w, k, all) {
+    var used = {}, out = [], rare = k > 0 ? 1 : 0;
+    if (w.hasBoss && k === all.length - 1) out.push({ sid: pick(['ultra', 'legend', 'legendary'], used) || tsBossSid_(D, pool), lv: A.boss, boss: 1 });
+    for (var i = 0; i < w.n; i++) {
+      var sid = pick(i < w.n - rare ? ['common'] : ['rare'], used) || pool[Math.floor(rpgRand(st) * pool.length)];
+      out.push({ sid: sid, lv: A.creep + k });
+    }
+    return out;
+  });
 }
 /* Loài boss: loài mạnh nhất (tổng chỉ số gốc) trong danh sách quái của màn. */
 function tsBossSid_(D, pool) {

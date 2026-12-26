@@ -187,13 +187,13 @@ function tsHomeDraw() {
     '<div class="tsrow" style="margin-top:10px"><b class="small">Minimon chính:</b>' + (team.length ? '<span class="muted small">+ 🎲 2 con hệ thống bốc ngẫu nhiên từ kho mỗi ván · riêng với Đấu trường/Phiêu lưu, không xét máu hay dưỡng sức</span>' : '<span class="muted small">Kho trống, hãy mua Minimon.</span>') + '<span style="margin-left:auto;display:flex;gap:6px"><button class="btn small pri" data-tspkopen="1">✏️ Chọn Minimon</button><button class="btn small gold" data-tsauto="1">⚡ Con mạnh nhất</button></span></div>' +
     '<div class="tstc">' + team.map(function (t) { return tsTeamCard(t, r); }).join('') + '</div>' +
     '<div class="tsleg"><span>Đi ngang/dọc = SPE/10 bước</span><span>Tầm: A bước · B vuông · C chữ thập · D chéo · E viền · F toàn map · G bước+nổ</span><span>🪨 Tường</span><span>〰 Đầm lầy (tốn 2 bước)</span><span>🔥 Cháy cuối lượt</span><span>☠ Độc cuối lượt</span><span>✚ Xóa hiệu ứng xấu</span></div></div>';
-  var ri = 0, la = lvAddClient(team.map(function (t) { return t.level; }));
+  var ri = 0, ac = r.arena || {}, co = ac.creepOff != null ? ac.creepOff : -3, step = ac.step != null ? ac.step : (ac.stageStep != null ? ac.stageStep : 1);
   r.stages.forEach(function (s) {
     var resume = !!(r.activeRun && r.activeRun.stageId === s.id);
     var can = r.eng === TS_ENG && (resume || (team.length && (ready || tk > 0)));
     var as = tsArenaStage(s.id);
     h += '<div class="tsstage tsgrow" data-tsimg="' + esc(s.id) + '" style="animation-delay:' + (ri++ * 60) + 'ms"><div><b>' + esc(s.ten) + '</b> <span class="muted small">Độ khó ' + s.doKho + '</span>' + (as ? '<div class="row" style="margin:4px 0">' + stageTypes(as).map(function (t) { return chip(t); }).join('') + '</div>' : '') +
-      '<div class="mut">Wave: ' + s.waves.map(function (w) { return w.boss ? '👑Boss Lv' + (w.lv + la) : w.n + '×Lv' + (w.lv + la); }).join(' → ') + (la ? ' (+' + la + ' theo con chính, cộng thêm tùy 2 con ngẫu nhiên)' : '') + ' · Thưởng ≈ ' + Math.round(s.vangThuong * r.cfg.rewardMul) + ' xu</div></div>' +
+      '<div class="mut">Wave: ' + s.waves.map(function (w, k) { return (k ? (w.n - 1) + ' Common + 1 Rare' : w.n + ' Common') + (w.hasBoss ? ' + 👑Boss' : ''); }).join(' → ') + ' · Lv quái = TB đội ' + tsOff_(co + r.stages.indexOf(s) * step) + ' (mỗi wave +1) · Thưởng ≈ ' + Math.round(s.vangThuong * r.cfg.rewardMul) + ' xu</div></div>' +
       '<button class="btn pri" data-tsgo="' + esc(s.id) + '"' + (can ? '' : ' disabled') + '>' + (resume ? 'Tiếp tục ván' : (ready ? 'Vào ván' : (tk > 0 ? 'Dùng vé' : 'Chưa hồi'))) + '</button></div>';
   });
   el.innerHTML = h; tsWarm();
@@ -205,6 +205,7 @@ function tsHomeDraw() {
 }
 /* ---- Đội hình riêng của Chiến thuật ---- */
 function tsPower(i) { var s = instStats(i); return Math.round(s.hp / 8 + s.atk + s.def + s.satk + s.sdef + s.spe); }
+function tsOff_(n) { return (n >= 0 ? '+' : '') + n; }
 function tsAutoIds() { return S.inv.filter(function (i) { return i.status === 'Live' && !i.pending; }).map(function (i) { return { id: i.iid, p: tsPower(i) }; }).sort(function (a, b) { return b.p - a.p; }).slice(0, 1).map(function (x) { return x.id; }); }
 function tsTeamIds() {
   var ids = (TS.home && TS.home.team) || [], live = {}; S.inv.forEach(function (i) { if (i.status === 'Live') live[i.iid] = i; });
@@ -534,7 +535,7 @@ function tsOv(uid) {
 function tsHud() {
   var g = TS.g, st = g.st, w = (g.D.stage.waves || []).length;
   $('#tg-t').textContent = (g.D.stage.ten || 'Chiến thuật');
-  $('#tg-s').textContent = (g.D.stage.waves[st.wave - 1] && g.D.stage.waves[st.wave - 1].boss ? '👑 BOSS ' : 'Wave ' + st.wave + '/' + w) + ' · Lượt ' + st.turn + ' · Quái ' + (tsSide(st, 'e').length + st.queue.length);
+  $('#tg-s').textContent = 'Wave ' + st.wave + '/' + w + (g.D.stage.waves[st.wave - 1] && g.D.stage.waves[st.wave - 1].hasBoss ? ' 👑' : '') + ' · Lượt ' + st.turn + ' · Quái ' + (tsSide(st, 'e').length + st.queue.length);
   $('#tg-auto').classList.toggle('on', g.auto); $('#tg-fast').classList.toggle('on', g.fast);
   var tg = $('#tsg'); if (tg) tg.classList.toggle('busy', !!(g.busy || g.over || st.phase !== 'p'));
   var left = tsSide(st, 'p').filter(function (u) { return !u.done; }).length;
@@ -1311,7 +1312,7 @@ function tsEv(e) {
       tsHp(e.who, e.hp); tsLog(tsNm(e.who) + ' đi vào ô có xác' + (e.n > 0 ? ' · <span class="hl2">hồi +' + e.n + ' HP</span>' : ''), 'sub'); return e.n > 0 ? 380 : 200;
     }
     case 'spawn': u = tsUnit(g.st, e.uid); if (u && !tsTok(e.uid)) { tsMakeTok(u, true); } tsLog(tsNm(e.uid) + ' xuất hiện ở ' + tsCellName(e.pos) + (e.boss ? ' <span class="ko">👑 BOSS</span>' : '') + ' <small>Lv' + e.lv + '</small>', 'sub'); return 280;
-    case 'wave': tsLog('── WAVE ' + e.wave + ((g.D.stage.waves[e.wave - 1] && g.D.stage.waves[e.wave - 1].boss) ? ' · 👑 BOSS' : '') + ' ──', 'ph'); tsBanner((g.D.stage.waves[e.wave - 1] && g.D.stage.waves[e.wave - 1].boss) ? '👑 BOSS' : 'WAVE ' + e.wave, 'w'); playSfx('wave'); (e.heals || []).forEach(function (h) { tsFloat(tsPosOf(h.who), '+' + h.n, '#7dffa0'); tsHp(h.who, h.hp); }); tsHud(); return 1100;
+    case 'wave': tsLog('── WAVE ' + e.wave + ((g.D.stage.waves[e.wave - 1] && g.D.stage.waves[e.wave - 1].hasBoss) ? ' · 👑 BOSS' : '') + ' ──', 'ph'); tsBanner((g.D.stage.waves[e.wave - 1] && g.D.stage.waves[e.wave - 1].boss) ? '👑 BOSS' : 'WAVE ' + e.wave, 'w'); playSfx('wave'); (e.heals || []).forEach(function (h) { tsFloat(tsPosOf(h.who), '+' + h.n, '#7dffa0'); tsHp(h.who, h.hp); }); tsHud(); return 1100;
     case 'phase': tsLog('Lượt ' + e.turn + ' · ' + (e.side === 'p' ? 'PLAYER PHASE' : 'ENEMY PHASE'), 'ph'); tsBanner(e.side === 'p' ? 'PLAYER PHASE' : 'ENEMY PHASE', e.side); g.sel = null; tsRefreshHl(); tsHud(); return 900;
     case 'auto': toast('Hết hành động: tự kết thúc phase.'); return 500;
     case 'end': return 500;

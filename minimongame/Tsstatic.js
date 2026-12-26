@@ -40,7 +40,7 @@ function tsStageInfo_(s, cfg) {
   function cnt(n) { return Math.max(1, Math.ceil(n * cfg.enemyMul)); }
   return { id: s.id, ten: s.ten, doKho: s.doKho, vangThuong: s.vangThuong, map: s.tsMap || TS_DEFAULT_MAP,
     weather: s.weather || '', weatherOn: s.weatherOn > 0 ? s.weatherOn : 10, weatherOff: s.weatherOff > 0 ? s.weatherOff : 10,
-    waves: [{ n: cnt(s.w1_count), lv: s.w1_lv }, { n: cnt(s.w2_count), lv: s.w2_lv }, { n: cnt(s.w3_count), lv: s.w3_lv }].concat(cfg.boss ? [{ n: 1, lv: s.w3_lv + cfg.bossLvAdd, boss: 1 }] : []), pool: Array.isArray(s.enemyPool) ? s.enemyPool : [], typePool: s.typePool || [] };
+    waves: [{ n: cnt(s.w1_count), lv: s.w1_lv }, { n: cnt(s.w2_count), lv: s.w2_lv }, { n: cnt(s.w3_count), lv: s.w3_lv, hasBoss: cfg.boss ? 1 : 0 }], pool: Array.isArray(s.enemyPool) ? s.enemyPool : [], typePool: s.typePool || [] };
 }
 function tsData_(stage, monList) {
   var cfg = tsCfg_(), base = null, cache = CacheService.getScriptCache();
@@ -172,7 +172,7 @@ function tsStatus(token) {
     var pid = auth_(token), cfg = tsCfg_(), now = Date.now(), tid = tsTicketId_(), mine = myItems_(pid);
     return { success: true, eng: TS_ENG, serverNow: now, readyAt: tsReadyGet_(pid), tickets: tid ? (mine[tid] || 0) : 0, ticketId: tid, cfg: cfg,
       team: tsTeamGet_(pid, inventoryList_(pid)),
-      stages: stageList_().map(function (s) { return tsStageInfo_(s, cfg); }) };
+      arena: arenaCfg_(), stages: stageList_().map(function (s) { return tsStageInfo_(s, cfg); }) };
   });
 }
 
@@ -200,9 +200,10 @@ function tsStart(token, stageId, useTicket) {
           stats: abApplyStats_(holdApply_(rpgScaled({ hp: i.hp, atk: i.atk, def: i.def, satk: i.satk, sdef: i.sdef, spe: i.spe, crit: i.crit, grow: i.grow }, i.level), i.holdItem), i, 'ts') };
       });
       var lvAdd = lvAddOf_(specs.map(function (x) { return x.lv; }));
-      D.stage.waves.forEach(function (w) { w.lv += lvAdd; }); D.stage.lvAdd = lvAdd;      // creep cộng thêm theo level đội
+      var lvs = specs.map(function (x) { return x.lv; }), al = arenaLvOf_(lvs, stageIndex_(stage.id));      // level creep / boss theo đúng công thức Đấu trường
+      D.stage.arena = { creep: al.creep, boss: Math.max(al.boss, Math.max.apply(null, lvs) - 2) };
       var st = tsNew(D, specs, Math.floor(Math.random() * 4294967296));
-      CacheService.getScriptCache().put('ts_' + pid, JSON.stringify({ stage: stage.id, t: now, st0: st, team: team, lvAdd: lvAdd }), TS_TTL);
+      CacheService.getScriptCache().put('ts_' + pid, JSON.stringify({ stage: stage.id, t: now, st0: st, team: team }), TS_TTL);
       return { success: true, state: st, data: D, main: team[0], rolled: rolled, serverNow: now, readyAt: ready, ticketUsed: used, tickets: tid ? (mine[tid] || 0) : 0, myItems: mine };
     });
   });
@@ -220,7 +221,6 @@ function tsFinish(token, actions) {
       }
       var cache = CacheService.getScriptCache(); cache.remove('ts_' + pid);
       var stage = findStage_(run.stage), D = tsData_(stage), st = JSON.parse(JSON.stringify(run.st0));
-      D.stage.waves.forEach(function (w) { w.lv += num_(run.lvAdd, 0); });
       actions = Array.isArray(actions) ? actions.slice(0, 700) : [];
       for (var i = 0; i < actions.length && !st.over; i++) {
         var r = tsStep(st, D, actions[i]);

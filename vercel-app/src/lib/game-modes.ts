@@ -626,7 +626,7 @@ async function tsStatus(db: any, playerId: string, catalog: any) {
   const ticketId = itemKindId(catalog, 'staticticket'), counts = itemCounts(itemRows);
   return { success: true, eng: TS_ENG, serverNow: Date.now(), readyAt: num(profile.readyAt), activeRun,
     tickets: ticketId ? num(counts[ticketId]) : 0, ticketId, cfg: catalog.tsCfg || {},
-    team: main ? [main] : [], stages: catalog.tsStages || [] };
+    team: main ? [main] : [], arena: catalog.arenaCfg || {}, stages: catalog.tsStages || [] };
 }
 function chooseTsMain(inventory: any[], catalog: any) {
   return inventory.map((item) => {
@@ -652,6 +652,15 @@ async function tsSaveTeam(db: any, playerId: string, args: any[], catalog: any, 
   if (error) throw new Error(error.message);
   return { success: true, team: ids };
 }
+function tsArenaLv(levels: number[], stageId: string, catalog: any) {
+  const cfg = catalog.arenaCfg || {}, sorted = levels.map((l) => num(l, 1)).sort((a, b) => b - a);
+  const add = Math.max(0, (catalog.tsStages || []).findIndex((x: any) => x.id === stageId)) * num(cfg.stageStep, 1);
+  const top = sorted.slice(0, Math.min(Math.max(1, num(cfg.bossTop, 2)), sorted.length));
+  const avg = (list: number[]) => list.reduce((s, x) => s + x, 0) / list.length;
+  const creep = Math.max(1, Math.round(avg(sorted) + num(cfg.creepOff, -3) + add));
+  const boss = Math.max(1, Math.round(avg(top) + num(cfg.bossOff, 0) + add), sorted[0] - 2);
+  return { creep, boss };
+}
 async function tsStart(db: any, playerId: string, args: any[], catalog: any) {
   const stageId = String(args[1] || ''), useTicket = Boolean(args[2]), stage = (catalog.tsStages || []).find((x: any) => x.id === stageId);
   if (!stage) throw new Error('Không tìm thấy màn Chiến thuật.');
@@ -670,7 +679,6 @@ async function tsStart(db: any, playerId: string, args: any[], catalog: any) {
     const activeStage = (catalog.tsStages || []).find((item: any) => item.id === activeRun.stage_id);
     if (!activeStage) throw new Error('Có ván Chiến thuật đang dở nhưng không còn dữ liệu màn.');
     const activeData = tsData(activeStage, catalog);
-    activeData.stage.waves.forEach((wave: any) => { wave.lv += num(activeRun.snapshot.lvAdd); });
     return { success: true, resumed: true, state: activeRun.snapshot.st0, data: activeData,
       main: activeRun.snapshot.team?.[0] || selected, rolled: (activeRun.snapshot.team || []).slice(1),
       serverNow: now, readyAt: readyAtOld, ticketUsed: false,
@@ -688,12 +696,11 @@ async function tsStart(db: any, playerId: string, args: any[], catalog: any) {
     return { iid: item.instanceId, sid: item.minimonId, lv: item.level, move1: item.move1, move2: item.move2,
       hd: heldDamage(item.holdItem, catalog), ab: abilityUnit(item, 'ts', catalog), stats };
   });
-  const lvAdd = levelAdd(specs.map((item) => item.lv), catalog);
-  data.stage.waves.forEach((wave: any) => { wave.lv += lvAdd; });
-  data.stage.lvAdd = lvAdd;
+  // Level creep / boss theo đúng công thức Đấu trường (giống arenaLvOf_ bên GAS)
+  data.stage.arena = tsArenaLv(specs.map((item) => item.lv), stage.id, catalog);
   const state = tsNew(data, specs, Math.floor(Math.random() * 4294967296));
   if (!state.units?.length) throw new Error('Không dựng được đội hình Chiến thuật.');
-  const snapshot = { mode: 'ts', stage: stage.id, t: now, startedAt: now, st0: state, team: teamIds, lvAdd };
+  const snapshot = { mode: 'ts', stage: stage.id, t: now, startedAt: now, st0: state, team: teamIds };
   const { data: started, error } = await db.rpc('game_mode_start_once', {
     p_player_id: playerId, p_mode: 'ts', p_stage_id: stage.id, p_snapshot: snapshot,
     p_item_deductions: Object.entries(itemUse).map(([id, quantity]) => ({ id, quantity })),
@@ -706,7 +713,6 @@ async function tsStart(db: any, playerId: string, args: any[], catalog: any) {
     const priorStage = (catalog.tsStages || []).find((item: any) => item.id === prior.stage_id);
     if (!priorStage) throw new Error('Có ván Chiến thuật đang dở nhưng không còn dữ liệu màn.');
     const priorData = tsData(priorStage, catalog);
-    priorData.stage.waves.forEach((wave: any) => { wave.lv += num(prior.snapshot.lvAdd); });
     return { success: true, resumed: true, state: prior.snapshot.st0, data: priorData,
       main: prior.snapshot.team?.[0] || selected, rolled: (prior.snapshot.team || []).slice(1),
       serverNow: now, readyAt: num(profile.readyAt), ticketUsed: false,
@@ -767,7 +773,6 @@ async function tsFinish(db: any, playerId: string, args: any[], catalog: any) {
   const stage = (catalog.tsStages || []).find((x: any) => x.id === run.stage_id);
   if (!stage) throw new Error('Không tìm thấy dữ liệu màn Chiến thuật để chốt.');
   const data = tsData(stage, catalog), state = clone(run.snapshot.st0);
-  data.stage.waves.forEach((wave: any) => { wave.lv += num(run.snapshot.lvAdd); });
   const actions = Array.isArray(args[1]) ? args[1].slice(0, 700) : [];
   for (let i = 0; i < actions.length && !state.over; i++) {
     const step = tsStep(state, data, actions[i]);

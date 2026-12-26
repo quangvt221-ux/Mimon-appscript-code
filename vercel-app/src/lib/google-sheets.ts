@@ -472,9 +472,9 @@ function buildCatalog(sheets: Record<string, unknown[][]>) {
     waves: ([
       { n: Math.max(1, Math.ceil(stage.w1_count * tsCfg.enemyMul)), lv: stage.w1_lv },
       { n: Math.max(1, Math.ceil(stage.w2_count * tsCfg.enemyMul)), lv: stage.w2_lv },
-      { n: Math.max(1, Math.ceil(stage.w3_count * tsCfg.enemyMul)), lv: stage.w3_lv }
+      { n: Math.max(1, Math.ceil(stage.w3_count * tsCfg.enemyMul)), lv: stage.w3_lv, hasBoss: tsCfg.boss ? 1 : 0 }
     ] as Array<{ n: number; lv: number; boss?: number }>)
-      .concat(tsCfg.boss ? [{ n: 1, lv: stage.w3_lv + tsCfg.bossLvAdd, boss: 1 }] : []),
+      ,
     pool: [...(stage.enemyPool || [])], typePool: stage.typePool || [],
   }));
   const tdCfg: Record<string, any> = {
