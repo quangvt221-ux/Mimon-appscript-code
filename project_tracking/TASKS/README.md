@@ -3,8 +3,8 @@
 **Effective:** 2026-12-26. Major tasks use permanent sequential four-digit codes `#0123`; small work uses `Minitask #9999` in [MINITASK_LOG.md](../MINITASK_LOG.md). GitHub Issue/PR numbers remain immutable external references.
 
 ## Next available codes
-- **Next major task:** `#0023`.
-- **Next Minitask:** `Minitask #0001`.
+- **Next major task:** `#0024`.
+- **Next Minitask:** `Minitask #0002`.
 
 ## Rules
 - This is the canonical crosswalk for major task codes. Assign the next unused code; never recycle.
@@ -34,7 +34,7 @@
 | #0020 | Raid | TASK-0024 / Issue #53 / PR #64 | Owner accepted 2026-12-22 |
 | #0021 | Raid Canvas event animation | TASK-0026 / PR #64 | Owner accepted 2026-12-22 |
 
-Full records: [Completion package 2026-12-26 — first batch](COMPLETED/COMPLETION-PACK-2026-12-26.md) and [second batch](COMPLETED/COMPLETION-PACK-2026-12-26-B.md).
+Full records: [#0023 — VFX Alignment Lab integration](COMPLETED/#0023-Tich-hop-VFX-Alignment-Lab-vao-Balance-Lab.md), [Completion package 2026-12-26 — first batch](COMPLETED/COMPLETION-PACK-2026-12-26.md) and [second batch](COMPLETED/COMPLETION-PACK-2026-12-26-B.md).
 
 ## Active / planned major tasks
 
@@ -47,5 +47,6 @@ Full records: [Completion package 2026-12-26 — first batch](COMPLETED/COMPLETI
 | #0015 | Complete Minimon Movesets | TASK-0028 / Issue #65 | Open — Phase A / QA pending |
 | #0019 | Raid pixel atlas | TASK-0027 | Planned |
 | #0022 | Task-code migration and completion package | PR #71 | Documentation PR open; pending merge |
+| #0023 | Tích hợp VFX Alignment Lab vào Balance Lab | Balance Lab `Index.html` / commit `2701d8e` | Done — Owner yêu cầu lưu hồ sơ; browser/GAS runtime NOT RUN |
 
 Legacy labels remain aliases; do not mass-rewrite historical commits or GitHub object numbers.
