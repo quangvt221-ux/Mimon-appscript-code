@@ -1055,7 +1055,7 @@ function tackle(a,d){
 function foesOf(a){return a.side==='p'?B.creeps:B.units}
 /* Single: 1 mục tiêu gần nhất. Double: 2 mục tiêu gần nhất trong tầm. AoE: mọi mục tiêu trong tầm (tính từ người tung chiêu). */
 function targetsFor(a,mv,primary){
-  if(mv.target!=='double'&&mv.target!=='aoe'&&!(B&&B.act&&mv.actionType==='aoe'))return [primary];
+  if(mv.target!=='double'&&mv.target!=='aoe'&&!(B&&(B.act||B.mode==='champion')&&mv.actionType==='aoe'))return [primary];
   var pc=!!(mv.fx&&mv.fx.some(function(f){return f.pierce})),list=foesOf(a).filter(function(u){return alive(u)&&(pc||!(u.hiddenT>0))&&edge(a,u)<=mvReach(a,mv)}).sort(function(x,y){return dist(a,x)-dist(a,y)});
   if(!list.length)return [primary];
   return mv.target==='double'?list.slice(0,2):list;
@@ -1073,7 +1073,7 @@ function castLabel(a,mv){floater(a.x,a.y-a.r-30,mv.name,'#ffffff',13,{kind:'cast
 function laterCast(ct,fn){if(ct>.05)(B.later=B.later||[]).push({at:B.t+ct,fn:fn});else fn()}
 function cast(a,d,i){
   var mv=MOVES[a.moves[i]];if(!mv)return;
-  var action=B&&B.act?String(mv.actionType||'').toLowerCase():'';
+  var action=B&&(B.act||B.mode==='champion')?String(mv.actionType||'').toLowerCase():'';
   var ct=castTime(mv),TL=tlDef(mv);if(action==='position')ct=Math.max(.5,ct);
   var position=action==='position',tx=d.x,ty=d.y,radius=mv.actionRadius>0?mv.actionRadius:Math.max(36,mvReach(a,mv)*.25);
   a.mcd[i]=moveCd(a,mv);a.mcdMax[i]=a.mcd[i];a.state='attack';a.lock=Math.max(.35,ct);a.lunge=.3;a.lx=d.x-a.x;a.ly=d.y-a.y;

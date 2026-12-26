@@ -626,14 +626,26 @@ function tsArrow(path, tgPos) {
   if (tgPos != null) { var a = ctr(path && path.length ? path[path.length - 1] : tgPos), b = ctr(tgPos); if (a[0] !== b[0] || a[1] !== b[1]) s += '<line x1="' + a[0] + '" y1="' + a[1] + '" x2="' + b[0] + '" y2="' + b[1] + '" stroke="#ff6a6a" stroke-width="' + Math.max(3, cs * .09) + '" stroke-dasharray="6 5" opacity=".9" marker-end="url(#tsar)"/>'; }
   box.innerHTML = s + '</svg>';
 }
-/* Các ô chịu ảnh hưởng của chiêu diện rộng đang chọn: AoE = toàn bộ tầm chiêu từ ô đứng đánh; nổ lan = ô mục tiêu + 4 ô quanh */
+/* Vùng trúng đòn theo kiểu đối tượng của chiêu (khớp tsAttack_): O = cả tầm chiêu; L/Q = dải từ người đánh qua mục tiêu; P/M = nổ quanh mục tiêu.
+   Kiểu D (đánh thêm 1 mục tiêu ngẫu nhiên) không tô được vì chỉ biết khi tung đòn. */
+function tsArea(inf, from, tg) {
+  var g = TS.g, out = [], c, d = tg >= 0 ? tsAt(g.st, tg) : null;
+  if (inf.self) return out;
+  if (inf.pat === 'O') { for (c = 0; c < 100; c++) if (tsInShape(inf.shape.t, inf.shape.r, from, c)) out.push(c); }
+  else if (d && (inf.pat === 'L' || inf.pat === 'Q')) out = tsLineBeamCells(inf.shape.t, inf.shape.r, from, d.pos, inf.pat === 'Q' ? 2 : 1).concat(tsCells(d));
+  else if (d && inf.splash) { var at = tsCells(d), t = inf.pat.charAt(0) === 'M' ? 'B' : 'A'; for (c = 0; c < 100; c++) if (at.indexOf(c) >= 0 || at.some(function (x) { return tsInShape(t, inf.pat.length, x, c); })) out.push(c); }
+  return out;
+}
+/* kẻ địch của u trúng đòn (kể cả mục tiêu chính) */
+function tsAreaFoes(u, inf, from, tg) {
+  var cells = tsArea(inf, from, tg), main = tg >= 0 ? tsAt(TS.g.st, tg) : null;
+  return TS.g.st.units.filter(function (o) { return o.hp > 0 && o !== u && o.side !== u.side && (o === main || tsCells(o).some(function (c) { return cells.indexOf(c) >= 0; })); });
+}
+function tsPatName(inf) { return inf.pat === 'O' ? 'diện rộng' : inf.pat === 'L' ? 'đường thẳng' : inf.pat === 'Q' ? 'chùm rộng' : inf.pat === 'D' ? 'thêm 1 mục tiêu' : inf.splash ? 'nổ lan' : ''; }
+function tsRangeText(inf) { var n = tsPatName(inf); return tsRangeName({ t: inf.shape.t, r: inf.shape.r }) + (n ? ' (' + n + ')' : ''); }
 function tsAoeCells(u, from) {
   var g = TS.g, sel = g.sel; if (!(sel.mi >= 0 && sel.tg >= 0)) return [];
-  var inf = tsMoveInfo(g.st, g.D, u, sel.mi), out = [], c;
-  if (inf.self) return out;
-  if (inf.aoe) { for (c = 0; c < 100; c++) if (tsInShape(inf.shape.t, inf.shape.r, from, c)) out.push(c); }
-  else if (inf.splash) out = [sel.tg, sel.tg - 1, sel.tg + 1, sel.tg - TS_N, sel.tg + TS_N].filter(function (x) { return x >= 0 && x < 100 && Math.abs(x % TS_N - sel.tg % TS_N) <= 1; });
-  return out.filter(function (x) { return g.st.terrain.charAt(x) !== 'M' && x !== from; });
+  return tsArea(tsMoveInfo(g.st, g.D, u, sel.mi), from, sel.tg).filter(function (x) { return g.st.terrain.charAt(x) !== 'M' && x !== from; });
 }
 /* Số địch có thể đánh tới ô đến đang xem (0 nếu chưa chọn ô đến) */
 function tsThreatAt(u) {
@@ -655,8 +667,7 @@ function tsRefreshSel() {
   var swd = {};
   if (sel && sel.tg >= 0 && sel.mi >= 0) { var su0 = tsUnit(g.st, sel.uid); if (su0 && su0.side === 'p') { var inf0 = tsMoveInfo(g.st, g.D, su0, sel.mi), af = sel.to != null ? sel.to : su0.pos; if (!inf0.self) {
     if (tgU0) swd[tgU0.uid] = 1;
-    if (inf0.aoe) g.st.units.forEach(function (o) { if (o.hp > 0 && o.side === 'e' && tsHitCell(inf0, af, o) >= 0) swd[o.uid] = 1; });
-    if (inf0.splash) [sel.tg - 1, sel.tg + 1, sel.tg - TS_N, sel.tg + TS_N].forEach(function (c) { if (c < 0 || c > 99 || (Math.abs(c % TS_N - sel.tg % TS_N) > 1)) return; var o = tsAt(g.st, c); if (o && o.hp > 0 && o.side === 'e') swd[o.uid] = 1; });
+    tsAreaFoes(su0, inf0, af, sel.tg).forEach(function (o) { swd[o.uid] = 1; });
   } } }
   $$('#tsb-ov .tov').forEach(function (e) { e.classList.toggle('tgp', !!swd[e.dataset.o]); });
   if (tb) tb.classList.toggle('focus', !!sel);
@@ -1102,7 +1113,7 @@ function tsStatTable(rows) {
   }).join('') + '</table>';
 }
 function tsMoveLine(mi2) {
-  return '<div class="tsmi"><b>' + esc(mi2.mv.ten) + '</b> ' + chip(mi2.mv.he) + ' ' + (mi2.mv.power > 0 ? 'Mạnh ' + mi2.mv.power : 'Hiệu ứng') + (mi2.mv.accuracy ? ' · CX ' + mi2.mv.accuracy + '%' : '') + ' · ' + (mi2.self ? 'tự dùng' : esc(tsRangeName(mi2.shape)) + (mi2.aoe ? ' (AoE)' : '') + (mi2.splash ? ' (nổ lan)' : '')) + (mi2.cdTurns > 1 ? ' · hồi ' + mi2.cdTurns + ' lượt' : '') + tsFxHtml(mi2) + '</div>';
+  return '<div class="tsmi"><b>' + esc(mi2.mv.ten) + '</b> ' + chip(mi2.mv.he) + ' ' + (mi2.mv.power > 0 ? 'Mạnh ' + mi2.mv.power : 'Hiệu ứng') + (mi2.mv.accuracy ? ' · CX ' + mi2.mv.accuracy + '%' : '') + ' · ' + (mi2.self ? 'tự dùng' : esc(tsRangeText(mi2))) + (mi2.cdTurns > 1 ? ' · hồi ' + mi2.cdTurns + ' lượt' : '') + tsFxHtml(mi2) + '</div>';
 }
 function tsPanelSmall(u) {
   var g = TS.g, st = g.st, sel = g.sel, side = u.side === 'p', acting = side && !u.done && st.phase === 'p', h = '<div class="tspn cp' + (side ? '' : ' en') + '">';
@@ -1112,12 +1123,12 @@ function tsPanelSmall(u) {
   function half(x, en) { return '<div><div class="nm">' + esc(x.ten) + ' <span class="muted">Lv' + x.lv + '</span> ' + Math.round(x.hp) + '/' + Math.round(x.maxhp) + '</div><div class="bar' + (en ? ' en' : '') + '"><i style="width:' + pct(x) + '%"></i></div><div>' + (tsBadges(x) ? tsBadgesText(x) : '') + '</div></div>'; }
   if (tgU && mi2 && !mi2.self) {
     var fc = tsDmgPreview(st, g.D, u, tgU, sel.mi), nm = fc.mult > 1 ? '<span class="up">▲ Hiệu quả</span>' : (fc.mult === 0 ? '<span class="dn">Vô hiệu</span>' : (fc.mult < 1 ? '<span class="dn">▼ Ít hiệu quả</span>' : 'Bình thường'));
-    var aoeN = 0; if (mi2.aoe) st.units.forEach(function (o) { if (o.hp > 0 && o !== u && o.side !== u.side && tsHitCell(mi2, atFrom, o) >= 0) aoeN++; });
+    var aoeN = mi2.aoe || mi2.splash ? tsAreaFoes(u, mi2, atFrom, sel.tg).length : 0;
     h += '<div class="tsvs">' + half(u) + '<span>⚔</span>' + half(tgU, true) + '</div><div class="tsbig">';
     if (fc.why) h += '<span class="dn">' + fc.why + '</span>';
     else if (fc.status) h += 'Chiêu trạng thái';
     else h += '<div class="d">Gây <b>' + fc.lo + '–' + fc.hi + '</b> → địch còn <b>' + Math.max(0, Math.round(tgU.hp - fc.hi)) + '–' + Math.max(0, Math.round(tgU.hp - fc.lo)) + '</b></div>' + nm + ' · Trúng ' + fc.hit + '% · Chí mạng ' + fc.crit + '%' + (fc.crit > 0 ? ' (tới ' + fc.critHi + ')' : '') + (fc.guard ? ' · 🛡 đỡ ' + fc.guard : '') + (fc.extra ? '<br>Có thể đánh thêm đòn (chưa cộng)' : '');
-    h += tsCounterHtml(u, tgU, sel.mi, atFrom, fc) + (thrN ? ' · <span class="dn">⚠ ' + thrN + ' địch tới được ô này</span>' : '') + (mi2.splash ? '<br>✸ Nổ lan 4 ô quanh mục tiêu' : '') + (mi2.aoe ? '<br>✸ AoE: đánh ' + aoeN + ' địch' : '') + '</div>';
+    h += tsCounterHtml(u, tgU, sel.mi, atFrom, fc) + (thrN ? ' · <span class="dn">⚠ ' + thrN + ' địch tới được ô này</span>' : '') + (mi2.aoe || mi2.splash ? '<br>✸ ' + tsPatName(mi2) + ': trúng ' + aoeN + ' địch' : mi2.pat === 'D' ? '<br>✸ Đánh thêm 1 địch ngẫu nhiên trong tầm' : '') + '</div>';
     h += tsStatTable([['Ta', u], ['Địch', tgU]]) + tsMoveLine(mi2);
   } else {
     h += '<div class="hd">' + tsAv(u) + '<div style="flex:1;min-width:0"><b>' + esc(u.ten) + '</b> <span class="muted small">Lv' + u.lv + '</span> ' + chips({ he: u.type, he2: u.type2 }) + '<div class="bar"><i style="width:' + pct(u) + '%"></i></div><span class="small">' + Math.round(u.hp) + '/' + Math.round(u.maxhp) + ' HP · đi ' + tsStepsNow(g.D, u) + ' bước' + (u.s && u.s.chill > 0 ? ' 🧊' : '') + '</span></div></div>';
@@ -1149,11 +1160,11 @@ function tsPanel() {
       var mi2 = sel.mi >= 0 ? tsMoveInfo(st, g.D, u, sel.mi) : null;
       if (mi2 && mi2.self) h += '<div class="tsfc">Dùng <b>' + esc(mi2.mv.ten) + '</b> lên chính mình' + (sel.to != null ? ' sau khi đi' : '') + '.</div>';
       else if (tgU && mi2) {
-        var aoeN = 0; if (mi2.aoe) st.units.forEach(function (o) { if (o.hp > 0 && o !== u && o.side !== u.side && tsHitCell(mi2, atFrom, o) >= 0) aoeN++; });
+        var aoeN = mi2.aoe || mi2.splash ? tsAreaFoes(u, mi2, atFrom, sel.tg).length : 0;
         var fc = tsDmgPreview(st, g.D, u, tgU, sel.mi), nm = fc.mult > 1 ? '<span class="up">▲ Hiệu quả</span>' : (fc.mult === 0 ? '<span class="dn">Vô hiệu</span>' : (fc.mult < 1 ? '<span class="dn">▼ Ít hiệu quả</span>' : 'Bình thường'));
-        h += '<div class="tsfc"><b>' + esc(mi2.mv.ten) + '</b> → <b>' + esc(tgU.ten) + '</b> Lv' + tgU.lv + '<br>' + (fc.why ? '<span class="dn">' + fc.why + '</span>' : fc.status ? 'Chiêu trạng thái' : 'Sát thương <b>' + fc.lo + '–' + fc.hi + '</b> · ' + nm + ' · Trúng ' + fc.hit + '% · Chí mạng ' + fc.crit + '%' + (fc.crit > 0 ? ' (tới ' + fc.critHi + ')' : '') + (fc.guard ? '<br>🛡 Giáp địch đỡ ' + fc.guard : '') + (fc.extra ? '<br>Chiêu có thể đánh thêm đòn (chưa cộng vào số trên)' : '') + '<br>Máu địch: ' + Math.round(tgU.hp) + ' → <b>' + Math.max(0, Math.round(tgU.hp - fc.hi)) + '–' + Math.max(0, Math.round(tgU.hp - fc.lo)) + '</b>') + (mi2.splash ? '<br>✸ Nổ lan sang 4 ô quanh mục tiêu' : '') + tsCounterHtml(u, tgU, sel.mi, atFrom, fc) + (mi2.aoe ? '<br>✸ AoE: đánh ' + aoeN + ' kẻ địch trong tầm, mỗi mục tiêu tung xúc xắc trúng riêng' : '') + tsFoeHtml(tgU) + '</div>';
+        h += '<div class="tsfc"><b>' + esc(mi2.mv.ten) + '</b> → <b>' + esc(tgU.ten) + '</b> Lv' + tgU.lv + '<br>' + (fc.why ? '<span class="dn">' + fc.why + '</span>' : fc.status ? 'Chiêu trạng thái' : 'Sát thương <b>' + fc.lo + '–' + fc.hi + '</b> · ' + nm + ' · Trúng ' + fc.hit + '% · Chí mạng ' + fc.crit + '%' + (fc.crit > 0 ? ' (tới ' + fc.critHi + ')' : '') + (fc.guard ? '<br>🛡 Giáp địch đỡ ' + fc.guard : '') + (fc.extra ? '<br>Chiêu có thể đánh thêm đòn (chưa cộng vào số trên)' : '') + '<br>Máu địch: ' + Math.round(tgU.hp) + ' → <b>' + Math.max(0, Math.round(tgU.hp - fc.hi)) + '–' + Math.max(0, Math.round(tgU.hp - fc.lo)) + '</b>') + (mi2.splash ? '<br>✸ Nổ lan quanh mục tiêu: trúng ' + aoeN + ' địch' : mi2.pat === 'D' ? '<br>✸ Đánh thêm 1 địch ngẫu nhiên trong tầm' : '') + tsCounterHtml(u, tgU, sel.mi, atFrom, fc) + (mi2.aoe ? '<br>✸ ' + tsPatName(mi2) + ': đánh ' + aoeN + ' kẻ địch trong tầm, mỗi mục tiêu tung xúc xắc trúng riêng' : '') + tsFoeHtml(tgU) + '</div>';
       }
-      if (mi2) h += '<div class="tsmi"><b>' + esc(mi2.mv.ten) + '</b> ' + chip(mi2.mv.he) + '<br>' + (mi2.mv.power > 0 ? 'Mạnh ' + mi2.mv.power + (mi2.mv.category ? ' · ' + mi2.mv.category : '') : 'Hiệu ứng') + (mi2.mv.accuracy ? ' · Chính xác ' + mi2.mv.accuracy + '%' : '') + ' · ' + (mi2.self ? 'tự dùng' : 'tầm ' + esc(tsRangeName(mi2.shape)) + (mi2.aoe ? ' (AoE)' : '') + (mi2.splash ? ' (nổ lan)' : '')) + (mi2.cdTurns > 1 ? ' · hồi ' + mi2.cdTurns + ' lượt' : '') + tsFxHtml(mi2) + '</div>';
+      if (mi2) h += '<div class="tsmi"><b>' + esc(mi2.mv.ten) + '</b> ' + chip(mi2.mv.he) + '<br>' + (mi2.mv.power > 0 ? 'Mạnh ' + mi2.mv.power + (mi2.mv.category ? ' · ' + mi2.mv.category : '') : 'Hiệu ứng') + (mi2.mv.accuracy ? ' · Chính xác ' + mi2.mv.accuracy + '%' : '') + ' · ' + (mi2.self ? 'tự dùng' : 'tầm ' + esc(tsRangeText(mi2))) + (mi2.cdTurns > 1 ? ' · hồi ' + mi2.cdTurns + ' lượt' : '') + tsFxHtml(mi2) + '</div>';
     } else if (side && u.done) h += '<div class="muted small" style="margin-top:6px">Minimon này đã hành động.</div><div class="tsact"><button class="btn" data-tcancel="1">Đóng</button></div>';
     else h += '<div class="tsact"><button class="btn" data-tcancel="1">Đóng</button></div>';
     h += '</div>';
