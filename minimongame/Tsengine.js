@@ -14,7 +14,7 @@
  * ===================================================================== */
 
 var TS_N = 10;
-var TS_ENG = 12;      // phiên bản luật chơi: máy chủ và trình duyệt phải cùng số này
+var TS_ENG = 13;      // phiên bản luật chơi: máy chủ và trình duyệt phải cùng số này
 var TS_DR = [-1, 1, 0, 0], TS_DC = [0, 0, -1, 1];
 var TS_BAD = ['burn', 'poison', 'para', 'confuse', 'slow', 'freeze', 'sleep', 'silent', 'chill'];      // chill = ô Băng I: -1 bước đi
 
@@ -897,12 +897,12 @@ function tsAiPlan(st, D, e) {
   var dist = tsBfsDist_(st, foes.map(function (p) { return p.pos; })), bt = e.pos, bd = dist[e.pos] === undefined ? 999 : dist[e.pos];
   function advance() { reach.dest.forEach(function (c) { var dd = dist[c] === undefined ? 999 : dist[c]; if (dd < bd) { bd = dd; bt = c; } }); return bt; }
   if (role === 'melee') return { to: advance(), mi: -1, tg: -1, reach: reach };
+  if ((e.idle || 0) >= 2) return { to: advance(), mi: -1, tg: -1, reach: reach };      // chờ đủ 2 lượt mà không ai tới: tiến lên, không đứng đợi mãi
   if (e.hp < e.maxhp * 0.4) {      // yếu máu: rút về ô ít bị đánh nhất, xa kẻ địch nhất
     var fb = null;
     reach.dest.forEach(function (c) { var k = [-(thr[c] || 0), dist[c] === undefined ? 0 : dist[c]]; if (!fb || tsKeyGt_(k, fb.k)) fb = { k: k, c: c }; });
     return { to: fb ? fb.c : e.pos, mi: -1, tg: -1, reach: reach };
   }
-  if ((e.idle || 0) >= 2) return { to: advance(), mi: -1, tg: -1, reach: reach };      // chờ đủ 2 lượt mà không ai tới: tiến lên, không đứng đợi mãi
   var sc = reach.dest.filter(function (c) { return !(thr[c] > 0); });      // giữ khoảng cách: tiến tới sát ranh giới tầm đánh của đối phương nhưng chưa bị đánh tới
   if (sc.length) { sc.forEach(function (c) { var dd = dist[c] === undefined ? 999 : dist[c]; if (dd < bd || (dd === bd && c === e.pos)) { bd = dd; bt = c; } }); return { to: bt, mi: -1, tg: -1, reach: reach }; }
   return { to: advance(), mi: -1, tg: -1, reach: reach };
@@ -1081,6 +1081,7 @@ function tsStep(st, D, act) {
       }
     }
     st.n++;
+    u.idle = mi >= 0 ? 0 : (u.idle || 0) + 1;      // đếm lượt không đánh, như quái: để Tự động của người chơi cũng hết kiên nhẫn mà tiến lên
     tsAbEnterAll_(st, ev);      // Ability: vào trận
     tsDoAct_(st, D, u, to, mi, tg, ev, reach);
     tsCheck_(st, D, ev);

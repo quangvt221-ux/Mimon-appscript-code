@@ -1209,7 +1209,7 @@ function tsEndTurn() {
 function tsAutoRun() {
   var g = TS.g; if (!g || g.busy || g.over || !g.auto || g.st.phase !== 'p') return;
   tsRevertPreview(); tsRefreshHl();
-  var u = tsSide(g.st, 'p').filter(function (x) { return !x.done; })[0];
+  var u = tsSide(g.st, 'p').filter(function (x) { return tsCanAct(g.st, g.D, x); })[0];      // bỏ qua con đã đi, đang khựng / hồi sức
   if (!u) { tsRun({ k: 'end' }); return; }
   var pl = tsAiPlan(g.st, g.D, u);
   tsRun({ k: 'act', u: u.uid, to: pl.to, mi: pl.mi, tg: pl.tg });
