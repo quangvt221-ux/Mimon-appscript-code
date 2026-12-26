@@ -231,7 +231,7 @@ Required design work before coding:
 
 ## 9. Current status — 2026-12-20
 
-- TASK-0025: Owner đã xác nhận hoàn thành; hồ sơ [TASK-0025.md](TASK-0025.md) ghi COMPLETE theo xác nhận Owner. Gameplay acceptance Weather vẫn NOT RUN.
+- TASK-0025: Owner đã xác nhận hoàn thành; hồ sơ [TASK-0025.md](../TASK-0025.md) ghi COMPLETE theo xác nhận Owner. Gameplay acceptance Weather vẫn NOT RUN.
 - TASK-0024 Issue #53: OPEN; task tổng thể IN PROGRESS.
 - RAID-01: audit + deterministic harness hoàn tất theo [báo cáo](RAID-01-AUDIT-REPORT.md), 71 PASS / 0 FAIL.
 - RAID-02: code + static/sandbox tests có trong branch [feature/raid-01-audit-tests](https://github.com/quangvt221-ux/Mimon-appscript-code/tree/feature/raid-01-audit-tests), báo cáo 28 PASS / 0 FAIL / 0 SKIP. GAS/Supabase/API/browser/gameplay/concurrency thực tế NOT RUN; migration SQL chưa xác nhận đã chạy.
