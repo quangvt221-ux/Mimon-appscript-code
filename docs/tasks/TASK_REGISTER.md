@@ -48,9 +48,9 @@
 | [TASK-0021](TASK-0021.md) | Hoàn thiện Static / TS | READY — xác minh kiến trúc trước | Chưa giao | #50 |
 | [TASK-0022](TASK-0022.md) | Hoàn thiện Tower Defense (TD) | READY — khảo sát mode | Chưa giao | #51 |
 | [TASK-0023](TASK-0023.md) | Hoàn thiện Dungeon | READY — khảo sát mode | Chưa giao | #52 |
-| [TASK-0024](TASK-0024.md) | Hoàn thiện Raid | COMPLETE — Owner nghiệm thu 22/12 (test GAS); chưa merge vào main | Claude | #53 |
+| [TASK-0024](../../project_tracking/TASKS/COMPLETED/TASK-0024-RAID.md) | Hoàn thiện Raid | COMPLETE — Owner nghiệm thu 22/12; PR #64 đã merge vào main | Claude | #53 |
 | [TASK-0025](TASK-0025.md) | Weather System | COMPLETE theo xác nhận Owner; gameplay acceptance vẫn NOT RUN | Claude1 / Owner xác nhận | #56 |
-| [TASK-0026](TASK-0026.md) | Raid: animation sự kiện bằng Canvas (task phụ của TASK-0024) | COMPLETE — Owner nghiệm thu 22/12 | Claude | chưa tạo |
+| [TASK-0026](../../project_tracking/TASKS/COMPLETED/TASK-0026-RAID-CANVAS.md) | Raid: animation sự kiện bằng Canvas (task phụ của TASK-0024) | COMPLETE — Owner nghiệm thu 22/12 | Claude | archived |
 | [TASK-0027](TASK-0027.md) | Raid: nâng cấp hình ảnh, asset pixel nhẹ gộp atlas (task phụ của TASK-0024) | PLANNED — chờ Owner gọi | Claude | chưa tạo |
 
 ## Quy tắc AI được giao lần cuối
@@ -90,6 +90,6 @@ Dùng [TASK_TEMPLATE.md](TASK_TEMPLATE.md). Không tạo mã mới cho cùng m�
 
 ## Raid — kết quả (22/12/2026)
 
-- TASK-0024 và TASK-0026 COMPLETE theo nghiệm thu của Owner. Branch `feature/raid-01-audit-tests` chưa merge vào `main`.
-- Tóm tắt: [TASK-0024](TASK-0024.md), [TASK-0026](TASK-0026.md). Nhật ký: [archive/TASK-0024-LICH-SU.md](archive/TASK-0024-LICH-SU.md).
+- Correction 26/12/2026: PR #64 đã merge vào `main` ngày 22/12. Branch `feature/raid-01-audit-tests` có các commit phát sinh sau mốc PR; không coi toàn bộ branch hiện tại đã được merge.
+- Hồ sơ canonical: [TASK-0024](../../project_tracking/TASKS/COMPLETED/TASK-0024-RAID.md), [TASK-0026](../../project_tracking/TASKS/COMPLETED/TASK-0026-RAID-CANVAS.md). Nhật ký và báo cáo kỹ thuật: [archive/README.md](archive/README.md), [archive/TASK-0024-LICH-SU.md](archive/TASK-0024-LICH-SU.md).
 - TASK-0027 chưa bắt đầu.
