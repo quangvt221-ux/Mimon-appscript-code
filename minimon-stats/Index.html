@@ -631,7 +631,7 @@ function render() {
   if (window.MBL_GRASS_STOP) window.MBL_GRASS_STOP();
   if (!S.R) { v.innerHTML = ''; return; }
   var sideEl = $('#side');
-  if (sideEl) sideEl.style.display = (S.U.tab === 'duel') ? 'none' : '';
+  if (sideEl) sideEl.style.display = (S.U.tab === 'duel' || S.U.tab === 'grass') ? 'none' : '';
   var fn = { bal: viewBal, sc: viewScatter, lv: viewLevels, evo: viewEvo, grp: viewGroups, mv: viewMoves, duel: viewDuel, chg: viewChg, anim: viewAnim, vfx: viewVfxGame, grass: viewGrassLab }[S.U.tab] || viewBal;
   v.innerHTML = ''; fn(v);
   paintIcons(v);
@@ -1679,8 +1679,8 @@ function viewGrassLab(root){
      '<label>Front Overlay Atlas · PNG 9×4<input id="grass-overlay-file" type="file" accept="image/png,image/webp"></label>'+
      '<label>Minimon sprite · PNG (ảnh đơn hoặc spritesheet)<input id="grass-mon-file" type="file" accept="image/png,image/webp"></label>'+
     '</div><div class="grass-lab-hint" style="margin-top:7px">Chọn hai file PNG đã tải về. Minimon là tùy chọn; có thể nạp một frame riêng hoặc sheet và khai báo số hàng/cột bên dưới.</div></div>'+
-    '<div class="grass-lab-box"><h4>2. Grass Base</h4><div class="grass-lab-row"><label>Mẫu nền <select id="grass-base-index">'+Array.from({length:16},function(_,i){return \'<option value="\'+i+\'">Mẫu \'+(i+1)+\'</option>\';}).join('')+'</select></label></div><div class="grass-lab-hint">Atlas 4×4 · mỗi ô 64×64. Nút xáo trộn chọn ngẫu nhiên các mẫu cho 9 ô bản đồ.</div></div>'+
-    '<div class="grass-lab-box"><h4>3. Front Overlay · 9 vị trí</h4><div class="grass-lab-pos">'+Array.from({length:9},function(_,i){return \'<label><input type="checkbox" data-grass-pos="\'+i+\'" \'+(G.choices[i]?'checked':'')+'>\'+(i+1)+'</label>';}).join('')+'</div><div class="grass-lab-row"><label><input id="grass-overlay-toggle" type="checkbox" checked> Hiện lớp phủ</label><label><input id="grass-grid-toggle" type="checkbox" checked> Hiện đường ô</label></div><div class="grass-lab-hint">Mỗi tile lấy ngẫu nhiên 1–2 mẫu trong các vị trí được bật. Có thể bật/tắt từng mẫu để so sánh độ dày cỏ.</div></div>'+
+    '<div class="grass-lab-box"><h4>2. Grass Base</h4><div class="grass-lab-row"><label>Mẫu nền <select id="grass-base-index">'+Array.from({length:16},function(_,i){return '<option value="'+i+'">Mẫu '+(i+1)+'</option>';}).join('')+'</select></label></div><div class="grass-lab-hint">Atlas 4×4 · mỗi ô 64×64. Nút xáo trộn chọn ngẫu nhiên các mẫu cho 9 ô bản đồ.</div></div>'+
+    '<div class="grass-lab-box"><h4>3. Front Overlay · 9 vị trí</h4><div class="grass-lab-pos">'+Array.from({length:9},function(_,i){return '<label><input type="checkbox" data-grass-pos="'+i+'" '+(G.choices[i]?'checked':'')+'>'+(i+1)+'</label>';}).join('')+'</div><div class="grass-lab-row"><label><input id="grass-overlay-toggle" type="checkbox" checked> Hiện lớp phủ</label><label><input id="grass-grid-toggle" type="checkbox" checked> Hiện đường ô</label></div><div class="grass-lab-hint">Mỗi tile lấy ngẫu nhiên 1–2 mẫu trong các vị trí được bật. Có thể bật/tắt từng mẫu để so sánh độ dày cỏ.</div></div>'+
     '<div class="grass-lab-box"><h4>4. Minimon & animation</h4><div class="grass-lab-row"><label>Cột sheet <input id="grass-mon-cols" type="number" min="1" max="32" value="1"></label><label>Hàng sheet <input id="grass-mon-rows" type="number" min="1" max="32" value="1"></label></div><div class="grass-lab-row"><label>Frame <input id="grass-mon-frame" type="number" min="0" value="0"></label><label>FPS cỏ <input id="grass-fps" type="range" min="1" max="12" value="'+G.fps+'"><b id="grass-fps-val">'+G.fps+'</b></label></div><div class="grass-lab-row"><label><input id="grass-mon-toggle" type="checkbox" checked> Hiện Minimon</label></div><div class="grass-lab-hint">Thứ tự vẽ: nền cỏ → overlay phía sau → Minimon → overlay phía trước (vùng chân).</div></div>'+
    '</div></div></div>';
  CV=root.querySelector('#grass-canvas');var ctx=CV.getContext('2d');ctx.imageSmoothingEnabled=false;
