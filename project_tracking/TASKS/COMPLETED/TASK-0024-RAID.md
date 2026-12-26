@@ -34,10 +34,10 @@
 
 ## Hồ sơ kỹ thuật tham chiếu
 
-- `docs/tasks/TASK-0024-BAO-CAO-TONG-HOP.md`
-- `docs/tasks/RAID-08-QA-REPORT.md`
-- `docs/tasks/RAID-01-AUDIT-REPORT.md` … `docs/tasks/RAID-07-REPORT.md`
-- `docs/tasks/RAID-03-SETTLEMENT-REPORT.md`
+- `docs/tasks/archive/TASK-0024-BAO-CAO-TONG-HOP.md`
+- `docs/tasks/archive/RAID-08-QA-REPORT.md`
+- `docs/tasks/archive/RAID-01-AUDIT-REPORT.md` … `docs/tasks/archive/RAID-07-REPORT.md`
+- `docs/tasks/archive/RAID-03-SETTLEMENT-REPORT.md`
 - Merge PR #64 và các migration RAID-03 trong `vercel-app/supabase/`
 
 ## Kiến trúc tài liệu hiện hành
