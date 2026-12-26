@@ -1634,7 +1634,6 @@ function viewVfx(root){
  $('#vfx-tl-default').onclick=function(){stop();LAB.tlCode='';$('#vfx-tl-code').value='';code=mv.vfxTl||'';parsed=labTlCode(code);elapsed=0;last=0;lastPaint=0;preload();status();paint()};
  $('#vfx-tl-fps').oninput=function(){LAB.tlFps=+this.value;$('#vfx-tl-fps-v').textContent=this.value};
  preload();paint();status();
- mblVfxAlignment(root);
 }
 
 /* ---------------- VFX ALIGNMENT PREVIEW (Balance Lab) ----------------
@@ -1919,6 +1918,7 @@ function viewVfxGame(root){
  Array.prototype.forEach.call(root.querySelectorAll('[data-preset]'),function(b){b.onclick=function(){LAB.tlCode=PRESETS[+b.getAttribute('data-preset')][1];render();};});
  $('#vg-reset').onclick=function(){LAB.tlCode='';LAB.tlCt='';LAB.tlEffect=undefined;render();};
  $('#vg-copy').onclick=function(){var v=$('#vg-code').value;try{navigator.clipboard.writeText(v);}catch(e){var ta=$('#vg-code');ta.select();try{document.execCommand('copy');}catch(e2){}}};
+ mblVfxAlignment(root);
 }
 window.MBL = { S: S, analyze: analyze, applyFlags: applyFlags, init: init, boot: boot, render: render, drawer: drawer, showMonMovesModal: showMonMovesModal };
 document.addEventListener('DOMContentLoaded', function () {
