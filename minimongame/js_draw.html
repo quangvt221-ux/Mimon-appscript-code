@@ -128,8 +128,8 @@ function drawUnit(u){
   var R=u.r,dead=u.state==='die',k=dead?Math.min(1,u.stateT/.8):0;
   ctx.save();ctx.translate(u.x,u.y);
   if(!dead)drawAura(u);
-  ctx.fillStyle='rgba(0,0,0,.35)';ell(0,R*.85,R*.95,R*.32);ctx.fill();
-  ctx.strokeStyle=u.side==='p'?'rgba(90,209,255,.8)':'rgba(255,107,107,.8)';ctx.lineWidth=2;ell(0,R*.85,R*1.05,R*.38);ctx.stroke();
+  ctx.fillStyle='rgba(0,0,0,.35)';ell(0,R*.3,R*.95,R*.32);ctx.fill();
+  ctx.strokeStyle=u.side==='p'?'rgba(90,209,255,.8)':'rgba(255,107,107,.8)';ctx.lineWidth=2;ell(0,R*.3,R*1.05,R*.38);ctx.stroke();
   if(!dead)vfxDrawStatusBack(ctx,function(c){return u[c+'T']>0&&!stHide(u,c)},0,-R*FX_LIFT,R*3.5,B.t||0,u);else u.vsx=null;      /* VFX trạng thái lớp Back: sau bóng/vòng, trước thân */
   var bob=dead?0:Math.sin(B.t*(u.state==='walk'?14:4)+u.seed)*(u.state==='walk'?3:1.2);
   var lx=0,ly=0;if(u.lunge>0){var m=Math.hypot(u.lx||0,u.ly||0)||1,f=Math.sin((u.lunge/.3)*Math.PI)*12;lx=(u.lx||0)/m*f;ly=(u.ly||0)/m*f}
