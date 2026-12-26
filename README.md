@@ -14,6 +14,12 @@ This repository is the code and project-operations source of truth for Minimon B
 | `vercel-app/` | Vercel implementation | Web app, API routes and Supabase integration |
 | `tests/` | Automated verification | Unit, integration, regression and UI tests |
 
+## Task numbering (effective 2026-12-26)
+
+- Major tasks use permanent sequential four-digit codes such as `#0123`; see `project_tracking/TASKS/README.md`.
+- Small bounded work uses `Minitask #9999` and is recorded only in `project_tracking/MINITASK_LOG.md`.
+- Legacy task IDs and GitHub Issue/PR numbers remain cross-references; do not renumber GitHub objects.
+
 ## Rules for contributors and AI agents
 
 1. Read `project_knowledge/README.md` and the relevant domain contract before changing behavior.
