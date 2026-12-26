@@ -77,7 +77,7 @@ Task đã nghiệm thu được chuyển sang DONE/; danh sách tên chính th�
 
 ## Mẫu task
 
-Dùng [TASK_TEMPLATE.md](TASK_TEMPLATE.md). Không tạo mã mới cho cùng một mục tiêu đã có.
+Dùng [project_tracking/templates/TASK_TEMPLATE.md](../../project_tracking/templates/TASK_TEMPLATE.md). Không tạo mã mới cho cùng một mục tiêu đã có.
 
 ## Release / hotfix 2026-12-17
 
