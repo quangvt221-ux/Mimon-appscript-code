@@ -259,7 +259,7 @@ function rgCaravan(){
 }
 function rgLoading(){
   var v=rgEl('v-rpg');if(!v)return;rgCss();v.style.display='block';v.style.width='100%';v.style.minWidth='100%';v.style.flex='1 1 100%';v.style.width='100%';
-  v.innerHTML='<div class="rpg" style="width:100%"><div class="rg-cv" style="width:100%;max-width:100%;box-sizing:border-box" role="status" aria-live="polite">'+rgCaravan()+'<div class="rg-cvt"><div class="rg-ldt">Minimon lên đường<span class="rg-dots"></span></div><div class="rg-ldh">Kiểm tra HP, PP và tìm đối thủ</div></div><div class="rg-cvbar"><i></i></div></div></div>';
+  v.innerHTML='<div class="rpg" style="display:block;width:100%"><div class="rg-cv" style="width:100%;max-width:100%;box-sizing:border-box" role="status" aria-live="polite">'+rgCaravan()+'<div class="rg-cvt"><div class="rg-ldt">Minimon lên đường<span class="rg-dots"></span></div><div class="rg-ldh">Kiểm tra HP, PP và tìm đối thủ</div></div><div class="rg-cvbar"><i></i></div></div></div>';
   if(CUR==='rpg')v.scrollIntoView({block:'nearest'});
 }
 function rgLoadBar(n,t){var b=document.querySelector('.rg-cvbar i');if(b)b.style.width=(t?Math.round(100*n/t):100)+'%'}

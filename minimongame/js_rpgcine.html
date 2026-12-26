@@ -306,12 +306,12 @@ var RGCINE=(function(){
   /* creep thật xông ra: sprite hàng 0 (nhìn thẳng vào người chơi) */
   function creepScale(){return S.kind==='boss'?2.4:S.kind==='elite'?1.5:1.1}
   function drawCreep(z){
-    var sc=creepScale(),u=f/z,x=cx(S.k,S.w+z)+1.6*clamp((z-3.4)/5.6,0,1),sx=W/2+(x-S.camX)*u,y0=hor+S.camH*u;
-    ctx.fillStyle='rgba(0,0,0,.35)';ctx.beginPath();ctx.ellipse(sx,y0,.9*sc*u,.25*sc*u,0,0,6.3);ctx.fill();
+    var sc=creepScale(),u=f/z,x=cx(S.k,S.w+z)+1.6*clamp((z-3.4)/5.6,0,1),sx=W/2+(x-S.camX)*u,y0=Math.min(H*.94,hor+S.camH*u),ms=Math.min(H*.62,2.0*sc*u);
+    ctx.fillStyle='rgba(0,0,0,.35)';ctx.beginPath();ctx.ellipse(sx,y0,ms*.42,ms*.12,0,0,6.3);ctx.fill();
     var burstP=clamp((S.t-S.dur.warn)/S.dur.burst,0,1);
     ctx.save();
     var lunge=1+(RM?0:Math.sin(Math.min(1,burstP)*Math.PI)*.08);
-    drawMon(ctx,S.sid,sx,y0,2.0*sc*u*lunge,1);
+    drawMon(ctx,S.sid,sx,y0,ms*lunge,1);
     ctx.restore();
     var eye=S.kind==='elite'?[255,205,80]:S.kind==='boss'?[255,70,50]:[255,110,70];
     ctx.globalCompositeOperation='lighter';
