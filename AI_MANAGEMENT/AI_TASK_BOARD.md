@@ -1,3 +1,9 @@
+# LEGACY SNAPSHOT — NOT THE CURRENT TASK BOARD
+
+> This board reflects an earlier project state and contains stale task statuses. Use `project_tracking/TASKS/README.md`, `project_knowledge/OPERATIONS/WORK_REGISTER.md` and GitHub Issues for current work. Retained for historical traceability; do not update as a parallel task register.
+
+---
+
 # MINIMON BATTLE – AI TASK BOARD
 
 Cập nhật file này hoặc dùng GitHub Issues/Projects làm bảng chính thức. Không để trạng thái trong chat là nguồn duy nhất.
