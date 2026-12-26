@@ -22,6 +22,7 @@ Full records: `project_tracking/TASKS/COMPLETED/COMPLETION-PACK-2026-12-26.md`.
 Previously accepted: #0020 Raid / TASK-0024 and #0021 Raid Canvas / TASK-0026. TASK-0027 pixel atlas remains planned.
 
 ## Active work
+- **#0022 Task-code migration and completion package:** PR #71 is open; documentation updates are prepared on branch `docs/task-id-registry-and-completions-20261226`, not yet merged to `main`.
 - **#0008–#0014:** Arena, 1vs1, Global Champion, RPG, Static/TS, TD and Dungeon (Issues #46–#52).
 - **#0015:** Complete Minimon Movesets / TASK-0028 / Issue #65. Phase A; Node self-test execution, Vercel build/runtime, GAS/Vercel parity, gameplay QA and deployment checks pending.
 - **#0016:** Move Learnset QA / MOVE-LEARNSET-001; runtime verification pending.
