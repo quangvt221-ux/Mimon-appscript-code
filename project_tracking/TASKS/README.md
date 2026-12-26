@@ -2,6 +2,10 @@
 
 **Effective:** 2026-12-26. Major tasks use permanent sequential four-digit codes `#0123`; small work uses `Minitask #9999` in [MINITASK_LOG.md](../MINITASK_LOG.md). GitHub Issue/PR numbers remain immutable external references.
 
+## Next available codes
+- **Next major task:** `#0023`.
+- **Next Minitask:** `Minitask #0001`.
+
 ## Rules
 - This is the canonical crosswalk for major task codes. Assign the next unused code; never recycle.
 - Preserve legacy TASK-xxxx / MOVE-... aliases and GitHub Issue/PR numbers in records.
