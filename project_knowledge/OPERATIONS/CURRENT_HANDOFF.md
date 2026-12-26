@@ -4,7 +4,7 @@
 
 ## Governance and numbering
 - Owner-approved convention effective 2026-12-26: major tasks use permanent sequential four-digit codes `#0001`, `#0002`, ...; small work uses `Minitask #0001`, ... in `project_tracking/MINITASK_LOG.md`.
-- Canonical crosswalk: `project_tracking/TASKS/README.md`. GitHub Issue/PR numbers and legacy TASK-xxxx labels remain references and are not renumbered.
+- Canonical crosswalk: `project_tracking/TASKS/README.md`. Next available major code is `#0023`; next Minitask is `Minitask #0001`. GitHub Issue/PR numbers and legacy TASK-xxxx labels remain references and are not renumbered.
 - Owner acceptance is distinct from test evidence. NOT RUN never becomes PASS. No merge/deploy/publish without explicit approval.
 
 ## Completed on Owner instruction — 2026-12-26
