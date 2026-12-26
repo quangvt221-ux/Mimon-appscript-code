@@ -889,7 +889,7 @@ function tsAiPlan(st, D, e) {
       cands.forEach(function (c) {
         if (c.val < cut) return;
         var tc = thr[c.to] || 0;
-        c.key = role === 'range' ? [-tc, c.d, -c.ratio, -c.cost, c.val] : [-tc, -c.ratio, c.d, -c.cost, c.val];
+        c.key = (role === 'range' && tc > 0) ? [-tc, c.d, -c.ratio, -c.cost, c.val] : [-tc, -c.ratio, -c.d, -c.cost, c.val];
         if (!best || tsKeyGt_(c.key, best.key)) best = c;
       });
     }
