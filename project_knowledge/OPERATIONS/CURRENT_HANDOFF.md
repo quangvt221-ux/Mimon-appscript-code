@@ -1,52 +1,59 @@
 # Current Handoff
 
-**Cập nhật:** 2026-12-24  
-**Mục đích:** Điểm vào ngắn gọn cho chat/agent tiếp theo. Đây là snapshot; luôn kiểm tra GitHub, source và runtime trước khi kết luận.
+**Updated:** 2026-12-26. Verify live GitHub/source/runtime before implementation.
 
-## Quy tắc không được bỏ qua
+## Governance and numbering
+- Owner-approved convention effective 2026-12-26: major tasks use permanent sequential four-digit codes `#0001`, `#0002`, ...; small work uses `Minitask #0001`, ... in `project_tracking/MINITASK_LOG.md`.
+- Canonical crosswalk: `project_tracking/TASKS/README.md`. Next available major code is `#0024`; next Minitask is `Minitask #0002`. GitHub Issue/PR numbers and legacy TASK-xxxx labels remain references and are not renumbered.
+- Owner acceptance is distinct from test evidence. NOT RUN never becomes PASS. No merge/deploy/publish without explicit approval.
 
-- Owner quyết định cuối cùng về gameplay, scope, ưu tiên, nghiệm thu, merge và deploy.
-- Không tự ý đổi gameplay/data hoặc merge/deploy khi chưa được Owner cho phép.
-- Tách biệt GAS và Vercel. Commit GitHub không chứng minh đã deploy.
-- Phân biệt code review, automated test, build, manual gameplay test và deployment verification.
-- Chỉ ghi PASS trong đúng phạm vi đã có bằng chứng.
+## Completed on Owner instruction — 2026-12-26
+Full records: `project_tracking/TASKS/COMPLETED/COMPLETION-PACK-2026-12-26.md` and `COMPLETION-PACK-2026-12-26-B.md`.
 
-## Trạng thái công việc
+| Project code | Scope | Legacy reference |
+|---|---|---|
+| #0001 | Weather System | TASK-0025 / Issue #56 |
+| #0002 | Size Shift | TASK-0001 / Issue #2 |
+| #0003 | Clone | TASK-0002 / Issue #3 |
+| #0004 | Summon | TASK-0003 / Issue #7 |
+| #0005 | UI direction / phased plan | TASK-0014 / PR #66 |
+| #0006 | Mobile UI improvement | commit f62fa31 |
+| #0007 | Arena Duel / VFX Lab | PR #70 / commit 91ec68e |
+| #0008 | Arena mode | TASK-0017 / Issue #46 |
+| #0011 | RPG / Adventure | TASK-0020 / Issue #49 |
+| #0012 | Static / TS | TASK-0021 / Issue #50 |
+| #0016 | Move Learnset | MOVE-LEARNSET-001 |
+| #0017 | Critical Hit rebuild | COMBAT-CRIT / Issue #44 |
+| #0018 | Asset loading gate | ASSET-LOAD-001 |
+| #0020 | Raid | TASK-0024 / Issue #53 / PR #64 |
+| #0021 | Raid Canvas event animation | TASK-0026 / PR #64 |
 
-### Đang theo dõi
+## Completed documentation update — 2026-12-26
+- **#0023 VFX Alignment Lab → Balance Lab:** completion dossier archived. Source-level checks PASS; direct browser/GAS runtime and GAS deployment remain NOT RUN.
+- **Minitask #0001:** renderer shadow and ground-ring Y center set to `+0.30R`; separate from #0023 scope.
 
-- **MOVE-LEARNSET-001:** Source đã commit trên `main`; đang In Review. Syntax và kiểm tra trực tiếp helper định giá đã PASS. Còn pending: chạy self-test đầy đủ, Vercel build/runtime, gameplay QA và xác minh deploy. Chi tiết: `project_tracking/TASKS/MOVE-LEARNSET-001.md`.
-- **TASK-0028 — Complete Minimon Movesets:** GitHub Issue [#65](https://github.com/quangvt221-ux/Mimon-appscript-code/issues/65), trạng thái Ready, Phase A (Discovery & Code). Phase B chỉ thay dữ liệu và có code freeze. Chi tiết: `project_tracking/TASKS/TASK-0028-MOVESET-COMPLETE.md`.
-- **Damage config cache:** Commit `076057b28275a6e52282a76e15bbd65a0fd69f19` đổi cache Config Vercel từ 300 giây về 60 giây để khớp TTL GAS. Source đã commit; chưa có bằng chứng deploy/retest runtime. Không kết luận đây là nguyên nhân chắc chắn của chênh lệch damage.
+## Active work
+- **#0022 Task-code migration and completion package:** PR #71 is open; documentation updates are prepared on branch `docs/task-id-registry-and-completions-20261226`, not yet merged to `main`.
+- **#0009** 1vs1 / Issue #47.
+- **#0010** Global Champion / Issue #48.
+- **#0013** Tower Defense / Issue #51.
+- **#0014** Dungeon / Issue #52.
+- **#0015** Complete Minimon Movesets / TASK-0028 / Issue #65; Phase A and QA pending.
+- **#0019** Raid pixel atlas / TASK-0027 planned.
 
-### Đã được Owner xác nhận
+## Evidence boundaries for the second completion batch
+- **#0008 Arena:** Owner accepted. Historic task notes retain Arena gameplay composition QA and full browser/gameplay regression as NOT RUN.
+- **#0011 RPG / Adventure:** Owner accepted. The fetched task snapshot did not include source-backed mode-map, gameplay, persistence/reward regression or GAS/Vercel parity evidence.
+- **#0012 Static / TS:** Owner accepted. The fetched task snapshot did not include source-backed mode-map, gameplay, save/load/reward regression or GAS/Vercel parity evidence.
+- **#0016 Move Learnset:** Parser/pricing smoke checks and syntax checks recorded PASS. Exact Node self-test command, Vercel build/runtime, live GAS/Vercel gameplay parity and deployment checks remain NOT RUN in the task snapshot.
+- **#0017 Critical Hit:** Owner accepted; Issue #44 was already closed. This package did not re-audit detailed test/mode-support evidence.
+- **#0018 Asset loading gate:** AssetGate UI 26/26, RaidStage UI 23/23 and client build recorded PASS. Actual GAS, actual Vercel and phone tests remain NOT RUN.
 
-- **Raid TASK-0024 và TASK-0026:** Owner xác nhận GAS test thành công ngày 2026-12-22, sau đó xác nhận Vercel tạm ổn và yêu cầu đóng task. PR #64 merge vào `main` tại `6fb0709d4342a3e19329500cb0195fbbce11da63`. Hồ sơ cũ được lưu trong `DONE/`. TASK-0027 pixel atlas vẫn là việc riêng, trạng thái planned.
-- **DamageCore:** Source chung `minimongame/DamageCore.js` được dùng trong luồng GAS/browser và được Vercel build nhúng. GAS có truyền `damageFormulaDivisor` và `damageLevelCoefficient`; không lặp lại nhận định GAS chưa tích hợp nếu chưa có source evidence mới.
+## Manual testing
+Official log: `project_tracking/MANUAL_TEST_LOG.md`. Keep GAS and Vercel records separate; record timestamp, platform, mode/screen, version, steps, expected/actual, result and evidence. Retests append records.
 
-## Manual test
+## Learn data
+`Learn` is authoritative for eligibility; A-D are data and E-F formulas must not be overwritten. Current/inherited basic moves derive from Minimon + Evolution; do not reintroduce b/y rows. Read `project_knowledge/05_MOVE_LEARNING.md` and the decision log before changing Learn.
 
-Nhật ký chính thức: `project_tracking/MANUAL_TEST_LOG.md`.
-
-Mỗi lần test cần ghi tối thiểu: thời gian (UTC+7), nền tảng, mode/màn hình, phiên bản/commit hoặc deployment nếu biết, kịch bản, expected/actual, kết quả, vấn đề và cách xử lý, evidence. GAS và Vercel là hai record riêng. Retest tạo record mới, không ghi đè lịch sử.
-
-## Quy ước dữ liệu Learn
-
-- Sheet `Learn` là nguồn eligibility theo quyết định/migration hiện hành; A-D là dữ liệu, E-F là công thức do người dùng quản lý, automation không được ghi vào E-F.
-- `MinimonID=Any`; `MoveID=Any`, element hoặc Category là wildcard selectors; selector cụ thể ưu tiên selector rộng.
-- Không tự tạo/khôi phục b/y rows trong Learn; basic/current và inherited moves được suy ra từ Minimon + Evolution.
-- Trước khi sửa Learn, đọc `project_knowledge/05_MOVE_LEARNING.md` và decision log liên quan.
-
-## Tài liệu cần đọc theo nhiệm vụ
-
-1. `project_knowledge/README.md`
-2. `project_knowledge/OPERATIONS/DECISION_LOG.md`
-3. `project_knowledge/OPERATIONS/WORK_REGISTER.md`
-4. `project_tracking/README.md`
-5. Domain spec/task liên quan.
-
-Không đọc toàn bộ tài liệu nếu nhiệm vụ hẹp. Kiểm tra branch, SHA, diff và runtime thực tế trước khi làm.
-
-## Prompt ngắn cho chat mới
-
-Tiếp tục Minimon Battle từ GitHub hiện tại. Đọc file này trước, sau đó chỉ đọc tài liệu liên quan. Kiểm tra source/branch/commit thực tế; phân biệt fact, report, proposal và unknown. Không tự đổi gameplay/data, không merge/deploy nếu chưa được Owner cho phép. Ghi test evidence vào Manual Test Log và cập nhật handoff sau thay đổi quan trọng.
+## Next-session prompt
+Continue using this handoff and canonical task register. Assign the next unused major code to large work; use the Minitask log for small work. Verify source, branch, SHA and runtime. Distinguish Owner acceptance, source checks, unit tests, Gallery, gameplay and deployment. Do not invent gameplay rules/data or merge/deploy without approval.

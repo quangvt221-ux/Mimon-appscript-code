@@ -2,11 +2,17 @@
 
 Khu vực quản lý vòng đời công việc Minimon Battle: task đang mở và đã hoàn tất, coding test, QA evidence, log, incident và release. Đây là sổ vận hành theo thời gian, tách khỏi tài liệu nền tảng trong `project_knowledge` và tài liệu hướng dẫn trong `project_humanread`.
 
+## Quy ước mã task (áp dụng từ 26/12/2026)
+- Task lớn: mã bốn chữ số dạng `#0123`, cấp tuần tự và không tái sử dụng; bảng chuẩn tại `TASKS/README.md`.
+- Minitask: `Minitask #9999`, ghi tập trung trong `MINITASK_LOG.md`.
+- GitHub Issue/PR numbers và mã TASK-xxxx cũ giữ nguyên làm liên kết lịch sử, không đánh số lại GitHub.
+
 ## Cấu trúc
 - `TASKS/`: task đang mở, task mirror và hồ sơ hoàn tất trong `TASKS/COMPLETED/`.
 - `CODING_TESTS/`: kế hoạch, kết quả coding test và bằng chứng.
 - `MANUAL_TEST_LOG.md`: nhật ký manual test theo thời gian, nền tảng, chế độ, vấn đề, xử lý và retest.
-- `LOGS/`: nhật ký công việc, tài liệu trạng thái/snapshot, đề xuất chưa duyệt và hiệu chỉnh nhỏ ngoài task (minor gameplay fixes); không thay thế canonical knowledge.
+- `LOGS/`: nhật ký công việc, tài liệu trạng thái/snapshot và đề xuất chưa duyệt; không thay thế canonical knowledge.
+- `MINITASK_LOG.md`: sổ append-only duy nhất cho các công việc nhỏ.
 - `INCIDENTS/`: lỗi nghiêm trọng, sự cố môi trường/dữ liệu và xử lý.
 - `RELEASES/`: checklist, biên bản kiểm thử và lịch sử phát hành.
 - `templates/`: mẫu thống nhất để tạo record.
