@@ -7,8 +7,8 @@
 ## Cập nhật tiến độ — 20/12/2026
 
 - TASK-0025 Weather đã được Owner xác nhận hoàn thành; execution gate của Raid đã được gỡ. Gameplay acceptance của Weather vẫn được ghi riêng là NOT RUN trong hồ sơ TASK-0025.
-- **RAID-01:** Claude1 hoàn thành source/contract audit và deterministic test harness. `node tests/raid/RaidEngine.selftest.cjs`: **71 PASS / 0 FAIL**. Báo cáo: [RAID-01-AUDIT-REPORT.md](https://github.com/quangvt221-ux/Mimon-appscript-code/blob/feature/raid-01-audit-tests/docs/tasks/RAID-01-AUDIT-REPORT.md).
-- **RAID-02:** branch hiện tại cũng chứa thay đổi tách Raid khỏi khóa liên mode và báo cáo [RAID-02-INDEPENDENCE-REPORT.md](https://github.com/quangvt221-ux/Mimon-appscript-code/blob/feature/raid-01-audit-tests/docs/tasks/RAID-02-INDEPENDENCE-REPORT.md). Báo cáo ghi **28 PASS / 0 FAIL / 0 SKIP** cho static/sandbox tests. Chưa chạy GAS thật, Supabase thật, API Vercel thật, browser/UI, gameplay chéo mode hoặc test đồng thời. Migration SQL chưa được xác nhận đã chạy.
+- **RAID-01:** Claude1 hoàn thành source/contract audit và deterministic test harness. `node tests/raid/RaidEngine.selftest.cjs`: **71 PASS / 0 FAIL**. Báo cáo: [RAID-01-AUDIT-REPORT.md](RAID-01-AUDIT-REPORT.md).
+- **RAID-02:** branch hiện tại cũng chứa thay đổi tách Raid khỏi khóa liên mode và báo cáo [RAID-02-INDEPENDENCE-REPORT.md](RAID-02-INDEPENDENCE-REPORT.md). Báo cáo ghi **28 PASS / 0 FAIL / 0 SKIP** cho static/sandbox tests. Chưa chạy GAS thật, Supabase thật, API Vercel thật, browser/UI, gameplay chéo mode hoặc test đồng thời. Migration SQL chưa được xác nhận đã chạy.
 - Git (cập nhật sau đồng bộ, xem §10.3): đã merge `origin/main` vào branch, không còn diverged; branch chứa 2 báo cáo, các test suite + fixtures/harness và các sửa đổi GAS/Vercel/SQL của RAID-02. Không merge vào main, không deploy.
 - **Phạm vi chấp nhận hiện tại:** RAID-01 có thể xem là hoàn thành ở mức audit + harness theo báo cáo; RAID-02 mới hoàn thành code, test sandbox và kiểm tra SQL trên PostgreSQL (PGlite), chưa được nghiệm thu runtime thật (§10.4–10.5). TASK-0024 chưa hoàn thành tổng thể.
 
@@ -29,7 +29,7 @@
 - RAID-01/02/03 là các giai đoạn của TASK-0024, không phải TASK độc lập và không cần branch riêng.
 
 ### Chỉ dẫn tiếp tục cho Claude1
-1. Đọc theo thứ tự: `README.md`; `AI_MANAGEMENT/AI_WORK_RULES.md`; `AI_MANAGEMENT/HANDOFF_REPORT_TEMPLATE.md`; `docs/tasks/TASK_REGISTER.md`; toàn bộ `docs/tasks/TASK-0024.md`; `docs/tasks/TASK-0024-RAID-COMBAT-AND-EVENTS.md`; `docs/tasks/RAID-CODING-READINESS.md`; hai báo cáo RAID-01/02 trên branch hiện tại; sau đó đọc các file source được các báo cáo trích dẫn.
+1. Đọc theo thứ tự: `README.md`; `AI_MANAGEMENT/AI_WORK_RULES.md`; `AI_MANAGEMENT/HANDOFF_REPORT_TEMPLATE.md`; `docs/tasks/TASK_REGISTER.md`; toàn bộ `project_tracking/TASKS/COMPLETED/TASK-0024-RAID.md`; `docs/tasks/archive/RAID-COMBAT-AND-EVENTS-PROPOSAL.md`; `docs/tasks/archive/RAID-CODING-READINESS.md`; hai báo cáo RAID-01/02 trên branch hiện tại; sau đó đọc các file source được các báo cáo trích dẫn.
 2. Kiểm tra branch, working tree, remote và commit; đồng bộ main vào đúng branch hiện tại như quy định trên.
 3. Không làm lại RAID-01. Giữ báo cáo 71 PASS và 28 PASS như bằng chứng đã có; chạy lại khi có lý do hoặc sau thay đổi ảnh hưởng.
 4. Trước khi bắt đầu giai đoạn tiếp theo, đề xuất phạm vi/tiêu chí trong TASK-0024 và chờ Owner xác nhận nếu có thay đổi gameplay, số liệu cân bằng, phần thưởng hoặc quy tắc chưa được duyệt.
@@ -233,7 +233,7 @@ Required design work before coding:
 
 - TASK-0025: Owner đã xác nhận hoàn thành; hồ sơ [TASK-0025.md](TASK-0025.md) ghi COMPLETE theo xác nhận Owner. Gameplay acceptance Weather vẫn NOT RUN.
 - TASK-0024 Issue #53: OPEN; task tổng thể IN PROGRESS.
-- RAID-01: audit + deterministic harness hoàn tất theo [báo cáo](https://github.com/quangvt221-ux/Mimon-appscript-code/blob/feature/raid-01-audit-tests/docs/tasks/RAID-01-AUDIT-REPORT.md), 71 PASS / 0 FAIL.
+- RAID-01: audit + deterministic harness hoàn tất theo [báo cáo](RAID-01-AUDIT-REPORT.md), 71 PASS / 0 FAIL.
 - RAID-02: code + static/sandbox tests có trong branch [feature/raid-01-audit-tests](https://github.com/quangvt221-ux/Mimon-appscript-code/tree/feature/raid-01-audit-tests), báo cáo 28 PASS / 0 FAIL / 0 SKIP. GAS/Supabase/API/browser/gameplay/concurrency thực tế NOT RUN; migration SQL chưa xác nhận đã chạy.
 - Branch: đã đồng bộ `origin/main` bằng merge (§10.3); chưa merge/deploy.
 - Raid tab: 200 prepared records; all disabled. Không bật event hoặc sửa Sheet/Config.
@@ -261,7 +261,7 @@ Required design work before coding:
 - Kiểm tra lại diff RAID-02 sau đồng bộ và chạy lại test.
 - Hoàn thiện kế hoạch kiểm thử runtime RAID-02; nêu phần Claude1 tự kiểm thử được và phần cần Owner cấp quyền/thao tác.
 - **Ngoài phạm vi:** RAID-03 trở đi; chạy migration; deploy; sửa Sheet/Config; đổi code gameplay.
-- File dự kiến sửa: chỉ tài liệu (`docs/tasks/TASK-0024.md`, `docs/tasks/TASK_REGISTER.md`, `docs/tasks/RAID-02-INDEPENDENCE-REPORT.md`, `docs/tasks/RAID-CODING-READINESS.md`).
+- File dự kiến sửa: chỉ tài liệu (`project_tracking/TASKS/COMPLETED/TASK-0024-RAID.md`, `docs/tasks/TASK_REGISTER.md`, `docs/tasks/RAID-02-INDEPENDENCE-REPORT.md`, `docs/tasks/archive/RAID-CODING-READINESS.md`).
 
 ### 10.3 Trạng thái Git sau đồng bộ (đã kiểm tra lại, không suy từ hồ sơ cũ)
 - Branch duy nhất: `feature/raid-01-audit-tests`. Không có branch/worktree khác (`git branch -a`, `git worktree list`).
@@ -421,7 +421,7 @@ Nhánh: `feature/raid-01-audit-tests` (duy nhất). Không PR/merge/deploy.
 Tiến độ + kết quả: ghi bên dưới theo từng bước.
 
 ### 12.1 Kết quả RAID-03 (20/12/2026)
-Báo cáo đầy đủ + hướng dẫn test thủ công: `docs/tasks/RAID-03-SETTLEMENT-REPORT.md`.
+Báo cáo đầy đủ + hướng dẫn test thủ công: `docs/tasks/archive/RAID-03-SETTLEMENT-REPORT.md`.
 - Code: GAS (`Raid.js`, `Raidengine.js`, `js_raid.html`) + Vercel (`route.ts`, `raid-engine.js`, `schema.sql`, `raid-03-settlement-migration.sql`).
 - Test: RaidSettlement 30 PASS; RaidEngine 71 PASS; RaidIndependence 28 PASS; SQL PGlite 80 PASS (4 biến thể); tsc + build OK; mutation phát hiện đủ. Arena regression FAIL có sẵn trên main.
 - NOT RUN: GAS thật, Supabase thật (migration chưa chạy), Vercel, trình duyệt, đồng thời.
@@ -436,7 +436,7 @@ Ghi nhận: Owner sẽ test thủ công **chỉ trên GAS**; không cần test P
 Ràng buộc giữ nguyên: không tự điền công thức damage/xác suất/thưởng/số cân bằng; Creep dùng Minimon thật; không bật Event Catalog 200; một branch duy nhất; không PR/merge/deploy.
 
 ### 13.1 Khảo sát RAID-04 (20/12/2026)
-Báo cáo: `docs/tasks/RAID-04-COMBAT-DESIGN.md` (source có sẵn, kiến trúc, 10 quyết định combat chờ Owner). Chưa viết code combat. Chưa quyết: có tiếp tục sửa Vercel cho RAID-04 hay chỉ GAS (Owner chỉ test GAS).
+Báo cáo: `docs/tasks/archive/RAID-04-COMBAT-DESIGN.md` (source có sẵn, kiến trúc, 10 quyết định combat chờ Owner). Chưa viết code combat. Chưa quyết: có tiếp tục sửa Vercel cho RAID-04 hay chỉ GAS (Owner chỉ test GAS).
 
 
 ### 13.2 Owner chốt 4 quyết định combat — 20/12/2026 (câu trả lời AskUserQuestion)
@@ -471,7 +471,7 @@ Câu hỏi mở: (a) công thức crit khi tính chỉ số `crit`; (b) môi tr�
 - Môi trường: **chia đều theo thời gian chuyến đi: Rừng → Cầu → Hang** (mỗi phần ba thời lượng một môi trường, đúng thứ tự Owner liệt kê). Cách chia chính xác ở biên (làm tròn) do code ghi rõ trong log.
 
 ### 13.6 Kết quả RAID-04 đợt 2 (21/12/2026)
-Báo cáo + hướng dẫn test thủ công GAS: `docs/tasks/RAID-04-REPORT.md`. Combat thật đã nối vào Raid **trên GAS** (Raid.js, Raidengine.js, RaidCombat.js mới); Vercel chưa nối. Test: RaidCombat 32, RaidCombatWiring 13, RaidEngine 71, RaidIndependence 28, RaidSettlement 30, SQL PGlite 80 PASS; tsc OK; mutation phát hiện đủ. NOT RUN: GAS thật, UI, Vercel/Supabase. Chờ Owner: hồi máu giữa trận (hao mòn nặng), loài DoHiem=Creep có vào pool không, test thủ công GAS. RAID-05 chưa bắt đầu.
+Báo cáo + hướng dẫn test thủ công GAS: `docs/tasks/archive/RAID-04-REPORT.md`. Combat thật đã nối vào Raid **trên GAS** (Raid.js, Raidengine.js, RaidCombat.js mới); Vercel chưa nối. Test: RaidCombat 32, RaidCombatWiring 13, RaidEngine 71, RaidIndependence 28, RaidSettlement 30, SQL PGlite 80 PASS; tsc OK; mutation phát hiện đủ. NOT RUN: GAS thật, UI, Vercel/Supabase. Chờ Owner: hồi máu giữa trận (hao mòn nặng), loài DoHiem=Creep có vào pool không, test thủ công GAS. RAID-05 chưa bắt đầu.
 
 
 ### 13.7 Owner trả lời 3 câu còn mở của RAID-04 — 21/12/2026 06:37
