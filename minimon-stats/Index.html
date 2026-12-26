@@ -1669,7 +1669,7 @@ function mblVfxAlignment(root){
  function demoFx(x,y,w,t){g.save();g.globalAlpha=.62;g.strokeStyle='#78d9ff';g.lineWidth=Math.max(2,w*.035);for(var j=0;j<3;j++){g.beginPath();g.ellipse(x,y,w*(.27+j*.12),w*(.27+j*.12),t*(j%2?-.5:.5),0,Math.PI*2);g.stroke()}for(j=0;j<9;j++){var a=j*Math.PI*2/9+t*1.8;g.fillStyle=j%2?'#a8efff':'#4ca9ff';g.beginPath();g.arc(x+Math.cos(a)*w*.46,y+Math.sin(a)*w*.46,Math.max(2,w*.035),0,7);g.fill()}g.restore()}
  function drawFx(x,y,w,row,frame){if(!S.vfx){demoFx(x,y,w,elapsed/1000);return}var cols=Math.max(1,n('vcols')),col=(Math.max(1,n('vcol'))-1+frame)%cols,fw=S.vfx.naturalWidth/cols,fh=S.vfx.naturalHeight/2;g.save();g.imageSmoothingEnabled=true;g.drawImage(S.vfx,col*fw,(row-1)*fh,fw,fh,x-w/2,y-w/2,w,w);g.restore()}
  function paint(){
-  var R=n('r'),sw=n('sp')*R,scy=380+n('so')*R,vw=n('vf')*R,cx=550,cy=380,vx=cx+n('vx')*R,vy=cy-n('lift')*R+n('vy')*R,zoom=2.15;
+  var R=n('r'),sw=n('sp')*R,scy=380+n('so')*R,vw=n('vf')*R,cx=550,cy=380,vx=cx+n('vx')*R,vy=cy-n('lift')*R+n('vy')*R,zoom=3.0;
   $a('mfpsv').textContent=n('mfps');$a('vfpsv').textContent=n('vfps');$a('shyv').textContent=(n('shy')>=0?'+':'')+n('shy').toFixed(2)+'R';$a('shav').textContent=n('sha')+'%';
   g.clearRect(0,0,1100,760);g.fillStyle='#101a2a';g.fillRect(0,0,1100,760);g.strokeStyle='rgba(120,160,190,.13)';
   for(var x=0;x<1100;x+=25){g.beginPath();g.moveTo(x,0);g.lineTo(x,760);g.stroke()}for(var y=0;y<760;y+=25){g.beginPath();g.moveTo(0,y);g.lineTo(1100,y);g.stroke()}
@@ -1679,7 +1679,8 @@ function mblVfxAlignment(root){
   if(S.layer.back)drawFx(vx,vy,vw,1,S.vfxFrame);
   if(S.layer.sprite){g.strokeStyle='#fa6d78';g.lineWidth=1.5;g.strokeRect(cx-sw/2,scy-sw/2,sw,sw);if(S.min){var cols=Math.max(1,n('mcols')),rows=Math.max(1,n('mrows')),col=(Math.max(1,n('mcol'))-1+S.minFrame)%cols,row=Math.max(1,Math.min(rows,n('mrow')))-1,fw=S.min.naturalWidth/cols,fh=S.min.naturalHeight/rows;g.drawImage(S.min,col*fw,row*fh,fw,fh,cx-sw/2,scy-sw/2,sw,sw)}else demoMin(cx,scy,sw)}
   if(S.layer.front)drawFx(vx,vy,vw,2,S.vfxFrame);
-  g.fillStyle='#fff';g.font='15px system-ui';g.fillText('u.x, u.y — điểm neo runtime',cx+10,cy-10);g.fillText('Tâm sprite',cx+sw/2+8,scy);g.fillText('Tâm bóng',cx+n('shx')*R+8,cy+n('shy')*R);g.fillText('Tâm VFX',vx+vw/2+8,vy);g.restore();
+  g.restore();
+  g.fillStyle='#fff';g.font='15px system-ui';g.fillText('u.x, u.y — điểm neo runtime',cx+10,cy-10);g.fillText('Tâm sprite',cx+sw/2+8,scy);g.fillText('Tâm bóng',cx+n('shx')*R+8,cy+n('shy')*R);g.fillText('Tâm VFX',vx+vw/2+8,vy);
   var vals=[['Điểm neo u.y','0 px'],['Tâm sprite Y',(n('so')*R).toFixed(1)+' px'],['Tâm bóng Y',(n('shy')*R).toFixed(1)+' px'],['Tâm VFX X / Y',(n('vx')*R).toFixed(1)+' / '+(-n('lift')*R+n('vy')*R).toFixed(1)+' px'],['Sprite / VFX display',sw.toFixed(1)+' / '+vw.toFixed(1)+' px']];
   $a('readout').innerHTML=vals.map(function(v){return '<div><span>'+v[0]+'</span><b>'+v[1]+'</b></div>'}).join('');
  }
