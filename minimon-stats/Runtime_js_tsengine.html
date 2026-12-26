@@ -48,17 +48,18 @@ function tsStepsOf(D, sid) {
   var sp = D.mons[sid] || {};
   return Math.max(1, Math.floor((sp.spe_base || 0) / Math.max(1, D.cfg.stepDiv || 10)));
 }
-/* StaticRange "[Loại][R]": A bước ngang/dọc (Manhattan<=R) | B vuông (Chebyshev<=R) | C dấu cộng | D dấu nhân (chéo) | E viền vuông (Chebyshev = R) | F toàn bản đồ | G như A + nổ 4 ô quanh mục tiêu. Trống/sai = A1. */
+/* StaticRange "[Phạm vi][R]-[Đối tượng]": A thoi | B vuông | C cộng | D chéo | E viền vuông | F toàn bản đồ. Đối tượng: (trống)=Single | S=Self | D=Double | O=AoE | L=Line(<=1ô) | Q=Beam(<=2ô) | P/PP/PPP=Splash thoi A1/A2/A3 | M/MM/MMM=Megablast vuông B1/B2/B3. */
 function tsParseRange(str) {
-  var m = /^\s*([A-Za-z])\s*(\d{1,2})?\s*$/.exec(String(str === undefined || str === null ? '' : str)), t = m ? m[1].toUpperCase() : 'A';
-  if (!m || 'ABCDEFG'.indexOf(t) < 0) return { t: 'A', r: 1 };
-  return { t: t, r: t === 'F' ? 0 : rpgClamp(m[2] ? parseInt(m[2], 10) : 1, 1, 10) };
+  var m = /^\s*([A-Za-z])\s*(\d{1,2})?(?:\s*-\s*([A-Za-z]+))?\s*$/.exec(String(str === undefined || str === null ? '' : str)), t = m ? m[1].toUpperCase() : 'A';
+  if (!m || 'ABCDEF'.indexOf(t) < 0) return { t: 'A', r: 1, pat: '' };
+  var pat = m[3] ? m[3].toUpperCase() : '';
+  return { t: t, r: t === 'F' ? 0 : rpgClamp(m[2] ? parseInt(m[2], 10) : 1, 1, 10), pat: pat };
 }
 function tsInShape(t, R, from, to) {
   if (from === to) return false;
   var dr = Math.abs(Math.floor(from / TS_N) - Math.floor(to / TS_N)), dc = Math.abs(from % TS_N - to % TS_N);
   switch (t) {
-    case 'A': case 'G': return dr + dc <= R;
+    case 'A': return dr + dc <= R;
     case 'B': return Math.max(dr, dc) <= R;
     case 'C': return (dr === 0 || dc === 0) && dr + dc <= R;
     case 'D': return dr === dc && dr <= R;
@@ -67,12 +68,30 @@ function tsInShape(t, R, from, to) {
   }
   return false;
 }
+function tsLineBeamCells(t, R, from, to, halfW) {
+  var r0 = Math.floor(from / TS_N), c0 = from % TS_N, r1 = Math.floor(to / TS_N), c1 = to % TS_N;
+  var dx = c1 - c0, dy = r1 - r0, len = Math.hypot(dx, dy);
+  if (len <= 0) return [];
+  var ux = dx / len, uy = dy / len, out = [];
+  for (var i = 0; i < TS_N * TS_N; i++) {
+    if (i === from) continue;
+    var r = Math.floor(i / TS_N), c = i % TS_N, vx = c - c0, vy = r - r0;
+    var proj = vx * ux + vy * uy;
+    if (proj <= 0) continue;
+    if (t !== 'F' && Math.max(Math.abs(r - r0), Math.abs(c - c0)) > R) continue;
+    if (t === 'E' && Math.max(Math.abs(r - r0), Math.abs(c - c0)) !== R) continue;
+    var perp = Math.abs(vx * uy - vy * ux);
+    if (perp <= halfW + 1e-6) out.push(i);
+  }
+  return out;
+}
 function tsShapeCells(t, R, from) {
   var out = []; for (var i = 0; i < TS_N * TS_N; i++) if (tsInShape(t, R, from, i)) out.push(i); return out;
 }
 function tsRangeName(sh) {
-  var n = { A: 'Bước', B: 'Vuông', C: 'Chữ thập', D: 'Chéo', E: 'Viền', F: 'Toàn bản đồ', G: 'Bước + nổ' }[sh.t];
-  return sh.t === 'F' ? n : n + ' ' + sh.r;
+  var n = { A: 'Thoi', B: 'Vuông', C: 'Chữ thập', D: 'Chéo', E: 'Viền', F: 'Toàn bản đồ' }[sh.t] || 'Thoi';
+  var base = sh.t === 'F' ? n : n + ' ' + sh.r;
+  return sh.pat ? base + '-' + sh.pat : base;
 }
 function tsMoveDef(u, D, mi) {
   if (mi <= 0) {
@@ -87,8 +106,10 @@ function tsSelfMv(mv, fx) {
   return tgt === 'self' || (mv.power <= 0 && fx.length > 0 && fx.every(function (f) { return f.k === 'movecrit' || f.scopes.every(function (s) { return s === 'self' || s === 'ali'; }); }));
 }
 function tsMoveInfo(st, D, u, mi) {
-  var mv = tsMoveDef(u, D, mi), fx = rpgParseFx(mv.effect), self = tsSelfMv(mv, fx), sh = tsParseRange(mv.srange), slot = u.mv[mi] || u.mv[0];
-  return { mv: mv, fx: fx, self: self, shape: sh, rng: sh.t + (sh.t === 'F' ? '' : sh.r), splash: sh.t === 'G', aoe: sh.t !== 'G' && String(mv.target || '').toLowerCase() === 'aoe',
+  var mv = tsMoveDef(u, D, mi), fx = rpgParseFx(mv.effect), sh = tsParseRange(mv.srange), slot = u.mv[mi] || u.mv[0];
+  var self = sh.pat === 'S' || (!sh.pat && tsSelfMv(mv, fx));
+  var pat = sh.pat || (String(mv.target || '').toLowerCase() === 'aoe' ? 'O' : '');
+  return { mv: mv, fx: fx, self: self, shape: sh, pat: pat, rng: sh.t + (sh.t === 'F' ? '' : sh.r) + (sh.pat ? '-' + sh.pat : ''), splash: /^P+$|^M+$/.test(pat), aoe: pat === 'O' || pat === 'L' || pat === 'Q',
     cd: slot.cd || 0, cdTurns: Math.max(1, Math.ceil((mv.cooldown > 0 ? mv.cooldown : 0) / D.cfg.cdSec)) };
 }
 /* Chiêu (info) đánh tới ô to từ ô from? */
@@ -216,7 +237,9 @@ function tsMakeUnit(st, D, uid, side, sp, lv, stats, ids, pos) {
 function tsNew(D, team, seed) {
   var cfg = D.cfg, S = D.stage;
   var st = { dm: cfg.dmgMul > 0 ? cfg.dmgMul : 1, hm: cfg.healMul > 0 ? cfg.healMul : 1, rng: seed | 0, turn: 1, wave: 1, phase: 'p', over: false, result: '', n: 0,
-    terrain: '', starts: [], zone: [], units: [], queue: [], kills: [], tot: 0, nid: 1, cp: [], items: [], ic: { turns: cfg.itemTurns > 0 ? cfg.itemTurns : 5, heal: cfg.itemHeal >= 0 ? cfg.itemHeal : 30 }, ch: cfg.corpseHeal >= 0 ? cfg.corpseHeal : 10 };
+    terrain: '', starts: [], zone: [], units: [], queue: [], kills: [], tot: 0, nid: 1, cp: [], items: [], ic: { turns: cfg.itemTurns > 0 ? cfg.itemTurns : 5, heal: cfg.itemHeal >= 0 ? cfg.itemHeal : 30 }, ch: cfg.corpseHeal >= 0 ? cfg.corpseHeal : 10,
+    wx: null, wxCycle: { phase: 'off', left: Math.max(1, Math.ceil((S.weatherOff || 10) / RPG_FX.secPerTurn)) } };
+  RPG_CURD = D; RPG_CURST = st;
   var M = tsBuildMap(st, S.map);
   st.terrain = M.terrain; st.starts = M.starts; st.zone = M.zone; st.tp = tsPortals_(M.terrain);
   team.slice(0, 3).forEach(function (t, i) {
@@ -293,14 +316,15 @@ function tsFillZone(st, D, ev) {
 
 /* ---- Dự báo sát thương (không dùng RNG) ---- */
 function tsForecast(st, D, a, d, mi) {
+  RPG_CURD = D; RPG_CURST = st;
   var info = tsMoveInfo(st, D, a, mi), mv = info.mv;
   var fixF = info.fx.filter(function (f) { return f.k === 'fix'; })[0];
   if (info.self || !(mv.power > 0 || fixF)) return { dmg: 0, lo: 0, hi: 0, mult: 1, hit: 100, crit: 0, status: true };
-  if (fixF) { var hitF = rpgHitPct(a, d, mv.accuracy == null ? 100 : mv.accuracy); return { dmg: fixF.n, lo: fixF.n, hi: fixF.n, mult: 1, hit: Math.round(hitF), crit: 0, status: false }; }      // fix[x]: sát thương cố định
+  if (fixF) { var hitF = rpgHitPct(a, d, mv.accuracy == null ? 100 : mv.accuracy, mv.he); return { dmg: fixF.n, lo: fixF.n, hi: fixF.n, mult: 1, hit: Math.round(hitF), crit: 0, status: false }; }      // fix[x]: sát thương cố định
   var sp_ = mv.category === 'Special', mult = rpgTypeMult(D.chart, mv.he, d.type, d.type2);
   var base = (rpgEff(a, sp_ ? 'satk' : 'atk') * mv.power / Math.max(rpgEff(d, sp_ ? 'sdef' : 'def'), 1)) * (0.8 + a.lv * 0.05);
   var mm = rpgModMul(a, d, mv.he, mv.category), k = base * mult * st.dm * mm;
-  var acc = (mv.accuracy == null ? 100 : mv.accuracy), hit = rpgHitPct(a, d, acc);
+  var acc = (mv.accuracy == null ? 100 : mv.accuracy), hit = rpgHitPct(a, d, acc, mv.he);
   var lo = mult === 0 ? 0 : Math.max(1, Math.round(k * 0.85)), hi = mult === 0 ? 0 : Math.max(1, Math.round(k));
   var cr = rpgCritPct(a, cbAll_(info.fx));
   return { dmg: Math.round((lo + hi) / 2), lo: lo, hi: hi, mult: mult, hit: Math.round(hit), crit: Math.round(cr), status: false };
@@ -345,6 +369,9 @@ function cbAll_(fx) { var c = 0; fx.forEach(function (f) { if (f.k === 'movecrit
 /* push: đẩy tgt ra xa src n ô theo trục chính (dọc nếu bằng nhau); dừng khi gặp tường M / ô có người / mép bản đồ */
 /* Minimon u vừa dừng ở ô mới: nếu ô đó (hoặc 1 ô của boss) có xác thì xác biến mất và u được hồi st.ch % máu tối đa (TsCorpseHeal, mặc định 10). */
 function tsEnter_(st, u, ev) {
+  var wx = rpgWxAct_(st);
+  if (wx && wx.code === 'sun' && rpgWxHasType_(u, ['Grass', 'Fire']) && u.s.recharge > 0) { delete u.s.recharge; ev.push({ t: 'cure', who: u.uid, code: 'recharge' }); }
+  if (wx && wx.code === 'rain' && u.s.burn > 0) { delete u.s.burn; ev.push({ t: 'cure', who: u.uid, code: 'burn' }); }
   tsPickItem_(st, u, ev);
   if (!st.cp || !st.cp.length || u.hp <= 0) return;
   var mine = tsCells(u), gone = [];
@@ -459,6 +486,7 @@ function tsTaunters(st, D, u, reach) {
   return out;
 }
 function tsAttack_(st, D, a, mi, d, ev) {
+  RPG_CURD = D; RPG_CURST = st;
   var F = RPG_FX, uid = a.uid; RPG_SUMD = D;      // Summon (giáp + bonus) cần D (Minimon/chiêu/Config) khi áp hiệu ứng
   if (a.hp <= 0) return;
   var wasProt = a.protN || 0; a.protN = 0; a.rolls = a.rolls || {};
@@ -518,13 +546,13 @@ function tsAttack_(st, D, a, mi, d, ev) {
     tsNorm_(a); return;
   }
   var acc = (mv.accuracy === undefined || mv.accuracy === null) ? 100 : mv.accuracy;
-  function accPr_(x) { return rpgHitPct(a, x, acc) / 100; }
+  function accPr_(x) { return rpgHitPct(a, x, acc, mv.he) / 100; }
   var victims = [d], vfx = {};
-  if (info.aoe) {
-    /* AoE: đánh MỌI đơn vị nằm trong tầm (hình dạng srange tính từ ô người tung, boss 2x2 tính theo mọi ô); mỗi mục tiêu tung xúc xắc trúng riêng, đánh lần lượt từ gần tới xa. Mặc định chỉ phe địch (@ali = đồng đội, @target + @ali = cả hai). */
-    var hasA2 = false, hasT2 = false;
-    fx.forEach(function (f) { f.scopes.forEach(function (sc) { if (sc === 'ali') hasA2 = true; else if (sc === 'target') hasT2 = true; else if (sc === 'all') { hasA2 = true; hasT2 = true; } }); });
-    var foeOk2 = hasT2 || !hasA2, allyOk2 = hasA2, list = [];
+  var hasA2 = false, hasT2 = false;
+  fx.forEach(function (f) { f.scopes.forEach(function (sc) { if (sc === 'ali') hasA2 = true; else if (sc === 'target') hasT2 = true; else if (sc === 'all') { hasA2 = true; hasT2 = true; } }); });
+  var foeOk2 = hasT2 || !hasA2, allyOk2 = hasA2;
+  if (info.pat === 'O') {
+    var list = [];
     st.units.forEach(function (o) {
       if (o === a || o.hp <= 0 || o === d) return;
       if (!((o.side !== a.side && foeOk2) || (o.side === a.side && allyOk2))) return;
@@ -532,20 +560,38 @@ function tsAttack_(st, D, a, mi, d, ev) {
     });
     list.sort(function (x, y) { return (tsDist(a.pos, x.pos) - tsDist(a.pos, y.pos)) || (x.uid < y.uid ? -1 : (x.uid > y.uid ? 1 : 0)); });
     list.forEach(function (o) { victims.push(o); vfx[o.uid] = 1; });
+  } else if (info.pat === 'L' || info.pat === 'Q') {
+    var halfW = info.pat === 'Q' ? 2 : 1;
+    var lbCells = tsLineBeamCells(info.shape.t, info.shape.r, a.pos, d.pos, halfW);
+    var lbSet = {}; lbCells.forEach(function (c) { lbSet[c] = 1; });
+    st.units.forEach(function (o) {
+      if (o === a || o.hp <= 0 || o === d) return;
+      if (!((o.side !== a.side && foeOk2) || (o.side === a.side && allyOk2))) return;
+      if (tsCells(o).some(function (c) { return !!lbSet[c]; })) { victims.push(o); vfx[o.uid] = 1; }
+    });
+  } else if (info.pat === 'D') {
+    var dList = [];
+    st.units.forEach(function (o) {
+      if (o === a || o.hp <= 0 || o === d) return;
+      if (!((o.side !== a.side && foeOk2) || (o.side === a.side && allyOk2))) return;
+      if (tsHitCell(info, a.pos, o) >= 0) dList.push(o);
+    });
+    if (dList.length > 0) {
+      var pick = dList[Math.floor(rpgRand(st) * dList.length)];
+      victims.push(pick); vfx[pick.uid] = 1;
+    }
   } else {
     if (d.s.hidden > 0 && !fx.some(function (f) { return f.pierce; })) { ev.push({ t: 'miss', who: uid, why: 'hidden', tgt: d.uid }); return; }
     if (d.s.shield > 0) { ev.push({ t: 'shield', who: d.uid }); return; }
     if (!(rpgRand(st) < accPr_(d))) { ev.push({ t: 'miss', who: uid, why: 'miss', tgt: d.uid }); return; }
   }
-  if (info.splash) {      // nổ 4 ô quanh mục tiêu: mặc định chỉ phe địch; @ali = chỉ đồng đội; có cả @target và @ali (hoặc @all) = tất cả
-    var hasA = false, hasT = false;
-    fx.forEach(function (f) { f.scopes.forEach(function (sc) { if (sc === 'ali') hasA = true; else if (sc === 'target') hasT = true; else if (sc === 'all') { hasA = true; hasT = true; } }); });
-    var foeOk = hasT || !hasA, allyOk = hasA;
-    tsCells(d).forEach(function (dcell) {      // boss 2x2: nổ quanh cả khối
-      for (var q4 = 0; q4 < 4; q4++) {
-        var rr = Math.floor(dcell / TS_N) + TS_DR[q4], cc = dcell % TS_N + TS_DC[q4]; if (rr < 0 || cc < 0 || rr >= TS_N || cc >= TS_N) continue;
-        var o = tsAt(st, rr * TS_N + cc); if (!o || o === a || victims.indexOf(o) >= 0) continue;
-        if ((o.side !== a.side && foeOk) || (o.side === a.side && allyOk)) { victims.push(o); vfx[o.uid] = 1; }
+  if (info.splash) {
+    var spRad = info.pat.length, spType = info.pat[0] === 'M' ? 'B' : 'A';
+    tsCells(d).forEach(function (dcell) {
+      for (var ci = 0; ci < TS_N * TS_N; ci++) {
+        if (!tsInShape(spType, spRad, dcell, ci)) continue;
+        var o = tsAt(st, ci); if (!o || o === a || victims.indexOf(o) >= 0) continue;
+        if ((o.side !== a.side && foeOk2) || (o.side === a.side && allyOk2)) { victims.push(o); vfx[o.uid] = 1; }
       }
     });
   }
@@ -601,6 +647,7 @@ function tsAbTurnEnd_(st, side, ev) {
   tsSide(st, side).forEach(function (u) { if (u.ab) rpgAbTrig_(st, 'turnend', u, u.uid, tsSide(st, side === 'p' ? 'e' : 'p'), tsAbId_, { mult: 1, power: 0 }, ev); });
 }
 function tsEndPhase_(st, D, side, ev) {
+  RPG_CURD = D; RPG_CURST = st;
   var F = RPG_FX, us = tsSide(st, side);
   tsAbEnterAll_(st, ev); tsAbTurnEnd_(st, side, ev);      // Ability
   us.forEach(function (u) {
@@ -622,19 +669,62 @@ function tsEndPhase_(st, D, side, ev) {
       ev.push({ t: 'terrain', who: u.uid, kind: 'I' }); u.s.chill = 4;      // 4 vì cuối phase này trừ 1 ngay: còn 3 lượt bị chậm
     } else if (t === 'R') {
       var cured = [];
-      TS_BAD.forEach(function (c) { if (u.s[c] > 0) { delete u.s[c]; cured.push(c); } });
+      TS_BAD.forEach(function (c) { if (u.s[c] > 0 && !(c === 'freeze' && rpgWxSnow_(st))) { delete u.s[c]; cured.push(c); } });
       RPG_STG.forEach(function (k) { var g = u.stg[k]; if (g.n < 0) { g.n = 0; cured.push('stat'); } });
       u.sleepRolls = 0; u.rolls = {};
       if (cured.length) ev.push({ t: 'terrain', who: u.uid, kind: 'R', cured: cured });
     }
     if (t === 'S' && st.tp && st.tp[u.pos] !== undefined) tsTeleport_(st, u, st.tp[u.pos], ev);
     Object.keys(u.s).forEach(function (c) {
+      if (c === 'freeze' && rpgWxSnow_(st)) return;
       if (c === 'hidden' || c === 'shield' || c === 'mirror' || c === 'thorn' || c === 'taunt' || c === 'reflect' || c === 'armor') return;      // hộ vệ trừ ở đầu lượt kế của chủ, để che qua cả lượt địch
       if (u.late && u.late[c]) { delete u.late[c]; return; }      // recharge/flinch/blind vừa áp trong phase của chính chủ: chưa trừ, hiệu lực từ phase sau
       if (u.s[c] > 0 && u.s[c] < F.FIGHT) { u.s[c]--; if (u.s[c] <= 0) { delete u.s[c]; ev.push({ t: 'cure', who: u.uid, code: c }); } }
     });
     RPG_STG.forEach(function (k) { var g = u.stg[k]; if (g.t > 0 && g.t < F.FIGHT) { g.t--; if (g.t <= 0) { g.n = 0; g.p = 0; g.t = 0; } } });
     if (u.mods && u.mods.length) { u.mods.forEach(function (x) { if (x.t < F.FIGHT) x.t--; }); u.mods = u.mods.filter(function (x) { return x.t > 0; }); }
+  });
+  if (side === 'e') tsWxTurnEnd_(st, D, ev);
+}
+function tsWxPick_(str, st) {
+  var slots = String(str || '').split(',').map(function (x) { return x.trim().toLowerCase(); }).filter(Boolean);
+  if (!slots.length) return '';
+  var s = slots[Math.floor(rpgRand(st) * slots.length)]; if (s === 'none' || s === '0' || s === '-') return '';
+  var choices = s.split('/').map(function (x) { return x.trim(); }).filter(Boolean);
+  return choices.length ? choices[Math.floor(rpgRand(st) * choices.length)] : '';
+}
+function tsWxTurnEnd_(st, D, ev) {
+  if (st.tdMode) {
+    if (st.wx && !st.wx.stage && st.wx.left < RPG_FX.PERM) { st.wx.left--; if (st.wx.left <= 0) rpgWxEnd_(st, 'time', ev); }
+    return;
+  }
+  var w = rpgWxAct_(st);
+  if (w) st.units.forEach(function (u) {
+    if (u.hp <= 0) return;
+    if ((u.type || u.type2) && ['sand', 'hail', 'snow'].indexOf(w.code) >= 0) {
+      var immune = w.code === 'sand' ? ['Ground', 'Rock'] : ['Ice'];
+      var extra = (w.code === 'hail' && rpgWxHasType_(u, ['Flying'])) || (w.code === 'snow' && rpgWxHasType_(u, ['Dragon']));
+      if (!rpgWxHasType_(u, immune)) { var loss = Math.min(u.hp, Math.max(1, Math.round(u.maxhp * .04 * (extra ? 2 : 1)))); u.hp -= loss; ev.push({ t: 'wxhp', who: u.uid, code: w.code, n: loss, hp: u.hp }); if (u.hp <= 0) tsKill_(st, u, ev); }
+    }
+    if (w.code === 'storm' && !rpgWxHasType_(u, ['Electric']) && rpgRand(st) < Math.min(1, .05 * RPG_FX.secPerTurn))
+      rpgApplyOne(st, u, u.uid, u, u.uid, { k: 'status', code: 'para', rate: 100, time: 5, scopes: ['self'], scope: 'self' }, 0, ev);
+  });
+  if (st.wx && st.wx.left < RPG_FX.PERM && !st.wx.stage) { st.wx.left--; if (st.wx.left <= 0) rpgWxEnd_(st, 'time', ev); }
+  var c = st.wxCycle, stage = D.stage || {}; if (!c || !stage.weather || st.over) return;
+  if (--c.left > 0) return;
+  if (c.phase === 'on') {
+    if (st.wx && st.wx.stage) rpgWxEnd_(st, 'time', ev);
+    c.phase = 'off'; c.left = Math.max(1, Math.ceil((stage.weatherOff || 10) / RPG_FX.secPerTurn)); return;
+  }
+  if (st.wx) { c.left = 1; return; }
+  var code = tsWxPick_(stage.weather, st); c.phase = 'on'; c.left = Math.max(1, Math.ceil((stage.weatherOn || 10) / RPG_FX.secPerTurn));
+  if (!code) return;
+  var rule = rpgWxRules_(D)[code]; if (!rule) { ev.push({ t: 'wxerror', code: code }); return; }
+  st.wx = { code: code, left: c.left, mult: 1, src: 'stage', stage: true };
+  ev.push({ t: 'wx', code: code, name: rule.name, vfx: rule.vfx, turns: c.left, mult: 1, who: 'stage' });
+  if (code === 'sun' || code === 'rain') st.units.forEach(function (u) {
+    if (code === 'sun' && rpgWxHasType_(u, ['Grass', 'Fire']) && u.s.recharge > 0) { delete u.s.recharge; ev.push({ t: 'cure', who: u.uid, code: 'recharge' }); }
+    if (code === 'rain' && u.s.burn > 0) { delete u.s.burn; ev.push({ t: 'cure', who: u.uid, code: 'burn' }); }
   });
 }
 /* Đứng lại cuối lượt trên cổng S: dịch chuyển tới cổng E đã ghép; E đang có người đứng thì sang ô trống gần E nhất */
@@ -920,6 +1010,7 @@ function tsAiAct_(st, D, e, ev) {
 
 /* act: {k:'act',...} | {k:'end'} | {k:'quit'}. Trả {ev} hoặc {error} (lỗi thì st không đổi). */
 function tsStep(st, D, act) {
+  RPG_CURD = D; RPG_CURST = st;
   var ev = [];
   if (st.over) return { error: 'Ván đã kết thúc.' };
   if (!act) return { error: 'Hành động không hợp lệ.' };
