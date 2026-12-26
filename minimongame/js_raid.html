@@ -162,7 +162,7 @@ var RS=(function(){
   function wt(ms){var my=tok;return new Promise(function(res){var id=setTimeout(function(){if(my===tok)res()},ms);tmr.push(id)})}
   function ban(s){if(!banEl)return;banEl.textContent=s||'';banEl.classList.toggle('on',!!s)}
   function hud(s){if(hudEl)hudEl.textContent=s}
-  function setFade(on,txt){if(!fadeEl)return;if(txt!=null)fadeEl.textContent=txt;fadeEl.classList.toggle('on',!!on)}
+  function setFade(on,txt){if(!fadeEl)return;if(txt==='Đang tải cảnh thám hiểm…'){fadeEl.innerHTML='<div style="text-align:center;padding:16px"><div style="width:280px;height:110px;margin:0 auto 10px;border-radius:12px;background:radial-gradient(circle,rgba(90,209,255,.18),rgba(18,24,38,.9));border:1px solid rgba(255,255,255,.18);position:relative;overflow:hidden"><svg viewBox="0 0 280 110" style="width:100%;height:100%;opacity:.6"><path d="M0 28H280M0 56H280M0 84H280M56 0V110M112 0V110M168 0V110M224 0V110" stroke="rgba(255,255,255,.14)" stroke-width="1"/><path d="M24 82 Q95 20 150 56 T256 30" fill="none" stroke="#ffd34e" stroke-width="2.5" stroke-dasharray="6 5"><animate attributeName="stroke-dashoffset" from="44" to="0" dur="1.1s" repeatCount="indefinite"/></path></svg><div style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:26px">🧭</div></div><div>Đang tìm chuyến Raid trên bản đồ...</div></div>';}else if(txt!=null)fadeEl.textContent=txt;fadeEl.classList.toggle('on',!!on)}
   function pop(txt,x,col,y){ST.fx.push({k:'pop',txt:txt,x:x,y:y||GY-70,col:col,t0:ST.t,life:1.1})}
   function burst(x,y){ST.fx.push({k:'burst',x:x,y:y||GY-40,v:Math.floor(Math.random()*4),t0:ST.t,life:.5})}
   function play(job){

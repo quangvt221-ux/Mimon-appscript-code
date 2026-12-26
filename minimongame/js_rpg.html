@@ -258,7 +258,7 @@ function rgCaravan(){
     '<path d="M342 148v7" stroke="#3b2715" stroke-width="1.5"/><circle cx="342" cy="159" r="4" fill="#ffd166"/><circle cx="342" cy="159" r="9" fill="#ffd166" opacity=".28"/></g></svg>';
 }
 function rgLoading(){
-  var v=rgEl('v-rpg');if(!v)return;rgCss();v.style.display='block';v.style.width='100%';v.style.width='100%';
+  var v=rgEl('v-rpg');if(!v)return;rgCss();v.style.display='block';v.style.width='100%';v.style.minWidth='100%';v.style.flex='1 1 100%';v.style.width='100%';
   v.innerHTML='<div class="rpg" style="width:100%"><div class="rg-cv" style="width:100%;max-width:100%;box-sizing:border-box" role="status" aria-live="polite">'+rgCaravan()+'<div class="rg-cvt"><div class="rg-ldt">Minimon lên đường<span class="rg-dots"></span></div><div class="rg-ldh">Kiểm tra HP, PP và tìm đối thủ</div></div><div class="rg-cvbar"><i></i></div></div></div>';
   if(CUR==='rpg')v.scrollIntoView({block:'nearest'});
 }

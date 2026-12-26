@@ -49,16 +49,16 @@ function rpgGrowCfg_() {
 /** Dữ liệu cho bộ máy (loài, chiêu, bảng hệ, cấu hình). Chia 3 khóa đệm (mỗi khóa < 100KB) sống 5 phút để mỗi lượt không phải đọc lại nhiều sheet. */
 function rpgData_() {
   var cache = CacheService.getScriptCache(), got = {};
-  try { got = (cache.getAll ? cache.getAll(['rpg_dm_v2', 'rpg_dn_v2', 'rpg_dc_v2']) : {}) || {}; } catch (e) { got = {}; }
+  try { got = (cache.getAll ? cache.getAll(['rpg_dm_v3', 'rpg_dn_v2', 'rpg_dc_v2']) : {}) || {}; } catch (e) { got = {}; }
   try {
-    if (got.rpg_dm_v2 && got.rpg_dn_v2 && got.rpg_dc_v2) {
+    if (got.rpg_dm_v3 && got.rpg_dn_v2 && got.rpg_dc_v2) {
       var c1 = JSON.parse(got.rpg_dc_v2), n1 = JSON.parse(got.rpg_dn_v2);
-      return { moves: JSON.parse(got.rpg_dm_v2), mons: n1.mons, ids: n1.ids, chart: c1.chart, cfg: c1.cfg, weather: c1.weather || [] };
+      return { moves: JSON.parse(got.rpg_dm_v3), mons: n1.mons, ids: n1.ids, chart: c1.chart, cfg: c1.cfg, weather: c1.weather || [] };
     }
   } catch (e) {}
   var moves = {}, mons = {}, ids = [];
   moveList_().forEach(function (m) {
-    moves[m.id] = { id: m.id, ten: m.ten, he: m.he, power: m.power, accuracy: m.accuracy, effect: m.effect, pp: m.pp, priority: m.priority, target: m.target, category: m.category, range: m.range, tags: m.tags };
+    moves[m.id] = { id: m.id, ten: m.ten, he: m.he, power: m.power, accuracy: m.accuracy, effect: m.effect, pp: m.pp, priority: m.priority, target: m.target, category: m.category, range: m.range, tags: m.tags, moTa: m.moTa || '' };
   });
   minimonList_().forEach(function (s) {
     mons[s.id] = { id: s.id, ten: s.ten, he: s.he, he2: s.he2, hp_base: s.hp_base, atk_base: s.atk_base, def_base: s.def_base, satk_base: s.satk_base, sdef_base: s.sdef_base, spe_base: s.spe_base,
@@ -69,7 +69,7 @@ function rpgData_() {
   var c = rpgCfg_(), D = { moves: moves, mons: mons, ids: ids, chart: typeChart_(),
     cfg: { goldBase: c.goldBase, goldStep: c.goldStep, foeLvOffset: c.foeLvOffset, kill: killCfgForEngine_(), minHpPct: c.minHpPct, fleeMax: c.fleeMax, fleeSafe: c.fleeSafe, doorMons: c.doorMons, treasurePct: c.treasurePct, treasureGold: c.treasureGold, treasureXp: c.treasureXp, damageFormulaDivisor: c.damageFormulaDivisor, damageLevelCoefficient: c.damageLevelCoefficient, stab: c.stab, dmgMul: c.dmgMul, healMul: c.healMul, summonStatRate: c.summonStatRate } };
   try { D.weather = weatherList_(); } catch (e) { D.weather = []; }      // sheet Weather: luật thời tiết cho Phiêu lưu (thiếu thì engine dùng bảng mặc định)
-  try { cache.putAll({ rpg_dm_v2: JSON.stringify(moves), rpg_dn_v2: JSON.stringify({ mons: mons, ids: ids }), rpg_dc_v2: JSON.stringify({ chart: D.chart, cfg: D.cfg, weather: D.weather }) }, 300); } catch (e) {}
+  try { cache.putAll({ rpg_dm_v3: JSON.stringify(moves), rpg_dn_v2: JSON.stringify({ mons: mons, ids: ids }), rpg_dc_v2: JSON.stringify({ chart: D.chart, cfg: D.cfg, weather: D.weather }) }, 300); } catch (e) {}
   return D;
 }
 
