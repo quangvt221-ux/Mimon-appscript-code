@@ -38,3 +38,14 @@ Append dated entries with:
 - Test/render evidence.
 - Result, limitations and next experiment.
 - Whether any output was separately approved for integration into the main game.
+
+
+### 26 December 2026 — Embed VFX Alignment Lab in Balance Lab
+- **Goal:** bring the standalone Minimon/VFX alignment preview into the existing Balance Lab web app, under its existing **VFX Lab** tab.
+- **File:** `minimon-stats/Index.html`.
+- **Implementation:** added an embedded alignment panel with Minimon/VFX image uploads, Minimon sheet row selector (Front Idle, Move Right, Back Idle, Attack Right, Hurt Right, Die), independent Minimon FPS and VFX FPS, VFX Back/Front layer toggles, zoomed preview, runtime coordinate readout and adjustable sprite/VFX/shadow parameters.
+- **Renderer alignment:** preview default shadow Y is `+0.30R), matching the current game renderer. Removed the old preview reset assumption of `+0.85R`.
+- **Animation lifecycle:** preview animation stops and releases uploaded object URLs when the Balance Lab view is rebuilt or left.
+- **Commit:** `8b852a4ab122b2c3332b50d4247279c5e57e814f`.
+- **QA:** helper JavaScript syntax PASS; embedded panel invocation, row/FPS controls, default shadow and layer order verified from source. Full Apps Script runtime / browser interaction test NOT RUN.
+- **Scope:** Balance Lab tooling only; no gameplay values, Sheets or main-game runtime behavior changed by this entry.
