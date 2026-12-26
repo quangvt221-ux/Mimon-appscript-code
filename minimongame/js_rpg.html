@@ -14,6 +14,10 @@ function rgCss(){
   '.rg-list .mon.low .rgb i{background:var(--bad)}.rg-list .mon.low{opacity:.72}.rg-list .mon.blocked{opacity:.38;filter:grayscale(1)}.rg-list .mon.blocked .btn{cursor:not-allowed}.rg-pp{font-size:12px;color:var(--mute)}'+
   '.rpg{max-width:1260px;margin:0 auto;display:flex;flex-direction:column;gap:8px;position:relative}'+
   '.rg-hud{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--panel);border-radius:12px;padding:8px 12px}.rg-hud .sp{flex:1}'+
+  '.rg-stats{position:absolute;bottom:10px;z-index:4;display:flex;flex-direction:column;gap:3px;padding:7px 10px;border-radius:10px;background:rgba(13,17,27,.82);border:1px solid rgba(255,255,255,.14);font-size:11.5px;line-height:1.3;color:#cbd5e1;pointer-events:none;min-width:82px;backdrop-filter:blur(4px)}'+
+  '.rg-stats.me{left:8px}.rg-stats.foe{right:8px;text-align:right}'+
+  '.rg-stats b{color:#f8fafc;font-weight:700}'+
+  '@media (max-width:720px){.rg-stats{display:none}}'+
   '.rg-field{position:relative;border-radius:14px;min-height:clamp(240px,38vh,340px);background:radial-gradient(120% 90% at 50% 0%,#2a3a58 0%,#151b2b 55%,#0d111b 100%);display:grid;grid-template-columns:minmax(150px,215px) minmax(0,1fr) minmax(0,1fr) minmax(150px,215px);grid-template-areas:"mi ms fs fi";align-items:center;gap:8px;padding:14px;overflow:hidden}'+
   '.rg-field::after{content:"";position:absolute;left:0;right:0;bottom:0;height:34%;background:linear-gradient(180deg,rgba(255,255,255,0),rgba(255,255,255,.05));pointer-events:none}'+
   '.rg-info.me{grid-area:mi}.rg-info.foe{grid-area:fi}.rg-sp.me{grid-area:ms;justify-self:center;align-self:end}.rg-sp.foe{grid-area:fs;justify-self:center;align-self:end}'+
@@ -296,10 +300,19 @@ function rgSetInfo(side,u,hp){
   rgEl('rg-'+side+'n').innerHTML=esc(sp.ten||u.ten)+'<span class="lv">Lv'+u.lv+'</span>';
   rgEl('rg-'+side+'t').innerHTML=sp.id?chips(sp):'';
   rgBar(side,hp,u.maxhp,true);
+  rgStats(side,u);
+}
+function rgStats(side,u){
+  var el=rgEl('rg-'+side+'stats');if(!el||!u)return;
+  var stVal=function(k){return typeof rpgStat==='function'?Math.round(rpgStat(u,k)):Math.round(u[k]||0)};
+  var stgAcc=(u.stg&&u.stg.acc&&u.stg.acc.n)||0,stgEva=(u.stg&&u.stg.eva&&u.stg.eva.n)||0;
+  var accPct=Math.round(100*(stgAcc>=0?(3+stgAcc)/3:3/(3-stgAcc))),evaPct=Math.round(100*(stgEva>=0?(3+stgEva)/3:3/(3-stgEva)));
+  el.innerHTML='<div>ATK <b>'+stVal('atk')+'</b></div><div>DEF <b>'+stVal('def')+'</b></div><div>SATK <b>'+stVal('satk')+'</b></div><div>SDEF <b>'+stVal('sdef')+'</b></div><div>SPE <b>'+stVal('spe')+'</b></div><div>ACC <b>'+accPct+'%</b></div><div>EVA <b>'+evaPct+'%</b></div>';
 }
 function rgBar(side,hp,max,snap){
   var b=rgEl('rg-'+side+'h');if(!b)return;HpBar.set(b,hp,max,{color:true,dir:-1,snap:snap});
   var t=rgEl('rg-'+side+'ht');if(t)t.textContent='HP '+Math.max(0,Math.round(hp))+'/'+max;
+  if(RPG&&RPG.st&&RPG.st[side])rgStats(side,RPG.st[side]);
 }
 /* ---- Sprite: hàng 0 nhìn trước (đối thủ), hàng 1 nhìn bên (mình), 3 tấn công, 4 bị đánh, 5 gục; chưa có sheet thì dùng ô chữ ---- */
 RPG.spr={me:null,foe:null};
@@ -376,7 +389,7 @@ function rgSide(side){
 function drawArena(){
   var v=rgEl('v-rpg'),st=RPG.st;
   v.innerHTML='<div class="rpg"><aside class="rg-meta"><div class="rg-hud"><div class="rg-meta-title">PHIÊU LƯU</div><div class="rg-meta-row"><span>Tầng</span><b id="rg-fl"></b></div><div class="rg-meta-row"><span>Xu kiếm được</span><b id="rg-gold" style="color:var(--gold)">'+st.gold+'</b></div><div class="rg-meta-state" id="rg-ord"></div><div class="rg-wxc" id="rg-wx"></div><div class="rg-meta-foot"><span class="muted small" id="rg-sync"></span><button class="btn pri rg-retire" id="rg-retire" data-rgretire="1">Rút lui</button><button class="btn small" id="rg-fast" data-rgfast="1">'+(RPG.fast?'Nhanh: bật':'Nhanh: tắt')+'</button></div></div></aside>'+
-    '<div class="rg-body"><div class="rg-field" id="rg-field">'+rgSide('foe')+'<div class="rg-sp foe" id="rg-foes"></div><div class="rg-sp me" id="rg-mes"></div>'+rgSide('me')+'</div>'+
+    '<div class="rg-body"><div class="rg-field" id="rg-field">'+rgSide('foe')+'<div class="rg-stats me" id="rg-mestats"></div><div class="rg-stats foe" id="rg-foestats"></div><div class="rg-sp foe" id="rg-foes"></div><div class="rg-sp me" id="rg-mes"></div>'+rgSide('me')+'</div>'+
     '<aside class="rg-controls"><div id="rg-ctl"></div><div class="rg-act"><span class="muted small">Phím 1-4 chọn chiêu · “mượn” tối đa 5 lần</span></div></aside><div class="rg-log" id="rg-log"></div></div></div>';
   rgPlace('me',st.me);rgPlace('foe',st.foe);rgSetInfo('me',st.me);rgSetInfo('foe',st.foe);rgBg();
   if(rgIsTr(st))rgShowTreasure();else if((st.phase==='cont'||st.phase==='door')&&!st.over){var d=rgEl('rg-foes');if(d)d.classList.add('faint');rgState('foe','die')}
