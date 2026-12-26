@@ -18,7 +18,7 @@
 
 | Minitask code | Date | Parent task | Short description | Status | Evidence / notes |
 |---|---|---|---|---|---|
-| — | — | — | No minitasks registered under the new convention yet | — | First entry will be #0001 |
+| #0001 | 2026-12-26 | #0023 (tham chiếu liên quan, không thuộc scope nghiệm thu) | Điều chỉnh tâm bóng và vòng nền dưới chân về Y = +0.30R trong renderer | Done | Source audit ghi nhận biểu thức `ell(0,R*.3,...)` cho shadow và ground ring; renderer main/Arena copies đồng nhất; commit tham chiếu `fcb2fc4739fa030d362dd09c304c1c4ac9030ce4`. Đây là thay đổi renderer độc lập, không tính vào #0023. |
 
 ## Entry template
 
