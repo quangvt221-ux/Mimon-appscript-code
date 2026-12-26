@@ -259,6 +259,28 @@ tbody tr:hover td,tbody tr.sel td{background:#20364a}
 .mbl-align-readout{display:grid;grid-template-columns:1fr 1fr;gap:5px}
 .mbl-align-readout div{padding:5px 7px;background:var(--panel2);border-radius:6px;font-size:11px;display:flex;justify-content:space-between;gap:5px}
 @media(max-width:900px){.mbl-align-layout{grid-template-columns:1fr}.mbl-align-stage canvas{max-height:none}}
+
+/* ===== Grass Preview Lab ===== */
+.grass-lab{display:grid;gap:12px}
+.grass-lab-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.grass-lab-layout{display:grid;grid-template-columns:minmax(320px,1.2fr) minmax(280px,.8fr);gap:12px}
+.grass-lab-stage{background:#101923;border:1px solid var(--line);border-radius:12px;padding:10px;display:flex;justify-content:center;align-items:center;min-height:320px;overflow:auto}
+.grass-lab-stage canvas{width:min(100%,576px);height:auto;image-rendering:pixelated;image-rendering:crisp-edges;background:#182332;border-radius:6px}
+.grass-lab-controls{display:grid;gap:10px;align-content:start}
+.grass-lab-box{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:11px}
+.grass-lab-box h4{margin:0 0 8px;font-size:13px}
+.grass-lab-files{display:grid;gap:8px}
+.grass-lab-files label{display:grid;gap:4px;color:var(--mute);font-size:12px}
+.grass-lab-files input{width:100%;font-size:12px}
+.grass-lab-pos{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;max-width:220px}
+.grass-lab-pos label{border:1px solid var(--line);background:var(--panel2);border-radius:7px;padding:7px;text-align:center;font-size:12px}
+.grass-lab-pos input{margin-right:4px}
+.grass-lab-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:7px 0}
+.grass-lab-row label{font-size:12px;color:var(--mute);display:flex;align-items:center;gap:6px}
+.grass-lab-row input[type=number]{width:64px}
+.grass-lab-readout{display:flex;gap:8px;flex-wrap:wrap;color:var(--mute);font:11px var(--mono)}
+.grass-lab-hint{font-size:11px;color:var(--faint);line-height:1.45}
+@media(max-width:850px){.grass-lab-layout{grid-template-columns:1fr}.grass-lab-stage{min-height:260px}}
 </style>
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;800&display=swap" rel="stylesheet">
 <style id="mbl-ui">
@@ -576,7 +598,7 @@ function bindCtl() {
 }
 
 /* ---------------- KHUNG & ĐIỀU HƯỚNG ---------------- */
-var TABS = [['bal', 'Cân bằng'], ['sc', 'Biểu đồ phân tán'], ['lv', 'Theo level'], ['evo', 'Tiến hóa'], ['grp', 'Theo hệ & nhóm'], ['mv', 'Thống kê Move'], ['duel', 'Đối đầu'], ['chg', 'Chỉnh thử & công thức'], ['anim', 'Animation Lab'], ['vfx', 'VFX Lab']];
+var TABS = [['bal', 'Cân bằng'], ['sc', 'Biểu đồ phân tán'], ['lv', 'Theo level'], ['evo', 'Tiến hóa'], ['grp', 'Theo hệ & nhóm'], ['mv', 'Thống kê Move'], ['duel', 'Đối đầu'], ['chg', 'Chỉnh thử & công thức'], ['anim', 'Animation Lab'], ['vfx', 'VFX Lab'], ['grass', 'Grass Lab']];
 function changed(rebuildCtl) { S.LC = null; save(); recompute(); if (rebuildCtl) { $('#side').innerHTML = ctlHTML(); bindCtl(); } }
 function recompute() {
   if (!S.M) return;
@@ -606,10 +628,11 @@ function render() {
   if (window.MBL_LAB_RAF) { cancelAnimationFrame(window.MBL_LAB_RAF); window.MBL_LAB_RAF = 0; }
   if (window.MBL_VFX_STOP) window.MBL_VFX_STOP();
   if (window.MBL_ALIGN_STOP) window.MBL_ALIGN_STOP();
+  if (window.MBL_GRASS_STOP) window.MBL_GRASS_STOP();
   if (!S.R) { v.innerHTML = ''; return; }
   var sideEl = $('#side');
   if (sideEl) sideEl.style.display = (S.U.tab === 'duel') ? 'none' : '';
-  var fn = { bal: viewBal, sc: viewScatter, lv: viewLevels, evo: viewEvo, grp: viewGroups, mv: viewMoves, duel: viewDuel, chg: viewChg, anim: viewAnim, vfx: viewVfxGame }[S.U.tab] || viewBal;
+  var fn = { bal: viewBal, sc: viewScatter, lv: viewLevels, evo: viewEvo, grp: viewGroups, mv: viewMoves, duel: viewDuel, chg: viewChg, anim: viewAnim, vfx: viewVfxGame, grass: viewGrassLab }[S.U.tab] || viewBal;
   v.innerHTML = ''; fn(v);
   paintIcons(v);
   $('#stat').textContent = S.R.forms.length + ' dạng · ' + Object.keys(S.M.mons).length + ' Minimon · ' + S.R.ms + ' ms';
@@ -1634,6 +1657,64 @@ function viewVfx(root){
  $('#vfx-tl-default').onclick=function(){stop();LAB.tlCode='';$('#vfx-tl-code').value='';code=mv.vfxTl||'';parsed=labTlCode(code);elapsed=0;last=0;lastPaint=0;preload();status();paint()};
  $('#vfx-tl-fps').oninput=function(){LAB.tlFps=+this.value;$('#vfx-tl-fps-v').textContent=this.value};
  preload();paint();status();
+}
+
+
+/* ---------------- GRASS PREVIEW LAB ----------------
+   Chỉ chạy preview trên trình duyệt; không ghi Sheet/gameplay. */
+var MBL_GRASS_LAB = { base:null, overlay:null, mon:null, frame:0, fps:5, playing:true, showOverlay:true, showGrid:true, choices:[true,true,true,true,true,true,true,true,true], layout:[], raf:0, last:0, acc:0, monCols:1, monRows:1, monFrame:0 };
+function viewGrassLab(root){
+ var G=MBL_GRASS_LAB, W=576, H=576, TILE=64, SCALE=3, CV;
+ function escG(v){return esc(v);}
+ function status(t){var el=root.querySelector('#grass-status');if(el)el.textContent=t;}
+ root.innerHTML=
+ '<div class="grass-lab">'+
+  '<div class="panel grass-lab-head"><div><h3 style="margin:0 0 3px">Grass Preview Lab</h3><div class="hint">Thử nền cỏ, 9 mẫu Front Overlay, animation và lớp phủ trước Minimon.</div></div>'+
+  '<div class="grass-lab-row"><button class="btn sm pri" id="grass-play">Ⅱ Tạm dừng</button><button class="btn sm" id="grass-random">↻ Xáo trộn bố cục</button><button class="btn sm" id="grass-reset">Khôi phục</button></div></div>'+
+  '<div class="grass-lab-layout">'+
+   '<div><div class="grass-lab-stage"><canvas id="grass-canvas" width="576" height="576"></canvas></div><div class="grass-lab-readout" style="margin-top:7px"><span id="grass-frame-read">Frame 1/4</span><span id="grass-size-read">Tile 64×64</span><span id="grass-status">Đang chờ tải atlas</span></div></div>'+
+   '<div class="grass-lab-controls">'+
+    '<div class="grass-lab-box"><h4>1. Nạp asset</h4><div class="grass-lab-files">'+
+     '<label>Grass Base Atlas · PNG 4×4<input id="grass-base-file" type="file" accept="image/png,image/webp"></label>'+
+     '<label>Front Overlay Atlas · PNG 9×4<input id="grass-overlay-file" type="file" accept="image/png,image/webp"></label>'+
+     '<label>Minimon sprite · PNG (ảnh đơn hoặc spritesheet)<input id="grass-mon-file" type="file" accept="image/png,image/webp"></label>'+
+    '</div><div class="grass-lab-hint" style="margin-top:7px">Chọn hai file PNG đã tải về. Minimon là tùy chọn; có thể nạp một frame riêng hoặc sheet và khai báo số hàng/cột bên dưới.</div></div>'+
+    '<div class="grass-lab-box"><h4>2. Grass Base</h4><div class="grass-lab-row"><label>Mẫu nền <select id="grass-base-index">'+Array.from({length:16},function(_,i){return \'<option value="\'+i+\'">Mẫu \'+(i+1)+\'</option>\';}).join('')+'</select></label></div><div class="grass-lab-hint">Atlas 4×4 · mỗi ô 64×64. Nút xáo trộn chọn ngẫu nhiên các mẫu cho 9 ô bản đồ.</div></div>'+
+    '<div class="grass-lab-box"><h4>3. Front Overlay · 9 vị trí</h4><div class="grass-lab-pos">'+Array.from({length:9},function(_,i){return \'<label><input type="checkbox" data-grass-pos="\'+i+\'" \'+(G.choices[i]?'checked':'')+'>\'+(i+1)+'</label>';}).join('')+'</div><div class="grass-lab-row"><label><input id="grass-overlay-toggle" type="checkbox" checked> Hiện lớp phủ</label><label><input id="grass-grid-toggle" type="checkbox" checked> Hiện đường ô</label></div><div class="grass-lab-hint">Mỗi tile lấy ngẫu nhiên 1–2 mẫu trong các vị trí được bật. Có thể bật/tắt từng mẫu để so sánh độ dày cỏ.</div></div>'+
+    '<div class="grass-lab-box"><h4>4. Minimon & animation</h4><div class="grass-lab-row"><label>Cột sheet <input id="grass-mon-cols" type="number" min="1" max="32" value="1"></label><label>Hàng sheet <input id="grass-mon-rows" type="number" min="1" max="32" value="1"></label></div><div class="grass-lab-row"><label>Frame <input id="grass-mon-frame" type="number" min="0" value="0"></label><label>FPS cỏ <input id="grass-fps" type="range" min="1" max="12" value="'+G.fps+'"><b id="grass-fps-val">'+G.fps+'</b></label></div><div class="grass-lab-row"><label><input id="grass-mon-toggle" type="checkbox" checked> Hiện Minimon</label></div><div class="grass-lab-hint">Thứ tự vẽ: nền cỏ → overlay phía sau → Minimon → overlay phía trước (vùng chân).</div></div>'+
+   '</div></div></div>';
+ CV=root.querySelector('#grass-canvas');var ctx=CV.getContext('2d');ctx.imageSmoothingEnabled=false;
+ function imgFromFile(file,cb){if(!file)return;var url=URL.createObjectURL(file),im=new Image();im.onload=function(){cb(im,url);};im.onerror=function(){URL.revokeObjectURL(url);status('Không đọc được ảnh');};im.src=url;}
+ function loadInput(id,key,label,cols,rows){var el=root.querySelector('#'+id);el.onchange=function(){var file=this.files&&this.files[0];if(!file)return;imgFromFile(file,function(im,url){if(G[key]&&G[key]._url)URL.revokeObjectURL(G[key]._url);if(im.naturalWidth%cols||im.naturalHeight%rows){status(label+' sai kích thước lưới '+cols+'×'+rows);URL.revokeObjectURL(url);return;}im._url=url;G[key]=im;status(label+' đã nạp '+im.naturalWidth+'×'+im.naturalHeight);draw();});};}
+ loadInput('grass-base-file','base','Grass Base',4,4);
+ loadInput('grass-overlay-file','overlay','Front Overlay',9,4);
+ root.querySelector('#grass-mon-file').onchange=function(){var file=this.files&&this.files[0];if(!file)return;imgFromFile(file,function(im,url){if(G.mon&&G.mon._url)URL.revokeObjectURL(G.mon._url);im._url=url;G.mon=im;G.monCols=1;G.monRows=1;root.querySelector('#grass-mon-cols').value=1;root.querySelector('#grass-mon-rows').value=1;status('Minimon đã nạp');draw();});};
+ function makeLayout(){G.layout=[];for(var i=0;i<9;i++){var opts=[];for(var j=0;j<9;j++)if(G.choices[j])opts.push(j);var count=opts.length?1+(Math.random()<.28?1:0):0,arr=[];while(arr.length<count&&opts.length){var k=Math.floor(Math.random()*opts.length);arr.push(opts.splice(k,1)[0]);}G.layout.push({base:Math.floor(Math.random()*16),over:arr});}}
+ function drawBase(x,y,index){if(G.base){var sw=G.base.naturalWidth/4,sh=G.base.naturalHeight/4;ctx.drawImage(G.base,(index%4)*sw,Math.floor(index/4)*sh,sw,sh,x,y,TILE*SCALE,TILE*SCALE);}else{ctx.fillStyle='#79b94b';ctx.fillRect(x,y,TILE*SCALE,TILE*SCALE);ctx.fillStyle='#8dcc57';for(var n=0;n<22;n++){var px=x+(n*37%180),py=y+(n*61%180);ctx.fillRect(px,py,5,3);}}}
+ function drawOver(x,y,index,frame){if(!G.overlay)return;var sw=G.overlay.naturalWidth/9,sh=G.overlay.naturalHeight/4;ctx.drawImage(G.overlay,index*sw,frame*sh,sw,sh,x,y,TILE*SCALE,TILE*SCALE);}
+ function drawMon(x,y){if(!root.querySelector('#grass-mon-toggle').checked)return;if(G.mon){var cols=Math.max(1,+root.querySelector('#grass-mon-cols').value||1),rows=Math.max(1,+root.querySelector('#grass-mon-rows').value||1),fw=G.mon.naturalWidth/cols,fh=G.mon.naturalHeight/rows,idx=Math.max(0,+root.querySelector('#grass-mon-frame').value||0),max=cols*rows;idx%=max;var sx=(idx%cols)*fw,sy=Math.floor(idx/cols)*fh,scale=Math.min(1.45,145/fw,165/fh),dw=fw*scale,dh=fh*scale;ctx.drawImage(G.mon,sx,sy,fw,fh,x+96+(192-dw)/2,y+150+(192-dh),dw,dh);}else{var px=x+96,py=y+112;ctx.fillStyle='#18202b';ctx.fillRect(px+63,py,28,25);ctx.fillStyle='#f1c39a';ctx.fillRect(px+68,py+5,18,17);ctx.fillStyle='#2e5e9b';ctx.fillRect(px+62,py+26,31,35);ctx.fillStyle='#202b38';ctx.fillRect(px+62,py+58,12,22);ctx.fillRect(px+82,py+58,12,22);}}
+ function draw(){if(!CV)return;ctx.clearRect(0,0,W,H);ctx.imageSmoothingEnabled=false;ctx.fillStyle='#172333';ctx.fillRect(0,0,W,H);
+  for(var i=0;i<9;i++){var x=(i%3)*192,y=Math.floor(i/3)*192,L=G.layout[i]||{base:0,over:[]};drawBase(x,y,i===4?+root.querySelector('#grass-base-index').value:L.base);
+   if(G.showOverlay&&G.overlay){L.over.forEach(function(o){if(i!==4||o<6)drawOver(x,y,o,G.frame);});}
+  }
+  drawMon(192,192);
+  if(G.showOverlay&&G.overlay){var mid=G.layout[4]||{over:[]};mid.over.forEach(function(o){if(o>=6)drawOver(192,192,o,G.frame);});}
+  if(root.querySelector('#grass-grid-toggle').checked){ctx.strokeStyle='rgba(255,255,255,.35)';ctx.lineWidth=1;for(var q=1;q<3;q++){ctx.beginPath();ctx.moveTo(q*192+.5,0);ctx.lineTo(q*192+.5,H);ctx.stroke();ctx.beginPath();ctx.moveTo(0,q*192+.5);ctx.lineTo(W,q*192+.5);ctx.stroke();}}
+  root.querySelector('#grass-frame-read').textContent='Frame '+(G.frame+1)+'/4';root.querySelector('#grass-size-read').textContent='Tile 64×64 · Preview 3×3';
+ }
+ function stop(){if(G.raf)cancelAnimationFrame(G.raf);G.raf=0;G.last=0;window.MBL_GRASS_STOP=null;}
+ function loop(ts){if(!G.playing)return;if(!G.last)G.last=ts;var dt=ts-G.last;G.last=ts;G.acc+=dt;var interval=1000/Math.max(1,G.fps);if(G.acc>=interval){G.acc%=interval;G.frame=(G.frame+1)%4;draw();}G.raf=requestAnimationFrame(loop);}
+ window.MBL_GRASS_STOP=stop;
+ root.querySelector('#grass-play').onclick=function(){G.playing=!G.playing;this.textContent=G.playing?'Ⅱ Tạm dừng':'▶ Phát';if(G.playing){G.last=0;G.raf=requestAnimationFrame(loop);}};
+ root.querySelector('#grass-random').onclick=function(){makeLayout();draw();};
+ root.querySelector('#grass-reset').onclick=function(){G.frame=0;G.fps=5;G.showOverlay=true;G.playing=true;G.choices=[true,true,true,true,true,true,true,true,true];root.querySelectorAll('[data-grass-pos]').forEach(function(e){e.checked=true;});root.querySelector('#grass-overlay-toggle').checked=true;root.querySelector('#grass-grid-toggle').checked=true;root.querySelector('#grass-fps').value=5;root.querySelector('#grass-fps-val').textContent='5';makeLayout();draw();if(!G.raf){G.last=0;G.raf=requestAnimationFrame(loop);}};
+ root.querySelectorAll('[data-grass-pos]').forEach(function(e){e.onchange=function(){G.choices[+this.dataset.grassPos]=this.checked;makeLayout();draw();};});
+ root.querySelector('#grass-base-index').onchange=draw;
+ root.querySelector('#grass-overlay-toggle').onchange=function(){G.showOverlay=this.checked;draw();};
+ root.querySelector('#grass-grid-toggle').onchange=draw;
+ root.querySelector('#grass-fps').oninput=function(){G.fps=+this.value;root.querySelector('#grass-fps-val').textContent=this.value;};
+ ['grass-mon-cols','grass-mon-rows','grass-mon-frame','grass-mon-toggle'].forEach(function(id){root.querySelector('#'+id).onchange=draw;});
+ makeLayout();draw();G.playing=true;G.raf=requestAnimationFrame(loop);
 }
 
 /* ---------------- VFX ALIGNMENT PREVIEW (Balance Lab) ----------------
