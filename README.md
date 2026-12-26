@@ -10,6 +10,10 @@ This repository is the code and project-operations source of truth for Minimon B
 | `project_humanread/` | Human-facing guides | Explanations for designers/content authors |
 | `project_tracking/` | Full task lifecycle | Active and completed tasks, coding tests, QA, incidents, releases |
 | `DONE/` | Legacy compatibility index | Links to completed task records now stored in `project_tracking/TASKS/COMPLETED/` |
+| `docs/tasks/` | Legacy task snapshots and technical evidence | Historical task descriptions, Raid reports and catalog artifacts; not current task status |
+| `AI_MANAGEMENT/` | Legacy AI collaboration records | Historical handoff/task-board snapshots and compatibility templates |
+| `DOCUMENTATION/` | Technical guides and audits | Implementation notes; check current source and `project_knowledge/` before relying on snapshots |
+| `PROJECT_LOGS/` | Separate side-project log | Balance/VFX Lab work is independent from main-game task tracking |
 | `minimongame/` | GAS implementation | Google Apps Script game client/server files |
 | `vercel-app/` | Vercel implementation | Web app, API routes and Supabase integration |
 | `tests/` | Automated verification | Unit, integration, regression and UI tests |
@@ -31,6 +35,13 @@ This repository is the code and project-operations source of truth for Minimon B
 - PR #64 merge commit: `6fb0709d4342a3e19329500cb0195fbbce11da63`.
 - Archives: `DONE/TASK-0024-RAID.md`, `DONE/TASK-0026-RAID-CANVAS.md`.
 - TASK-0027 pixel atlas remains planned and separate.
+
+## Documentation and archive rules
+
+- Create and update tasks only in `project_tracking/`; use the canonical four-digit task register and the single Minitask log.
+- `docs/tasks/` retains legacy task IDs and Raid technical evidence for historical links. Its README explains the categories.
+- Do not delete runtime mirror files or backup snapshots merely because their blob contents match another copy; some are deliberate build/runtime copies.
+- `PROJECT_LOGS/` is intentionally separate because Balance/VFX Lab is a parallel side project.
 
 ## Starting a new task
 
