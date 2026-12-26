@@ -3,6 +3,7 @@
 Canonical project codes and external references are maintained in `project_tracking/TASKS/README.md`.
 
 ## Active major work
+- **#0023 VFX Alignment Lab → Balance Lab:** completed dossier archived at `project_tracking/TASKS/COMPLETED/#0023-Tich-hop-VFX-Alignment-Lab-vao-Balance-Lab.md`; browser/GAS runtime NOT RUN.
 - **#0022 Task-code migration and completion package** — PR #71; documentation PR open, pending merge.
 - **#0009 1vs1** — TASK-0018 / Issue #47.
 - **#0010 Global Champion** — TASK-0019 / Issue #48.
@@ -12,6 +13,7 @@ Canonical project codes and external references are maintained in `project_track
 - **#0019 Raid pixel atlas** — TASK-0027; planned.
 
 ## Owner-accepted / archived
+- **#0023:** VFX Alignment Lab integration into Balance Lab; source-level checks PASS, browser/GAS runtime NOT RUN.
 - **#0001–#0008:** Weather, Size Shift, Clone, Summon, UI direction, Mobile UI, Arena Duel/VFX Lab and Arena mode.
 - **#0011–#0012:** RPG / Adventure and Static / TS.
 - **#0016–#0018:** Move Learnset, Critical Hit rebuild and Asset loading gate.
