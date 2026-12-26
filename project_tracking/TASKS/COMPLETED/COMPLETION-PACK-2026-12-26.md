@@ -52,6 +52,10 @@ The old task labels remain as aliases in historical records and GitHub. GitHub I
 - The full UI redesign, additional responsive fixes and mode-specific UI work may be opened as new tasks without reopening #0005 or #0006.
 - Clone, Size Shift and Summon follow-up support in additional modes, if later requested, must be tracked as new scope and not silently inferred from this acceptance.
 
-## 5. Next action
+## 5. Registry migration follow-up
+
+- **#0022 — Task-code migration and completion package:** PR #71 is open; merge is pending. This administrative task is not complete until the documentation PR is merged and verified.
+
+## 6. Next action
 
 Use `project_tracking/TASKS/README.md` as the canonical task-code crosswalk, `project_tracking/MINITASK_LOG.md` for small jobs, and `project_knowledge/OPERATIONS/CURRENT_HANDOFF.md` as the new-chat entry point.
