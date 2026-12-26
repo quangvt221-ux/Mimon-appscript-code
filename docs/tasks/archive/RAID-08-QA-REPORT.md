@@ -36,7 +36,7 @@ Quy ước bằng chứng (TASK-0024 H5): *unit/sandbox*, *SQL*, *UI trình duy�
 3. **Cân bằng:** trọng số event, độ khó, thưởng, buff allowlist — chờ Owner (RAID-06).
 4. Đổi `twoLeg`/`eventIntervalSec`/Sheet khi có chuyến Active sẽ tính lại chuyến đó (log tính từ dữ liệu hiện hành).
 5. Mơ hồ chưa quyết: hòa HP khi chọn mục tiêu (đang chọn con đầu); `RaidAtkMul/DefMul` không còn hiệu lực trong combat; Move True/Fixed chưa hỗ trợ; gọi về sớm không mất thời gian quay về; Xu/vật phẩm cộng thẳng khi nhận ở màn Raid (Owner cần xác nhận rõ).
-6. Task phụ: [TASK-0026](../../../project_tracking/TASKS/COMPLETED/TASK-0026-RAID-CANVAS.md) (animation sự kiện bằng canvas), [TASK-0027](TASK-0027.md) (nâng cấp ảnh, asset pixel gộp atlas) — mới PLANNED.
+6. Task phụ: [TASK-0026](../../../project_tracking/TASKS/COMPLETED/TASK-0026-RAID-CANVAS.md) (animation sự kiện bằng canvas), [TASK-0027](../TASK-0027.md) (nâng cấp ảnh, asset pixel gộp atlas) — mới PLANNED.
 
 ## 4. Danh sách kiểm tra thủ công trên GAS cho Owner (gộp RAID-03…07)
 1. Dán các file: `Raid.js`, `Raidengine.js`, `RaidCombat` (file mới), `RaidSim` (file mới), `Players.js`, `TrainingRoom.js`, `TransportCenter.js`, `js_core.html`, `js_raid.html`; chạy `clearGameCache()`.
