@@ -35,7 +35,7 @@ This is the acceptance authority for these seven scopes. The records are therefo
 | #0014 | Dungeon completion | TASK-0023 / Issue #52 |
 | #0015 | Complete Minimon Movesets | TASK-0028 / Issue #65 |
 | #0016 | Move Learnset migration and QA | MOVE-LEARNSET-001 |
-| #0017 | Critical Hit rebuild | COMBAT-CRIT / Issue #44 |
+| #0017 | Critical Hit rebuild | COMBAT-CRIT / Issue #44 — GitHub closed; acceptance evidence not audited in this package |
 | #0018 | Asset load gate | ASSET-LOAD-001 |
 | #0019 | Raid pixel atlas | TASK-0027 (planned; not included in Raid acceptance) |
 | #0020 | Raid mode | TASK-0024 / Issue #53 — completed 22 Dec |
