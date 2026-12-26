@@ -20,3 +20,12 @@ Không biến đề xuất của agent thành quyết định đã duyệt.
 - **Scope:** Current merged Raid implementation in PR #64, including Raid Canvas event presentation and the applied RAID-03 Supabase settlement migration plus service_role grants.
 - **Evidence:** PR #64 merge commit `6fb0709d4342a3e19329500cb0195fbbce11da63`; archived reports `DONE/TASK-0024-RAID.md` and `DONE/TASK-0026-RAID-CANVAS.md`.
 - **Follow-up:** TASK-0027 pixel atlas remains PLANNED. Future balance/content/mobile improvements must be tracked as new scoped work, not as reopening the accepted tasks.
+
+
+## D-TASK-CODES-2026-12-26 — Canonical task numbering and Minitask log
+- **Date:** 2026-12-26; **Status:** Active; Owner-approved.
+- **Decision:** Major tasks use permanent sequential four-digit project codes in the form `#0123`. Small bounded work uses a separate sequential `Minitask #9999` code and is recorded in one append-only file, `project_tracking/MINITASK_LOG.md`.
+- **Canonical register:** `project_tracking/TASKS/README.md`.
+- **Cross-reference:** Preserve legacy TASK-xxxx / MOVE-... identifiers and all GitHub Issue/PR numbers as aliases/links. Do not renumber GitHub objects or rewrite historical commits.
+- **Lifecycle:** Owner-accepted task records are archived under `project_tracking/TASKS/COMPLETED/`. New work after acceptance receives a new major code or Minitask.
+- **Evidence:** Owner acceptance can close the agreed scope, but tests/deployments not run remain NOT RUN and must not be marked PASS.
