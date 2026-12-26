@@ -1,3 +1,9 @@
+# HISTORICAL DECISION LOG ADDENDUM — 16–17 DECEMBER 2026
+
+> Preserve these older decision records for traceability. The current consolidated decision log is `project_knowledge/OPERATIONS/DECISION_LOG.md`; check it before applying any decision.
+
+---
+
 # MINIMON BATTLE — PROJECT DECISION LOG ADDENDUM
 
 ## D-006 — Close the shared Damage System task
