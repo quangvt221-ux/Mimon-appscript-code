@@ -3,6 +3,7 @@
 Canonical project codes and external references are maintained in `project_tracking/TASKS/README.md`.
 
 ## Active major work
+- **#0022 Task-code migration and completion package** — PR #71; documentation PR open, pending merge.
 - **#0008 Arena** — TASK-0017 / Issue #46.
 - **#0009 1vs1** — TASK-0018 / Issue #47.
 - **#0010 Global Champion** — TASK-0019 / Issue #48.
