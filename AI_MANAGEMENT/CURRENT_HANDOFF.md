@@ -1,3 +1,9 @@
+# HISTORICAL HANDOFF SNAPSHOT — 16 DECEMBER 2026
+
+> This file is preserved as historical context. Its task list, branches, deployment state and next steps are stale. Current handoff: `project_knowledge/OPERATIONS/CURRENT_HANDOFF.md`.
+
+---
+
 # MINIMON BATTLE — CURRENT HANDOFF
 
 **Snapshot: 16 December 2026**
