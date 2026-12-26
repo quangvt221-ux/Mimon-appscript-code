@@ -37,7 +37,7 @@ Full evidence and limitations: [Completion package 2026-12-26](COMPLETED/COMPLET
 | #0014 | Dungeon | TASK-0023 / Issue #52 | Open |
 | #0015 | Complete Minimon Movesets | TASK-0028 / Issue #65 | Open — Phase A / QA pending |
 | #0016 | Move Learnset migration and QA | MOVE-LEARNSET-001 | In Review |
-| #0017 | Critical Hit rebuild | COMBAT-CRIT / Issue #44 | Open |
+| #0017 | Critical Hit rebuild | COMBAT-CRIT / Issue #44 | GitHub Issue closed; Owner acceptance/evidence not re-audited in this package |
 | #0018 | Asset load gate | ASSET-LOAD-001 | Active |
 | #0019 | Raid pixel atlas | TASK-0027 | Planned |
 
