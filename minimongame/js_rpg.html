@@ -304,15 +304,25 @@ function rgSetInfo(side,u,hp){
 }
 function rgStats(side,u){
   var el=rgEl('rg-'+side+'stats');if(!el||!u)return;
-  var stVal=function(k){return typeof rpgStat==='function'?Math.round(rpgStat(u,k)):Math.round(u[k]||0)};
+  var st=RPG.st,hide=side==='foe'&&st&&st.phase==='door'&&!st.over;      /* đang chọn cửa: chưa có đối thủ thật */
+  if(u.atk==null){var full=st&&st[side];if(full&&full.sid===u.sid&&full.lv===u.lv)u=full}      /* sự kiện newfoe chỉ gửi bản rút gọn (không có chỉ số) */
+  var known=!hide&&u.atk!=null;
+  var stVal=function(k){return known&&u[k]!=null?Math.round(u[k]):'?'};
   var stgAcc=(u.stg&&u.stg.acc&&u.stg.acc.n)||0,stgEva=(u.stg&&u.stg.eva&&u.stg.eva.n)||0;
   var accPct=Math.round(100*(stgAcc>=0?(3+stgAcc)/3:3/(3-stgAcc))),evaPct=Math.round(100*(stgEva>=0?(3+stgEva)/3:3/(3-stgEva)));
-  el.innerHTML='<div>ATK <b>'+stVal('atk')+'</b></div><div>DEF <b>'+stVal('def')+'</b></div><div>SATK <b>'+stVal('satk')+'</b></div><div>SDEF <b>'+stVal('sdef')+'</b></div><div>SPE <b>'+stVal('spe')+'</b></div><div>ACC <b>'+accPct+'%</b></div><div>EVA <b>'+evaPct+'%</b></div>';
+  el.innerHTML='<div>ATK <b>'+stVal('atk')+'</b></div><div>DEF <b>'+stVal('def')+'</b></div><div>SATK <b>'+stVal('satk')+'</b></div><div>SDEF <b>'+stVal('sdef')+'</b></div><div>SPE <b>'+stVal('spe')+'</b></div><div>ACC <b>'+(known?accPct+'%':'?')+'</b></div><div>EVA <b>'+(known?evaPct+'%':'?')+'</b></div>';
 }
 function rgBar(side,hp,max,snap){
   var b=rgEl('rg-'+side+'h');if(!b)return;HpBar.set(b,hp,max,{color:true,dir:-1,snap:snap});
   var t=rgEl('rg-'+side+'ht');if(t)t.textContent='HP '+Math.max(0,Math.round(hp))+'/'+max;
-  if(RPG&&RPG.st&&RPG.st[side])rgStats(side,RPG.st[side]);
+  if(RPG&&RPG.st&&RPG.st[side]){rgStats(side,RPG.st[side]);rgDeco(side)}
+}
+/* Giáp + viền miễn nhiễm trên thanh máu */
+function rgDeco(side,armor){
+  var st=RPG.st,u=st&&st[side],b=rgEl('rg-'+side+'h');if(!u||!b||!u.s)return;
+  var off=side==='foe'&&(st.phase==='door'||st.phase==='cont')&&!st.over;
+  var imm=off?'':u.s.shield>0?'#68d8ff':u.s.mirror>0?'#d6f0ff':u.s.hidden>0?'#b39ddb':'';
+  HpBar.set(b,b._hpb?b._hpb.hp:u.hp,b._hpb?b._hpb.max:u.maxhp,{armor:armor!=null?armor:(!off&&u.s.armor>0?u.armorHp||0:0),immune:imm});
 }
 /* ---- Sprite: hàng 0 nhìn trước (đối thủ), hàng 1 nhìn bên (mình), 3 tấn công, 4 bị đánh, 5 gục; chưa có sheet thì dùng ô chữ ---- */
 RPG.spr={me:null,foe:null};
@@ -465,6 +475,8 @@ function rgHud(){
   var g=rgEl('rg-gold');if(g)g.textContent=st.gold;
   rgWxChip();
   var mb=rgEl('rg-meb');if(mb)mb.innerHTML=rgBadges(st.me);var fb=rgEl('rg-foeb');if(fb)fb.innerHTML=((st.phase==='cont'||st.phase==='door')&&!st.over)?'':rgBadges(st.foe);
+  rgDeco('me');rgDeco('foe');
+  if(st.phase==='door'&&!st.over&&st.foe)rgStats('foe',st.foe);
 }
 /* ---------- Ngã rẽ: cảnh ngẫu nhiên (rừng / hang / cánh đồng), 2 con đường, 4 Minimon mỗi đường ---------- */
 var RG_PATHS=[[[300,215],[300,160],[160,175],[140,80]],[[300,215],[300,160],[440,175],[460,80]]];
@@ -660,14 +672,14 @@ function rgEv(e){
     case 'wxblock':rgLog('☁ Không có thời tiết nào xuất hiện được: '+e.name+' bị chặn.','zr hit');rgFloat(w||'me','CHẶN THỜI TIẾT','sm');return rgW(350);
     case 'wxhp':rgBar(w,e.hp,RPG.st[w].maxhp);rgFloat(w,'-'+e.n,'bad');rgAnim(w,'hurt',320);if(e.hp>0)rgState(w,'hurt',420);rgLog('→ '+N()+' mất '+e.n+' HP vì thời tiết (còn '+Math.max(0,Math.round(e.hp))+'/'+RPG.st[w].maxhp+').','bd');return rgW(420);
     case 'silenced':rgLog(N()+' bị câm, chỉ dùng được Tackle.','zr hit');return rgW(300);
-    case 'miss':rgLog(e.why==='hidden'?'Mục tiêu đang ẩn thân nên đòn của '+N()+' trượt!':N()+' đánh trượt!','zr hit');rgFloat(o,'MISS','sm');playSfx('miss');return rgW(400);
+    case 'miss':if(e.why==='hidden')HpBar.block(rgEl('rg-'+o+'h'));rgLog(e.why==='hidden'?'Mục tiêu đang ẩn thân nên đòn của '+N()+' trượt!':N()+' đánh trượt!','zr hit');rgFloat(o,'MISS','sm');playSfx('miss');return rgW(400);
     case 'charge':rgVanish(w,true);rgLog(N()+' ẩn mình, chuẩn bị tung '+e.name+' ở vòng sau!','stt');rgFloat(w,'ẨN','sm');rgState(w,'idle',0);playSfx('buff');return rgW(520);
     case 'emerge':rgVanish(w,false);rgLog(N()+' xuất hiện và tung '+e.name+'!','stt');return rgW(260);
     case 'protfail':rgLog(N()+' dùng bảo vệ liên tiếp nên thất bại!','bd');rgFloat(w,'THẤT BẠI','sm');playSfx('miss');return rgW(420);
-    case 'mirror':rgLog('Đòn của đối thủ bị gương của '+N()+' phản xạ, không gây sát thương!','zr hit');rgFloat(w,'MIRROR','sm');playSfx('miss');return rgW(400);
+    case 'mirror':HpBar.block(rgEl('rg-'+w+'h'));rgLog('Đòn của đối thủ bị gương của '+N()+' phản xạ, không gây sát thương!','zr hit');rgFloat(w,'MIRROR','sm');playSfx('miss');return rgW(400);
     case 'thorn':rgBar(w,e.hp,RPG.st[w].maxhp);rgFloat(w,'-'+e.n,'bad');rgLog((e.kind==='reflect'?'🔁 '+N()+' bị phản đòn ':'🌵 '+N()+' bị gai phản ')+e.n+' sát thương (còn '+Math.max(0,Math.round(e.hp))+'/'+RPG.st[w].maxhp+')','wk hit');if(e.hp>0)rgAnim(w,'hurt',320);return rgW(480);
     case 'push':rgFloat(w,'ĐẨY LÙI','sm');rgLog('→ '+N()+' bị đẩy lùi: sẽ ra đòn sau '+e.n+' lượt.','stt');return rgW(360);
-    case 'shield':rgLog('Đòn bị khiên của '+N()+' chặn!','zr hit');rgFloat(w,'SHIELD','sm');playSfx('miss');return rgW(400);
+    case 'shield':HpBar.block(rgEl('rg-'+w+'h'));rgLog('Đòn bị khiên của '+N()+' chặn!','zr hit');rgFloat(w,'SHIELD','sm');playSfx('miss');return rgW(400);
     case 'dmg':
       if(RPG.cm&&RPG.cm[o])rgVfx(w,'hit',RPG.cm[o]);
       rgBar(w,e.hp,RPG.st[w].maxhp);rgAnim(w,'hurt',320);rgState(w,e.hp>0?'hurt':'die',e.hp>0?420:0);rgFloat(w,String(e.n),e.crit?'crit':'');
@@ -679,7 +691,7 @@ function rgEv(e){
     case 'recoil':rgBar(w,e.hp,RPG.st[w].maxhp);rgFloat(w,'-'+e.n,'bad');rgLog('→ '+N()+' mất '+e.n+' HP vì phản lực (còn '+Math.max(0,Math.round(e.hp))+'/'+RPG.st[w].maxhp+').','bd');return rgW(380);
     case 'dot':rgBar(w,e.hp,RPG.st[w].maxhp);rgFloat(w,'-'+e.n,'bad');rgAnim(w,'hurt',320);if(e.hp>0)rgState(w,'hurt',420);rgLog('→ '+N()+' chịu '+rgSt(e.code)+': -'+e.n+' HP (còn '+Math.max(0,Math.round(e.hp))+'/'+RPG.st[w].maxhp+').','bd');return rgW(420);
     case 'confused':rgBar(w,e.hp,RPG.st[w].maxhp);rgFloat(w,'-'+e.n,'bad');rgLog('→ '+N()+' đang rối loạn và tự đánh mình: -'+e.n+' HP (còn '+Math.max(0,Math.round(e.hp))+'/'+RPG.st[w].maxhp+').','bd');return rgW(480);
-    case 'armor':rgBar(w,e.hp,RPG.st[w].maxhp);rgFloat(w,'🧱 -'+e.n,'sm');rgLog('🧱 Giáp của '+N()+' hấp thụ '+e.n+' sát thương'+(e.broke?' và vỡ!':' (còn '+e.left+')'),'wk hit');playSfx('miss');return rgW(380);
+    case 'armor':rgBar(w,e.hp,RPG.st[w].maxhp);rgDeco(w,e.left);rgFloat(w,'🧱 -'+e.n,'sm');rgLog('🧱 Giáp của '+N()+' hấp thụ '+e.n+' sát thương'+(e.broke?' và vỡ!':' (còn '+e.left+')'),'wk hit');playSfx('miss');return rgW(380);
     case 'abil':var _a=abGet(e.id);rgFloat(w,'✦ '+(_a?_a.ten:'Ability'),'sm');rgLog('✦ Ability '+(_a?_a.ten:'')+' của '+N()+' kích hoạt!','stt');return rgW(300);
     case 'immune':if(e.busy){rgLog('→ '+N()+' đang dính '+rgSt(e.busy)+' nên miễn nhiễm '+rgSt(e.code)+'!','zr hit');rgFloat(w,'MIỄN NHIỄM');return rgW(260)}rgLog('→ '+N()+(e.type?' hệ '+e.type+' nên':' nhờ Ability')+' miễn nhiễm '+(e.code==='push'?'đẩy lùi':rgSt(e.code))+'!','zr hit');rgFloat(w,'MIỄN NHIỄM');return rgW(260);
     case 'status':if(e.code==='hidden')rgVanish(w,true);var d=FX_CFG.status[e.code]||{n:e.code};rgFloat(w,d.n,'sm');rgLog('→ '+N()+' dính '+d.n+'!'+rgTurnsTxt(e.code,e.turns),'stt');playSfx('status');return rgW(380);

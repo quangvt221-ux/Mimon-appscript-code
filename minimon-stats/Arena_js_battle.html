@@ -530,6 +530,7 @@ function arenaShieldGate(target){
     target:{id:String(uidOf(target))}
   },{shieldActive:!!(target.shieldT>0)});
   if(gate.status!=='BLOCKED')return false;
+  target.immuneShakeT=.2;
   floater(target.x,target.y-target.r-6,'SHIELD','#bfe6ff',15);
   ring(target.x,target.y,'#8fd0ff',target.r+18,.3);
   playSfx('miss');
@@ -629,7 +630,7 @@ function hitPrepare(a,d,power,type,fx,isTackle,acc,mv,fl){
   var FLW=mv&&mv.vfxFlow&&B.fok&&fl.cs!=null&&!tlMode(mv);      /* VFX Flow: chỉ báo sự kiện cho lớp trình bày, không đổi logic */
   if(FLW)flowHitSeen(mv,fl.cs,d);
   if(B.act&&AC.blocked(a,d,mv,fl)){if(FLW)flowMiss(mv,fl.cs,d);return}      /* Đấu trực tiếp (js_action): né / ra khỏi tầm */
-  if(!alive(d)||(d.hiddenT>0&&!fx.some(function(f){return f.pierce}))){if(FLW)flowMiss(mv,fl.cs,d);return}
+  if(!alive(d)||(d.hiddenT>0&&!fx.some(function(f){return f.pierce}))){if(alive(d))d.immuneShakeT=.2;if(FLW)flowMiss(mv,fl.cs,d);return}
   var absorbPre=(a!==d)?abAbsorb_(d,type):0;
   if(!absorbPre&&arenaShieldGate(d)){if(B&&B.sim&&typeof simDamageLogBlockedHit==='function')simDamageLogBlockedHit(a,d,power,type,mv,isTackle,'SHIELD');if(FLW)flowMiss(mv,fl.cs,d);return}
   if(!fl.noAcc&&!wxSure&&!(B.sim&&SIM.always)&&!rollAcc(a,acc,d)){playSfx('miss');a.miss=(a.miss||0)+1;floater(d.x,d.y-d.r-6,'MISS','#9aa5b8',16);if(FLW)flowMiss(mv,fl.cs,d);return}
@@ -665,7 +666,7 @@ function hitPrepare(a,d,power,type,fx,isTackle,acc,mv,fl){
   if(power<=0&&!fixF){playSfx('status');applyFxT(fl,a,d,fx,0,mv);statusFx(d,type,mv,false,fl.cs);return}
   var cb=0,pow0=power,actionMul=B.act&&typeof AC!=='undefined'&&AC.damageMultiplier?AC.damageMultiplier():1;fx.forEach(function(f){if(f.k==='movecrit')cb+=f.n});
   var targetMul=mv?(mv.target==='aoe'?COMBAT.aoeMult:mv.target==='double'?COMBAT.doubleMult:1):1;
-  if(d.mirrorT>0&&!isTackle&&a!==d){floater(d.x,d.y-d.r-8,'MIRROR','#d6f0ff',15);ring(d.x,d.y,'#bfe6ff',d.r+16,.3);playSfx('miss');if(FLW)flowMiss(mv,fl.cs,d);applyFxT(fl,a,d,fx,0,mv);return}      // mirror: miễn nhiễm sát thương chiêu (trừ Tackle), hiệu ứng khác vẫn áp
+  if(d.mirrorT>0&&!isTackle&&a!==d){d.immuneShakeT=.2;floater(d.x,d.y-d.r-8,'MIRROR','#d6f0ff',15);ring(d.x,d.y,'#bfe6ff',d.r+16,.3);playSfx('miss');if(FLW)flowMiss(mv,fl.cs,d);applyFxT(fl,a,d,fx,0,mv);return}      // mirror: miễn nhiễm sát thương chiêu (trừ Tackle), hiệu ứng khác vẫn áp
   var dcat=(mv?mv.cat==='Special':(isTackle&&tkl().cat==='Special'))?'Special':'Physical';
   var preF=fx.filter(function(f){return f.order==='pre'});      /* #pre: áp hiệu ứng trước khi tính sát thương (đòn chỉ đến khi đã trúng) */
   if(preF.length){applyFx(a,d,preF,0,mv,fl.cs);fx=fx.filter(function(f){return f.order!=='pre'})}
@@ -1126,6 +1127,7 @@ function tick(u,dt){
   if(u.kbT>0){var ks=Math.min(dt,u.kbT);u.x+=u.kbx*ks;u.y+=u.kby*ks;u.kbT-=dt;if(u.kbT<=0)u.kbPush=0;
     if(JUICE.on&&u.ghostOn&&dt>0&&(u.ghN=(u.ghN||0)+dt)>.035){u.ghN=0;(B.ghosts=B.ghosts||[]).push({x:u.x,y:u.y-4,r:u.r,life:.25,max:.25,col:u.side==='p'?'#5ad1ff':'#ff6b6b'})}if(u.kbT<=0)u.ghostOn=0}
   if(u.passT>0)u.passT-=dt;
+  if(u.immuneShakeT>0)u.immuneShakeT-=dt;
   if(u.hurtT>0)u.hurtT-=dt;if(u.lunge>0)u.lunge-=dt;
   if(u.boss&&u.skillCd>0)u.skillCd-=dt;
   if(B&&!B.act&&!B.sim)arenaRunPreTickFixedDamage(u,dt);

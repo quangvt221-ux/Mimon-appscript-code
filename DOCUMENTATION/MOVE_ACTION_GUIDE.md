@@ -55,11 +55,11 @@ Không tự gán `sure`: metadata hiện có không đủ bằng chứng để k
 
 - `minimongame/js_action.html`: input, né, bot, telegraph và đạn của trận 1vs1.
 - `minimongame/js_battle.html`: nhánh hit/cast áp dụng `ActionType` cho cả **1vs1** (`B.act`) và **Champion** (`B.mode === 'champion'`).
-- `minimongame/js_tsengine.html`, `minimongame/Tsengine.js`: xử lý `StaticRange` mới cho nhóm Block Turn-based (**Static**, **Dungeon**).
+- `minimongame/js_tsengine.html`, `minimongame/Tsengine.js`: xử lý `StaticRange` mới cho **Chiến thuật** (mode Static) và **Tháp thủ**. Dungeon (`js_dungeon.html`) không đọc `StaticRange`.
 - `minimongame/Code.js`, `minimongame/Players.js`, `minimongame/SetupSheet.js`: đọc cột Move và cấu hình Apps Script.
 - `vercel-app/src/lib/google-sheets.ts`, `vercel-app/src/app/api/call/route.ts`: đưa catalog/config chung vào frontend Vercel.
 
-## `StaticRange` mới (Nhóm Block Turn-based: Static, Dungeon)
+## `StaticRange` mới (Chiến thuật và Tháp thủ)
 
 Cú pháp: `<Phạm vi><R>-<Đối tượng>` (nếu không có hậu tố thì mặc định là **Single**).
 

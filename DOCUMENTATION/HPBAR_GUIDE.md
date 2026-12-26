@@ -25,8 +25,9 @@ Chỉ dùng module này cho chế độ có đúng 1 Minimon của người chơ
 | 5 | Số sát thương | `-dmg` bay ra từ mép thanh |
 | 6 | Đổi màu | Theo phần trăm đang hiển thị: trên 0,6 xanh; trên 0,3 vàng; còn lại đỏ |
 | 7 | Hồi máu | `+heal` và 7 tia sáng ở mép thanh; vệt máu bị xóa ngay |
-| 8 | Lớp máu phụ (Armor) | Hiển thị lớp giáp (`armorHp`) nối tiếp/đè lên thanh HP (màu `#5ad1ff`); sát thương trừ vào Armor trước rồi mới trừ vào HP |
-| 9 | Miễn nhiễm sát thương | Tạo viền màu bo quanh thanh máu (`shield`: `#68d8ff`, `mirror`: `#d6f0ff`, `hidden`: `#b39ddb`); khi bị tấn công không giảm máu, thanh máu rung nhẹ |
+| 8 | Lớp máu phụ (Armor) | Lớp giáp (`armorHp`) là dải mỏng màu `#5ad1ff`, không che HP: nằm phía trên thanh (canvas) hoặc 38% trên của thanh (DOM); sát thương trừ vào Armor trước rồi mới trừ vào HP |
+| 9 | Miễn nhiễm sát thương | Tạo viền màu bo quanh thanh máu (`shield`: `#68d8ff`, `mirror`: `#d6f0ff`, `hidden`: `#b39ddb`); khi bị tấn công không giảm máu, thanh máu rung nhẹ (`HpBar.block`, canvas: `u.immuneShakeT`) |
+| 10 | Vạch chia | Mỗi đoạn = 25 HP, gấp đôi (50, 100, 200...) cho đến khi còn tối đa 8 đoạn |
 
 Điều chỉnh thêm (ngoài mô tả gốc):
 - Đòn dưới 10% máu tối đa rung, nảy, nháy nhẹ hơn theo tỉ lệ, tối thiểu 40%.
@@ -42,7 +43,9 @@ HpBar.reset(fill, hp, maxhp, opts)  // đặt thẳng, không hiệu ứng (đơ
 HpBar.cfg                           // toàn bộ thông số chỉnh tay
 ```
 
-`opts`: `color` (đổi màu theo %), `right` (thanh căn phải), `dir` (-1 chữ bay lên, 1 bay xuống), `text` (hiện số), `snap` (đặt thẳng như `reset`).
+`opts`: `color` (đổi màu theo %), `right` (thanh căn phải), `dir` (-1 chữ bay lên, 1 bay xuống), `text` (hiện số), `snap` (đặt thẳng như `reset`), `armor` (lượng giáp), `immune` (màu viền, `''` = tắt).
+
+`HpBar.block(fill)`: rung nhẹ khi bị đánh lúc đang miễn nhiễm.
 
 Hợp đồng DOM:
 - `fill` là thẻ `<i>` nằm trong thanh nền; thanh nền = cha của `fill`; khung chứa = cha của thanh nền.

@@ -147,11 +147,13 @@ function drawUnit(u){
     if(zs>1)by=Math.max(14*FS,by-(zs-1)*((u.sp&&spriteFor(u.sp))?3.42:1.9)*R);
     ctx.fillStyle='rgba(0,0,0,.65)';ctx.fillRect(bx-1,by-1,bw+2,6*FS+2);
     var p=u.hp/u.maxhp;ctx.fillStyle=u.side==='p'?(p>.5?'#6fdc8c':p>.25?'#ffc857':'#ff6b6b'):'#ff6b6b';ctx.fillRect(bx,by,bw*p,5*FS);
-    if(u.armorT>0&&u.armorHp>0){var ap=clamp(u.armorHp/u.maxhp,0,1);ctx.fillStyle='#5ad1ff';ctx.fillRect(bx,by,bw*ap,5*FS);}
+    var sg=25;while(u.maxhp/sg>8)sg*=2;ctx.fillStyle='rgba(0,0,0,.6)';for(var sv=sg;sv<u.maxhp;sv+=sg)ctx.fillRect(bx+bw*sv/u.maxhp-.5,by,1,5*FS);      /* vạch chia máu: tối đa 8 đoạn */
+    var arm=u.armorT>0&&u.armorHp>0;
+    if(arm){var ap=clamp(u.armorHp/u.maxhp,0,1);ctx.fillStyle='rgba(0,0,0,.65)';ctx.fillRect(bx-1,by-4*FS-1,bw+2,3*FS+1);ctx.fillStyle='#5ad1ff';ctx.fillRect(bx,by-4*FS,bw*ap,3*FS);}      /* giáp: dải riêng phía trên, không che HP */
     var immCol=u.shieldT>0?'#68d8ff':(u.mirrorT>0?'#d6f0ff':(u.hiddenT>0?'#b39ddb':''));
-    if(immCol){ctx.strokeStyle=immCol;ctx.lineWidth=1.8;ctx.strokeRect(bx-1.5,by-1.5,bw+3,6*FS+3);}
+    if(immCol){ctx.strokeStyle=immCol;ctx.lineWidth=1.8;var top=arm?4*FS:0;ctx.strokeRect(bx-1.5,by-1.5-top,bw+3,6*FS+3+top);}
     ctx.font='800 '+Math.round(11*FS)+'px '+FONT_UI;ctx.textAlign='center';ctx.fillStyle='rgba(255,255,255,.85)';
-    ctx.fillText((u.boss?'':u.name+' ')+'Lv'+u.lv,u.x,by-4);
+    ctx.fillText((u.boss?'':u.name+' ')+'Lv'+u.lv,u.x,by-4-(arm?4*FS:0));
     drawBadges(u,u.y+R+8*FS,FS);
     if(u.queue>=0){ctx.strokeStyle='#5ad1ff';ctx.lineWidth=2;ctx.setLineDash([4,4]);ell(u.x,u.y+R*.85,R*1.3,R*.5);ctx.stroke();ctx.setLineDash([])}
   }
