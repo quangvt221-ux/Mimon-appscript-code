@@ -85,7 +85,7 @@ Snapshot bất biến đầy đủ; bỏ toàn bộ XP/level/stat/rest ghi từ 
 
 ## 8. Cập nhật 20/12/2026 (sau đồng bộ `origin/main`) — bằng chứng bổ sung
 
-*Báo cáo theo `AI_MANAGEMENT/HANDOFF_REPORT_TEMPLATE.md` nằm ở [TASK-0024 §10](TASK-0024.md); mục này chỉ bổ sung vào báo cáo RAID-02 gốc.*
+*Báo cáo theo `AI_MANAGEMENT/HANDOFF_REPORT_TEMPLATE.md` nằm ở [TASK-0024 §10](TASK-0024-LICH-SU.md); mục này chỉ bổ sung vào báo cáo RAID-02 gốc.*
 
 - **Git:** đã merge `origin/main@cec177d` vào branch bằng `966abf7` (không conflict; 27 commit chỉ sửa tài liệu). Merge không đổi dòng code nào. Branch không còn diverged. Không có branch/worktree khác.
 - **Test chạy lại sau merge:** `RaidEngine` 71 PASS / 0 FAIL; `RaidIndependence` 28 PASS / 0 FAIL / 0 SKIP.
