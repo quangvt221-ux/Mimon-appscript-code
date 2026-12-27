@@ -48,6 +48,6 @@ Full records: [#0023 — VFX Alignment Lab integration](COMPLETED/#0023-Tich-hop
 | #0015 | Complete Minimon Movesets | TASK-0028 / Issue #65 | Open — Phase A / QA pending |
 | #0019 | Raid pixel atlas | TASK-0027 | Planned |
 | #0022 | Task-code migration and completion package | PR #71 | Documentation PR open; pending merge |
-| #0024 | Xây dựng lại Static thành Chiến thuật | Nhánh `Staticbuild` (đã gộp, chờ xoá) | In Review — trong `main`, chờ nghiệm thu |
+| #0024 | Xây dựng lại Static thành Chiến thuật | Nhánh `Staticbuild` (đã gộp, đã xoá) | In Review — trong `main`, chờ nghiệm thu |
 
 Legacy labels remain aliases; do not mass-rewrite historical commits or GitHub object numbers.
