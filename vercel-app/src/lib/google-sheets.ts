@@ -398,6 +398,7 @@ function buildCatalog(sheets: Record<string, unknown[][]>) {
   const globalChampionCfg = { on: cfgNum('GcEnable', 1) > 0, maxPool: Math.max(1, Math.round(cfgNum('GcMaxPool', 3, 1))),
     cdMin: cfgNum('GcCooldownMin', 60), gap: Math.max(0, Math.round(cfgNum('GcLvGap', 3))), hourCap: Math.max(1, Math.round(cfgNum('GcHourCap', 6, 1))),
     minSec: cfgNum('GcMinSec', 6), limitSec: cfgNum('GcLimitSec', 150, 20),
+    phaseSec: cfgNum('GcPhaseSec', 10, 1), dmgMul: cfgNum('GcDmgMul', 1, 0.05),
     ownGW: cfgNum('GcOwnGoldWin', 30), ownGL: cfgNum('GcOwnGoldLose', 10), ownXW: cfgNum('GcOwnXpWin', 40), ownXL: cfgNum('GcOwnXpLose', 15),
     atkGW: cfgNum('GcAtkGoldWin', 20), atkGL: cfgNum('GcAtkGoldLose', 5), atkXW: cfgNum('GcAtkXpWin', 40), atkXL: cfgNum('GcAtkXpLose', 12) };
   const stageModeCfg = { levelBase: cfgNum('StageLvBase', 5), levelRate: cfgNum('StageLvRate', 0.6), goldKillShare: battleRewardCfg.goldKillShare };

@@ -250,6 +250,7 @@ window.addEventListener('resize',function(){if(B){fitCanvas();fitResult()}});
 window.addEventListener('orientationchange',function(){setTimeout(function(){if(B)fitCanvas()},200)});
 function leaveBattle(){
   var wasGc=B&&B.gc;
+  if(wasGc)gcButtons(false);
   cancelAnimationFrame(raf);B=null;$('#v-arena').hidden=true;$('#tabs').hidden=false;document.body.style.overflow='';
   try{if(document.fullscreenElement)document.exitFullscreen()}catch(e){}
   showView(wasGc?'gc':'battle');refreshCoins();
@@ -264,7 +265,7 @@ function stanceIcon(v){return STN_IC[v]||STN_IC.near}
 function stanceKey(u){return 'mm_stn_'+(u.iid||u.name)}
 function stanceGet(u){var v=null;try{v=localStorage.getItem(stanceKey(u))}catch(e){}return STN_LIST.indexOf(v)>=0?v:((u.range||0)>=SNIPER_R?'snipe':'near')}
 function stanceSync(k){var u=B&&B.units[k];if(!u)return;$$('.stn[data-k="'+k+'"]').forEach(function(b){var on=b.dataset.v===u.stn;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on?'true':'false')})}
-function stanceSet(k,v){var u=B&&B.units[k];if(!u||STN_LIST.indexOf(v)<0)return;if(u.stn===v){stanceSync(k);return}u.stn=v;try{localStorage.setItem(stanceKey(u),u.stn)}catch(e){}
+function stanceSet(k,v){var u=B&&B.units[k];if(!u||B.gc||STN_LIST.indexOf(v)<0)return;if(u.stn===v){stanceSync(k);return}u.stn=v;try{localStorage.setItem(stanceKey(u),u.stn)}catch(e){}
   $$('.stn[data-k="'+k+'"]').forEach(function(b){var on=b.dataset.v===v;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on?'true':'false')});floater(u.x,u.y-u.r-14,stanceLabel(u.stn),'#ffd24a',14)}
 document.addEventListener('click',function(e){var b=e.target&&e.target.closest?e.target.closest('.stn'):null;if(!b||!B)return;e.stopPropagation();e.preventDefault();stanceSet(+b.dataset.k,b.dataset.v)},true);
 /* Giữ mục tiêu cũ nếu nó vẫn còn đánh được (tránh đổi qua đổi lại khi hai địch gần như cách đều) */
@@ -323,13 +324,14 @@ function kiteAI(u,en,dt,mode){
   if(d>0)moveToward(u,en.x,en.y,dt,chaseMul(u));else face();      /* quay về; tới tầm rồi thì đứng chờ */
 }
 function buildDock(){
-  $('#dock').innerHTML='<div class="khint">⌨ Phím <b>1–6</b> tung chiêu · chạm/nhấp sân để di chuyển</div>'+B.units.map(function(u,k){
+  $('#dock').classList.toggle('gcauto',!!B.gc);      /* Champion: tự động hoàn toàn, dock chỉ để xem hồi chiêu */
+  $('#dock').innerHTML='<div class="khint">'+(B.gc?'🤖 Trận tự động: phong cách đã chọn trước trận, không điều khiển được':'⌨ Phím <b>1–6</b> tung chiêu · chạm/nhấp sân để di chuyển')+'</div>'+B.units.map(function(u,k){
     if(u.clone)return '';
-    return '<div class="mate" data-k="'+k+'"><div class="mhead" title="'+esc(u.name+' · Lv'+u.lv+(u.tag?' · '+u.tag:''))+'"><span class="mname">'+esc(u.name)+'</span><span class="mlv">Lv'+u.lv+'</span>'+(u.tag?'<span class="mtag" aria-hidden="true">ⓘ</span>':'')+'</div><div class="stnbar" role="group" aria-label="Kiểu đứng">'+STN_LIST.map(function(v){return '<button type="button" class="stn'+(u.stn===v?' on':'')+'" data-k="'+k+'" data-v="'+v+'" aria-pressed="'+(u.stn===v?'true':'false')+'" title="'+esc(STN_TIPS[v])+'"><span class="ic">'+STN_IC[v]+'</span><span class="tx">'+STN_SHORT[v]+'</span></button>'}).join('')+'</div><div class="hpbar"><i></i></div><div class="mstg"></div><div class="skills">'+
+    return '<div class="mate" data-k="'+k+'"><div class="mhead" title="'+esc(u.name+' · Lv'+u.lv+(u.tag?' · '+u.tag:''))+'"><span class="mname">'+esc(u.name)+'</span><span class="mlv">Lv'+u.lv+'</span>'+(u.tag?'<span class="mtag" aria-hidden="true">ⓘ</span>':'')+'</div>'+(B.gc?'':'<div class="stnbar" role="group" aria-label="Kiểu đứng">'+STN_LIST.map(function(v){return '<button type="button" class="stn'+(u.stn===v?' on':'')+'" data-k="'+k+'" data-v="'+v+'" aria-pressed="'+(u.stn===v?'true':'false')+'" title="'+esc(STN_TIPS[v])+'"><span class="ic">'+STN_IC[v]+'</span><span class="tx">'+STN_SHORT[v]+'</span></button>'}).join('')+'</div>')+'<div class="hpbar"><i></i></div><div class="mstg"></div><div class="skills">'+
     u.moves.map(function(id,i){var m=MOVES[id]||{name:id,type:'Normal',power:0,acc:100};return '<button class="sk" data-k="'+k+'" data-i="'+i+'" title="'+esc(m.name+' · '+(m.power>0?'Sức mạnh '+m.power:'Trạng thái')+' · Chính xác '+m.acc+'%'+(m.cd?' · Hồi '+m.cd+'s':''))+'" style="--tc:'+tcol(m.type)+'"><span class="cdv"></span><kbd>'+(k*2+i+1)+'</kbd><span class="sti">'+(tIcon(m.type,30)||'<i class="stdot"></i>')+'</span><span class="skn">'+esc(m.name)+'</span></button>'}).join('')+'</div></div>';
   }).join('');
 }
-function toggleSkill(k,i){var u=B&&B.units[k];if(!u||!alive(u)||B.over)return;if(u.silentT>0){floater(u.x,u.y-u.r-14,'SILENT','#c8c8c8',14);return}playSfx('select');u.queue=(u.queue===i)?-1:i;dockSkillSync()}
+function toggleSkill(k,i){var u=B&&B.units[k];if(!u||B.gc||!alive(u)||B.over)return;if(u.silentT>0){floater(u.x,u.y-u.r-14,'SILENT','#c8c8c8',14);return}playSfx('select');u.queue=(u.queue===i)?-1:i;dockSkillSync()}
 function dockSkillSync(){
   if(!B||!B.units)return;
   B.units.forEach(function(u,k){
@@ -462,7 +464,7 @@ function calcDamageRequest(a,d,power,type,isTackle,critB,cat,tags,fx,weatherPowP
     abilityMultiplier:ab.mul,
     itemMultiplier:hd,
     moveMultiplier:parts.move*(1+(Number(dbyPct)||0)/100),
-    gameMechanicMultiplier:(actionMul==null?1:actionMul)*(targetMul==null?1:targetMul)
+    gameMechanicMultiplier:(actionMul==null?1:actionMul)*(targetMul==null?1:targetMul)*(B&&B.gc?gcDmgMul(isTackle):1)      /* sự kiện Champion (js_gc.html) */
   };
   var req={
     requestId:arenaDamageId(),source:'MOVE',mode:fixedAmount==null?'NORMAL':'FIXED',damageType:damageType,
@@ -1145,7 +1147,7 @@ function spdBtn(){
   if(!b){var f=$('#b-full');if(!f||!f.parentNode)return;b=document.createElement('button');b.id='b-spd';b.className='btn small';b.title='Đổi tốc độ chiến đấu ×1 / ×2 / ×0.5 (phím S)';b.addEventListener('click',function(){setSpd(SPD_LIST[(SPD_LIST.indexOf(BSPD)+1)%SPD_LIST.length])});f.parentNode.insertBefore(b,f)}
   b.textContent='⏱ ×'+BSPD;b.classList.toggle('pri',BSPD!==1);
 }
-document.addEventListener('keydown',function(e){if((e.key==='s'||e.key==='S')&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&B&&!B.over&&CUR==='battle'&&!/INPUT|TEXTAREA|SELECT/.test((e.target||{}).tagName||'')&&$('#b-spd'))setSpd(SPD_LIST[(SPD_LIST.indexOf(BSPD)+1)%SPD_LIST.length])});
+document.addEventListener('keydown',function(e){if((e.key==='s'||e.key==='S')&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&B&&!B.over&&(CUR==='battle'||B.gc)&&!/INPUT|TEXTAREA|SELECT/.test((e.target||{}).tagName||'')&&$('#b-spd'))setSpd(SPD_LIST[(SPD_LIST.indexOf(BSPD)+1)%SPD_LIST.length])});
 /* Nút Attack: huỷ lệnh di chuyển (click vị trí) để cả đội quay lại tự tìm địch và tấn công */
 function cancelMove(){
   if(!B||B.over)return;var n=0;
@@ -1187,6 +1189,7 @@ function arenaPreTickUnits(dt,frameUnits){
 
 function playerAI(u,dt){
   if(u.clone){cloneAI(u,dt);return}      /* Clone phe người chơi: AI riêng, không điều khiển tay */
+  if(u.gcStyle){gcAI(u,dt);return}      /* Champion: cả hai phe dùng chung AI (js_gc.html) */
   if(!alive(u))return;
   if(fearRun(u,dt))return;
   if(u.lock>0){u.lock-=dt;return}
@@ -1243,7 +1246,7 @@ function cloneAI(u,dt){
 }
 function creepAI(c,dt){
   if(c.clone){cloneAI(c,dt);return}      /* Clone phe địch */
-  if(c.gcStyle){gcFoeAI(c,dt);return}      /* Global Champion: đối thủ chạy theo phong cách riêng (js_gc.html) */
+  if(c.gcStyle){gcAI(c,dt);return}      /* Champion: cả hai phe dùng chung AI (js_gc.html) */
   if(!alive(c))return;
   if(fearRun(c,dt))return;
   if(c.lock>0){c.lock-=dt;return}
@@ -1382,6 +1385,7 @@ function update(dt){
   if(B.flows&&B.flows.length)flowUpdate(dt);
   if(B.tls&&B.tls.length)tlUpdate();
   if(B.weather)weatherTick(dt);
+  if(B.gc)gcTick(dt);
   if(B.stage&&B.stage.wx)stageWxTick(dt);
   if(B.wx&&B.wx.length)weatherUpdate(dt);
   if(B.later&&B.later.length){var lq=B.later;B.later=[];lq.forEach(function(q){if(B.t>=q.at)q.fn();else B.later.push(q)})}

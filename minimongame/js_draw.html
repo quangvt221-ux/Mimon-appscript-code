@@ -204,6 +204,7 @@ function draw(){
   ctx.textAlign='center';
   if(sh)ctx.restore();
   if(B.wx&&B.wx.length)weatherFront();      /* VFX thời tiết: lớp phủ (trên Minimon, dưới chữ nổi) */
+  if(B.gc)gcDrawOverlay();
   B.fl.forEach(drawFloater);
   if(B.bannerT>0&&!B.over){var al=clamp(B.bannerT,0,1);ctx.globalAlpha=al;ctx.font='400 54px '+FONT_NUM;ctx.lineWidth=7;ctx.strokeStyle='rgba(0,0,0,.6)';ctx.strokeText(B.banner,W/2,H/2-20);ctx.fillStyle='#fff';ctx.fillText(B.banner,W/2,H/2-20);ctx.globalAlpha=1}
 }

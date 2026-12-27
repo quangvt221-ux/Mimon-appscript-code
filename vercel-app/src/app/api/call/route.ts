@@ -848,7 +848,7 @@ export async function POST(request: NextRequest) {
         p_instance_id: instanceId, p_pool_id: poolId, p_snapshot: snapshot, p_cd_min: Number(cfg.cdMin || 60),
         p_limit_sec: Number(cfg.limitSec || 150), p_use_buff: Boolean(buffInfo) });
       if (startError || !started) throw new Error(startError?.message || 'Không thể bắt đầu trận Global Champion.');
-      return NextResponse.json({ ...started, opp: { inst: opponent, lv, realLv: Number(opponent.level || lv), style,
+      return NextResponse.json({ ...started, phaseSec: Number(cfg.phaseSec || 10), dmgMul: Number(cfg.dmgMul || 1), opp: { inst: opponent, lv, realLv: Number(opponent.level || lv), style,
         styleName: ({ atk: 'Tấn công toàn lực', run: 'Đánh rồi rút', spell: 'Pháp sư' } as Record<string, string>)[style],
         npc: !record, buff: buffInfo, owner } });
     }
@@ -866,7 +866,7 @@ export async function POST(request: NextRequest) {
       ]);
       if (monError || !mon) throw new Error(monError?.message || 'Không tìm thấy Minimon thách đấu.');
       const gcCfg = catalog.globalChampionCfg || {}, opponent = run.snapshot?.opponent || {};
-      if (result === 'win' && elapsed < Number(gcCfg.minSec ?? 6)) result = 'lose';
+      if (result === 'win' && elapsed < Number(gcCfg.minSec ?? 6) / 2) result = 'lose';
       const won = result === 'win', level = Math.max(1, Number(mon.level || 1));
       const gold = Math.round(Number(won ? gcCfg.atkGW : gcCfg.atkGL) * level);
       const ability = (catalog.abilities || []).find((item: Record<string, any>) => item.id === mon.state?.ability);

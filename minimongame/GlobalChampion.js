@@ -9,6 +9,7 @@
  *  Sheet GCFight: PlayerID | At | PoolID | Result | FightID      (nhật ký + mốc cooldown của người đánh)
  *  Config: GcMaxPool 3 | GcCooldownMin 60 | GcLvGap 3 | GcHourCap 6 | GcOwnGoldWin 30 | GcOwnGoldLose 10 (xu mỗi level) | GcOwnXpWin 40 | GcOwnXpLose 15
  *          GcMinSec 6 (thắng nhanh hơn mức này coi như không hợp lệ) | GcLimitSec 150 (hết giờ = người thách đấu thua)
+ *          GcPhaseSec 10 (giây mỗi pha thời tiết / sự kiện) | GcDmgMul 1 (nhân sát thương đòn đánh cả hai phe)
  *          GcAtkGoldWin 20 | GcAtkGoldLose 5 (xu mỗi level) | GcAtkXpWin 40 | GcAtkXpLose 12 | GcEnable 1
  * ===================================================================== */
 var GC_POOL = 'GCPool', GC_FIGHT = 'GCFight';
@@ -20,6 +21,7 @@ function gcCfg_() {
   var m = configRaw_();
   function n(k, d, mn) { var v = parseFloat(String(m[k] === undefined ? '' : m[k]).replace(',', '.')); return isFinite(v) && v >= mn ? v : d; }
   return { on: n('GcEnable', 1, 0) > 0, maxPool: Math.round(n('GcMaxPool', 3, 1)), cdMin: n('GcCooldownMin', 60, 0), gap: Math.round(n('GcLvGap', 3, 0)), hourCap: Math.round(n('GcHourCap', 6, 1)), minSec: n('GcMinSec', 6, 0), limitSec: Math.round(n('GcLimitSec', 150, 20)),
+    phaseSec: n('GcPhaseSec', 10, 1), dmgMul: n('GcDmgMul', 1, 0.05),
     ownGW: n('GcOwnGoldWin', 30, 0), ownGL: n('GcOwnGoldLose', 10, 0), ownXW: n('GcOwnXpWin', 40, 0), ownXL: n('GcOwnXpLose', 15, 0),
     atkGW: n('GcAtkGoldWin', 20, 0), atkGL: n('GcAtkGoldLose', 5, 0), atkXW: n('GcAtkXpWin', 40, 0), atkXL: n('GcAtkXpLose', 12, 0) };
 }
@@ -157,7 +159,7 @@ function gcStart(token, iid) {
       gcSheet_(GC_FIGHT, GC_FIGHT_HEAD).appendRow([pid, now, poolId, 'Pending', 'F' + now.toString(36)]);
       var frow = gcSheet_(GC_FIGHT, GC_FIGHT_HEAD).getLastRow();
       cache.put('gc_' + pid, JSON.stringify({ t: now, iid: me.instanceId, poolId: poolId, ownerPid: ownerPid, lvE: lvE, atkLv: me.level, npc: npc, frow: frow }), 3600);
-      return { success: true, serverNow: now, readyAt: now + cfg.cdMin * 60000, limitSec: cfg.limitSec,
+      return { success: true, serverNow: now, readyAt: now + cfg.cdMin * 60000, limitSec: cfg.limitSec, phaseSec: cfg.phaseSec, dmgMul: cfg.dmgMul,
         opp: { inst: opp, lv: lvE, realLv: opp.level, style: style, styleName: GC_STYLES[style], npc: npc, buff: buffInfo, owner: ownerPid } };
     });
   });
@@ -209,7 +211,7 @@ function gcFinish(token, report) {
       }
       cache.remove('gc_' + pid);
       var run = JSON.parse(raw), cfg = gcCfg_(), el = (Date.now() - run.t) / 1000, rep = report || {}, result = rep.result === 'win' ? 'win' : (rep.result === 'quit' ? 'quit' : 'lose');
-      if (result === 'win' && el < cfg.minSec) result = 'lose';          // thắng nhanh bất thường (không thể đánh xong): không công nhận
+      if (result === 'win' && el < cfg.minSec / 2) result = 'lose';          // thắng nhanh bất thường (không thể đánh xong): không công nhận
       return gcSettle_(pid, run, result, el, false);
     });
   });

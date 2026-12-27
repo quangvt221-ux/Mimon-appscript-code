@@ -65,7 +65,7 @@ document.addEventListener('change',function(e){
   }
 });
 document.addEventListener('pointerdown',function(e){
-  if(!B||B.over||e.target.id!=='cv')return;
+  if(!B||B.over||B.gc||e.target.id!=='cv')return;
   var r=cv.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*W,y=(e.clientY-r.top)/r.height*H;
   x=clamp(x,40,W-40);y=clamp(y,50,H-40);
   var offs=[[-34,-30],[34,-30],[0,38]];
