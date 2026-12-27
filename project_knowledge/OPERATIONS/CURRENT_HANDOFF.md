@@ -1,10 +1,10 @@
 # Current Handoff
 
-**Updated:** 2026-12-26. Verify live GitHub/source/runtime before implementation.
+**Updated:** 2026-12-27. Verify live GitHub/source/runtime before implementation.
 
 ## Governance and numbering
 - Owner-approved convention effective 2026-12-26: major tasks use permanent sequential four-digit codes `#0001`, `#0002`, ...; small work uses `Minitask #0001`, ... in `project_tracking/MINITASK_LOG.md`.
-- Canonical crosswalk: `project_tracking/TASKS/README.md`. Next available major code is `#0024`; next Minitask is `Minitask #0002`. GitHub Issue/PR numbers and legacy TASK-xxxx labels remain references and are not renumbered.
+- Canonical crosswalk: `project_tracking/TASKS/README.md`. Next available major code is `#0025`; next Minitask is `Minitask #0002`. GitHub Issue/PR numbers and legacy TASK-xxxx labels remain references and are not renumbered.
 - Owner acceptance is distinct from test evidence. NOT RUN never becomes PASS. No merge/deploy/publish without explicit approval.
 
 ## Completed on Owner instruction — 2026-12-26
@@ -33,6 +33,7 @@ Full records: `project_tracking/TASKS/COMPLETED/COMPLETION-PACK-2026-12-26.md` a
 - **Minitask #0001:** renderer shadow and ground-ring Y center set to `+0.30R`; separate from #0023 scope.
 
 ## Active work
+- **#0024 Chiến thuật (Static rebuild):** đã gộp vào `main` (99dfa66), nhánh `Staticbuild` đã xoá; `TS_ENG` 14. Chờ Vercel build, dán file GAS và Owner nghiệm thu. GAS/Vercel thật/điện thoại NOT RUN. Hồ sơ: `project_tracking/TASKS/#0024-Xay-dung-lai-Static-Chien-thuat.md`.
 - **#0022 Task-code migration and completion package:** PR #71 is open; documentation updates are prepared on branch `docs/task-id-registry-and-completions-20261226`, not yet merged to `main`.
 - **#0009** 1vs1 / Issue #47.
 - **#0010** Global Champion / Issue #48.

@@ -3,6 +3,7 @@
 Canonical project codes and external references are maintained in `project_tracking/TASKS/README.md`.
 
 ## Active major work
+- **#0024 Chiến thuật (Static rebuild)** — trong `main`, chờ nghiệm thu; `project_tracking/TASKS/#0024-Xay-dung-lai-Static-Chien-thuat.md`.
 - **#0023 VFX Alignment Lab → Balance Lab:** completed dossier archived at `project_tracking/TASKS/COMPLETED/#0023-Tich-hop-VFX-Alignment-Lab-vao-Balance-Lab.md`; browser/GAS runtime NOT RUN.
 - **#0022 Task-code migration and completion package** — PR #71; documentation PR open, pending merge.
 - **#0009 1vs1** — TASK-0018 / Issue #47.
