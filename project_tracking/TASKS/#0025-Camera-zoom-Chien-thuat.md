@@ -1,6 +1,6 @@
 # #0025 — Camera zoom bám nhân vật cho Chiến thuật (bật/tắt)
 
-- **Status:** In Review — B1 + B2 đã code, chờ chủ dự án thử trên điện thoại thật.
+- **Status:** Done — chủ dự án nghiệm thu 27/12/2026 ("Ổn rồi").
 - **Priority:** P2
 - **Owner / Assignee:** Chủ dự án / Claude
 - **Created / Updated:** 27/12/2026
@@ -69,3 +69,4 @@ Chế độ nhìn gần, camera bám theo Minimon đang thao tác. Là chức n�
 |---|---|---|
 | 27/12/2026 | Tạo task và đề xuất | — |
 | 27/12/2026 | Code B1 + B2, test trình duyệt | `minimongame/js_static.html` |
+| 27/12/2026 13:25 | Chủ dự án xác nhận ổn, đóng task. B3 không làm trong task này. | Commit `eaddbe6`, Vercel production READY |
