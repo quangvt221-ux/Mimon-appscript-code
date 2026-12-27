@@ -3,7 +3,7 @@
 **Effective:** 2026-12-26. Major tasks use permanent sequential four-digit codes `#0123`; small work uses `Minitask #9999` in [MINITASK_LOG.md](../MINITASK_LOG.md). GitHub Issue/PR numbers remain immutable external references.
 
 ## Next available codes
-- **Next major task:** `#0025`.
+- **Next major task:** `#0026`.
 - **Next Minitask:** `Minitask #0002`.
 
 ## Rules
@@ -49,5 +49,6 @@ Full records: [#0023 — VFX Alignment Lab integration](COMPLETED/#0023-Tich-hop
 | #0019 | Raid pixel atlas | TASK-0027 | Planned |
 | #0022 | Task-code migration and completion package | PR #71 | Documentation PR open; pending merge |
 | #0024 | Xây dựng lại Static thành Chiến thuật | Nhánh `Staticbuild` (đã gộp, đã xoá) | In Review — trong `main`, chờ nghiệm thu |
+| #0025 | Camera zoom bám nhân vật cho Chiến thuật (bật/tắt) | Sau #0024 | Backlog — chờ chốt đề xuất |
 
 Legacy labels remain aliases; do not mass-rewrite historical commits or GitHub object numbers.
