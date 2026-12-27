@@ -49,6 +49,6 @@ Full records: [#0023 — VFX Alignment Lab integration](COMPLETED/#0023-Tich-hop
 | #0019 | Raid pixel atlas | TASK-0027 | Planned |
 | #0022 | Task-code migration and completion package | PR #71 | Documentation PR open; pending merge |
 | #0024 | Xây dựng lại Static thành Chiến thuật | Nhánh `Staticbuild` (đã gộp, đã xoá) | In Review — trong `main`, chờ nghiệm thu |
-| #0025 | Camera zoom bám nhân vật cho Chiến thuật (bật/tắt) | Sau #0024 | Backlog — chờ chốt đề xuất |
+| #0025 | Camera zoom bám nhân vật cho Chiến thuật (bật/tắt) | Sau #0024 | In Review — chờ thử trên máy thật |
 
 Legacy labels remain aliases; do not mass-rewrite historical commits or GitHub object numbers.

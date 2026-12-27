@@ -1,6 +1,6 @@
 # #0025 — Camera zoom bám nhân vật cho Chiến thuật (bật/tắt)
 
-- **Status:** Backlog — chờ chủ dự án chốt đề xuất, chưa code.
+- **Status:** In Review — B1 + B2 đã code, chờ chủ dự án thử trên điện thoại thật.
 - **Priority:** P2
 - **Owner / Assignee:** Chủ dự án / Claude
 - **Created / Updated:** 27/12/2026
@@ -23,6 +23,15 @@ Chế độ nhìn gần, camera bám theo Minimon đang thao tác. Là chức n�
 ### Out of scope
 - Luật chơi, engine (`TS_ENG` giữ 14), sheet dữ liệu.
 - Các chế độ khác (Tháp thủ, Đấu trường...).
+
+## Đã chốt và đã làm (B1 + B2)
+
+- Nút 🔍 trên thanh trên, mặc định tắt, nhớ ở `minimon.tscam`.
+- Phóng 1,7x (màn nhỏ) / 1,5x (PC), ô tối đa 120px.
+- Kiểu khung chết (dead zone / box camera): camera chỉ kéo khi nhân vật ra khỏi khung giữa, trượt 0,3 giây; chạm lại con đang thấy rõ thì không động.
+- Kéo nền để xem quanh; kéo đường đi tới mép thì khung tự trượt; bong bóng ghim trong khung.
+- Điện thoại dọc: khung nhìn cao khoảng 42% màn để còn chỗ cho thông số.
+- B3 (mũi tên chỉ địch ngoài khung): chưa làm, để sau.
 
 ## Current facts
 
@@ -48,10 +57,15 @@ Chế độ nhìn gần, camera bám theo Minimon đang thao tác. Là chức n�
 
 ## Verification
 
-- **Result:** Not Run
+- **Result:** Đạt trên trình duyệt giả lập (27/12/2026), chưa thử máy thật.
+- Playwright Chromium, trận giả lập: điện thoại dọc 2D/3D, ngang 3D, PC 2D/3D; không lỗi trang. Tắt lại thì cỡ ô và cỡ bàn như ban đầu.
+- Cảm ứng giả lập (dọc 2D/3D): kéo nền, kéo đường đi, tự trượt ở mép, bong bóng trong khung khi kéo ra xa.
+- 13 test `tests/*.cjs` và `npm run build` đều qua.
+- Chưa kiểm: máy thật, bản GAS, ảnh ô địa hình/sprite thật khi phóng to (môi trường test không tải được ảnh), cảm ứng ở khổ ngang, đường đi ở cả 4 góc xoay.
 
 ## Updates
 
 | Date/time | Update | Evidence / link |
 |---|---|---|
 | 27/12/2026 | Tạo task và đề xuất | — |
+| 27/12/2026 | Code B1 + B2, test trình duyệt | `minimongame/js_static.html` |
