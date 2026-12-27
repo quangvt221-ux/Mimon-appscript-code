@@ -2,7 +2,7 @@
 
 - **Trạng thái:** In Review — đã gộp vào `main`, chờ chủ dự án nghiệm thu.
 - **Tham chiếu:** phát triển tiếp sau #0012 (Static / TS, đã nghiệm thu 26/12/2026); không mở lại #0012.
-- **Nhánh:** `Staticbuild` (đầu nhánh `7e15e2f`, đã nằm trọn trong `main` tại `99dfa66`; nhánh đã xoá 27/12/2026 theo yêu cầu chủ dự án).
+- **Nhánh:** `Staticbuild` (đầu nhánh `7e15e2f`, đã nằm trọn trong `main` tại `99dfa66`; chủ dự án yêu cầu xoá; **chưa xoá được** vì phiên làm việc bị chặn quyền xoá nhánh (HTTP 403), cần xoá trên GitHub).
 - **Bản sao `main` trước khi gộp:** nhánh `backup-v1` = `d861047`.
 - **Phiên bản engine:** `TS_ENG` = 14.
 
@@ -21,7 +21,8 @@
 - **NOT RUN:** GAS thật, tài khoản thật trên Vercel, điện thoại thật.
 
 ## Còn lại
-- Vercel chưa build được bản mới do chạm giới hạn lượt build; trang thật còn ở `d32c734`.
+- Vercel production đã build `9c0c032` (READY, 27/12/2026); chưa chơi thử trên bản này.
+- Xoá nhánh `Staticbuild` trên GitHub.
 - GAS: chủ dự án cần dán các file trong `minimongame/` và triển khai lại.
 - Phạm vi tung chiêu mới: chờ chủ dự án mô tả.
 - Tháp thủ có chuyển sang cơ chế Arena hay không: chờ chủ dự án xác nhận (hiện chạy trên engine Chiến thuật).

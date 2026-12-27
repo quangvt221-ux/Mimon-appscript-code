@@ -33,7 +33,7 @@ Full records: `project_tracking/TASKS/COMPLETED/COMPLETION-PACK-2026-12-26.md` a
 - **Minitask #0001:** renderer shadow and ground-ring Y center set to `+0.30R`; separate from #0023 scope.
 
 ## Active work
-- **#0024 Chiến thuật (Static rebuild):** đã gộp vào `main` (99dfa66), nhánh `Staticbuild` đã xoá; `TS_ENG` 14. Chờ Vercel build, dán file GAS và Owner nghiệm thu. GAS/Vercel thật/điện thoại NOT RUN. Hồ sơ: `project_tracking/TASKS/#0024-Xay-dung-lai-Static-Chien-thuat.md`.
+- **#0024 Chiến thuật (Static rebuild):** đã gộp vào `main` (99dfa66), nhánh `Staticbuild` chờ xoá trên GitHub; `TS_ENG` 14. Vercel production đã build 9c0c032. Chờ dán file GAS và Owner nghiệm thu. GAS/Vercel thật/điện thoại NOT RUN. Hồ sơ: `project_tracking/TASKS/#0024-Xay-dung-lai-Static-Chien-thuat.md`.
 - **#0022 Task-code migration and completion package:** PR #71 is open; documentation updates are prepared on branch `docs/task-id-registry-and-completions-20261226`, not yet merged to `main`.
 - **#0009** 1vs1 / Issue #47.
 - **#0010** Global Champion / Issue #48.
