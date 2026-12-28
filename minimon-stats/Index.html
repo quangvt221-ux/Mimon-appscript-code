@@ -1662,9 +1662,9 @@ function viewVfx(root){
 
 /* ---------------- TERRAIN COMPOSITION LAB ----------------
    4x4 terrain composer: strict 256px square frames, 15-pattern pair transitions and draggable Minimon. */
-var MBL_GRASS_LAB={assets:{},frame:0,playing:false,raf:0,last:0,acc:0,grid:true,map:[],mon:null,monX:384,monY:384,monRow:0,monCol:0};
+var MBL_GRASS_LAB={assets:{},frame:0,playing:false,raf:0,last:0,acc:0,grid:true,map:[],mon:null,monX:512,monY:512,monRow:0,monCol:0,monFrame:0};
 function viewGrassLab(root){
- var G=MBL_GRASS_LAB,W=768,CELL=192,TYPES=['H','G','S','D','W'];
+ var G=MBL_GRASS_LAB,W=1024,CELL=256,TYPES=['H','G','S','D','W'];
  var ASSET_ROOT='https://raw.githubusercontent.com/quangvt221-ux/minimon-asset/main/Field/static/';
  var GRASS_COMBINED_W=1408,GRASS_COMBINED_H=704,GRASS_FRAME=176;
  var labels={H:'Đồi',G:'Cỏ',S:'Tuyết',D:'Đất',W:'Nước'};
@@ -1678,12 +1678,12 @@ function viewGrassLab(root){
  root.innerHTML='<div class="grass-lab">'+
  '<div class="panel grass-lab-head"><div><h3 style="margin:0 0 3px">Terrain Composer Lab · 4×4</h3><div class="hint">Thứ tự độ sâu: Hill &gt; Grass &gt; Snow &gt; Dirt &gt; Water. Terrain sâu hơn nhận Trans của terrain nông hơn tại các cạnh tiếp xúc.</div></div><div class="grass-lab-row"><button class="btn sm" id="terrain-random">🎲 Random toàn bộ</button><button class="btn sm" id="terrain-random-base">Random Base</button><button class="btn sm pri" id="terrain-refresh">⟳ Refresh asset</button><button class="btn sm" id="terrain-reset">Reset</button></div></div>'+
  '<div class="grass-lab-layout"><div class="grass-lab-controls">'+
- '<div class="grass-lab-box"><h4>1. Asset từ GitHub + Upload bổ sung</h4><div class="grass-lab-hint">Tự tải theo tên file trong Field/static: base_g.webp, base_d.webp, trans_g_d.webp. File tải từ GitHub có thể được thay thế bằng upload thủ công bên dưới. Các terrain chưa có file tương ứng vẫn có thể thêm thủ công.</div><div class="grass-lab-row"><button class="btn sm pri" id="terrain-git-load">↻ Tải / đồng bộ từ GitHub</button><span class="grass-lab-hint" id="terrain-git-status">Chưa đồng bộ</span></div><div class="grass-lab-hint">Grass dùng chung một file WebP 1408×704: nửa trái là Base 4×4, nửa phải là Overlay 4×4, mỗi frame 176×176. Các terrain khác có thể dùng atlas riêng 1024×1024 (4×4, frame 256×256). Hỗ trợ PNG và WebP; Overlay phải có Alpha thật.</div><div class="grass-lab-files">'+TYPES.map(function(t){return '<div><b>'+labels[t]+' ('+t+')</b><label>Base atlas<input type="file" accept="image/png,image/webp" id="terrain-base-'+t+'"></label><label>Overlay atlas<input type="file" accept="image/png,image/webp" id="terrain-overlay-'+t+'"></label><div class="grass-lab-hint" id="terrain-info-'+t+'">Chưa nạp</div></div>';}).join('')+'</div></div>'+
- '<div class="grass-lab-box"><h4>2. Upload Transition theo cặp</h4><div class="grass-lab-hint">Mỗi cặp dùng atlas 5 cột × 3 hàng = 15 mẫu; mỗi frame 256×256 px; canvas 1280×768. Thứ tự: 4 cạnh đơn, 2 cạnh đối diện, 4 cạnh kề, 4 mẫu ba cạnh, 1 mẫu bốn cạnh. Trans là overlay tĩnh, không tham gia animation.</div><div class="grass-lab-files">'+pairs.map(function(p){return '<label>'+p+' · '+labels[p[0]]+' → '+labels[p[1]]+'<input type="file" accept="image/png,image/webp" id="terrain-trans-'+p+'"><span class="grass-lab-hint" id="terrain-trans-info-'+p+'">Chưa nạp</span></label>';}).join('')+'</div></div>'+
- '<div class="grass-lab-box"><h4>3. Animation Base / Overlay</h4><div class="grass-lab-row"><label><input type="checkbox" id="terrain-animate" checked> Bật animation</label><button class="btn sm" id="terrain-play">▶ Phát</button><button class="btn sm" id="terrain-step">Frame tiếp</button><label>Frame <select id="terrain-frame"></select></label><label>FPS <input id="terrain-fps" type="number" min="1" max="12" value="6"></label></div><div class="grass-lab-hint">Base và Overlay dùng 4 hàng frame (0–3). Transition chọn một trong 15 mẫu theo các cạnh tiếp xúc và giữ nguyên khi animation chạy.</div></div>'+
+ '<details class="grass-lab-box"><summary><b>1. Asset Terrain · GitHub và upload bổ sung</b></summary><div class="grass-lab-hint">Tự tải theo tên file trong Field/static: base_g.webp, base_d.webp, trans_g_d.webp. File tải từ GitHub có thể được thay thế bằng upload thủ công bên dưới. Các terrain chưa có file tương ứng vẫn có thể thêm thủ công.</div><div class="grass-lab-row"><button class="btn sm pri" id="terrain-git-load">↻ Tải / đồng bộ từ GitHub</button><span class="grass-lab-hint" id="terrain-git-status">Chưa đồng bộ</span></div><div class="grass-lab-hint">Grass dùng chung một file WebP 1408×704: nửa trái là Base 4×4, nửa phải là Overlay 4×4, mỗi frame 176×176. Các terrain khác có thể dùng atlas riêng 1024×1024 (4×4, frame 256×256). Hỗ trợ PNG và WebP; Overlay phải có Alpha thật.</div><div class="grass-lab-files">'+TYPES.map(function(t){return '<div><b>'+labels[t]+' ('+t+')</b><label>Base atlas<input type="file" accept="image/png,image/webp" id="terrain-base-'+t+'"></label><label>Overlay atlas<input type="file" accept="image/png,image/webp" id="terrain-overlay-'+t+'"></label><div class="grass-lab-hint" id="terrain-info-'+t+'">Chưa nạp</div></div>';}).join('')+'</div></div></details>'+
+ '<details class="grass-lab-box"><summary><b>2. Transition · upload theo cặp</b></summary><div class="grass-lab-hint">Mỗi cặp dùng atlas 5 cột × 3 hàng = 15 mẫu; mỗi frame 256×256 px; canvas 1280×768. Thứ tự: 4 cạnh đơn, 2 cạnh đối diện, 4 cạnh kề, 4 mẫu ba cạnh, 1 mẫu bốn cạnh. Trans là overlay tĩnh, không tham gia animation.</div><div class="grass-lab-files">'+pairs.map(function(p){return '<label>'+p+' · '+labels[p[0]]+' → '+labels[p[1]]+'<input type="file" accept="image/png,image/webp" id="terrain-trans-'+p+'"><span class="grass-lab-hint" id="terrain-trans-info-'+p+'">Chưa nạp</span></label>';}).join('')+'</div></div></details>'+
+ '<div class="grass-lab-box"><h4>3. Animation Terrain và Minimon</h4><div class="grass-lab-row"><label><input type="checkbox" id="terrain-animate" checked> Bật animation</label><button class="btn sm" id="terrain-play">▶ Phát</button><button class="btn sm" id="terrain-step">Frame tiếp</button><label>Frame <select id="terrain-frame"></select></label><label>FPS <input id="terrain-fps" type="number" min="1" max="12" value="6"></label></div><div class="grass-lab-hint">Base và Overlay dùng 4 hàng frame (0–3). Transition chọn một trong 15 mẫu theo các cạnh tiếp xúc và giữ nguyên khi animation chạy.</div></div>'+
  '</div><div class="grass-lab-controls">'+
  '<div class="grass-lab-box"><h4>4. Bản đồ 4×4 · chọn terrain từng ô</h4><div class="grass-lab-row"><label>Terrain đang chọn <select id="terrain-paint">'+TYPES.map(function(t){return '<option value="'+t+'">'+labels[t]+' ('+t+')</option>';}).join('')+'</select></label><button class="btn sm" id="terrain-fill">Tô toàn bộ ô</button></div><div class="grass-lab-stage"><canvas id="terrain-map" width="768" height="768" style="width:min(100%,768px);height:auto;image-rendering:pixelated;touch-action:none"></canvas></div><div class="grass-lab-hint">Bấm ô để đổi terrain. Kéo Minimon trực tiếp trên bản đồ để đổi vị trí.</div><div class="grass-lab-readout" id="terrain-report"></div></div>'+
- '<div class="grass-lab-box"><h4>5. Minimon mẫu</h4><label>Spritesheet 8×6 · mỗi frame 256×256<input type="file" id="terrain-minimon" accept="image/png"></label><div class="grass-lab-row"><label>Hàng hành động <select id="terrain-mon-row"><option value="0">1 · Front Idle</option><option value="1">2 · Move Right</option><option value="2">3 · Back Idle</option><option value="3">4 · Attack Right</option><option value="4">5 · Hurt</option><option value="5">6 · Die</option></select></label><label>Cột frame <select id="terrain-mon-col">'+Array.from({length:8},function(_,i){return '<option value="'+i+'">'+(i+1)+'</option>';}).join('')+'</select></label></div><div class="grass-lab-row"><label><input type="checkbox" id="terrain-mon-show" checked> Hiện Minimon</label><label>Scale <input id="terrain-mon-scale" type="number" min="0.25" max="1.5" step="0.05" value="0.8"></label></div><div class="grass-lab-hint">Thứ tự vẽ: Base → Trans → Minimon → Overlay.</div></div>'+
+ '<div class="grass-lab-box"><h4>5. Minimon mẫu</h4><label>Spritesheet 8×6 · mỗi frame 256×256<input type="file" id="terrain-minimon" accept="image/png"></label><div class="grass-lab-row"><label>Hàng hành động <select id="terrain-mon-row"><option value="0">1 · Front Idle</option><option value="1">2 · Move Right</option><option value="2">3 · Back Idle</option><option value="3">4 · Attack Right</option><option value="4">5 · Hurt</option><option value="5">6 · Die</option></select></label><label>Cột frame <select id="terrain-mon-col">'+Array.from({length:8},function(_,i){return '<option value="'+i+'">'+(i+1)+'</option>';}).join('')+'</select></label></div><div class="grass-lab-row"><label><input type="checkbox" id="terrain-mon-show" checked> Hiện Minimon</label><label><input type="checkbox" id="terrain-mon-animate" checked> Minimon chạy frame theo hàng</label><label>Scale <input id="terrain-mon-scale" type="number" min="0.25" max="1.5" step="0.05" value="0.8"></label></div><div class="grass-lab-hint">Minimon mặc định đứng giữa ô. Bật chạy frame để Minimon tự chạy lần lượt 8 cột trong hàng hành động đang chọn. Thứ tự vẽ: Base → Trans → Minimon → Overlay.</div></div>'+
  '<div class="grass-lab-box"><h4>6. Hiển thị & kiểm tra</h4><div class="grass-lab-row"><label><input type="checkbox" id="terrain-show-trans" checked> Hiện Trans</label><label><input type="checkbox" id="terrain-show-overlay" checked> Hiện Overlay</label><label><input type="checkbox" id="terrain-show-grid" checked> Hiện lưới</label></div><div id="terrain-checks" class="grass-lab-hint"></div><div class="grass-lab-row"><button class="btn sm" id="terrain-export">Tải ảnh preview PNG</button><button class="btn sm" id="terrain-center-mon">Đưa Minimon về giữa</button></div></div>'+
  '</div></div></div>';
  function el(id){return root.querySelector('#'+id);}
@@ -1820,8 +1820,8 @@ function viewGrassLab(root){
    }
   }
   if(el('terrain-mon-show').checked&&G.mon){
-   var row=+el('terrain-mon-row').value,col=+el('terrain-mon-col').value,sc=+el('terrain-mon-scale').value||.8,sz=CELL*sc;
-   ctx.drawImage(G.mon,col*256,row*256,256,256,G.monX-sz/2,G.monY-sz*.82,sz,sz);
+   var row=+el('terrain-mon-row').value,col=el('terrain-mon-animate').checked?(+el('terrain-mon-col').value+G.monFrame)%8:+el('terrain-mon-col').value,sc=+el('terrain-mon-scale').value||.8,sz=CELL*sc;
+   ctx.drawImage(G.mon,col*256,row*256,256,256,G.monX-sz/2,G.monY-sz/2,sz,sz);
   }
   for(var k=0;k<16;k++){
    var ox=k%4*CELL,oy=Math.floor(k/4)*CELL,tt=G.map[k];
@@ -1840,14 +1840,14 @@ function viewGrassLab(root){
  el('terrain-git-load').onclick=loadGitDefaults;
  el('terrain-random').onclick=randomAll;el('terrain-random-base').onclick=randomBase;
  el('terrain-refresh').onclick=draw;
- el('terrain-reset').onclick=function(){G.map=Array.from({length:16},function(_,i){return defaults[(Math.floor(i/4)+i%4)%5];});G.frame=0;G.monX=384;G.monY=384;draw();};
+ el('terrain-reset').onclick=function(){G.map=Array.from({length:16},function(_,i){return defaults[(Math.floor(i/4)+i%4)%5];});G.frame=0;G.monX=W/2;G.monY=W/2;draw();};
  el('terrain-paint').onchange=function(){G.paint=this.value;};
  el('terrain-map').addEventListener('click',function(ev){
   if(G.dragMoved)return;var r=canvas.getBoundingClientRect(),x=(ev.clientX-r.left)/r.width*W,y=(ev.clientY-r.top)/r.height*W,i=Math.floor(y/CELL)*4+Math.floor(x/CELL);
   if(i>=0&&i<16){G.map[i]=el('terrain-paint').value;draw();}
  });
  var dragging=false;
- canvas.addEventListener('pointerdown',function(ev){var r=canvas.getBoundingClientRect(),x=(ev.clientX-r.left)/r.width*W,y=(ev.clientY-r.top)/r.height*W;if(G.mon&&Math.abs(x-G.monX)<100&&Math.abs(y-G.monY)<130){dragging=true;G.dragMoved=false;canvas.setPointerCapture(ev.pointerId);}});
+ canvas.addEventListener('pointerdown',function(ev){var r=canvas.getBoundingClientRect(),x=(ev.clientX-r.left)/r.width*W,y=(ev.clientY-r.top)/r.height*W;if(G.mon&&Math.abs(x-G.monX)<CELL*.48&&Math.abs(y-G.monY)<CELL*.48){dragging=true;G.dragMoved=false;canvas.setPointerCapture(ev.pointerId);}});
  canvas.addEventListener('pointermove',function(ev){if(!dragging)return;var r=canvas.getBoundingClientRect();G.monX=(ev.clientX-r.left)/r.width*W;G.monY=(ev.clientY-r.top)/r.height*W;G.dragMoved=true;draw();});
  canvas.addEventListener('pointerup',function(){dragging=false;setTimeout(function(){G.dragMoved=false;},0);});
  el('terrain-minimon').onchange=function(){
@@ -1855,16 +1855,16 @@ function viewGrassLab(root){
   im.onload=function(){if(im.naturalWidth!==2048||im.naturalHeight!==1536){URL.revokeObjectURL(u);alert('Spritesheet Minimon cần đúng 2048×1536 px (8×6 frame, mỗi frame 256×256).');return;}G.mon=im;draw();};
   im.onerror=function(){URL.revokeObjectURL(u);alert('Không đọc được spritesheet Minimon.');};im.src=u;
  };
- ['terrain-mon-row','terrain-mon-col','terrain-mon-show','terrain-mon-scale','terrain-show-trans','terrain-show-overlay','terrain-show-grid','terrain-animate'].forEach(function(id){el(id).onchange=draw;});
+ ['terrain-mon-row','terrain-mon-col','terrain-mon-show','terrain-mon-animate','terrain-mon-scale','terrain-show-trans','terrain-show-overlay','terrain-show-grid','terrain-animate'].forEach(function(id){el(id).onchange=draw;});
  function stop(){G.playing=false;if(G.raf)cancelAnimationFrame(G.raf);G.raf=0;el('terrain-play').textContent='▶ Phát';}
- function tick(ts){if(!G.playing)return;if(!G.last)G.last=ts;G.acc+=Math.min(100,ts-G.last);G.last=ts;if(G.acc>=1000/Math.max(1,+el('terrain-fps').value||6)){G.acc=0;G.frame=(G.frame+1)%4;el('terrain-frame').value=String(G.frame);draw();}G.raf=requestAnimationFrame(tick);}
+ function tick(ts){if(!G.playing)return;if(!G.last)G.last=ts;G.acc+=Math.min(100,ts-G.last);G.last=ts;if(G.acc>=1000/Math.max(1,+el('terrain-fps').value||6)){G.acc=0;G.frame=(G.frame+1)%4;G.monFrame=(G.monFrame+1)%8;el('terrain-frame').value=String(G.frame);draw();}G.raf=requestAnimationFrame(tick);}
  el('terrain-play').onclick=function(){if(!el('terrain-animate').checked)el('terrain-animate').checked=true;if(G.playing){stop();return;}G.playing=true;G.last=0;G.acc=0;this.textContent='Ⅱ Dừng';G.raf=requestAnimationFrame(tick);};
  el('terrain-step').onclick=function(){stop();G.frame=(G.frame+1)%4;el('terrain-frame').value=String(G.frame);draw();};
  el('terrain-frame').onchange=function(){G.frame=+this.value;draw();};
  el('terrain-fill').onclick=function(){G.map=G.map.map(function(){return el('terrain-paint').value;});draw();};
- el('terrain-center-mon').onclick=function(){G.monX=384;G.monY=384;draw();};
+ el('terrain-center-mon').onclick=function(){G.monX=W/2;G.monY=W/2;draw();};
  el('terrain-export').onclick=function(){var a=document.createElement('a');a.download='minimon-terrain-preview.png';a.href=canvas.toDataURL('image/png');a.click();};
- G.frame=0;draw();loadGitDefaults();
+ G.frame=0;G.monX=W/2;G.monY=W/2;G.monFrame=0;draw();loadGitDefaults();
 }
 /* ---------------- VFX ALIGNMENT PREVIEW (Balance Lab) ----------------
    Công cụ căn chỉnh độc lập với Timeline; không ghi dữ liệu game/Sheet.
