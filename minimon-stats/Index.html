@@ -1666,6 +1666,7 @@ var MBL_GRASS_LAB={assets:{},frame:0,playing:false,raf:0,last:0,acc:0,grid:true,
 function viewGrassLab(root){
  var G=MBL_GRASS_LAB,W=768,CELL=192,TYPES=['H','G','S','D','W'];
  var ASSET_ROOT='https://raw.githubusercontent.com/quangvt221-ux/minimon-asset/main/Field/static/';
+ var GRASS_COMBINED_W=1408,GRASS_COMBINED_H=704,GRASS_FRAME=176;
  var labels={H:'Đồi',G:'Cỏ',S:'Tuyết',D:'Đất',W:'Nước'};
  var pairs=['DW','SD','SW','GS','GD','GW','HG','HS','HD','HW'];
  var colors={H:'#82765c',G:'#4b913c',S:'#b9d5e6',D:'#a96c36',W:'#327eaa'};
@@ -1677,8 +1678,8 @@ function viewGrassLab(root){
  root.innerHTML='<div class="grass-lab">'+
  '<div class="panel grass-lab-head"><div><h3 style="margin:0 0 3px">Terrain Composer Lab · 4×4</h3><div class="hint">Thứ tự độ sâu: Hill &gt; Grass &gt; Snow &gt; Dirt &gt; Water. Terrain sâu hơn nhận Trans của terrain nông hơn tại các cạnh tiếp xúc.</div></div><div class="grass-lab-row"><button class="btn sm" id="terrain-random">🎲 Random toàn bộ</button><button class="btn sm" id="terrain-random-base">Random Base</button><button class="btn sm pri" id="terrain-refresh">⟳ Refresh asset</button><button class="btn sm" id="terrain-reset">Reset</button></div></div>'+
  '<div class="grass-lab-layout"><div class="grass-lab-controls">'+
- '<div class="grass-lab-box"><h4>1. Asset từ GitHub + Upload bổ sung</h4><div class="grass-lab-hint">Tự tải theo tên file trong Field/static: base_g.webp, base_d.webp, trans_g_d.webp. File tải từ GitHub có thể được thay thế bằng upload thủ công bên dưới. Các terrain chưa có file tương ứng vẫn có thể thêm thủ công.</div><div class="grass-lab-row"><button class="btn sm pri" id="terrain-git-load">↻ Tải / đồng bộ từ GitHub</button><span class="grass-lab-hint" id="terrain-git-status">Chưa đồng bộ</span></div><div class="grass-lab-hint">Base và Overlay: PNG 1024×1024, lưới 4×4, mỗi frame đúng 256×256 px. Overlay phải có kênh Alpha thật, vùng trống Alpha = 0. Công cụ kiểm tra kích thước và tính trong suốt trước khi nhận file.</div><div class="grass-lab-files">'+TYPES.map(function(t){return '<div><b>'+labels[t]+' ('+t+')</b><label>Base atlas<input type="file" accept="image/png" id="terrain-base-'+t+'"></label><label>Overlay atlas<input type="file" accept="image/png" id="terrain-overlay-'+t+'"></label><div class="grass-lab-hint" id="terrain-info-'+t+'">Chưa nạp</div></div>';}).join('')+'</div></div>'+
- '<div class="grass-lab-box"><h4>2. Upload Transition theo cặp</h4><div class="grass-lab-hint">Mỗi cặp dùng atlas 5 cột × 3 hàng = 15 mẫu; mỗi frame 256×256 px; canvas 1280×768. Thứ tự: 4 cạnh đơn, 2 cạnh đối diện, 4 cạnh kề, 4 mẫu ba cạnh, 1 mẫu bốn cạnh. Trans là overlay tĩnh, không tham gia animation.</div><div class="grass-lab-files">'+pairs.map(function(p){return '<label>'+p+' · '+labels[p[0]]+' → '+labels[p[1]]+'<input type="file" accept="image/png" id="terrain-trans-'+p+'"><span class="grass-lab-hint" id="terrain-trans-info-'+p+'">Chưa nạp</span></label>';}).join('')+'</div></div>'+
+ '<div class="grass-lab-box"><h4>1. Asset từ GitHub + Upload bổ sung</h4><div class="grass-lab-hint">Tự tải theo tên file trong Field/static: base_g.webp, base_d.webp, trans_g_d.webp. File tải từ GitHub có thể được thay thế bằng upload thủ công bên dưới. Các terrain chưa có file tương ứng vẫn có thể thêm thủ công.</div><div class="grass-lab-row"><button class="btn sm pri" id="terrain-git-load">↻ Tải / đồng bộ từ GitHub</button><span class="grass-lab-hint" id="terrain-git-status">Chưa đồng bộ</span></div><div class="grass-lab-hint">Grass dùng chung một file WebP 1408×704: nửa trái là Base 4×4, nửa phải là Overlay 4×4, mỗi frame 176×176. Các terrain khác có thể dùng atlas riêng 1024×1024 (4×4, frame 256×256). Hỗ trợ PNG và WebP; Overlay phải có Alpha thật.</div><div class="grass-lab-files">'+TYPES.map(function(t){return '<div><b>'+labels[t]+' ('+t+')</b><label>Base atlas<input type="file" accept="image/png,image/webp" id="terrain-base-'+t+'"></label><label>Overlay atlas<input type="file" accept="image/png,image/webp" id="terrain-overlay-'+t+'"></label><div class="grass-lab-hint" id="terrain-info-'+t+'">Chưa nạp</div></div>';}).join('')+'</div></div>'+
+ '<div class="grass-lab-box"><h4>2. Upload Transition theo cặp</h4><div class="grass-lab-hint">Mỗi cặp dùng atlas 5 cột × 3 hàng = 15 mẫu; mỗi frame 256×256 px; canvas 1280×768. Thứ tự: 4 cạnh đơn, 2 cạnh đối diện, 4 cạnh kề, 4 mẫu ba cạnh, 1 mẫu bốn cạnh. Trans là overlay tĩnh, không tham gia animation.</div><div class="grass-lab-files">'+pairs.map(function(p){return '<label>'+p+' · '+labels[p[0]]+' → '+labels[p[1]]+'<input type="file" accept="image/png,image/webp" id="terrain-trans-'+p+'"><span class="grass-lab-hint" id="terrain-trans-info-'+p+'">Chưa nạp</span></label>';}).join('')+'</div></div>'+
  '<div class="grass-lab-box"><h4>3. Animation Base / Overlay</h4><div class="grass-lab-row"><label><input type="checkbox" id="terrain-animate" checked> Bật animation</label><button class="btn sm" id="terrain-play">▶ Phát</button><button class="btn sm" id="terrain-step">Frame tiếp</button><label>Frame <select id="terrain-frame"></select></label><label>FPS <input id="terrain-fps" type="number" min="1" max="12" value="6"></label></div><div class="grass-lab-hint">Base và Overlay dùng 4 hàng frame (0–3). Transition chọn một trong 15 mẫu theo các cạnh tiếp xúc và giữ nguyên khi animation chạy.</div></div>'+
  '</div><div class="grass-lab-controls">'+
  '<div class="grass-lab-box"><h4>4. Bản đồ 4×4 · chọn terrain từng ô</h4><div class="grass-lab-row"><label>Terrain đang chọn <select id="terrain-paint">'+TYPES.map(function(t){return '<option value="'+t+'">'+labels[t]+' ('+t+')</option>';}).join('')+'</select></label><button class="btn sm" id="terrain-fill">Tô toàn bộ ô</button></div><div class="grass-lab-stage"><canvas id="terrain-map" width="768" height="768" style="width:min(100%,768px);height:auto;image-rendering:pixelated;touch-action:none"></canvas></div><div class="grass-lab-hint">Bấm ô để đổi terrain. Kéo Minimon trực tiếp trên bản đồ để đổi vị trí.</div><div class="grass-lab-readout" id="terrain-report"></div></div>'+
@@ -1710,7 +1711,7 @@ function viewGrassLab(root){
  function loadGitDefaults(){
   setInfo('terrain-git-status','Đang tải 3 asset mẫu…');
   var jobs=[
-   ['baseG','base_g.webp',4,4,'terrain-info-G','base'],
+   ['grassCombined','base_g.webp',0,0,'terrain-info-G','combined'],
    ['baseD','base_d.webp',4,4,'terrain-info-D','base'],
    ['transGD','trans_g_d.webp',5,3,'terrain-trans-info-GD','trans']
   ];
@@ -1720,6 +1721,11 @@ function viewGrassLab(root){
    var url=ASSET_ROOT+encodeURIComponent(j[1])+'?v='+Date.now();
    var im=new Image();im.crossOrigin='anonymous';
    im.onload=function(){
+    if(j[5]==='combined'){
+     if(im.naturalWidth!==GRASS_COMBINED_W||im.naturalHeight!==GRASS_COMBINED_H){setInfo(j[4],'GitHub: base_g.webp cần '+GRASS_COMBINED_W+'×'+GRASS_COMBINED_H+', nhận '+im.naturalWidth+'×'+im.naturalHeight);finish(false);return;}
+     try{var al=inspectAlpha(im);if(!al.transparent||!al.visible){setInfo(j[4],'GitHub: base_g.webp thiếu vùng Alpha trong suốt');finish(false);return;}}catch(e){setInfo(j[4],'Không kiểm tra được Alpha của base_g.webp');finish(false);return;}
+     setCombinedGrass(im,'github',null);finish(true);return;
+    }
     if(im.naturalWidth!==j[2]*256||im.naturalHeight!==j[3]*256){setInfo(j[4],'GitHub: '+j[1]+' sai kích thước '+im.naturalWidth+'×'+im.naturalHeight);finish(false);return;}
     if(j[5]==='trans'){try{var al=inspectAlpha(im);if(!al.transparent||!al.visible){setInfo(j[4],'GitHub: '+j[1]+' chưa có Alpha trong suốt hợp lệ');finish(false);return;}}catch(e){setInfo(j[4],'Không kiểm tra được Alpha của '+j[1]);finish(false);return;}}
     if(before&&before.url)URL.revokeObjectURL(before.url);
@@ -1731,6 +1737,15 @@ function viewGrassLab(root){
    function finish(success){done++;if(success)ok++;if(done===jobs.length){setInfo('terrain-git-status','Đã tải '+ok+'/3 asset mẫu. Có thể upload đè hoặc bổ sung asset khác.');draw();}}
    im.src=url;
   });
+ }
+ function setCombinedGrass(im,source,url){
+  var half=im.naturalWidth/2,fh=im.naturalHeight/4;
+  var oldB=G.assets.baseG,oldO=G.assets.overlayG;
+  if(oldB&&oldB.url)URL.revokeObjectURL(oldB.url);
+  if(oldO&&oldO.url)URL.revokeObjectURL(oldO.url);
+  G.assets.baseG={img:im,url:url||null,cols:4,rows:4,fw:half/4,fh:fh,cropX:0,source:source,file:'base_g.webp'};
+  G.assets.overlayG={img:im,url:url||null,cols:4,rows:4,fw:half/4,fh:fh,cropX:half,source:source,file:'base_g.webp'};
+  setInfo('terrain-info-G','✓ Grass Base + Overlay · '+im.naturalWidth+'×'+im.naturalHeight+' · 4×4 · frame '+(half/4)+'×'+fh+' · cùng một file');
  }
  function inspectAlpha(im){
   var c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;
@@ -1759,15 +1774,22 @@ function viewGrassLab(root){
   im.onerror=function(){URL.revokeObjectURL(url);el(info).textContent='Không đọc được ảnh PNG';};im.src=url;
  }
  TYPES.forEach(function(t){
-  el('terrain-base-'+t).onchange=function(){load('base'+t,this.files&&this.files[0],4,4,'terrain-info-'+t,'base');};
+  el('terrain-base-'+t).onchange=function(){
+   var file=this.files&&this.files[0];if(!file)return;
+   if(t==='G'){
+    var u=URL.createObjectURL(file),im=new Image();
+    im.onload=function(){if(im.naturalWidth===GRASS_COMBINED_W&&im.naturalHeight===GRASS_COMBINED_H){try{var al=inspectAlpha(im);if(!al.transparent||!al.visible)throw new Error('alpha');}catch(e){URL.revokeObjectURL(u);setInfo('terrain-info-G','Grass combined cần RGBA có vùng Alpha trong suốt.');return;}setCombinedGrass(im,'upload',u);draw();}else{URL.revokeObjectURL(u);load('baseG',file,4,4,'terrain-info-G','base');}};
+    im.onerror=function(){URL.revokeObjectURL(u);setInfo('terrain-info-G','Không đọc được file Grass.');};im.src=u;
+   }else load('base'+t,file,4,4,'terrain-info-'+t,'base');
+  };
   el('terrain-overlay-'+t).onchange=function(){load('overlay'+t,this.files&&this.files[0],4,4,'terrain-info-'+t,'overlay');};
  });
  pairs.forEach(function(p){el('terrain-trans-'+p).onchange=function(){load('trans'+p,this.files&&this.files[0],5,3,'terrain-trans-info-'+p,'trans');};});
  var canvas=el('terrain-map'),ctx=canvas.getContext('2d');ctx.imageSmoothingEnabled=false;
  function pick(key,idx,x,y,size,frameNo){
   var a=G.assets[key];if(!a)return false;
-  var f=((frameNo||0)%a.rows)*a.cols+(idx%a.cols),sx=(f%a.cols)*256,sy=Math.floor(f/a.cols)*256;
-  ctx.drawImage(a.img,sx,sy,256,256,x,y,size,size);return true;
+  var f=((frameNo||0)%a.rows)*a.cols+(idx%a.cols),sx=(f%a.cols)*a.fw+(a.cropX||0),sy=Math.floor(f/a.cols)*a.fh;
+  ctx.drawImage(a.img,sx,sy,a.fw,a.fh,x,y,size,size);return true;
  }
  function edgeFor(a,b){var ia=TYPES.indexOf(a),ib=TYPES.indexOf(b);if(ia===ib)return null;var shallow=ia<ib?a:b,deep=ia<ib?b:a;return shallow+deep;}
  function patternIndex(mask){var ix=patternMasks.indexOf(mask);return ix;}
