@@ -1661,56 +1661,136 @@ function viewVfx(root){
 
 
 /* ---------------- TERRAIN COMPOSITION LAB ----------------
-   4x4 terrain composer: base + overlay + depth-ordered pair transitions + draggable Minimon. */
+   4x4 terrain composer: strict 256px square frames, 15-pattern pair transitions and draggable Minimon. */
 var MBL_GRASS_LAB={assets:{},frame:0,playing:false,raf:0,last:0,acc:0,grid:true,map:[],mon:null,monX:384,monY:384,monRow:0,monCol:0};
 function viewGrassLab(root){
- var G=MBL_GRASS_LAB,W=768,CELL=192, TYPES=['H','G','S','D','W'];
+ var G=MBL_GRASS_LAB,W=768,CELL=192,TYPES=['H','G','S','D','W'];
  var labels={H:'Đồi',G:'Cỏ',S:'Tuyết',D:'Đất',W:'Nước'};
  var pairs=['DW','SD','SW','GS','GD','GW','HG','HS','HD','HW'];
  var colors={H:'#82765c',G:'#4b913c',S:'#b9d5e6',D:'#a96c36',W:'#327eaa'};
  var defaults=['H','G','S','D','W'];
- G.map=G.map&&G.map.length===16?G.map:Array.from({length:16},function(_,i){return defaults[(Math.floor(i/4)+i%4)%5];});G.variants=G.variants&&G.variants.length===16?G.variants:Array.from({length:16},function(){return Math.floor(Math.random()*4);});
+ var patternMasks=[1,2,4,8,3,12,5,6,10,9,14,11,13,7,15];
+ var patternNames=['Trên','Dưới','Phải','Trái','Trên + Dưới','Trái + Phải','Trên + Phải','Phải + Dưới','Dưới + Trái','Trái + Trên','Thiếu Trên','Thiếu Phải','Thiếu Dưới','Thiếu Trái','Bốn cạnh'];
+ G.map=G.map&&G.map.length===16?G.map:Array.from({length:16},function(_,i){return defaults[(Math.floor(i/4)+i%4)%5];});
+ G.variants=G.variants&&G.variants.length===16?G.variants:Array.from({length:16},function(){return Math.floor(Math.random()*4);});
  root.innerHTML='<div class="grass-lab">'+
- '<div class="panel grass-lab-head"><div><h3 style="margin:0 0 3px">Terrain Composer Lab · 4×4</h3><div class="hint">Thứ tự độ sâu: Hill &gt; Grass &gt; Snow &gt; Dirt &gt; Water. Terrain sâu hơn nhận lớp Trans của terrain nông hơn tại cạnh tiếp xúc.</div></div><div class="grass-lab-row"><button class="btn sm" id="terrain-random">🎲 Random toàn bộ</button><button class="btn sm" id="terrain-random-base">Random Base</button><button class="btn sm pri" id="terrain-refresh">⟳ Refresh asset</button><button class="btn sm" id="terrain-reset">Reset</button></div></div>'+
+ '<div class="panel grass-lab-head"><div><h3 style="margin:0 0 3px">Terrain Composer Lab · 4×4</h3><div class="hint">Thứ tự độ sâu: Hill &gt; Grass &gt; Snow &gt; Dirt &gt; Water. Terrain sâu hơn nhận Trans của terrain nông hơn tại các cạnh tiếp xúc.</div></div><div class="grass-lab-row"><button class="btn sm" id="terrain-random">🎲 Random toàn bộ</button><button class="btn sm" id="terrain-random-base">Random Base</button><button class="btn sm pri" id="terrain-refresh">⟳ Refresh asset</button><button class="btn sm" id="terrain-reset">Reset</button></div></div>'+
  '<div class="grass-lab-layout"><div class="grass-lab-controls">'+
- '<div class="grass-lab-box"><h4>1. Upload Terrain Base + Overlay</h4><div class="grass-lab-hint">Mỗi terrain gồm Base atlas 4 cột × 4 hàng và Overlay atlas 4 cột × 4 hàng. Mỗi frame 256×256 px. Overlay được vẽ phía trước chân Minimon, chi tiết nhỏ tập trung từ mép dưới vào khoảng giữa ô.</div><div class="grass-lab-files">'+TYPES.map(function(t){return '<div><b>'+labels[t]+' ('+t+')</b><label>Base atlas<input type="file" accept="image/png,image/webp" id="terrain-base-'+t+'"></label><label>Overlay atlas<input type="file" accept="image/png,image/webp" id="terrain-overlay-'+t+'"></label><div class="grass-lab-hint" id="terrain-info-'+t+'">Chưa nạp</div></div>';}).join('')+'</div></div>'+
- '<div class="grass-lab-box"><h4>2. Upload Transition theo cặp</h4><div class="grass-lab-hint">Mỗi cặp có một atlas 4 cột × 6 hàng: Top, Right, Bottom, Left; mỗi frame 256×256 px. Ví dụ GD: khi Cỏ tiếp xúc Đất, Trans Grass→Dirt được vẽ ở viền ô Đất. Góc giao nhau được xử lý bằng cạnh tương ứng; có thể bổ sung Corner atlas ở bước sau.</div><div class="grass-lab-files">'+pairs.map(function(p){return '<label>'+p+' · '+labels[p[0]]+' → '+labels[p[1]]+'<input type="file" accept="image/png,image/webp" id="terrain-trans-'+p+'"><span class="grass-lab-hint" id="terrain-trans-info-'+p+'">Chưa nạp</span></label>';}).join('')+'</div></div>'+
- '<div class="grass-lab-box"><h4>3. Animation</h4><div class="grass-lab-row"><label><input type="checkbox" id="terrain-animate" checked> Bật animation</label><button class="btn sm" id="terrain-play">▶ Phát</button><button class="btn sm" id="terrain-step">Frame tiếp</button><label>Frame <select id="terrain-frame"></select></label><label>FPS <input id="terrain-fps" type="number" min="1" max="12" value="6"></label></div><div class="grass-lab-hint">Base/Overlay dùng frame 0–3; Trans dùng frame 0–5. Khi tắt animation, tất cả giữ frame đầu.</div></div>'+
+ '<div class="grass-lab-box"><h4>1. Upload Terrain Base + Overlay</h4><div class="grass-lab-hint">Base và Overlay: PNG 1024×1024, lưới 4×4, mỗi frame đúng 256×256 px. Overlay phải có kênh Alpha thật, vùng trống Alpha = 0. Công cụ kiểm tra kích thước và tính trong suốt trước khi nhận file.</div><div class="grass-lab-files">'+TYPES.map(function(t){return '<div><b>'+labels[t]+' ('+t+')</b><label>Base atlas<input type="file" accept="image/png" id="terrain-base-'+t+'"></label><label>Overlay atlas<input type="file" accept="image/png" id="terrain-overlay-'+t+'"></label><div class="grass-lab-hint" id="terrain-info-'+t+'">Chưa nạp</div></div>';}).join('')+'</div></div>'+
+ '<div class="grass-lab-box"><h4>2. Upload Transition theo cặp</h4><div class="grass-lab-hint">Mỗi cặp dùng atlas 5 cột × 3 hàng = 15 mẫu; mỗi frame 256×256 px; canvas 1280×768. Thứ tự: 4 cạnh đơn, 2 cạnh đối diện, 4 cạnh kề, 4 mẫu ba cạnh, 1 mẫu bốn cạnh. Trans là overlay tĩnh, không tham gia animation.</div><div class="grass-lab-files">'+pairs.map(function(p){return '<label>'+p+' · '+labels[p[0]]+' → '+labels[p[1]]+'<input type="file" accept="image/png" id="terrain-trans-'+p+'"><span class="grass-lab-hint" id="terrain-trans-info-'+p+'">Chưa nạp</span></label>';}).join('')+'</div></div>'+
+ '<div class="grass-lab-box"><h4>3. Animation Base / Overlay</h4><div class="grass-lab-row"><label><input type="checkbox" id="terrain-animate" checked> Bật animation</label><button class="btn sm" id="terrain-play">▶ Phát</button><button class="btn sm" id="terrain-step">Frame tiếp</button><label>Frame <select id="terrain-frame"></select></label><label>FPS <input id="terrain-fps" type="number" min="1" max="12" value="6"></label></div><div class="grass-lab-hint">Base và Overlay dùng 4 hàng frame (0–3). Transition chọn một trong 15 mẫu theo các cạnh tiếp xúc và giữ nguyên khi animation chạy.</div></div>'+
  '</div><div class="grass-lab-controls">'+
- '<div class="grass-lab-box"><h4>4. Bản đồ 4×4 · chọn terrain từng ô</h4><div class="grass-lab-row"><label>Terrain đang chọn <select id="terrain-paint">'+TYPES.map(function(t){return '<option value="'+t+'">'+labels[t]+' ('+t+')</option>';}).join('')+'</select></label><button class="btn sm" id="terrain-fill">Tô toàn bộ ô</button></div><div class="grass-lab-stage"><canvas id="terrain-map" width="768" height="768" style="width:min(100%,768px);height:auto;image-rendering:pixelated;touch-action:none"></canvas></div><div class="grass-lab-hint">Bấm ô để đổi sang terrain đang chọn. Kéo Minimon trực tiếp trên bản đồ để đổi vị trí.</div><div class="grass-lab-readout" id="terrain-report"></div></div>'+
- '<div class="grass-lab-box"><h4>5. Minimon mẫu</h4><label>Spritesheet 8×6 · frame 256×256<input type="file" id="terrain-minimon" accept="image/png,image/webp"></label><div class="grass-lab-row"><label>Hàng hành động <select id="terrain-mon-row"><option value="0">1 · Front Idle</option><option value="1">2 · Move Right</option><option value="2">3 · Back Idle</option><option value="3">4 · Attack Right</option><option value="4">5 · Hurt</option><option value="5">6 · Die</option></select></label><label>Cột frame <select id="terrain-mon-col">'+Array.from({length:8},function(_,i){return '<option value="'+i+'">'+(i+1)+'</option>';}).join('')+'</select></label></div><div class="grass-lab-row"><label><input type="checkbox" id="terrain-mon-show" checked> Hiện Minimon</label><label>Scale <input id="terrain-mon-scale" type="number" min="0.25" max="1.5" step="0.05" value="0.8"></label></div><div class="grass-lab-hint">Thứ tự vẽ: Base → Trans → Minimon → Overlay. Overlay sẽ che phần chân để tạo cảm giác Minimon đứng trong địa hình.</div></div>'+
+ '<div class="grass-lab-box"><h4>4. Bản đồ 4×4 · chọn terrain từng ô</h4><div class="grass-lab-row"><label>Terrain đang chọn <select id="terrain-paint">'+TYPES.map(function(t){return '<option value="'+t+'">'+labels[t]+' ('+t+')</option>';}).join('')+'</select></label><button class="btn sm" id="terrain-fill">Tô toàn bộ ô</button></div><div class="grass-lab-stage"><canvas id="terrain-map" width="768" height="768" style="width:min(100%,768px);height:auto;image-rendering:pixelated;touch-action:none"></canvas></div><div class="grass-lab-hint">Bấm ô để đổi terrain. Kéo Minimon trực tiếp trên bản đồ để đổi vị trí.</div><div class="grass-lab-readout" id="terrain-report"></div></div>'+
+ '<div class="grass-lab-box"><h4>5. Minimon mẫu</h4><label>Spritesheet 8×6 · mỗi frame 256×256<input type="file" id="terrain-minimon" accept="image/png"></label><div class="grass-lab-row"><label>Hàng hành động <select id="terrain-mon-row"><option value="0">1 · Front Idle</option><option value="1">2 · Move Right</option><option value="2">3 · Back Idle</option><option value="3">4 · Attack Right</option><option value="4">5 · Hurt</option><option value="5">6 · Die</option></select></label><label>Cột frame <select id="terrain-mon-col">'+Array.from({length:8},function(_,i){return '<option value="'+i+'">'+(i+1)+'</option>';}).join('')+'</select></label></div><div class="grass-lab-row"><label><input type="checkbox" id="terrain-mon-show" checked> Hiện Minimon</label><label>Scale <input id="terrain-mon-scale" type="number" min="0.25" max="1.5" step="0.05" value="0.8"></label></div><div class="grass-lab-hint">Thứ tự vẽ: Base → Trans → Minimon → Overlay.</div></div>'+
  '<div class="grass-lab-box"><h4>6. Hiển thị & kiểm tra</h4><div class="grass-lab-row"><label><input type="checkbox" id="terrain-show-trans" checked> Hiện Trans</label><label><input type="checkbox" id="terrain-show-overlay" checked> Hiện Overlay</label><label><input type="checkbox" id="terrain-show-grid" checked> Hiện lưới</label></div><div id="terrain-checks" class="grass-lab-hint"></div><div class="grass-lab-row"><button class="btn sm" id="terrain-export">Tải ảnh preview PNG</button><button class="btn sm" id="terrain-center-mon">Đưa Minimon về giữa</button></div></div>'+
  '</div></div></div>';
  function el(id){return root.querySelector('#'+id);}
- for(var i=0;i<6;i++){var o=document.createElement('option');o.value=i;o.textContent='Frame '+(i+1);el('terrain-frame').appendChild(o);}
- function load(key,file,cols,rows,info){if(!file)return;var url=URL.createObjectURL(file),im=new Image();im.onload=function(){if(im.naturalWidth%cols||im.naturalHeight%rows){URL.revokeObjectURL(url);el(info).textContent='Sai kích thước lưới '+cols+'×'+rows;return;}var old=G.assets[key];if(old&&old.url)URL.revokeObjectURL(old.url);G.assets[key]={img:im,url:url,cols:cols,rows:rows,fw:im.naturalWidth/cols,fh:im.naturalHeight/rows};el(info).textContent=im.naturalWidth+'×'+im.naturalHeight+' · frame '+(im.naturalWidth/cols)+'×'+(im.naturalHeight/rows);draw();};im.onerror=function(){URL.revokeObjectURL(url);el(info).textContent='Không đọc được ảnh';};im.src=url;}
- TYPES.forEach(function(t){['base','overlay'].forEach(function(k){el('terrain-'+k+'-'+t).onchange=function(){load(k+t,this.files&&this.files[0],4,4,'terrain-info-'+t);};});});
- pairs.forEach(function(p){el('terrain-trans-'+p).onchange=function(){load('trans'+p,this.files&&this.files[0],4,6,'terrain-trans-info-'+p);};});
- function pick(key,idx,x,y,size,frameNo,cols){var a=G.assets[key];if(!a)return false;var f=((frameNo||0)%a.rows)*a.cols+(idx%a.cols);var sx=(f%a.cols)*a.fw,sy=Math.floor(f/a.cols)*a.fh;ctx.drawImage(a.img,sx,sy,a.fw,a.fh,x,y,size,size);return true;}
+ for(var i=0;i<4;i++){var o=document.createElement('option');o.value=i;o.textContent='Frame '+(i+1);el('terrain-frame').appendChild(o);}
+ function inspectAlpha(im){
+  var c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;
+  var q=c.getContext('2d',{willReadFrequently:true});q.drawImage(im,0,0);
+  var d=q.getImageData(0,0,c.width,c.height).data,transparent=false,visible=false;
+  for(var i=3;i<d.length;i+=4){if(d[i]===0)transparent=true;if(d[i]>0)visible=true;if(transparent&&visible)break;}
+  return {transparent:transparent,visible:visible};
+ }
+ function load(key,file,cols,rows,info,kind){
+  if(!file)return;
+  var url=URL.createObjectURL(file),im=new Image();
+  im.onload=function(){
+   var expectedW=cols*256,expectedH=rows*256;
+   if(im.naturalWidth!==expectedW||im.naturalHeight!==expectedH){
+    URL.revokeObjectURL(url);el(info).textContent='Sai kích thước: cần '+expectedW+'×'+expectedH+' px (frame 256×256).';return;
+   }
+   if(kind==='overlay'||kind==='trans'){
+    try{var alpha=inspectAlpha(im);if(!alpha.transparent||!alpha.visible){URL.revokeObjectURL(url);el(info).textContent='Không đạt Alpha: cần có pixel trong suốt (Alpha = 0) và artwork hiển thị.';return;}}
+    catch(e){URL.revokeObjectURL(url);el(info).textContent='Không đọc được kênh Alpha của ảnh.';return;}
+   }
+   var old=G.assets[key];if(old&&old.url)URL.revokeObjectURL(old.url);
+   G.assets[key]={img:im,url:url,cols:cols,rows:rows,fw:256,fh:256};
+   el(info).textContent='✓ '+im.naturalWidth+'×'+im.naturalHeight+' · 256×256/frame'+(kind==='overlay'||kind==='trans'?' · Alpha có vùng trong suốt':'');
+   draw();
+  };
+  im.onerror=function(){URL.revokeObjectURL(url);el(info).textContent='Không đọc được ảnh PNG';};im.src=url;
+ }
+ TYPES.forEach(function(t){
+  el('terrain-base-'+t).onchange=function(){load('base'+t,this.files&&this.files[0],4,4,'terrain-info-'+t,'base');};
+  el('terrain-overlay-'+t).onchange=function(){load('overlay'+t,this.files&&this.files[0],4,4,'terrain-info-'+t,'overlay');};
+ });
+ pairs.forEach(function(p){el('terrain-trans-'+p).onchange=function(){load('trans'+p,this.files&&this.files[0],5,3,'terrain-trans-info-'+p,'trans');};});
  var canvas=el('terrain-map'),ctx=canvas.getContext('2d');ctx.imageSmoothingEnabled=false;
+ function pick(key,idx,x,y,size,frameNo){
+  var a=G.assets[key];if(!a)return false;
+  var f=((frameNo||0)%a.rows)*a.cols+(idx%a.cols),sx=(f%a.cols)*256,sy=Math.floor(f/a.cols)*256;
+  ctx.drawImage(a.img,sx,sy,256,256,x,y,size,size);return true;
+ }
  function edgeFor(a,b){var ia=TYPES.indexOf(a),ib=TYPES.indexOf(b);if(ia===ib)return null;var shallow=ia<ib?a:b,deep=ia<ib?b:a;return shallow+deep;}
- function draw(){ctx.clearRect(0,0,W,W);var transCount=0,missing={};for(var i=0;i<16;i++){var x=i%4*CELL,y=Math.floor(i/4)*CELL,t=G.map[i];if(!pick('base'+t,G.variants[i],x,y,CELL,el('terrain-animate').checked?G.frame%4:0)) {ctx.fillStyle=colors[t];ctx.fillRect(x,y,CELL,CELL);ctx.fillStyle='#fff';ctx.font='bold 18px sans-serif';ctx.fillText(labels[t]+' · '+t,x+12,y+28);}}
- if(el('terrain-show-trans').checked){for(var j=0;j<16;j++){var xx=j%4*CELL,yy=Math.floor(j/4)*CELL,tj=G.map[j],nb=[j>=4?G.map[j-4]:null,j%4<3?G.map[j+1]:null,j<12?G.map[j+4]:null,j%4>0?G.map[j-1]:null];nb.forEach(function(n,e){if(!n||n===tj)return;var p=edgeFor(tj,n);if(!p)return;var a=G.assets['trans'+p];if(!a){missing[p]=1;return;}/* Draw transition only on the deeper terrain's side. */if(TYPES.indexOf(tj)>TYPES.indexOf(n)){var f=el('terrain-animate').checked?G.frame%6:0,idx=e;var sx=idx*a.fw,sy=f*a.fh;ctx.drawImage(a.img,sx,sy,a.fw,a.fh,xx,yy,CELL,CELL);transCount++;}});}}
- if(el('terrain-mon-show').checked&&G.mon){var row=+el('terrain-mon-row').value,col=+el('terrain-mon-col').value,sc=+el('terrain-mon-scale').value||.8,sz=CELL*sc,sx=col*G.mon.naturalWidth/8,sy=row*G.mon.naturalHeight/6,fw=G.mon.naturalWidth/8,fh=G.mon.naturalHeight/6;ctx.drawImage(G.mon,sx,sy,fw,fh,G.monX-sz/2,G.monY-sz*.82,sz,sz);}
- for(var k=0;k<16;k++){var ox=k%4*CELL,oy=Math.floor(k/4)*CELL,tt=G.map[k];if(el('terrain-show-overlay').checked)pick('overlay'+tt,G.variants[k],ox,oy,CELL,el('terrain-animate').checked?G.frame%4:0);}
- if(el('terrain-show-grid').checked){ctx.strokeStyle='#ffffff88';ctx.lineWidth=2;for(var z=1;z<4;z++){ctx.beginPath();ctx.moveTo(z*CELL,0);ctx.lineTo(z*CELL,W);ctx.stroke();ctx.beginPath();ctx.moveTo(0,z*CELL);ctx.lineTo(W,z*CELL);ctx.stroke();}}
- el('terrain-report').textContent='Transition đã vẽ: '+transCount+' · Thiếu: '+(Object.keys(missing).join(', ')||'không có');var counts={};G.map.forEach(function(t){counts[t]=(counts[t]||0)+1;});el('terrain-checks').textContent='Ô: 16 · '+TYPES.map(function(t){return labels[t]+': '+(counts[t]||0);}).join(' · ')+' · '+(Object.keys(missing).length?'Cần upload Trans còn thiếu.':'Các cặp tiếp xúc đã có asset.');}
+ function patternIndex(mask){var ix=patternMasks.indexOf(mask);return ix;}
+ function draw(){
+  ctx.clearRect(0,0,W,W);var transCount=0,missing={};
+  for(var i=0;i<16;i++){
+   var x=i%4*CELL,y=Math.floor(i/4)*CELL,t=G.map[i];
+   if(!pick('base'+t,G.variants[i],x,y,CELL,el('terrain-animate').checked?G.frame%4:0)){
+    ctx.fillStyle=colors[t];ctx.fillRect(x,y,CELL,CELL);ctx.fillStyle='#fff';ctx.font='bold 18px sans-serif';ctx.fillText(labels[t]+' · '+t,x+12,y+28);
+   }
+  }
+  if(el('terrain-show-trans').checked){
+   for(var j=0;j<16;j++){
+    var xx=j%4*CELL,yy=Math.floor(j/4)*CELL,tj=G.map[j],masks={};
+    var neighbors=[j>=4?{t:G.map[j-4],bit:1}:null,j%4<3?{t:G.map[j+1],bit:4}:null,j<12?{t:G.map[j+4],bit:2}:null,j%4>0?{t:G.map[j-1],bit:8}:null];
+    neighbors.forEach(function(n){
+     if(!n||n.t===tj)return;
+     var pair=edgeFor(tj,n.t);if(!pair)return;
+     if(TYPES.indexOf(tj)>TYPES.indexOf(n.t))masks[pair]=(masks[pair]||0)|n.bit;
+    });
+    Object.keys(masks).forEach(function(pair){
+     var a=G.assets['trans'+pair],idx=patternIndex(masks[pair]);
+     if(!a){missing[pair]=1;return;}
+     if(idx<0){missing[pair+'(pattern '+masks[pair]+')']=1;return;}
+     var sx=(idx%5)*256,sy=Math.floor(idx/5)*256;
+     ctx.drawImage(a.img,sx,sy,256,256,xx,yy,CELL,CELL);transCount++;
+    });
+   }
+  }
+  if(el('terrain-mon-show').checked&&G.mon){
+   var row=+el('terrain-mon-row').value,col=+el('terrain-mon-col').value,sc=+el('terrain-mon-scale').value||.8,sz=CELL*sc;
+   ctx.drawImage(G.mon,col*256,row*256,256,256,G.monX-sz/2,G.monY-sz*.82,sz,sz);
+  }
+  for(var k=0;k<16;k++){
+   var ox=k%4*CELL,oy=Math.floor(k/4)*CELL,tt=G.map[k];
+   if(el('terrain-show-overlay').checked)pick('overlay'+tt,G.variants[k],ox,oy,CELL,el('terrain-animate').checked?G.frame%4:0);
+  }
+  if(el('terrain-show-grid').checked){
+   ctx.strokeStyle='#ffffff88';ctx.lineWidth=2;
+   for(var z=1;z<4;z++){ctx.beginPath();ctx.moveTo(z*CELL,0);ctx.lineTo(z*CELL,W);ctx.stroke();ctx.beginPath();ctx.moveTo(0,z*CELL);ctx.lineTo(W,z*CELL);ctx.stroke();}
+  }
+  el('terrain-report').textContent='Transition đã vẽ: '+transCount+' · Thiếu: '+(Object.keys(missing).join(', ')||'không có');
+  var counts={};G.map.forEach(function(t){counts[t]=(counts[t]||0)+1;});
+  el('terrain-checks').textContent='Ô: 16 · '+TYPES.map(function(t){return labels[t]+': '+(counts[t]||0);}).join(' · ')+' · '+(Object.keys(missing).length?'Cần upload Trans còn thiếu hoặc kiểm tra mẫu cạnh.':'Các cặp tiếp xúc đã có asset.');
+ }
  function randomAll(){G.map=Array.from({length:16},function(){return TYPES[Math.floor(Math.random()*TYPES.length)];});draw();}
  function randomBase(){G.variants=G.map.map(function(){return Math.floor(Math.random()*4);});draw();}
  el('terrain-random').onclick=randomAll;el('terrain-random-base').onclick=randomBase;
  el('terrain-refresh').onclick=draw;
  el('terrain-reset').onclick=function(){G.map=Array.from({length:16},function(_,i){return defaults[(Math.floor(i/4)+i%4)%5];});G.frame=0;G.monX=384;G.monY=384;draw();};
  el('terrain-paint').onchange=function(){G.paint=this.value;};
- el('terrain-map').addEventListener('click',function(ev){if(G.dragMoved)return;var r=canvas.getBoundingClientRect(),x=(ev.clientX-r.left)/r.width*W,y=(ev.clientY-r.top)/r.height*W,i=Math.floor(y/CELL)*4+Math.floor(x/CELL);if(i>=0&&i<16){G.map[i]=el('terrain-paint').value;draw();}});
- var dragging=false;canvas.addEventListener('pointerdown',function(ev){var r=canvas.getBoundingClientRect(),x=(ev.clientX-r.left)/r.width*W,y=(ev.clientY-r.top)/r.height*W;if(G.mon&&Math.abs(x-G.monX)<100&&Math.abs(y-G.monY)<130){dragging=true;G.dragMoved=false;canvas.setPointerCapture(ev.pointerId);}});
+ el('terrain-map').addEventListener('click',function(ev){
+  if(G.dragMoved)return;var r=canvas.getBoundingClientRect(),x=(ev.clientX-r.left)/r.width*W,y=(ev.clientY-r.top)/r.height*W,i=Math.floor(y/CELL)*4+Math.floor(x/CELL);
+  if(i>=0&&i<16){G.map[i]=el('terrain-paint').value;draw();}
+ });
+ var dragging=false;
+ canvas.addEventListener('pointerdown',function(ev){var r=canvas.getBoundingClientRect(),x=(ev.clientX-r.left)/r.width*W,y=(ev.clientY-r.top)/r.height*W;if(G.mon&&Math.abs(x-G.monX)<100&&Math.abs(y-G.monY)<130){dragging=true;G.dragMoved=false;canvas.setPointerCapture(ev.pointerId);}});
  canvas.addEventListener('pointermove',function(ev){if(!dragging)return;var r=canvas.getBoundingClientRect();G.monX=(ev.clientX-r.left)/r.width*W;G.monY=(ev.clientY-r.top)/r.height*W;G.dragMoved=true;draw();});
  canvas.addEventListener('pointerup',function(){dragging=false;setTimeout(function(){G.dragMoved=false;},0);});
- el('terrain-minimon').onchange=function(){var file=this.files&&this.files[0];if(!file)return;var im=new Image(),u=URL.createObjectURL(file);im.onload=function(){if(im.naturalWidth%8||im.naturalHeight%6){URL.revokeObjectURL(u);alert('Spritesheet phải chia hết cho 8 cột × 6 hàng.');return;}G.mon=im;draw();};im.src=u;};
+ el('terrain-minimon').onchange=function(){
+  var file=this.files&&this.files[0];if(!file)return;var im=new Image(),u=URL.createObjectURL(file);
+  im.onload=function(){if(im.naturalWidth!==2048||im.naturalHeight!==1536){URL.revokeObjectURL(u);alert('Spritesheet Minimon cần đúng 2048×1536 px (8×6 frame, mỗi frame 256×256).');return;}G.mon=im;draw();};
+  im.onerror=function(){URL.revokeObjectURL(u);alert('Không đọc được spritesheet Minimon.');};im.src=u;
+ };
  ['terrain-mon-row','terrain-mon-col','terrain-mon-show','terrain-mon-scale','terrain-show-trans','terrain-show-overlay','terrain-show-grid','terrain-animate'].forEach(function(id){el(id).onchange=draw;});
  function stop(){G.playing=false;if(G.raf)cancelAnimationFrame(G.raf);G.raf=0;el('terrain-play').textContent='▶ Phát';}
- function tick(ts){if(!G.playing)return;if(!G.last)G.last=ts;G.acc+=Math.min(100,ts-G.last);G.last=ts;if(G.acc>=1000/Math.max(1,+el('terrain-fps').value||6)){G.acc=0;G.frame=(G.frame+1)%6;el('terrain-frame').value=String(G.frame);draw();}G.raf=requestAnimationFrame(tick);}
- el('terrain-play').onclick=function(){if(!el('terrain-animate').checked){el('terrain-animate').checked=true;}if(G.playing){stop();return;}G.playing=true;G.last=0;G.acc=0;this.textContent='Ⅱ Dừng';G.raf=requestAnimationFrame(tick);};
- el('terrain-step').onclick=function(){stop();G.frame=(G.frame+1)%6;el('terrain-frame').value=String(G.frame);draw();};
+ function tick(ts){if(!G.playing)return;if(!G.last)G.last=ts;G.acc+=Math.min(100,ts-G.last);G.last=ts;if(G.acc>=1000/Math.max(1,+el('terrain-fps').value||6)){G.acc=0;G.frame=(G.frame+1)%4;el('terrain-frame').value=String(G.frame);draw();}G.raf=requestAnimationFrame(tick);}
+ el('terrain-play').onclick=function(){if(!el('terrain-animate').checked)el('terrain-animate').checked=true;if(G.playing){stop();return;}G.playing=true;G.last=0;G.acc=0;this.textContent='Ⅱ Dừng';G.raf=requestAnimationFrame(tick);};
+ el('terrain-step').onclick=function(){stop();G.frame=(G.frame+1)%4;el('terrain-frame').value=String(G.frame);draw();};
  el('terrain-frame').onchange=function(){G.frame=+this.value;draw();};
  el('terrain-fill').onclick=function(){G.map=G.map.map(function(){return el('terrain-paint').value;});draw();};
  el('terrain-center-mon').onclick=function(){G.monX=384;G.monY=384;draw();};
