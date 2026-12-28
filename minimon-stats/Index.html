@@ -1669,7 +1669,7 @@ function viewGrassLab(root){
  var pairs=['DW','SD','SW','GS','GD','GW','HG','HS','HD','HW'];
  var colors={H:'#82765c',G:'#4b913c',S:'#b9d5e6',D:'#a96c36',W:'#327eaa'};
  var defaults=['H','G','S','D','W'];
- G.map=G.map&&G.map.length===16?G.map:Array.from({length:16},function(_,i){return defaults[(Math.floor(i/4)+i%4)%5];});
+ G.map=G.map&&G.map.length===16?G.map:Array.from({length:16},function(_,i){return defaults[(Math.floor(i/4)+i%4)%5];});G.variants=G.variants&&G.variants.length===16?G.variants:Array.from({length:16},function(){return Math.floor(Math.random()*4);});
  root.innerHTML='<div class="grass-lab">'+
  '<div class="panel grass-lab-head"><div><h3 style="margin:0 0 3px">Terrain Composer Lab · 4×4</h3><div class="hint">Thứ tự độ sâu: Hill &gt; Grass &gt; Snow &gt; Dirt &gt; Water. Terrain sâu hơn nhận lớp Trans của terrain nông hơn tại cạnh tiếp xúc.</div></div><div class="grass-lab-row"><button class="btn sm" id="terrain-random">🎲 Random toàn bộ</button><button class="btn sm" id="terrain-random-base">Random Base</button><button class="btn sm pri" id="terrain-refresh">⟳ Refresh asset</button><button class="btn sm" id="terrain-reset">Reset</button></div></div>'+
  '<div class="grass-lab-layout"><div class="grass-lab-controls">'+
@@ -1689,14 +1689,14 @@ function viewGrassLab(root){
  function pick(key,idx,x,y,size,frameNo,cols){var a=G.assets[key];if(!a)return false;var f=((frameNo||0)%a.rows)*a.cols+(idx%a.cols);var sx=(f%a.cols)*a.fw,sy=Math.floor(f/a.cols)*a.fh;ctx.drawImage(a.img,sx,sy,a.fw,a.fh,x,y,size,size);return true;}
  var canvas=el('terrain-map'),ctx=canvas.getContext('2d');ctx.imageSmoothingEnabled=false;
  function edgeFor(a,b){var ia=TYPES.indexOf(a),ib=TYPES.indexOf(b);if(ia===ib)return null;var shallow=ia<ib?a:b,deep=ia<ib?b:a;return shallow+deep;}
- function draw(){ctx.clearRect(0,0,W,W);var transCount=0,missing={};for(var i=0;i<16;i++){var x=i%4*CELL,y=Math.floor(i/4)*CELL,t=G.map[i];if(!pick('base'+t,((i*7+G.frame)%4),x,y,CELL,el('terrain-animate').checked?G.frame%4:0)) {ctx.fillStyle=colors[t];ctx.fillRect(x,y,CELL,CELL);ctx.fillStyle='#fff';ctx.font='bold 18px sans-serif';ctx.fillText(labels[t]+' · '+t,x+12,y+28);}}
+ function draw(){ctx.clearRect(0,0,W,W);var transCount=0,missing={};for(var i=0;i<16;i++){var x=i%4*CELL,y=Math.floor(i/4)*CELL,t=G.map[i];if(!pick('base'+t,G.variants[i],x,y,CELL,el('terrain-animate').checked?G.frame%4:0)) {ctx.fillStyle=colors[t];ctx.fillRect(x,y,CELL,CELL);ctx.fillStyle='#fff';ctx.font='bold 18px sans-serif';ctx.fillText(labels[t]+' · '+t,x+12,y+28);}}
  if(el('terrain-show-trans').checked){for(var j=0;j<16;j++){var xx=j%4*CELL,yy=Math.floor(j/4)*CELL,tj=G.map[j],nb=[j>=4?G.map[j-4]:null,j%4<3?G.map[j+1]:null,j<12?G.map[j+4]:null,j%4>0?G.map[j-1]:null];nb.forEach(function(n,e){if(!n||n===tj)return;var p=edgeFor(tj,n);if(!p)return;var a=G.assets['trans'+p];if(!a){missing[p]=1;return;}/* Draw transition only on the deeper terrain's side. */if(TYPES.indexOf(tj)>TYPES.indexOf(n)){var f=el('terrain-animate').checked?G.frame%6:0,idx=e;var sx=idx*a.fw,sy=f*a.fh;ctx.drawImage(a.img,sx,sy,a.fw,a.fh,xx,yy,CELL,CELL);transCount++;}});}}
- for(var k=0;k<16;k++){var ox=k%4*CELL,oy=Math.floor(k/4)*CELL,tt=G.map[k];if(el('terrain-show-overlay').checked)pick('overlay'+tt,(k+G.frame)%4,ox,oy,CELL,el('terrain-animate').checked?G.frame%4:0);}
  if(el('terrain-mon-show').checked&&G.mon){var row=+el('terrain-mon-row').value,col=+el('terrain-mon-col').value,sc=+el('terrain-mon-scale').value||.8,sz=CELL*sc,sx=col*G.mon.naturalWidth/8,sy=row*G.mon.naturalHeight/6,fw=G.mon.naturalWidth/8,fh=G.mon.naturalHeight/6;ctx.drawImage(G.mon,sx,sy,fw,fh,G.monX-sz/2,G.monY-sz*.82,sz,sz);}
+ for(var k=0;k<16;k++){var ox=k%4*CELL,oy=Math.floor(k/4)*CELL,tt=G.map[k];if(el('terrain-show-overlay').checked)pick('overlay'+tt,G.variants[k],ox,oy,CELL,el('terrain-animate').checked?G.frame%4:0);}
  if(el('terrain-show-grid').checked){ctx.strokeStyle='#ffffff88';ctx.lineWidth=2;for(var z=1;z<4;z++){ctx.beginPath();ctx.moveTo(z*CELL,0);ctx.lineTo(z*CELL,W);ctx.stroke();ctx.beginPath();ctx.moveTo(0,z*CELL);ctx.lineTo(W,z*CELL);ctx.stroke();}}
  el('terrain-report').textContent='Transition đã vẽ: '+transCount+' · Thiếu: '+(Object.keys(missing).join(', ')||'không có');var counts={};G.map.forEach(function(t){counts[t]=(counts[t]||0)+1;});el('terrain-checks').textContent='Ô: 16 · '+TYPES.map(function(t){return labels[t]+': '+(counts[t]||0);}).join(' · ')+' · '+(Object.keys(missing).length?'Cần upload Trans còn thiếu.':'Các cặp tiếp xúc đã có asset.');}
  function randomAll(){G.map=Array.from({length:16},function(){return TYPES[Math.floor(Math.random()*TYPES.length)];});draw();}
- function randomBase(){TYPES.forEach(function(t){G.assets['base'+t]&& (G.assets['base'+t].variant=Math.floor(Math.random()*4));G.assets['overlay'+t]&&(G.assets['overlay'+t].variant=Math.floor(Math.random()*4));});G.map=G.map.map(function(t){return t;});draw();}
+ function randomBase(){G.variants=G.map.map(function(){return Math.floor(Math.random()*4);});draw();}
  el('terrain-random').onclick=randomAll;el('terrain-random-base').onclick=randomBase;
  el('terrain-refresh').onclick=draw;
  el('terrain-reset').onclick=function(){G.map=Array.from({length:16},function(_,i){return defaults[(Math.floor(i/4)+i%4)%5];});G.frame=0;G.monX=384;G.monY=384;draw();};
