@@ -66,17 +66,31 @@ function actionTicketState_(p, consume) {
   return { tickets: tickets, maxTickets: ACTION_MAX_TICKETS, regenMs: ACTION_REGEN_MS, nextAt: tickets < ACTION_MAX_TICKETS ? anchor + ACTION_REGEN_MS : 0, serverNow: now };
 }
 
+/** Trận hòa: trả lại lượt đã trừ (không vượt tối đa). */
+function actionRefund_(p) {
+  var st = actionTicketState_(p, false);
+  if (st.tickets < ACTION_MAX_TICKETS) {
+    st.tickets++; p.v[11] = st.tickets; p.sh.getRange(p.row, 12).setValue(st.tickets);
+    if (st.tickets === ACTION_MAX_TICKETS) st.nextAt = 0;
+  }
+  return st;
+}
+
 function actionInfo(token) {
   return run_(function () { var pid = auth_(token); return withLock_(function () { var p = getPlayer_(pid); return Object.assign({ success: true, cooldowns: actionCooldowns_(pid) }, actionTicketState_(p, false)); }); });
 }
 
-function actionStart(token, instanceId, tierKey) {
+function actionStart(token, instanceId, tierKey, requestId) {
   return run_(function () {
     var pid = auth_(token), tier = ACTION_TIERS[String(tierKey || '')]; if (!tier) throw new Error('Mức đấu không hợp lệ.');
     return withLock_(function () {
       var p = getPlayer_(pid), mons = minimonList_(), inv = inventoryList_(pid, mons), own = inv.filter(function (x) { return x.instanceId === String(instanceId) && x.status === 'Live'; })[0];
       if (!own) throw new Error('Không tìm thấy Minimon trong kho của bạn.');
       var activeRun = String(p.v[13] || ''), now = Date.now();
+      /* Gửi lặp cùng mã yêu cầu (mất phản hồi): trả lại đúng trận đã tạo, không trừ thêm lượt */
+      var reqKey = requestId ? 'act_' + String(pid).toLowerCase() + '_' + String(requestId) : '', cache = CacheService.getScriptCache();
+      var prev = reqKey ? cache.get(reqKey) : null;
+      if (prev) { var old = JSON.parse(prev); if (old.runId === activeRun) return old; }
       if (activeRun && now - num_(p.v[14], now) < ACTION_RUN_TIMEOUT_MS) throw new Error('Bạn đang có trận 1vs1 chưa kết thúc.');
       if (activeRun) {
         if (p.v[19]) actionLockMon_(pid, p.v[19], now);
@@ -91,14 +105,16 @@ function actionStart(token, instanceId, tierKey) {
       var foe = candidates[Math.floor(Math.random() * candidates.length)], state = actionTicketState_(p, true), runId = Utilities.getUuid().replace(/-/g, '');
       p.sh.getRange(p.row, 14, 1, 3).setValues([[runId, Date.now(), String(tierKey)]]);
       p.sh.getRange(p.row, 20).setValue(own.instanceId);
-      return Object.assign({ success: true, runId: runId, foeId: foe.id, tier: tierKey, reward: tier.reward, playerLevel: own.level, cooldowns: actionCooldowns_(pid) }, state);
+      var out = Object.assign({ success: true, runId: runId, foeId: foe.id, tier: tierKey, reward: tier.reward, playerLevel: own.level, cooldowns: actionCooldowns_(pid) }, state);
+      if (reqKey) cache.put(reqKey, JSON.stringify(out), 600);
+      return out;
     });
   });
 }
 
 function actionFinish(token, runId, outcome) {
   return run_(function () {
-    var pid = auth_(token), result = String(outcome || '').toLowerCase(); if (['win', 'lose', 'quit'].indexOf(result) < 0) throw new Error('Kết quả trận không hợp lệ.');
+    var pid = auth_(token), result = String(outcome || '').toLowerCase(); if (['win', 'lose', 'draw', 'quit'].indexOf(result) < 0) throw new Error('Kết quả trận không hợp lệ.');
     return withLock_(function () {
       var p = getPlayer_(pid), id = String(runId || '');
       if (String(p.v[16] || '') === id && id) return { success: true, duplicate: true, result: String(p.v[17] || ''), reward: num_(p.v[18], 0), newGold: num_(p.v[3], 0), cooldowns: actionCooldowns_(pid) };
@@ -110,7 +126,8 @@ function actionFinish(token, runId, outcome) {
       p.sh.getRange(p.row, 14, 1, 3).clearContent();
       p.sh.getRange(p.row, 20).clearContent();
       p.v[13] = p.v[14] = p.v[15] = ''; p.v[16] = id; p.v[17] = result; p.v[18] = reward; p.v[19] = '';
-      return { success: true, duplicate: false, result: result, reward: reward, newGold: gold, iid: iid, cooldownUntil: cooldownUntil, cooldowns: actionCooldowns_(pid) };
+      var state = result === 'draw' ? actionRefund_(p) : actionTicketState_(p, false);
+      return Object.assign({ success: true, duplicate: false, result: result, refunded: result === 'draw', reward: reward, newGold: gold, iid: iid, cooldownUntil: cooldownUntil, cooldowns: actionCooldowns_(pid) }, state);
     });
   });
 }
@@ -211,7 +228,7 @@ function bootstrap(token) {
       items: itemList_(),
       myItems: myItems_(pid),
       serverNow: Date.now(),
-      cfg: { stageLvBase: stageLvBase_(), stageLvRate: stageLvRate_(), arenaCreepOff: arenaCfg_().creepOff, arenaBossTop: arenaCfg_().bossTop, arenaBossOff: arenaCfg_().bossOff, arenaStageStep: arenaCfg_().step, arenaLvRamp: arenaCfg_().ramp, damageFormulaDivisor: Math.max(0.000001, num_(configGet_('DamageFormulaDivisor'), 3)), damageLevelCoefficient: Math.max(0, num_(configGet_('DamageLevelCoefficient'), 2)), foeSpeMul: Math.max(0.2, Math.min(2, num_(configGet_('ArenaFoeSpeMul'), 0.85))), waveHeal: Math.max(0, Math.min(1, num_(configGet_('ArenaWaveHeal'), 0.2))), summonStatRate: (function () { var v = num_(configGet_('SummonStatRate'), 0.5); return v > 0 ? v : 0.5; })(), tackleSec: Math.max(0.2, num_(configGet_('ArenaTackleSec'), 0.9)), foeTackleSec: Math.max(0.2, num_(configGet_('ArenaFoeTackleSec'), 1)), moveCdMul: Math.max(0.1, num_(configGet_('ArenaMoveCdMul'), 0.6)), actionTackleSec: Math.max(1, Math.min(2, num_(configGet_('ActionTackleSec'), 1.5))), actionMoveCdMul: Math.max(0.1, Math.min(1, num_(configGet_('ActionMoveCdMul'), 0.35))), speRef: Math.max(1, num_(configGet_('ArenaSpeRef'), 50)), speTop: Math.max(2, num_(configGet_('ArenaSpeTop'), 430)), speMinCd: Math.max(0.1, Math.min(0.95, num_(configGet_('ArenaSpeMinCd'), 0.6))), speMaxCd: Math.max(1.05, Math.min(5, num_(configGet_('ArenaSpeMaxCd'), 1.6))), moveRef: Math.max(10, num_(configGet_('ArenaMoveRef'), 110)), moveMin: Math.max(10, num_(configGet_('ArenaMoveMin'), 60)), moveMax: Math.max(20, num_(configGet_('ArenaMoveMax'), 170)), meleeRange: Math.max(0, num_(configGet_('ArenaMeleeRange'), 25)), chaseMul: Math.max(0.5, Math.min(3, num_(configGet_('ArenaChaseMul'), 1.25))), kiteMul: Math.max(0.1, Math.min(1.5, num_(configGet_('ArenaKiteMul'), 0.7))), kiteCap: Math.max(0.1, Math.min(1.5, num_(configGet_('ArenaKiteCap'), 0.85))), kiteSec: Math.max(0.2, num_(configGet_('ArenaKiteSec'), 2)), kiteRest: Math.max(0.1, num_(configGet_('ArenaKiteRest'), 1.5)), pushMul: Math.max(0.1, num_(configGet_('PushMul'), 2)), maxLevel: CFG.MAX_LEVEL, startLevel: CFG.START_LEVEL, xpBase: xpCfg_().base, xpGrowth: xpCfg_().growth, levelItem: CFG.LEVELUP_ITEM, invCapMax: CFG.INV_CAP_MAX, invBox: CFG.INV_BOX, invBoxPrice: CFG.INV_BOX_PRICE, invBoxStep: CFG.INV_BOX_STEP, invBase: CFG.INV_CAP },
+      cfg: { stageLvBase: stageLvBase_(), stageLvRate: stageLvRate_(), arenaCreepOff: arenaCfg_().creepOff, arenaBossTop: arenaCfg_().bossTop, arenaBossOff: arenaCfg_().bossOff, arenaStageStep: arenaCfg_().step, arenaLvRamp: arenaCfg_().ramp, damageFormulaDivisor: Math.max(0.000001, num_(configGet_('DamageFormulaDivisor'), 3)), damageLevelCoefficient: Math.max(0, num_(configGet_('DamageLevelCoefficient'), 2)), foeSpeMul: Math.max(0.2, Math.min(2, num_(configGet_('ArenaFoeSpeMul'), 0.85))), waveHeal: Math.max(0, Math.min(1, num_(configGet_('ArenaWaveHeal'), 0.2))), summonStatRate: (function () { var v = num_(configGet_('SummonStatRate'), 0.5); return v > 0 ? v : 0.5; })(), tackleSec: Math.max(0.2, num_(configGet_('ArenaTackleSec'), 0.9)), foeTackleSec: Math.max(0.2, num_(configGet_('ArenaFoeTackleSec'), 1)), moveCdMul: Math.max(0.1, num_(configGet_('ArenaMoveCdMul'), 0.6)), actionTackleSec: Math.max(1, Math.min(2, num_(configGet_('ActionTackleSec'), 1.5))), actionMoveCdMul: Math.max(0.1, Math.min(1, num_(configGet_('ActionMoveCdMul'), 0.35))), actionPhaseSec: Math.max(1, num_(configGet_('GcPhaseSec'), 10)), speRef: Math.max(1, num_(configGet_('ArenaSpeRef'), 50)), speTop: Math.max(2, num_(configGet_('ArenaSpeTop'), 430)), speMinCd: Math.max(0.1, Math.min(0.95, num_(configGet_('ArenaSpeMinCd'), 0.6))), speMaxCd: Math.max(1.05, Math.min(5, num_(configGet_('ArenaSpeMaxCd'), 1.6))), moveRef: Math.max(10, num_(configGet_('ArenaMoveRef'), 110)), moveMin: Math.max(10, num_(configGet_('ArenaMoveMin'), 60)), moveMax: Math.max(20, num_(configGet_('ArenaMoveMax'), 170)), meleeRange: Math.max(0, num_(configGet_('ArenaMeleeRange'), 25)), chaseMul: Math.max(0.5, Math.min(3, num_(configGet_('ArenaChaseMul'), 1.25))), kiteMul: Math.max(0.1, Math.min(1.5, num_(configGet_('ArenaKiteMul'), 0.7))), kiteCap: Math.max(0.1, Math.min(1.5, num_(configGet_('ArenaKiteCap'), 0.85))), kiteSec: Math.max(0.2, num_(configGet_('ArenaKiteSec'), 2)), kiteRest: Math.max(0.1, num_(configGet_('ArenaKiteRest'), 1.5)), pushMul: Math.max(0.1, num_(configGet_('PushMul'), 2)), maxLevel: CFG.MAX_LEVEL, startLevel: CFG.START_LEVEL, xpBase: xpCfg_().base, xpGrowth: xpCfg_().growth, levelItem: CFG.LEVELUP_ITEM, invCapMax: CFG.INV_CAP_MAX, invBox: CFG.INV_BOX, invBoxPrice: CFG.INV_BOX_PRICE, invBoxStep: CFG.INV_BOX_STEP, invBase: CFG.INV_CAP },
       typeIcons: typeIcons_(),
       assets: assetMap_(),
       evolutions: evoList_(mons),

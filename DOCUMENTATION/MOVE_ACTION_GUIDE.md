@@ -41,6 +41,13 @@ Không tự gán `sure`: metadata hiện có không đủ bằng chứng để k
 
 Đây là phân loại khởi điểm dựa vào Target, Range, Effect, CastTime và VFX; hãy rà lại các move có mô tả đặc biệt trước khi đổi quy tắc hoặc thêm ngoại lệ. Các công thức được Sheet tính và API đọc dưới dạng giá trị đã tính; code nhận các chuỗi enum viết thường trong bảng trên.
 
+## Luật trận 1vs1
+
+- Mở trận mọi chiêu (cả hai bên) phải hồi trước.
+- Sự kiện sân đấu như Champion: `GcPhaseSec` giây yên → `GcPhaseSec` giây sự kiện (bốc không lặp trong 7 sự kiện). Không kèm thời tiết, không dùng `GcDmgMul`.
+- Lối đánh của bot theo `Range_basic`: `<=30` áp sát, `<100` rỉa, còn lại pháp sư. Quá 60 giây không gây sát thương thì rỉa / pháp sư chuyển sang áp sát.
+- Minimon đã đấu bị khoá 24 giờ. Hòa được hoàn lượt (vẫn khoá).
+
 ## Điều khiển 1vs1
 
 - Đang niệm hoặc tung chiêu thì không bị hủy bởi hướng di chuyển; hướng bàn phím được giữ và tiếp tục sau khi chiêu hoàn tất. Click di chuyển bị bỏ qua trong lúc đang niệm.
@@ -54,7 +61,7 @@ Không tự gán `sure`: metadata hiện có không đủ bằng chứng để k
 ## Files thực thi
 
 - `minimongame/js_action.html`: input, né, bot, telegraph và đạn của trận 1vs1.
-- `minimongame/js_battle.html`: nhánh hit/cast áp dụng `ActionType` cho cả **1vs1** (`B.act`) và **Champion** (`B.mode === 'champion'`).
+- `minimongame/js_battle.html`: nhánh hit/cast áp dụng `ActionType` cho **1vs1** (`B.act`).
 - `minimongame/js_tsengine.html`, `minimongame/Tsengine.js`: xử lý `StaticRange` mới cho **Chiến thuật** (mode Static) và **Tháp thủ**. Dungeon (`js_dungeon.html`) không đọc `StaticRange`.
 - `minimongame/Code.js`, `minimongame/Players.js`, `minimongame/SetupSheet.js`: đọc cột Move và cấu hình Apps Script.
 - `vercel-app/src/lib/google-sheets.ts`, `vercel-app/src/app/api/call/route.ts`: đưa catalog/config chung vào frontend Vercel.

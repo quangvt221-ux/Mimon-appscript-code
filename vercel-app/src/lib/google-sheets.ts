@@ -402,7 +402,7 @@ function buildCatalog(sheets: Record<string, unknown[][]>) {
     ownGW: cfgNum('GcOwnGoldWin', 30), ownGL: cfgNum('GcOwnGoldLose', 10), ownXW: cfgNum('GcOwnXpWin', 40), ownXL: cfgNum('GcOwnXpLose', 15),
     atkGW: cfgNum('GcAtkGoldWin', 20), atkGL: cfgNum('GcAtkGoldLose', 5), atkXW: cfgNum('GcAtkXpWin', 40), atkXL: cfgNum('GcAtkXpLose', 12) };
   const stageModeCfg = { levelBase: cfgNum('StageLvBase', 5), levelRate: cfgNum('StageLvRate', 0.6), goldKillShare: battleRewardCfg.goldKillShare };
-  const actionCfg = { tackleSec: Math.max(1, Math.min(2, cfgNum('ActionTackleSec', 1.5))), moveCdMul: Math.max(0.1, Math.min(1, cfgNum('ActionMoveCdMul', 0.35))) };
+  const actionCfg = { tackleSec: Math.max(1, Math.min(2, cfgNum('ActionTackleSec', 1.5))), moveCdMul: Math.max(0.1, Math.min(1, cfgNum('ActionMoveCdMul', 0.35))), phaseSec: Math.max(1, cfgNum('GcPhaseSec', 10)) };
   const raidData: any = RaidEngine.parseSheets({ config: sheets.RaidConfig, events: sheets.RaidEvents, items: sheets.RaidItems, enemies: sheets.RaidEnemies, catalog: sheets.Raid });
   const raidCfg = { on: cfgNum('RaidEnable', 1) > 0, minSec: cfgNum('RaidMinSec', 600, 60), maxSec: raidData.cfg.maxDurationSec,
     squad: Math.max(1, Math.round(cfgNum('RaidSquad', 3, 1))), hpMul: cfgNum('RaidHpMul', 1, 0.01),

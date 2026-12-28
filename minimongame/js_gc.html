@@ -332,28 +332,29 @@ var GC_EVENTS=[
   {k:'tackle4',n:'CUỒNG TACKLE',c:'#ffd86b',d:'Đòn Tackle gây sát thương gấp 4'},
   {k:'heal',n:'HỒI SINH LỰC',c:'#6fdc8c',d:'Cả hai hồi 50% máu tối đa'}];
 function gcDmgMul(isTackle){
-  var g=B&&B.gc;if(!g)return 1;
+  var g=B&&(B.gc||B.evs);if(!g)return 1;
   var ev=g.ev,m=g.dmgMul||1;
   return !ev?m:m*(ev.k==='dmg2'?2:(ev.k==='tackle4'&&isTackle?4:1));
 }
 function gcUnits(){return B.units.concat(B.creeps).filter(alive)}
 function gcPhaseStart(n){
-  var g=B.gc;g.phase=n;g.ev=null;
+  var g=B.gc||B.evs;g.phase=n;g.ev=null;      /* B.gc = Champion, B.evs = sự kiện của 1vs1 (noWx: không thời tiết) */
   gcUnits().forEach(function(u){u.gcEdgeT=0});
   if(n%2===0){      /* pha thời tiết */
+    if(g.noWx)return;
     var codes=Object.keys(wxRules()),last=g.wx;
     if(codes.length>1)codes=codes.filter(function(c){return c!==last});
     if(codes.length){g.wx=codes[Math.floor(Math.random()*codes.length)];weatherStart(null,{wx:g.wx,time:g.phaseSec})}
     return;
   }
-  if(B.weather)weatherEnd(null,false);
+  if(B.weather&&!g.noWx)weatherEnd(null,false);
   if(!g.bag.length)g.bag=GC_EVENTS.slice();      /* bốc không lặp cho tới khi hết 7 sự kiện */
   g.ev=g.bag.splice(Math.floor(Math.random()*g.bag.length),1)[0];
   playSfx('wave');
   if(g.ev.k==='heal')gcUnits().forEach(function(u){healUnit(u,u.maxhp*GC_HEAL_PCT)});
 }
 function gcTick(dt){
-  var g=B.gc,n=Math.floor(B.t/g.phaseSec);
+  var g=B.gc||B.evs,n=Math.floor(B.t/g.phaseSec);
   if(n!==g.phase)gcPhaseStart(n);
   var ev=g.ev;if(!ev)return;
   var bx=arenaBox(),cx=(bx.l+bx.r)/2,cy=(bx.t+bx.b)/2;
@@ -373,7 +374,7 @@ function gcTick(dt){
 }
 /* Tên sự kiện cỡ lớn + mô tả nhỏ ở đầu sân; dải gai / vòng hút đẩy vẽ trên canvas */
 function gcDrawOverlay(){
-  var g=B.gc;if(!g||B.over)return;
+  var g=B.gc||B.evs;if(!g||B.over)return;
   var ev=g.ev,bx=arenaBox(),left=Math.max(1,Math.ceil(g.phaseSec-(B.t%g.phaseSec)));
   ctx.save();ctx.textAlign='center';ctx.textBaseline='alphabetic';
   if(ev&&ev.k==='spike'){

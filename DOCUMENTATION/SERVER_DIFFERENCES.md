@@ -43,6 +43,8 @@ Tài liệu này là bản tóm tắt chung để hai người cùng phát tri�
 Mỗi tài khoản có tối đa 5 lượt, hồi 1 lượt sau mỗi 2 giờ; Apps Script lưu trên sheet người chơi, Vercel lưu trong Supabase. Mức Common/Rare/Ultra/Legend tương ứng Dễ/Vừa/Khó/Khủng bố; thắng lần lượt nhận 20/50/100/150 vàng. Đối thủ được ghép ngẫu nhiên theo rarity.
 
 - Logic trận chạy tại trình duyệt trong nguồn `minimongame/`; cả Apps Script và build Vercel dùng chung frontend này.
+- Cả hai bên khoá Minimon 24 giờ sau trận và hoàn lượt khi hòa. Apps Script lưu khoá ở sheet `ActionLock`; Vercel suy ra từ `action_battles` (không cần migration mới). Trận hòa được lưu trên Vercel là `quit`.
+- Chống gửi lặp khi bắt đầu trận: Vercel dùng cột `request_id`; Apps Script dùng `CacheService` trong 10 phút.
 - Thông số thi triển chiêu nằm trong các cột `ActionType`, `ActionSpeed`, `ActionRadius` của tab `Move`; cooldown trận lấy `ActionTackleSec` và `ActionMoveCdMul` từ `Config`.
 - Vercel bootstrap cần chuyển tiếp các key Config đó từ catalog Google Sheets; không lưu các giá trị này theo người chơi.
 - Xem [MOVE_ACTION_GUIDE.md](MOVE_ACTION_GUIDE.md) để biết enum và hành vi chi tiết.
