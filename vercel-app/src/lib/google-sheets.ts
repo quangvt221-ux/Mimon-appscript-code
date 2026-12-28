@@ -4,7 +4,7 @@ import { tdParseMap } from './game-engines.generated.js';
 
 const SHEET_ID = process.env.GAME_SPREADSHEET_ID || '1Ql9KiPPXTg1Fq5542O3d7vOiSieX_od49AWSRY99mr0';
 const SCOPE = 'https://www.googleapis.com/auth/spreadsheets.readonly';
-const SHEETS = ['Config', 'Minimon', 'Move', 'TypeChart', 'Stage', 'Item', 'Evolution', 'Learn', 'Movesheet', 'Asset', 'AssetDuo', 'Ability', 'AbilityOnly', 'Weather', 'RaidConfig', 'RaidEvents', 'RaidItems', 'RaidEnemies', 'Raid', 'PhongHuanLuyen', 'TD', 'SpecialType'];
+const SHEETS = ['Config', 'Minimon', 'Move', 'TypeChart', 'Stage', 'Item', 'Evolution', 'Learn', 'Asset', 'AssetDuo', 'Ability', 'AbilityOnly', 'Weather', 'RaidConfig', 'RaidEvents', 'RaidItems', 'RaidEnemies', 'Raid', 'PhongHuanLuyen', 'TD', 'SpecialType'];
 const TYPES = ['Normal', 'Fire', 'Water', 'Electric', 'Grass', 'Ice', 'Fighting', 'Poison', 'Ground', 'Flying', 'Psychic', 'Bug', 'Rock', 'Ghost', 'Dragon', 'Dark', 'Steel', 'Fairy'];
 
 let tokenCache: { value: string; expiresAt: number } | null = null;
@@ -311,20 +311,9 @@ function buildCatalog(sheets: Record<string, unknown[][]>) {
       (movePool[monId] ||= []).push(moveId);
       if (entry.level > 0) (moveLearnLevels[monId] ||= {})[moveId] = entry.level;
     });
-  } else {
-    const matrix = sheets.Movesheet || [];
-    const hasMatrix = matrix.length >= 3 && matrix[1].length >= 3;
-    if (hasMatrix) for (let col = 2; col < matrix[1].length; col++) {
-      const monId = text(matrix[1][col]); if (!monId) continue;
-      for (let row = 2; row < matrix.length; row++) {
-        const mark = text(matrix[row][col]).toLowerCase(), moveId = text(matrix[row][1]);
-        if (!moveId || (mark !== 'x' && !/^[1-9][0-9]*$/.test(mark))) continue;
-        (movePool[monId] ||= []).push(moveId);
-        if (/^[1-9][0-9]*$/.test(mark)) (moveLearnLevels[monId] ||= {})[moveId] = Number(mark);
-      }
-    }
   }
-  const hasMovesheet = hasLearn || (sheets.Movesheet || []).length >= 3;
+  // Quyền học chiêu chỉ lấy từ sheet Learn (sheet Movesheet đã bỏ). Tên cờ giữ nguyên để client cũ dùng tiếp.
+  const hasMovesheet = hasLearn;
 
   const abilities = records(sheets.Ability).filter((row) => text(field(row, 'ID'))).map((row) => ({ id: text(field(row, 'ID')),
     ten: text(field(row, 'Ten')), mota: text(field(row, 'MoTa')), effect: abilityEffect(row), modeFx: abilityModeEffects(row), rule: text(field(row, 'Rule')),
