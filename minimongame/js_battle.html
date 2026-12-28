@@ -464,7 +464,7 @@ function calcDamageRequest(a,d,power,type,isTackle,critB,cat,tags,fx,weatherPowP
     abilityMultiplier:ab.mul,
     itemMultiplier:hd,
     moveMultiplier:parts.move*(1+(Number(dbyPct)||0)/100),
-    gameMechanicMultiplier:(actionMul==null?1:actionMul)*(targetMul==null?1:targetMul)*(B&&B.gc?gcDmgMul(isTackle):1)      /* sự kiện Champion (js_gc.html) */
+    gameMechanicMultiplier:(actionMul==null?1:actionMul)*(targetMul==null?1:targetMul)*(B&&(B.gc||B.evs)?gcDmgMul(isTackle):1)      /* sự kiện Champion (js_gc.html) */
   };
   var req={
     requestId:arenaDamageId(),source:'MOVE',mode:fixedAmount==null?'NORMAL':'FIXED',damageType:damageType,
@@ -1027,7 +1027,7 @@ function hitCommitOutcome(ctx,r,options){
   }
   d.hurtT=.25;playSfx(r.crit?'crit':r.mult>1?'superhit':'hit');
   if(JUICE.on&&!isTackle){var big=r.dmg>=d.maxhp*.25;if(r.crit||r.mult>1||big){B.hitstop=big&&r.crit?.1:.06;B.shake=Math.min(1,(B.shake||0)+(r.crit?.6:.35))}}
-  if(a&&a.side==='p'){a.dmg+=r.dmg;dmgBy(a,isTackle?'Đòn thường':((mv&&mv.name)||'Đòn thường'),r.dmg)}
+  if(a&&(a.side==='p'||(B&&B.act))){a.dmg+=r.dmg;dmgBy(a,isTackle?'Đòn thường':((mv&&mv.name)||'Đòn thường'),r.dmg)}
   if(d.side==='p')d.taken=(d.taken||0)+r.dmg;
   floater(d.x+rnd(-10,10),d.y-d.r-8,String(r.dmg),'#ffffff',18,{kind:d.side==='p'?'taken':'dealt',crit:r.crit,mult:r.mult,bc:tcol(type)});
   if(r.mult===0&&r.dmg===0)floater(d.x,d.y-d.r-30,'MIỄN NHIỄM','#cfd8ea',12);

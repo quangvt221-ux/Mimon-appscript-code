@@ -658,18 +658,36 @@ export async function POST(request: NextRequest) {
         easy: { rarity: 'Common', reward: 20 }, medium: { rarity: 'Rare', reward: 50 },
         hard: { rarity: 'Ultra', reward: 100 }, terror: { rarity: 'Legend', reward: 150 },
       };
-      if (fn === 'actionInfo') {
+      // Khoá 24 giờ theo từng Minimon, suy ra từ các trận đã kết thúc (giống sheet ActionLock bên Apps Script).
+      const actionCooldowns = async () => {
+        const { data, error } = await db.from('action_battles').select('instance_id,ended_at')
+          .eq('player_id', session.player_id).neq('status', 'active')
+          .gt('ended_at', new Date(now.getTime() - 86_400_000).toISOString());
+        if (error) throw new Error(error.message);
+        const until: Record<string, number> = {};
+        for (const row of data || []) {
+          const at = Date.parse(row.ended_at) + 86_400_000, id = String(row.instance_id);
+          if (at > (until[id] || 0)) until[id] = at;
+        }
+        return Object.entries(until).map(([iid, at]) => ({ iid, until: at }));
+      };
+      const actionTickets = async () => {
         const { data: player, error } = await db.from('players').select('action_tickets,action_ticket_at').eq('id', session.player_id).single();
         if (error || !player) throw new Error(error?.message || 'Không tìm thấy người chơi.');
-        let tickets = Math.max(0, Math.min(5, Number(player.action_tickets ?? 5)));
+        const stored = Math.max(0, Math.min(5, Number(player.action_tickets ?? 5)));
+        let tickets = stored;
         let anchor = Date.parse(player.action_ticket_at || '') || now.getTime();
         if (tickets < 5) {
           const gained = Math.floor(Math.max(0, now.getTime() - anchor) / 7200_000);
           tickets = Math.min(5, tickets + gained);
           anchor = tickets === 5 ? now.getTime() : anchor + gained * 7200_000;
         } else anchor = now.getTime();
-        return NextResponse.json({ success: true, tickets, maxTickets: 5, regenMs: 7200_000,
-          nextAt: tickets < 5 ? anchor + 7200_000 : 0, serverNow: now.getTime() });
+        return { stored, state: { tickets, maxTickets: 5, regenMs: 7200_000,
+          nextAt: tickets < 5 ? anchor + 7200_000 : 0, serverNow: now.getTime() } };
+      };
+      if (fn === 'actionInfo') {
+        const { state } = await actionTickets();
+        return NextResponse.json({ success: true, ...state, cooldowns: await actionCooldowns() });
       }
       if (fn === 'actionStart') {
         const instanceId = String(args[1] || ''), tierKey = String(args[2] || ''), tier = tierInfo[tierKey];
@@ -682,6 +700,25 @@ export async function POST(request: NextRequest) {
         const pool = (catalog.minimon || []).filter((mon: Record<string, any>) => String(mon.doHiem || '').toLowerCase() === tier.rarity.toLowerCase());
         if (!pool.length) throw new Error(`Chưa có đối thủ hạng ${tier.rarity} trong catalog.`);
         const foe = pool[Math.floor(Math.random() * pool.length)];
+        // Gửi lặp cùng mã yêu cầu thì để RPC trả lại đúng trận cũ; trận mới phải qua kiểm tra trận dở và khoá 24 giờ.
+        const { data: repeat, error: repeatError } = await db.from('action_battles').select('run_id')
+          .eq('player_id', session.player_id).eq('request_id', requestId).maybeSingle();
+        if (repeatError) throw new Error(repeatError.message);
+        if (!repeat) {
+          const { data: open, error: openError } = await db.from('action_battles').select('run_id,started_at')
+            .eq('player_id', session.player_id).eq('status', 'active');
+          if (openError) throw new Error(openError.message);
+          if ((open || []).some((run: Record<string, any>) => now.getTime() - Date.parse(run.started_at) < 600_000)) {
+            throw new Error('Bạn đang có trận 1vs1 chưa kết thúc.');
+          }
+          if (open?.length) {
+            const { error: closeError } = await db.from('action_battles').update({ status: 'quit', ended_at: now.toISOString() })
+              .eq('player_id', session.player_id).eq('status', 'active');
+            if (closeError) throw new Error(closeError.message);
+          }
+          const locked = (await actionCooldowns()).find((item) => item.iid === instanceId);
+          if (locked) throw new Error(`Minimon đang hồi sau trận 1vs1. Có thể đấu lại sau ${Math.ceil((locked.until - now.getTime()) / 60_000)} phút.`);
+        }
         const { data, error } = await db.rpc('action_battle_start', {
           p_player_id: session.player_id,
           p_instance_id: instanceId,
@@ -690,12 +727,25 @@ export async function POST(request: NextRequest) {
           p_request_id: requestId,
         });
         if (error || !data) throw new Error(error?.message || 'Không thể bắt đầu trận 1vs1.');
-        return NextResponse.json({ ...data, foeId: data.foeId || foe.id });
+        return NextResponse.json({ ...data, foeId: data.foeId || foe.id, cooldowns: await actionCooldowns() });
       }
       const runId = String(args[1] || ''), outcome = String(args[2] || '').toLowerCase();
-      const { data, error } = await db.rpc('action_battle_finish', { p_player_id: session.player_id, p_run_id: runId, p_outcome: outcome });
+      // Hòa: RPC ghi trận là 'quit' (không cần migration), sau đó hoàn lại lượt đúng một lần.
+      const draw = outcome === 'draw';
+      const { data, error } = await db.rpc('action_battle_finish', { p_player_id: session.player_id, p_run_id: runId, p_outcome: draw ? 'quit' : outcome });
       if (error || !data) throw new Error(error?.message || 'Không thể kết thúc trận 1vs1.');
-      return NextResponse.json(data);
+      let refunded = false;
+      if (draw && !data.duplicate) {
+        const { stored } = await actionTickets();
+        if (stored < 5) {
+          const { error: refundError } = await db.from('players').update({ action_tickets: stored + 1 })
+            .eq('id', session.player_id).eq('action_tickets', stored);
+          if (refundError) throw new Error(refundError.message);
+          refunded = true;
+        }
+      }
+      const { state } = await actionTickets();
+      return NextResponse.json({ ...data, ...state, result: draw ? 'draw' : data.result, refunded, cooldowns: await actionCooldowns() });
     }
     if (fn === 'saveTeam') {
       const ids = Array.isArray(args[1]) ? args[1].map(String) : [];
@@ -1776,7 +1826,7 @@ export async function POST(request: NextRequest) {
       danCfg: catalog.trainingCfg ? { pct: catalog.trainingCfg.danPct, per: catalog.trainingCfg.danPerStat, total: catalog.trainingCfg.danTotal } : null,
       evoBonus: catalog.evolutionCfg?.bonus ?? 0.1,
       cfg: { maxLevel: 50, startLevel: 5, xpBase: 100, xpGrowth: 30, invCapMax: 2000, invBox: 16, invBoxPrice: 500, invBoxStep: 250, invBase: 16,
-        actionTackleSec: catalog.actionCfg?.tackleSec ?? 1.5, actionMoveCdMul: catalog.actionCfg?.moveCdMul ?? 0.35,
+        actionTackleSec: catalog.actionCfg?.tackleSec ?? 1.5, actionMoveCdMul: catalog.actionCfg?.moveCdMul ?? 0.35, actionPhaseSec: catalog.actionCfg?.phaseSec ?? 10,
         stageLvBase: catalog.arenaCfg?.stageLvBase ?? 5, stageLvRate: catalog.arenaCfg?.stageLvRate ?? .6,
         arenaCreepOff: catalog.arenaCfg?.creepOff ?? -3, arenaBossTop: catalog.arenaCfg?.bossTop ?? 2,
         arenaBossOff: catalog.arenaCfg?.bossOff ?? 0, arenaStageStep: catalog.arenaCfg?.stageStep ?? 1, arenaLvRamp: catalog.arenaCfg?.ramp ?? 0,
