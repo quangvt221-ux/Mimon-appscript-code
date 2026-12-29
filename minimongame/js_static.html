@@ -83,6 +83,7 @@ var TS_TERR = { M: ['🪨', 'Tường: không đi vào được'], N: ['〰', '�
     '.tfl{position:absolute;z-index:9;pointer-events:none;font-family:var(--f-num);font-weight:900;font-size:calc(var(--cs)*.42);text-shadow:0 2px 0 #000,0 0 6px #000;transform:translate(-50%,-50%);animation:tsFl .95s ease-out forwards;white-space:nowrap}'+
     '.tfl.hit{font-size:calc(var(--cs)*.52);animation:tsNum .95s ease-out forwards}.tfl.hit.crit{font-size:calc(var(--cs)*.76);z-index:10;-webkit-text-stroke:1px #ffe45e}'+
     '.tsfxc{position:absolute;z-index:8;pointer-events:none}.tsb.iso #tsb-fx>.tsfxc{z-index:60}.tsb.iso #tsb-fx>.tfx{z-index:61}.tsb.iso #tsb-fx>.tfl{z-index:62}'+      /* 3D: ô và Minimon có z-index tới ~40 */
+    '.tsflash{position:absolute;inset:0;z-index:200;pointer-events:none;opacity:0;border-radius:10px}'+
     '@keyframes tsNum{0%{opacity:0;scale:.4;margin-top:0}10%{opacity:1;scale:1.55;margin-top:calc(var(--cs)*-.35)}24%{scale:1;margin-top:calc(var(--cs)*-.55)}70%{opacity:1;margin-top:calc(var(--cs)*-.6)}100%{opacity:0;scale:.9;margin-top:calc(var(--cs)*-.3)}}'+
     '@keyframes tsFl{0%{opacity:0;margin-top:0}12%{opacity:1}100%{opacity:0;margin-top:calc(var(--cs)*-.9)}}'+
     '.tsbn{position:fixed;left:0;right:0;top:34%;z-index:70;pointer-events:none;display:grid;place-items:center;opacity:0}.tsbn b{font-family:var(--f-display);font-size:clamp(28px,9vw,52px);letter-spacing:.06em;padding:8px 36px;color:#fff;text-shadow:0 3px 0 #0006;border-radius:6px;width:100%;text-align:center}'+
@@ -340,6 +341,7 @@ function tsOpen(st, D) {
   isoLoad(); tsBuildBoard(); tsLayout(); tsHud(); tsPanel(); isoRefresh();
   tsLog('Bắt đầu: <b>' + esc(D.stage.ten || 'Chiến thuật') + '</b>', 'ph'); tsLog('Lượt ' + st.turn + ' · PLAYER PHASE', 'ph');
   if (!TS.raf) TS.raf = requestAnimationFrame(tsDrawLoop);
+  try { AUDIO_CONFIG.sfx.tsHeavy = [{ w: 'sine', f0: 130, f1: 36, d: .3, v: .9 }, { w: 'noise', f0: 700, f1: 60, d: .2, v: .55 }]; } catch (e) { }      // tiếng trúng trầm
   try { if (typeof preloadMoveFx === 'function') { var ids = []; Object.keys(D.mons || {}).forEach(function (k) { ids.push(D.mons[k].move1, D.mons[k].move2); }); st.units.forEach(function (u) { (u.mv || []).forEach(function (m) { ids.push(m.id); }); }); preloadMoveFx(ids.filter(function (id, n) { return id && ids.indexOf(id) === n; }).slice(0, 60)); } } catch (e) { }
   window.addEventListener('resize', tsLayout);
   tsAssetsWatch();
@@ -1392,7 +1394,7 @@ function tsStrikeFor(e, evs, i) {
     var x = evs[k], t = x.t === 'miss' ? x.tgt : (x.t === 'dmg' ? x.who : null); if (t != null && t !== a.who && g.v[t] && tgts.indexOf(t) < 0) tgts.push(t);
   }
   if (JUICE.on) { try { var plan = tsFxPlan(a, tgts); at = plan.at; if (!plan.melee) lunge = .14; } catch (err) { try { console.warn('tsfx', err); } catch (x2) { } } }
-  var stop = !JUICE.on || e.t !== 'dmg' || !e.n ? 0 : (e.crit ? TS_HIT.crit : TS_HIT.stop), d = tsDir(a.who, tgt), total = at + stop + TS_HIT.out;
+  var stop = !JUICE.on || e.t !== 'dmg' || !e.n ? 0 : (e.ko ? TS_KO.stop : (e.crit ? TS_HIT.crit : TS_HIT.stop)), d = tsDir(a.who, tgt), total = at + stop + TS_HIT.out;
   tsSet(a.who, 'attack', tsPosOf(tgt));
   tsAnim(tsSp(a.who), [{ translate: '0px 0px', offset: 0 }, { translate: tsXY(d, -.16), offset: Math.min(TS_HIT.back, at * .6) / total, easing: 'ease-in' }, { translate: tsXY(d, -.16), offset: Math.max(Math.min(TS_HIT.back, at * .6), at - 70) / total, easing: 'ease-in' }, { translate: tsXY(d, lunge), offset: at / total }, { translate: tsXY(d, lunge), offset: (at + stop) / total, easing: 'ease-out' }, { translate: '0px 0px', offset: 1 }], total);
   return { who: a.who, tgt: tgt, stop: stop, dir: d, at: at };
@@ -1401,16 +1403,17 @@ function tsImpact(h, e) {
   if (!JUICE.on || !e.n) return;
   var now = performance.now(), ms = h.stop / (TS.g.fast ? 2.2 : 1);
   [h.who, h.tgt].forEach(function (id) { var v = TS.g.v[id]; if (v) { v.hs = now + ms; v.t0 += ms; } });      // đứng khung hình
-  var kb = e.crit || e.ko ? .34 : .2, total = h.stop + 210;
+  var kb = e.crit || e.ko ? .34 : .2, total = h.stop + (e.ko ? 420 : 210);
   tsAnim(tsSp(h.tgt), [{ translate: '0px 0px', filter: 'brightness(0) invert(1)', offset: 0 }, { translate: '0px 0px', filter: 'brightness(0) invert(1)', offset: h.stop / total }, { translate: tsXY(h.dir, kb), filter: 'brightness(2)', offset: (h.stop + 60) / total, easing: 'ease-out' }, { translate: '0px 0px', filter: 'brightness(1)', offset: 1 }], total);
 }
 /* ---- Hiệu ứng theo chiêu (#0028): vệt chém / đạn bay / lan vùng / hạt theo hệ, dùng lại VFX của sheet Move (Timeline, VfxCast-Proj-Hit, mặc định theo hệ) ----
    Lớp trình bày thuần: vẽ trên 1 canvas phủ bàn (#tsb-fx). Thiếu ảnh / lỗi dữ liệu thì rơi về hình vẽ sẵn, không ảnh hưởng lượt đánh. */
 var TSFX = { list: [], raf: 0, cv: null };
-function tsFxAdd(s, e, fn) { TSFX.list.push({ t0: performance.now(), s: s, e: e, fn: fn, sc: TS.g.fast ? 2.2 : 1, g: TS.g }); if (!TSFX.raf) TSFX.raf = requestAnimationFrame(tsFxLoop); }
+function tsFxAdd(s, e, fn) { TSFX.list.push({ t: 0, last: performance.now(), s: s, e: e, fn: fn, sc: TS.g.fast ? 2.2 : 1, g: TS.g }); if (!TSFX.raf) TSFX.raf = requestAnimationFrame(tsFxLoop); }
 function tsFxLoop() {
   var g = TS.g, box = $('#tsb-fx'), b = $('#tsb'), now = performance.now();
-  TSFX.list = TSFX.list.filter(function (f) { return f.g === g && (now - f.t0) * f.sc < f.e; });
+  var k = now < (TSFX.slow || 0) ? .35 : 1;      // hạ gục: chậm lại một nhịp
+  TSFX.list = TSFX.list.filter(function (f) { f.t += Math.max(0, now - f.last) * f.sc * k; f.last = now; return f.g === g && f.t < f.e; });
   var cv = TSFX.cv;
   if (!TSFX.list.length || !g || !box || !b) { if (cv) cv.remove(); TSFX.cv = null; TSFX.raf = 0; return; }
   if (!cv || cv.parentNode !== box) { if (cv) cv.remove(); cv = TSFX.cv = document.createElement('canvas'); cv.className = 'tsfxc'; box.appendChild(cv); }
@@ -1418,7 +1421,7 @@ function tsFxLoop() {
   if (cv._w !== W || cv._h !== H) { cv._w = W; cv._h = H; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cv.style.cssText = 'left:' + (-m) + 'px;top:' + (-m) + 'px;width:' + W + 'px;height:' + H + 'px'; }
   var c = cv.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cv.width, cv.height); c.setTransform(dpr, 0, 0, dpr, m * dpr, m * dpr);
   TSFX.list.forEach(function (f) {
-    var t = (now - f.t0) * f.sc; if (t < f.s) return;
+    var t = f.t; if (t < f.s) return;
     c.save(); try { f.fn(c, Math.min(1, (t - f.s) / (f.e - f.s)), t - f.s); } catch (e) { try { console.warn('tsfx', e); } catch (x) { } } c.restore();
   });
   TSFX.raf = requestAnimationFrame(tsFxLoop);
@@ -1554,6 +1557,27 @@ function tsFxAura(uid, mvId, type) {
   tsFxRing(pt, col, 0, 1); tsFxRing(pt, col, 160, 1.1);
   tsFxAdd(0, 700, function (c, p) { c.globalAlpha = 1 - p; c.fillStyle = col; for (var i = 0; i < 12; i++) { c.beginPath(); c.arc(pt.x + (tsFxRnd(i, 3) - .5) * cs, pt.y + cs * .4 - p * cs * (.6 + tsFxRnd(i, 5)), cs * .05 + tsFxRnd(i, 7) * cs * .04, 0, 6.283); c.fill(); } });
 }
+/* ---- Khoảnh khắc lớn (#0029): hạ gục chậm lại + camera nhích gần; khắc hệ / chí mạng loé màu hệ + tiếng trầm ---- */
+var TS_KO = { stop: 280, slow: 300 };
+function tsFlash(bg, ms) {
+  var box = document.querySelector('#tsg .tsg-bw'); if (!box) return;
+  var d = document.createElement('div'); d.className = 'tsflash'; d.style.background = bg; box.appendChild(d); tsAnim(d, [{ opacity: 0 }, { opacity: 1, offset: .18 }, { opacity: 0 }], ms);
+  setTimeout(function () { d.remove(); }, ms / (TS.g.fast ? 2.2 : 1) + 30);
+}
+function tsBig(e) {
+  var g = TS.g; if (!JUICE.on || !e.n) return;
+  if (!(e.ko || e.crit || e.mult > 1)) return;
+  playSfx('tsHeavy');
+  if (!e.ko) { tsFlash('radial-gradient(circle, transparent 35%, ' + tcol(g.curType || 'Normal') + 'aa 100%)', 320); return; }
+  var now = performance.now(), sc = g.fast ? 2.2 : 1; if (now - (g.koT || 0) < 700 / sc) return; g.koT = now;
+  TSFX.slow = now + TS_KO.slow / sc;
+  tsFlash('radial-gradient(circle, transparent 25%, #000b 100%)', 620);
+  var pos = tsPosOf(e.who), b = $('#tsb');
+  if (TS.cam && b && b.animate) {
+    tsCamGo([pos], 'c'); var pt = tsFxPt(pos); b.style.transformOrigin = pt.x + 'px ' + pt.y + 'px';
+    tsAnim(b, [{ scale: 1 }, { scale: 1.16, offset: .2 }, { scale: 1.16, offset: .7 }, { scale: 1 }], 700);
+  }
+}
 function tsHurt(uid) { var t = tsTok(uid); if (t) { t.classList.add('hurt'); setTimeout(function () { t.classList.remove('hurt'); }, 300); } }
 function tsHp(uid, hp) { var v = TS.g.v[uid]; if (v) { v.hp = hp; tsOv(uid); tsTeamPaint(); } }
 function tsPosOf(uid) { var v = TS.g.v[uid]; return v ? v.pos : 0; }
@@ -1577,13 +1601,13 @@ function tsEv(e) {
     }
     case 'aim': tsSword(e.tgt, 600); tsSet(e.who, 'attack', tsPosOf(e.tgt)); tsBlast(tsPosOf(e.tgt), g.curType); return 340;
     case 'dmg':
-      tsFloat(tsPosOf(e.who), (e.crit ? '💥' : '') + e.n, e.mult > 1 ? '#ff9b5a' : (e.mult < 1 ? '#9aa7bd' : '#fff'), JUICE.on ? (e.crit ? 'hit crit' : 'hit') : ''); tsHurt(e.who); tsSet(e.who, 'hurt'); tsHp(e.who, e.hp); playSfx(e.crit ? 'hit' : 'tackle');
+      tsFloat(tsPosOf(e.who), (e.crit ? '💥' : '') + e.n, e.mult > 1 ? '#ff9b5a' : (e.mult < 1 ? '#9aa7bd' : '#fff'), JUICE.on ? (e.crit ? 'hit crit' : 'hit') : ''); tsHurt(e.who); tsSet(e.who, 'hurt'); tsHp(e.who, e.hp); playSfx(!JUICE.on ? (e.crit ? 'hit' : 'tackle') : (e.ko ? 'kill' : (e.crit ? 'crit' : (e.mult > 1 ? 'superhit' : 'tackle')))); tsBig(e);
       tsShake(e.crit || e.ko || e.mult > 1);
       tsLog('→ ' + tsNm(e.who) + ' <span class="dm">−' + e.n + ' HP</span>' + (e.crit ? ' 💥 chí mạng' : '') + (e.mult > 1 ? ' · hiệu quả' : (e.mult === 0 ? ' · vô hiệu' : (e.mult < 1 ? ' · ít hiệu quả' : ''))) + (e.dby ? ' · +' + e.dby + '% dame' : '') + ' <small>(' + Math.max(0, Math.round(e.hp)) + ' HP)</small>', 'sub');
       if (e.dby) setTimeout(function () { tsFloat(tsPosOf(e.who), '+' + e.dby + '% dame', '#ff9ac8'); }, 100);
       if (e.mult > 1) setTimeout(function () { tsFloat(tsPosOf(e.who), 'Hiệu quả!', '#ffb04a'); }, 160); else if (e.mult < 1 && e.mult > 0) setTimeout(function () { tsFloat(tsPosOf(e.who), 'Ít hiệu quả', '#9aa7bd'); }, 160);
       if (e.ko) setTimeout(function () { tsFloat(tsPosOf(e.who), 'K.O.!', '#ff4d4d'); }, 160); else if (e.extra) setTimeout(function () { tsFloat(tsPosOf(e.who), '% máu', '#ff9ac8'); }, 160); else if (e.again) setTimeout(function () { tsFloat(tsPosOf(e.who), 'Đòn thêm ×' + (e.again + 1), '#ffe45e'); }, 160);
-      return 480;
+      return e.ko && JUICE.on ? 760 : 480;
     case 'clear': tsFloat(tsPosOf(e.who), e.all ? 'XÓA HIỆU ỨNG' : 'THANH TẨY', '#9fe3ff'); tsOv(e.who); tsLog('→ ' + tsNm(e.who) + (e.all ? ' bị xóa mọi hiệu ứng' : ' được thanh tẩy'), 'sub'); return 300;
     case 'heal': tsFloat(tsPosOf(e.who), '+' + e.n, '#7dffa0'); tsHp(e.who, e.hp); playSfx('buff'); tsLog('→ ' + tsNm(e.who) + ' <span class="hl2">+' + e.n + ' HP</span>', 'sub'); return 380;
     case 'dot': case 'recoil': case 'confused': tsFloat(tsPosOf(e.who), '-' + e.n, e.code === 'poison' ? '#c58bff' : '#ff9b5a'); tsHurt(e.who); tsSet(e.who, 'hurt'); tsHp(e.who, e.hp); tsLog(tsNm(e.who) + ' <span class="dm">−' + e.n + ' HP</span> ' + (e.t === 'dot' ? (e.code === 'poison' ? '(nhiễm độc)' : '(bỏng)') : (e.t === 'recoil' ? '(phản lực)' : '(rối loạn, tự đánh mình)')), 'sub'); return 380;
@@ -1618,7 +1642,7 @@ function tsEv(e) {
     }
     case 'faint': {      // giữ lại frame cuối của die trên bản đồ; chỉ mất khi có Minimon khác đi vào ô
       var t2 = tsTok(e.who), o2 = tsOvEl(e.who); tsSet(e.who, 'die'); if (t2) t2.classList.add('dead'); if (o2) o2.remove();
-      playSfx('miss'); tsLog(tsNm(e.who) + ' <span class="ko">gục ngã!</span>', 'sub'); return 560;
+      playSfx(JUICE.on ? 'ko' : 'miss'); tsLog(tsNm(e.who) + ' <span class="ko">gục ngã!</span>', 'sub'); return 560;
     }
     case 'drop': (e.items || []).forEach(function (x) { tsItemAdd(x, true); }); playSfx('buff');
       tsLog('🎁 Item rơi: ' + (e.items || []).map(function (x) { return '<b>' + esc(tsItemName(x.id)) + '</b> (' + tsCellName(x.pos) + ')'; }).join(', '), 'sub'); return 420;
