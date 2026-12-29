@@ -398,20 +398,21 @@ function tsCamApply(instant) {
   b.style.translate = Math.round(TS.cam.x) + 'px ' + Math.round(TS.cam.y) + 'px';
   if (instant) { void b.offsetWidth; b.style.transition = ''; }
 }
-/* Đưa các ô vào khung. dead=true: giữ trong khung giữa (đang đi/đánh). dead=false: chỉ cần còn thấy trên màn (chạm chọn: không làm trôi ô định bấm). */
+/* Đưa các ô vào khung. dead='c': đưa vào giữa (con đang tới lượt). dead=true: giữ trong khung giữa (đang đi/đánh). dead=false: chỉ cần còn thấy trên màn (chạm chọn: không làm trôi ô định bấm). */
 function tsCamGo(cells, dead, instant) {
   var g = TS.g, v = $('#tsvp'); if (!g || !TS.cam || !v || !cells.length || (TS.drag && TS.drag.on) || (TS.pan && TS.pan.on)) return false;
   var xs = [], ys = []; cells.forEach(function (p) { var c = tsCtr(tsCell(p)); xs.push(c[0]); ys.push(c[1]); });
   var w = v.clientWidth, h = v.clientHeight, ox = TS.cam.x, oy = TS.cam.y;
-  function axis(off, lo, hi, size, m0, m1) {
+  function axis(off, lo, hi, size, m0, m1, first) {
+    if (dead === 'c') return size / 2 - (hi - lo > size * .7 ? first : (lo + hi) / 2);      // xa nhau quá: giữa vào con đang làm
     if (hi - lo > size - m0 - m1) return size / 2 - (lo + hi) / 2;      // không vừa khung: đặt giữa
     if (lo + off < m0) return m0 - lo;
     if (hi + off > size - m1) return size - m1 - hi;
     return off;
   }
   var mx = dead ? w * TS_CAM_DEAD : g.cs * .8, m0 = dead ? h * TS_CAM_DEAD : g.cs * 1.2, m1 = dead ? h * TS_CAM_DEAD : g.cs * .8;
-  TS.cam.x = axis(ox, Math.min.apply(null, xs), Math.max.apply(null, xs), w, mx, mx);
-  TS.cam.y = axis(oy, Math.min.apply(null, ys), Math.max.apply(null, ys), h, m0, m1);
+  TS.cam.x = axis(ox, Math.min.apply(null, xs), Math.max.apply(null, xs), w, mx, mx, xs[0]);
+  TS.cam.y = axis(oy, Math.min.apply(null, ys), Math.max.apply(null, ys), h, m0, m1, ys[0]);
   tsCamApply(instant);
   return TS.cam.x !== ox || TS.cam.y !== oy;
 }
@@ -423,15 +424,23 @@ function tsCamFocus() {
   var v = g.v[u.uid]; return [v ? v.pos : u.pos];
 }
 /* lúc diễn hoạt: ai làm, đánh vào đâu */
+function tsCamEnemy(uid) { var t = uid != null && tsTok(uid); return !!(t && t.classList.contains('e')); }
+/* xong 1 con: đưa camera sang con tiếp theo còn lượt */
+function tsCamNext() {
+  var g = TS.g; if (!TS.cam || !g || g.over || g.st.phase !== 'p') return;
+  var u = tsSide(g.st, 'p').filter(function (x) { return tsCanAct(g.st, g.D, x); })[0]; if (u) tsCamGo([g.v[u.uid] ? g.v[u.uid].pos : u.pos], 'c');
+}
 function tsCamEvent(e) {
-  if (!TS.cam) return; var g = TS.g, cells = [];
+  var g = TS.g, cells = [], mode = true; if (e.t === 'phase') g.side = e.side;
+  if (!TS.cam) return;
   function at(uid) { var v = uid != null && g.v[uid]; if (v && v.pos != null) cells.push(v.pos); }
-  if (e.t === 'move' && e.path) return;      // tsMoveTok tự bám theo từng bước
+  if (e.t === 'move' && e.path) { if (g.side === 'e' && tsCamEnemy(e.who)) tsCamGo([e.path[0]], 'c'); return; }      // tsMoveTok tự bám theo từng bước
   if (e.t === 'use') { cells.push(e.from); if (!e.self) cells.push(e.to); }
   else if (e.t === 'spawn' && e.pos != null) cells.push(e.pos);
-  else if (e.t === 'phase') { if (e.side === 'p') cells = tsCamFocus(); }
+  else if (e.t === 'phase') { if (e.side === 'p') { cells = tsCamFocus(); mode = 'c'; } }
   else { at(e.who); at(e.tgt); }
-  tsCamGo(cells, true);
+  if (g.side === 'e' && (e.t === 'use' || e.t === 'skip') && tsCamEnemy(e.who)) mode = 'c';      // lượt địch: giữa vào con đang hành động
+  tsCamGo(cells, mode);
 }
 /* gốc toạ độ của bàn so với khung chứa bong bóng */
 function tsOrg() {
@@ -804,7 +813,7 @@ function tsRevertPreview() {
 function tsMoveTok(uid, pos, ms) {
   var t = tsTok(uid), o = tsOvEl(uid), v = TS.g.v[uid], sm = (ms || 160) + 'ms'; if (t) { t.style.setProperty('--stepms', sm); tsPlaceEl(t, pos); } if (o) { o.style.setProperty('--stepms', sm); tsPlaceEl(o, pos); }
   if (v) { if (v.pos !== pos && v.st !== 'die') { tsFace(uid, pos); if (v.st !== 'walk') { v.st = 'walk'; v.t0 = performance.now(); v.key = ''; } v.wk = performance.now() + (ms || 160) + 100; } v.pos = pos; }
-  tsCamGo([pos], true);
+  tsCamGo([pos], TS.g.side === 'e' && tsCamEnemy(uid) ? 'c' : true);
 }
 function tsDeselect() { tsRevertPreview(); tsRefreshHl(); tsPanel(); }
 function tsClick(e) {
@@ -1326,7 +1335,7 @@ function tsRun(act, then) {
   var r = tsStep(g.st, g.D, act);
   if (r.error) { g.busy = false; toast(r.error); tsHud(); tsPanel(); return; }
   g.acts.push(act);
-  tsPlay(r.ev, function () { tsSync(); g.busy = false; tsRefreshHl(); if (g.st.over) { tsFinish(); return; } tsHud(); tsPanel(); if (then) then(); else if (g.auto && g.st.phase === 'p') tsAutoRun(); });
+  tsPlay(r.ev, function () { tsSync(); g.busy = false; tsRefreshHl(); if (g.st.over) { tsFinish(); return; } tsHud(); tsPanel(); tsCamNext(); if (then) then(); else if (g.auto && g.st.phase === 'p') tsAutoRun(); });
 }
 function tsEndTurn() {
   var g = TS.g; if (g.busy || g.over || g.st.phase !== 'p') return;

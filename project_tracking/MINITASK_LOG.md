@@ -31,3 +31,12 @@
 - **Evidence:** commit, PR, test, screenshot or other reference
 - **Closed:** YYYY-MM-DD (if complete)
 - **Notes / follow-up:**
+
+## Minitask #0002 — Camera chuyển sang con còn lượt, bám con đang hành động
+
+- **Created:** 2026-12-29
+- **Parent major task:** #0025
+- **Owner / assignee:** Chủ dự án / Claude
+- **Objective:** Xong lượt một Minimon thì camera sang con tiếp theo còn lượt; lượt địch camera giữa vào con đang hành động (chỉ khi bật 🔍).
+- **Status:** Done — chờ chủ dự án thử trên máy thật.
+- **Evidence:** `minimongame/js_static.html`; Playwright 2D/3D, không lỗi; máy thật NOT RUN.

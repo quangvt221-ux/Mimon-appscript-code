@@ -4,7 +4,7 @@
 
 ## Next available codes
 - **Next major task:** `#0029`.
-- **Next Minitask:** `Minitask #0002`.
+- **Next Minitask:** `Minitask #0003`.
 
 ## Rules
 - This is the canonical crosswalk for major task codes. Assign the next unused code; never recycle.
