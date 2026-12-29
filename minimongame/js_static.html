@@ -68,7 +68,7 @@ var TS_TERR = { M: ['🪨', 'Tường: không đi vào được'], N: ['〰', '�
     '.tit.pop .avatar{animation:titpop .55s cubic-bezier(.2,1.4,.4,1) 1,titfl 1.6s ease-in-out .55s infinite}@keyframes titfl{50%{transform:translateY(-12%)}}@keyframes titpop{from{transform:translateY(-260%) scale(.4);opacity:0}}'+
     '.tov{position:absolute;pointer-events:none;transition:left var(--stepms,.16s) linear,top var(--stepms,.16s) linear,opacity .35s;z-index:5}'+
     '.tov .hb{position:absolute;left:8%;right:8%;bottom:1px;height:calc(var(--cs)*.2);min-height:8px;background:#0b0e16;border:1px solid #000;border-radius:5px;overflow:hidden}'+
-    '.tov .hb i{display:block;height:100%;background:linear-gradient(#7dffa0,#2fbf62);transition:width .3s}.tov.e .hb i{background:linear-gradient(#ff9b9b,#e04a4a)}.tov .hb i.lo{background:linear-gradient(#ffe38a,#e0a32e)}'+
+    '.tov .hb u{position:absolute;left:0;top:0;bottom:0;background:#fff}.tov .hb i{position:relative;display:block;height:100%;background:linear-gradient(#7dffa0,#2fbf62);transition:width .3s}.tov.e .hb i{background:linear-gradient(#ff9b9b,#e04a4a)}.tov .hb i.lo{background:linear-gradient(#ffe38a,#e0a32e)}'+
     '.tov .hb b{position:absolute;inset:0;display:grid;place-items:center;font-size:calc(var(--cs)*.17);min-font-size:7px;font-weight:800;color:#fff;text-shadow:0 0 2px #000,0 0 2px #000;line-height:1;font-family:var(--f-num)}'+
     '.tov .bd{position:absolute;left:0;right:0;top:-2px;display:flex;justify-content:center;flex-wrap:wrap;gap:1px;transform:translateY(-100%);max-width:140%;margin-left:-20%}'+
     '.tov .bd span{font-size:calc(var(--cs)*.3);line-height:1;background:rgba(10,12,20,.85);border:1px solid #000;border-radius:7px;padding:0 2px;font-weight:800;color:#fff}.tov .bd span.up{color:#7dffa0}.tov .bd span.dn{color:#ff8a8a}'+
@@ -81,6 +81,8 @@ var TS_TERR = { M: ['🪨', 'Tường: không đi vào được'], N: ['〰', '�
     '.tsmv button.rdy{border-color:#3e5a86}.tsmv button.can{border-color:#3fbf7a}.tsmv button.can em{color:#6fe0a0}.tsmv button.sug{border-color:#ffe45e;border-style:dashed}.tsmv button.sug em{color:#ffe45e}'+
     '.tsmv button.on{border-style:solid;border-color:#5aa9ff;background:linear-gradient(160deg,#27487a,#1a2a48);box-shadow:0 0 0 2px #5aa9ff88}.tsmv button.on em{color:#cfe6ff}.tsmv button:disabled{opacity:.45}'+
     '.tfl{position:absolute;z-index:9;pointer-events:none;font-family:var(--f-num);font-weight:900;font-size:calc(var(--cs)*.42);text-shadow:0 2px 0 #000,0 0 6px #000;transform:translate(-50%,-50%);animation:tsFl .95s ease-out forwards;white-space:nowrap}'+
+    '.tfl.hit{font-size:calc(var(--cs)*.52);animation:tsNum .95s ease-out forwards}.tfl.hit.crit{font-size:calc(var(--cs)*.76);z-index:10;-webkit-text-stroke:1px #ffe45e}'+
+    '@keyframes tsNum{0%{opacity:0;scale:.4;margin-top:0}10%{opacity:1;scale:1.55;margin-top:calc(var(--cs)*-.35)}24%{scale:1;margin-top:calc(var(--cs)*-.55)}70%{opacity:1;margin-top:calc(var(--cs)*-.6)}100%{opacity:0;scale:.9;margin-top:calc(var(--cs)*-.3)}}'+
     '@keyframes tsFl{0%{opacity:0;margin-top:0}12%{opacity:1}100%{opacity:0;margin-top:calc(var(--cs)*-.9)}}'+
     '.tsbn{position:fixed;left:0;right:0;top:34%;z-index:70;pointer-events:none;display:grid;place-items:center;opacity:0}.tsbn b{font-family:var(--f-display);font-size:clamp(28px,9vw,52px);letter-spacing:.06em;padding:8px 36px;color:#fff;text-shadow:0 3px 0 #0006;border-radius:6px;width:100%;text-align:center}'+
     '.tsbn.p b{background:linear-gradient(90deg,transparent,#1e6fd9cc 20%,#1e6fd9cc 80%,transparent)}.tsbn.e b{background:linear-gradient(90deg,transparent,#d93a3acc 20%,#d93a3acc 80%,transparent)}.tsbn.w b{background:linear-gradient(90deg,transparent,#c99a1acc 20%,#c99a1acc 80%,transparent)}'+
@@ -563,7 +565,7 @@ function tsDrawLoop() {
   Object.keys(g.v).forEach(function (uid) {
     var v = g.v[uid]; if (!v) return;
     tsDrawStatus(g, uid, v, now);
-    if (!v.sp || !v.cv) return;
+    if (!v.sp || !v.cv || (v.hs > now && v.key)) return;      // khựng khi trúng đòn
     var cv = v.cv; if (!cv.isConnected) return;
     var img = spriteFor(v.sp); if (!img) return;
     var sp = v.sp, nc = Math.max(1, sp.sheetCols || 4), fps = sp.animFps || 8, kk = img.naturalWidth / (nc * (sp.frameW || 256)) || 1, fw = (sp.frameW || 256) * kk, fh = (sp.frameH || 256) * kk;
@@ -622,7 +624,10 @@ function tsOv(uid) {
   tsSize(uid);
   var g = TS.g, u = tsUnit(g.st, uid), v = g.v[uid], e = tsOvEl(uid); if (!u || !v || !e) return;
   var pct = Math.max(0, Math.min(100, v.hp / v.max * 100));
-  e.innerHTML = '<div class="bd">' + tsBadges(u) + '</div><div class="hb"><i class="' + (pct < 30 ? 'lo' : '') + '" style="width:' + pct + '%"></i><b>' + Math.max(0, Math.round(v.hp)) + '</b></div>';
+  var now = performance.now(); if (v.pct != null && pct < v.pct) v.gh = { from: v.pct, t: now }; v.pct = pct;
+  var gh = v.gh && v.gh.from > pct && now - v.gh.t < 700 ? v.gh : null;      // vệt trắng tụt theo sau
+  e.innerHTML = '<div class="bd">' + tsBadges(u) + '</div><div class="hb">' + (gh ? '<u style="width:' + pct + '%"></u>' : '') + '<i class="' + (pct < 30 ? 'lo' : '') + '" style="width:' + pct + '%"></i><b>' + Math.max(0, Math.round(v.hp)) + '</b></div>';
+  var u2 = gh && e.querySelector('.hb u'); if (u2 && u2.animate) u2.animate([{ width: gh.from + '%' }, { width: pct + '%' }], { duration: 400, delay: 300 - (now - gh.t), fill: 'backwards', easing: 'ease-in' });
 }
 function tsHud() {
   var g = TS.g, st = g.st, w = (g.D.stage.waves || []).length;
@@ -661,8 +666,8 @@ function tsBanner(txt, cls) {
   var b = document.createElement('div'); b.className = 'tsbn ' + cls; b.innerHTML = '<b>' + esc(txt) + '</b>'; document.body.appendChild(b);
   requestAnimationFrame(function () { b.classList.add('on'); }); setTimeout(function () { b.remove(); }, 1200);
 }
-function tsFloat(pos, txt, col) {
-  var g = TS.g, rc = tsCell(pos), f = document.createElement('div'); f.className = 'tfl'; f.textContent = txt; f.style.color = col || '#fff';
+function tsFloat(pos, txt, col, cls) {
+  var g = TS.g, rc = tsCell(pos), f = document.createElement('div'); f.className = 'tfl' + (cls ? ' ' + cls : ''); f.textContent = txt; f.style.color = col || '#fff';
   var ct = tsCtr(rc); f.style.left = ct[0] + 'px'; f.style.top = (ct[1] - g.cs * .2 - (g.iso ? g.cs * .35 : 0)) + 'px'; $('#tsb-fx').appendChild(f); setTimeout(function () { f.remove(); }, 1000);
 }
 /* ---- Nhật ký, banner chiêu, rung màn hình, vòng nổ ---- */
@@ -1344,12 +1349,44 @@ function tsSync() {
   });
 }
 function tsPlay(evs, cb) {
-  var g = TS.g, i = 0;
+  var g = TS.g, i = 0; g.atk = null;
   (function next() {
     if (!TS.g || TS.g !== g) return;
     if (i >= evs.length) { cb(); return; }
-    var d = tsEv(evs[i++]); setTimeout(next, Math.max(0, d) / (g.fast ? 2.2 : 1));
+    var e = evs[i++], sc = g.fast ? 2.2 : 1, hit = tsStrikeFor(e);
+    function run() {
+      if (!TS.g || TS.g !== g) return;
+      var d = tsEv(e); if (hit && e.t === 'dmg') tsImpact(hit, e); setTimeout(next, Math.max(0, d) / sc);
+    }
+    if (hit) setTimeout(run, TS_HIT.at / sc); else run();
   })();
+}
+/* ---- Cảm giác va chạm (#0027): lấy đà, lao, khựng khi trúng, chớp trắng và giật lùi ---- */
+var TS_HIT = { back: 100, at: 170, out: 160, stop: 80, crit: 150 };
+function tsSp(uid) { var t = tsTok(uid); return t && t.querySelector('.sp'); }
+function tsAnim(el, frames, ms) { if (el && el.animate) el.animate(frames, { duration: ms / (TS.g.fast ? 2.2 : 1) }); }
+/* véc-tơ màn hình (đơn vị ô) từ quân a tới quân b */
+function tsDir(a, b) {
+  var p = tsCtr(tsCell(tsPosOf(a))), q = tsCtr(tsCell(tsPosOf(b))), dx = q[0] - p[0], dy = q[1] - p[1], n = Math.hypot(dx, dy) || 1;
+  return [dx / n * TS.g.cs, dy / n * TS.g.cs];
+}
+function tsXY(d, k) { return (d[0] * k).toFixed(1) + 'px ' + (d[1] * k).toFixed(1) + 'px'; }
+/* sự kiện đầu tiên chạm tới đối phương sau khi ra chiêu: người đánh bắt đầu lao */
+function tsStrikeFor(e) {
+  var g = TS.g, a = g.atk; if (!a || !/^(dmg|miss|shield|mirror|armor|status|stat|immune|push)$/.test(e.t)) return null;
+  var tgt = e.t === 'miss' ? e.tgt : e.who; if (tgt == null || tgt === a.who || !g.v[tgt] || !g.v[a.who] || g.v[a.who].st === 'die') return null;
+  g.atk = null;
+  var stop = !JUICE.on || e.t !== 'dmg' || !e.n ? 0 : (e.crit ? TS_HIT.crit : TS_HIT.stop), d = tsDir(a.who, tgt), total = TS_HIT.at + stop + TS_HIT.out;
+  tsSet(a.who, 'attack', tsPosOf(tgt));
+  tsAnim(tsSp(a.who), [{ translate: '0px 0px', offset: 0 }, { translate: tsXY(d, -.16), offset: TS_HIT.back / total, easing: 'ease-in' }, { translate: tsXY(d, .46), offset: TS_HIT.at / total }, { translate: tsXY(d, .46), offset: (TS_HIT.at + stop) / total, easing: 'ease-out' }, { translate: '0px 0px', offset: 1 }], total);
+  return { who: a.who, tgt: tgt, stop: stop, dir: d };
+}
+function tsImpact(h, e) {
+  if (!JUICE.on || !e.n) return;
+  var now = performance.now(), ms = h.stop / (TS.g.fast ? 2.2 : 1);
+  [h.who, h.tgt].forEach(function (id) { var v = TS.g.v[id]; if (v) { v.hs = now + ms; v.t0 += ms; } });      // đứng khung hình
+  var kb = e.crit || e.ko ? .34 : .2, total = h.stop + 210;
+  tsAnim(tsSp(h.tgt), [{ translate: '0px 0px', filter: 'brightness(0) invert(1)', offset: 0 }, { translate: '0px 0px', filter: 'brightness(0) invert(1)', offset: h.stop / total }, { translate: tsXY(h.dir, kb), filter: 'brightness(2)', offset: (h.stop + 60) / total, easing: 'ease-out' }, { translate: '0px 0px', filter: 'brightness(1)', offset: 1 }], total);
 }
 function tsHurt(uid) { var t = tsTok(uid); if (t) { t.classList.add('hurt'); setTimeout(function () { t.classList.remove('hurt'); }, 300); } }
 function tsHp(uid, hp) { var v = TS.g.v[uid]; if (v) { v.hp = hp; tsOv(uid); tsTeamPaint(); } }
@@ -1368,13 +1405,13 @@ function tsEv(e) {
       tsSet(e.who, 'attack', e.self ? null : e.to); playSfx('cast');
       if (!tk) tsMoveBanner(e);
       tsLog(tsNm(e.who) + (tk ? ' tấn công' : ' dùng <b style="color:' + tcol(e.type) + '">' + esc(e.name) + '</b>' + (e.aoe ? ' <span class="st">(diện rộng)</span>' : '') + (e.self ? ' <span class="st">(tự dùng)</span>' : '')));
-      if (!e.self && e.to !== e.from) { var t = tsTok(e.who), a = tsCell(e.from), b = tsCell(e.to); if (t) { var A = tsCtr(a), B = tsCtr(b); t.style.transform = 'translate(' + ((B[0] - A[0]) * .35) + 'px,' + ((B[1] - A[1]) * .35) + 'px)'; setTimeout(function () { t.style.transform = ''; }, 200); } }
+      g.atk = !e.self && e.to !== e.from ? { who: e.who } : null;      // cú lao diễn ra đúng lúc trúng đòn (tsStrike)
       if (!e.self) Object.keys(g.v).forEach(function (id) { if (id !== e.who && g.v[id].pos === e.to && g.v[id].st !== 'die') tsSword(id, 700); });
       return tk ? 420 : 640;
     }
     case 'aim': tsSword(e.tgt, 600); tsSet(e.who, 'attack', tsPosOf(e.tgt)); tsBlast(tsPosOf(e.tgt), g.curType); return 340;
     case 'dmg':
-      tsFloat(tsPosOf(e.who), (e.crit ? '💥' : '') + e.n, e.mult > 1 ? '#ff9b5a' : (e.mult < 1 ? '#9aa7bd' : '#fff')); tsHurt(e.who); tsSet(e.who, 'hurt'); tsHp(e.who, e.hp); playSfx(e.crit ? 'hit' : 'tackle');
+      tsFloat(tsPosOf(e.who), (e.crit ? '💥' : '') + e.n, e.mult > 1 ? '#ff9b5a' : (e.mult < 1 ? '#9aa7bd' : '#fff'), JUICE.on ? (e.crit ? 'hit crit' : 'hit') : ''); tsHurt(e.who); tsSet(e.who, 'hurt'); tsHp(e.who, e.hp); playSfx(e.crit ? 'hit' : 'tackle');
       tsShake(e.crit || e.ko || e.mult > 1);
       tsLog('→ ' + tsNm(e.who) + ' <span class="dm">−' + e.n + ' HP</span>' + (e.crit ? ' 💥 chí mạng' : '') + (e.mult > 1 ? ' · hiệu quả' : (e.mult === 0 ? ' · vô hiệu' : (e.mult < 1 ? ' · ít hiệu quả' : ''))) + (e.dby ? ' · +' + e.dby + '% dame' : '') + ' <small>(' + Math.max(0, Math.round(e.hp)) + ' HP)</small>', 'sub');
       if (e.dby) setTimeout(function () { tsFloat(tsPosOf(e.who), '+' + e.dby + '% dame', '#ff9ac8'); }, 100);
@@ -1389,7 +1426,7 @@ function tsEv(e) {
     case 'mirror': tsFloat(tsPosOf(e.who), '🪞 Phản xạ', '#bfe6ff'); playSfx('miss'); return 320;
     case 'armor': tsFloat(tsPosOf(e.who), '🧱 -' + e.n, '#bcd6ee'); tsLog(tsNm(e.who) + ' giáp hấp thụ ' + e.n + (e.broke ? ' (vỡ giáp)' : ' (còn ' + e.left + ')'), 'sub'); return 300;
     case 'counter': {
-      g.curType = e.type; tsSet(e.who, 'attack', tsPosOf(e.tgt)); tsSword(e.tgt, 600); playSfx('cast');
+      g.curType = e.type; g.atk = { who: e.who }; tsSet(e.who, 'attack', tsPosOf(e.tgt)); tsSword(e.tgt, 600); playSfx('cast');
       tsFloat(tsPosOf(e.who), '⟲ Phản đòn!', '#ffe45e'); tsLog(tsNm(e.who) + ' <span class="st">phản đòn</span> ' + tsNm(e.tgt)); return 480;
     }
     case 'thorn': tsFloat(tsPosOf(e.who), (e.kind === 'reflect' ? '🔁 -' : '🌵 -') + e.n, e.kind === 'reflect' ? '#d2a8ff' : '#b6ff7a'); tsHurt(e.who); tsSet(e.who, 'hurt'); tsHp(e.who, e.hp); tsLog(tsNm(e.who) + ' <span class="dm">−' + e.n + ' HP</span> (gai phản đòn)', 'sub'); return 380;

@@ -3,7 +3,7 @@
 **Effective:** 2026-12-26. Major tasks use permanent sequential four-digit codes `#0123`; small work uses `Minitask #9999` in [MINITASK_LOG.md](../MINITASK_LOG.md). GitHub Issue/PR numbers remain immutable external references.
 
 ## Next available codes
-- **Next major task:** `#0027`.
+- **Next major task:** `#0028`.
 - **Next Minitask:** `Minitask #0002`.
 
 ## Rules
@@ -51,5 +51,6 @@ Full records: [#0023 — VFX Alignment Lab integration](COMPLETED/#0023-Tich-hop
 | #0024 | Xây dựng lại Static thành Chiến thuật | Nhánh `Staticbuild` (đã gộp, đã xoá) | In Review — trong `main`, chờ nghiệm thu |
 | #0025 | Camera zoom bám nhân vật cho Chiến thuật (bật/tắt) | Sau #0024 | Done — nghiệm thu 27/12/2026 |
 | #0026 | Champion: trận tự động, chu kỳ thời tiết và sự kiện | Phần của #0010 | In Review — trong `main`, chờ nghiệm thu |
+| #0027 | Cảm giác va chạm cho đòn đánh Chiến thuật (gói A) | Sau #0025 | In Review — chờ thử trên máy thật |
 
 Legacy labels remain aliases; do not mass-rewrite historical commits or GitHub object numbers.
