@@ -3,7 +3,7 @@
 **Effective:** 2026-12-26. Major tasks use permanent sequential four-digit codes `#0123`; small work uses `Minitask #9999` in [MINITASK_LOG.md](../MINITASK_LOG.md). GitHub Issue/PR numbers remain immutable external references.
 
 ## Next available codes
-- **Next major task:** `#0030`.
+- **Next major task:** `#0031`.
 - **Next Minitask:** `Minitask #0003`.
 
 ## Rules
@@ -54,5 +54,6 @@ Full records: [#0023 — VFX Alignment Lab integration](COMPLETED/#0023-Tich-hop
 | #0027 | Cảm giác va chạm cho đòn đánh Chiến thuật (gói A) | Sau #0025 | In Review — chờ thử trên máy thật |
 | #0028 | Hiệu ứng riêng theo chiêu trong Chiến thuật (gói B) | Sau #0027 | In Review — chờ thử trên máy thật |
 | #0029 | Khoảnh khắc lớn: hạ gục, chí mạng, khắc hệ (gói C) | Sau #0028 | In Review — chờ thử trên máy thật |
+| #0030 | Hoàn thiện chế độ Explorer | [TASK-0030](#0030-Explorer.md) / Issue #73 | Open — chưa bắt đầu; discovery trước triển khai |
 
 Legacy labels remain aliases; do not mass-rewrite historical commits or GitHub object numbers.
