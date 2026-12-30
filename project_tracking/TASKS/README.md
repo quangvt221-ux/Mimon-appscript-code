@@ -1,9 +1,9 @@
 # Task Register — Canonical Codes
 
-**Effective:** 2026-12-26. Major tasks use permanent sequential four-digit codes `#0123`; small work uses `Minitask #9999` in [MINITASK_LOG.md](../MINITASK_LOG.md). GitHub Issue/PR numbers remain immutable external references.
+**Effective:** 2026-12-26. Major tasks use permanent sequential four-digit codes `#0001`, `#0002`, ...; small work uses `Minitask #0001`, ... in [MINITASK_LOG.md](../MINITASK_LOG.md). GitHub Issue/PR numbers remain immutable external references.
 
 ## Next available codes
-- **Next major task:** `#0030`.
+- **Next major task:** `#0031`.
 - **Next Minitask:** `Minitask #0003`.
 
 ## Rules
@@ -33,9 +33,16 @@
 | #0018 | Asset loading gate | ASSET-LOAD-001 | Owner accepted 2026-12-26 |
 | #0020 | Raid | TASK-0024 / Issue #53 / PR #64 | Owner accepted 2026-12-22 |
 | #0021 | Raid Canvas event animation | TASK-0026 / PR #64 | Owner accepted 2026-12-22 |
-| #0023 | Tích hợp VFX Alignment Lab vào Balance Lab | Balance Lab `Index.html` / commit `2701d8e` | Done — browser/GAS runtime NOT RUN |
+| #0022 | Task-code migration and completion package | PR #71 | Completed; merged 2026-12-26 |
+| #0023 | VFX Alignment Lab integration into Balance Lab | Balance Lab `Index.html` / commit `2701d8e` | Done — browser/GAS runtime NOT RUN |
+| #0024 | Rebuild Static into Strategy | Staticbuild / main | Owner accepted 2026-12-30 |
+| #0025 | Strategy camera zoom | Follow-up to #0024 | Owner accepted 2026-12-27 |
+| #0026 | Champion automatic battles, weather and events | Part of #0010 | Owner accepted 2026-12-30 |
+| #0027 | Strategy hit impact feel (package A) | After #0025 | Owner accepted 2026-12-30 |
+| #0028 | Strategy per-move effects (package B) | After #0027 | Owner accepted 2026-12-30 |
+| #0029 | Strategy big moments (package C) | After #0028 | Owner accepted 2026-12-30 |
 
-Full records: [#0023 — VFX Alignment Lab integration](COMPLETED/#0023-Tich-hop-VFX-Alignment-Lab-vao-Balance-Lab.md), [Completion package 2026-12-26 — first batch](COMPLETED/COMPLETION-PACK-2026-12-26.md) and [second batch](COMPLETED/COMPLETION-PACK-2026-12-26-B.md).
+Full dossiers: [Completion package 2026-12-26 — first batch](COMPLETED/COMPLETION-PACK-2026-12-26.md), [second batch](COMPLETED/COMPLETION-PACK-2026-12-26-B.md), [#0022–#0029 completion package](COMPLETED/COMPLETION-PACK-2026-12-30.md), and [#0023 VFX Alignment Lab](COMPLETED/#0023-Tich-hop-VFX-Alignment-Lab-vao-Balance-Lab.md).
 
 ## Active / planned major tasks
 
@@ -47,12 +54,5 @@ Full records: [#0023 — VFX Alignment Lab integration](COMPLETED/#0023-Tich-hop
 | #0014 | Dungeon | TASK-0023 / Issue #52 | Open |
 | #0015 | Complete Minimon Movesets | TASK-0028 / Issue #65 | Open — Phase A / QA pending |
 | #0019 | Raid pixel atlas | TASK-0027 | Planned |
-| #0022 | Task-code migration and completion package | PR #71 | Documentation PR open; pending merge |
-| #0024 | Xây dựng lại Static thành Chiến thuật | Nhánh `Staticbuild` (đã gộp, đã xoá) | In Review — trong `main`, chờ nghiệm thu |
-| #0025 | Camera zoom bám nhân vật cho Chiến thuật (bật/tắt) | Sau #0024 | Done — nghiệm thu 27/12/2026 |
-| #0026 | Champion: trận tự động, chu kỳ thời tiết và sự kiện | Phần của #0010 | In Review — trong `main`, chờ nghiệm thu |
-| #0027 | Cảm giác va chạm cho đòn đánh Chiến thuật (gói A) | Sau #0025 | In Review — chờ thử trên máy thật |
-| #0028 | Hiệu ứng riêng theo chiêu trong Chiến thuật (gói B) | Sau #0027 | In Review — chờ thử trên máy thật |
-| #0029 | Khoảnh khắc lớn: hạ gục, chí mạng, khắc hệ (gói C) | Sau #0028 | In Review — chờ thử trên máy thật |
 
 Legacy labels remain aliases; do not mass-rewrite historical commits or GitHub object numbers.
