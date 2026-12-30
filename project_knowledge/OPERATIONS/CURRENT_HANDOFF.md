@@ -1,10 +1,10 @@
 # Current Handoff
 
-**Updated:** 2026-12-27. Verify live GitHub/source/runtime before implementation.
+**Updated:** 2026-12-30. Verify live GitHub/source/runtime before implementation.
 
 ## Governance and numbering
 - Owner-approved convention effective 2026-12-26: major tasks use permanent sequential four-digit codes `#0001`, `#0002`, ...; small work uses `Minitask #0001`, ... in `project_tracking/MINITASK_LOG.md`.
-- Canonical crosswalk: `project_tracking/TASKS/README.md`. Next available major code is `#0025`; next Minitask is `Minitask #0002`. GitHub Issue/PR numbers and legacy TASK-xxxx labels remain references and are not renumbered.
+- Canonical crosswalk: `project_tracking/TASKS/README.md`. Next available major code is `#0031`; next Minitask is `Minitask #0003`. GitHub Issue/PR numbers and legacy TASK-xxxx labels remain references and are not renumbered.
 - Owner acceptance is distinct from test evidence. NOT RUN never becomes PASS. No merge/deploy/publish without explicit approval.
 
 ## Completed on Owner instruction — 2026-12-26
@@ -41,6 +41,7 @@ Full records: `project_tracking/TASKS/COMPLETED/COMPLETION-PACK-2026-12-26.md` a
 - **#0014** Dungeon / Issue #52.
 - **#0015** Complete Minimon Movesets / TASK-0028 / Issue #65; Phase A and QA pending.
 - **#0019** Raid pixel atlas / TASK-0027 planned.
+- **#0030 Explorer / Issue #73:** OPEN, not started. Key cooldown 60 minutes; no Minimon lock; independent of Training, Raid and reward/claim flows. Random Encounter; Leader then Partner, each Movement → Action. Cooldown anchor still needs confirmation during discovery. Dossier: `project_tracking/TASKS/#0030-Explorer.md`.
 
 ## Evidence boundaries for the second completion batch
 - **#0008 Arena:** Owner accepted. Historic task notes retain Arena gameplay composition QA and full browser/gameplay regression as NOT RUN.
