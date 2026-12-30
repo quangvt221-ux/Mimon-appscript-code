@@ -4,7 +4,7 @@
  *   - dungeonFinish: nhận (tầng, số quái hạ) rồi TỰ TÍNH xu thưởng, có giới hạn hợp lý theo thời gian chơi và trần theo ngày
  *  Sheet DungeonRun (file PlayerInfo): RunID | PlayerID | Iid | StartAt | Seed | Status(Active/Done/Dead/Quit/Abandoned) | EndAt | Floor | Kills | Coins | Snapshot(JSON)
  *  Config (sheet Config, tất cả tùy chọn):
- *    DungeonEnable 1 | DungeonCoinFloor 20 (xu mỗi tầng đã vượt, tăng 8%/tầng) | DungeonCoinKill 2 | DungeonDeathKeep 0.5 (chết giữ 50%, rút lui giữ 100%)
+ *    DungeonEnable 1 | DungeonCoinFloor 20 (xu mỗi tầng đã vượt, tăng 8%/tầng) | DungeonCoinKill 2 | xu rương cộng vào thưởng | DungeonDeathKeep 0.5 (chết giữ 50%, rút lui giữ 100%)
  *    DungeonMinFloorSec 12 | DungeonDayCap 6000 (vàng tối đa/ngày) | DungeonDailyRunLimit 10 | DungeonDailyMinimonLimit 1 | DungeonMaxFloor 60
  *    DungeonEnemyLvBase 5 (quái tầng 1 mạnh cỡ level này) | DungeonEnemyLvStep 2 (mỗi tầng thêm bấy nhiêu level, tối đa 50)
  *  Các giới hạn ngày được đọc từ sheet Config.
@@ -33,15 +33,16 @@ function dgRows_(pid) {
 }
 function dgDay_(ms) { return Utilities.formatDate(new Date(ms), Session.getScriptTimeZone() || 'Asia/Ho_Chi_Minh', 'yyyyMMdd'); }
 function dgSummary_(pid, c) {
-  var rows = dgRows_(pid), best = 0, today = 0, todayRuns = 0, perMon = {}, used = [], dk = dgDay_(Date.now());
+  var rows = dgRows_(pid), best = 0, today = 0, todayRuns = 0, perMon = {}, used = [], active = '', dk = dgDay_(Date.now());
   rows.forEach(function (r) {
     var f = num_(r.v[7], 0), startAt = num_(r.v[3], 0), endAt = num_(r.v[6], 0);
     if (f > best) best = f;
+    if (String(r.v[5]) === 'Active') active = String(r.v[0]);
     if (startAt > 0 && dgDay_(startAt) === dk) { var iid = String(r.v[2]); todayRuns++; perMon[iid] = (perMon[iid] || 0) + 1; }
     if (endAt > 0 && dgDay_(endAt) === dk) today += num_(r.v[9], 0);
   });
   Object.keys(perMon).forEach(function (iid) { if (perMon[iid] >= c.dailyMinimonLimit) used.push(iid); });
-  return { best: best, todayCoins: today, dayCap: c.dayCap, todayRuns: todayRuns, dailyRunLimit: c.dailyRunLimit, dailyMinimonLimit: c.dailyMinimonLimit, usedIids: used };
+  return { best: best, todayCoins: today, dayCap: c.dayCap, todayRuns: todayRuns, dailyRunLimit: c.dailyRunLimit, dailyMinimonLimit: c.dailyMinimonLimit, usedIids: used, activeRunId: active };
 }
 /** Xu thưởng thô theo tầng đã vượt + số quái (chưa nhân hệ số kết thúc). */
 function dgCoins_(c, cleared, kills) {
@@ -53,7 +54,7 @@ function dgCoins_(c, cleared, kills) {
 function dungeonInfo(token) {
   return run_(function () {
     var pid = auth_(token), c = dgCfg_(), s = dgSummary_(pid, c);
-    return { success: true, on: c.on, cfg: c, best: s.best, todayCoins: s.todayCoins, dayCap: c.dayCap, todayRuns: s.todayRuns, dailyRunLimit: c.dailyRunLimit, usedIids: s.usedIids, serverNow: Date.now() };
+    return { success: true, on: c.on, cfg: c, best: s.best, todayCoins: s.todayCoins, dayCap: c.dayCap, todayRuns: s.todayRuns, dailyRunLimit: c.dailyRunLimit, usedIids: s.usedIids, activeRunId: s.activeRunId, serverNow: Date.now() };
   });
 }
 
@@ -90,8 +91,15 @@ function dungeonStart(token, iid) {
   });
 }
 
+/** Trần xu rương hợp lệ: mỗi tầng 2 rương, mỗi rương tối đa 17 + 4*tầng (khớp js_dungeon). */
+function dgChestMax_(floor) {
+  var t = 0, f;
+  for (f = 1; f <= floor; f++) t += 2 * (17 + 4 * f);
+  return t;
+}
+
 /** reason: 'dead' (gục ngã, giữ DungeonDeathKeep) | 'quit' (rút lui, giữ 100%). floor = tầng đang đứng khi kết thúc; kills = số quái đã hạ. */
-function dungeonFinish(token, runId, floor, kills, reason) {
+function dungeonFinish(token, runId, floor, kills, reason, chest) {
   return run_(function () {
     var pid = auth_(token), c = dgCfg_();
     return withLock_(function () {
@@ -105,7 +113,8 @@ function dungeonFinish(token, runId, floor, kills, reason) {
       var maxKills = fl * 9;
       if (kl > maxKills) { kl = maxKills; capped = true; }
       var dead = String(reason) === 'dead', cleared = Math.max(0, fl - 1);
-      var raw = dgCoins_(c, cleared, kl), coins = Math.round(raw * (dead ? c.deathKeep : 1));
+      var ch = clamp_(Math.round(num_(chest, 0)), 0, dgChestMax_(fl));
+      var raw = dgCoins_(c, cleared, kl) + ch, coins = Math.round(raw * (dead ? c.deathKeep : 1));
       var s = dgSummary_(pid, c), room = Math.max(0, c.dayCap - s.todayCoins), dayLimited = false;
       if (coins > room) { coins = room; dayLimited = true; }
       var p = getPlayer_(pid), gold = num_(p.v[3], 0);

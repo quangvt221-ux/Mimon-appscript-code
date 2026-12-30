@@ -94,6 +94,13 @@ function dungeonCoins(cfg: Record<string, number>, cleared: number, kills: numbe
   return Math.round(total + kills * cfg.coinKill);
 }
 
+// Trần xu rương hợp lệ: mỗi tầng 2 rương, mỗi rương tối đa 17 + 4*tầng (khớp js_dungeon và Dungeon.gs).
+function dungeonChestMax(floor: number) {
+  let total = 0;
+  for (let f = 1; f <= floor; f++) total += 2 * (17 + 4 * f);
+  return total;
+}
+
 async function assertNotBusyInRoom(db: ReturnType<typeof supabaseAdmin>, playerId: string, instanceIds: string[]) {
   const { data: rooms, error: roomError } = await db.from('training_rooms').select('slots,transport').eq('player_id', playerId);
   if (roomError) throw new Error(roomError.message);
@@ -1718,8 +1725,13 @@ export async function POST(request: NextRequest) {
       const todayCoins = (endedToday || []).reduce((sum, run) => sum + Number(run.coins || 0), 0);
       const best = Math.max(0, ...(allRuns || []).map((run) => Number(run.floor || 0)));
 
-      if (fn === 'dungeonInfo') return NextResponse.json({ success: true, on: cfg.on, cfg, best, todayCoins, dayCap: cfg.dayCap,
-        todayRuns: todayRuns.length, dailyRunLimit: cfg.dailyRunLimit, usedIids, serverNow: Date.now() });
+      if (fn === 'dungeonInfo') {
+        const { data: openRuns, error: openError } = await db.from('dungeon_runs').select('run_id').eq('player_id', session.player_id)
+          .eq('status', 'Active').order('started_at', { ascending: false }).limit(1);
+        if (openError) throw new Error(openError.message);
+        return NextResponse.json({ success: true, on: cfg.on, cfg, best, todayCoins, dayCap: cfg.dayCap,
+          todayRuns: todayRuns.length, dailyRunLimit: cfg.dailyRunLimit, usedIids, activeRunId: openRuns?.[0]?.run_id || '', serverNow: Date.now() });
+      }
 
       if (fn === 'dungeonStart') {
         if (!cfg.on) throw new Error('Dungeon đang tắt.');
@@ -1771,7 +1783,8 @@ export async function POST(request: NextRequest) {
       if (kills > floor * 9) { kills = floor * 9; capped = true; }
       const dead = String(args[4]) === 'dead';
       const cleared = Math.max(0, floor - 1);
-      const rawCoins = dungeonCoins(cfg, cleared, kills);
+      const chest = Math.min(dungeonChestMax(floor), Math.max(0, Math.round(Number(args[5]) || 0)));
+      const rawCoins = dungeonCoins(cfg, cleared, kills) + chest;
       let coins = Math.round(rawCoins * (dead ? cfg.deathKeep : 1));
       const available = Math.max(0, cfg.dayCap - todayCoins);
       const dayLimited = coins > available;
