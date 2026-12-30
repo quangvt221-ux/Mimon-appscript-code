@@ -3,7 +3,7 @@
  *  tdStatus(token)               : cooldown, số vé, danh sách màn (sheet TD), ván đang dở (nếu có)
  *  tdStart(token, stageId, useTicket): vào ván: bốc 5 Minimon ngẫu nhiên từ kho, cho 200 TD
  *  tdFinish(token, report)       : trình duyệt tự chạy cả ván, cuối ván gửi báo cáo từng wave; máy chủ chặn số liệu vô lý rồi cộng xu / XP / kẹo / vật phẩm một lần.
- *  Không lưu tiến trình giữa wave (tải lại trang: trình duyệt tự gửi báo cáo các wave đã qua). Config thêm: TdMinWaveSec 3 | TdReserveMul 6
+ *  Không lưu tiến trình giữa wave (tải lại trang: trình duyệt tự gửi báo cáo các wave đã qua). Config thêm: TdMinWaveSec 3 | TdReserveMul 6 | TdMaxRewardWave 60 (chỉ tính xu / XP tới wave này, 0 = không giới hạn)
  *
  *  Sheet TD (dòng 1 là tiêu đề; cột A = tên màn, cột B = bản đồ; các cột sau tìm theo TÊN cột, trống = mặc định):
  *    Ten | Map | Lives (mạng) | StartTD | CreepMul (số creep) | LvMul (level creep) | HpMul (máu creep) | TdMul (TD rơi) | RewardMul (xu/XP thưởng) | Pool (ID loài creep cách nhau dấu phẩy) | SpeedMul | GhiChu
@@ -36,7 +36,7 @@ function tdCfg_() {
     speedDiv: n('TdSpeedDiv', 60, 1), speedMin: n('TdSpeedMin', 0.5, 0.1), speedMax: n('TdSpeedMax', 1.4, 0.2), cdSec: n('TdCdSec', 5, 0.5), dmgMul: n('TdDmgMul', 3, 0.1),
     spawnSec: n('TdSpawnSec', 1, 0.25), statusSec: n('TdStatusSec', 2, 0.5), maxSec: n('TdMaxSec', 300, 30), moveMul: n('TdMoveMul', 0.7, 0.05), cdMul: n('TdCdMul', 1, 0.1), baseCd: n('TdBaseCd', 4.5, 0.5), maxActs: 400, minWaveSec: n('TdMinWaveSec', 3, 0), reserveMul: Math.round(n('TdReserveMul', 6, 1)),
     monChance: Math.min(1, n('TdMonChance', 0.3, 0)), monCap: Math.round(n('TdMonCap', 7, 0)), carHp: n('TdCarHp', 60, 1), carStat: n('TdCarStat', 50, 1), carSpe: n('TdCarSpe', 40, 1), carGrow: n('TdCarGrow', 3, 0), carSpeed: n('TdCarSpeed', 0.9, 0.1), carTd: n('TdCarTd', 0.5, 0),
-    waveGold: n('TdWaveGold', 2, 0), bossGoldMul: n('TdBossGoldMul', 2.5, 0), endGoldPerWave: n('TdEndGoldPerWave', 1, 0), xpPerGold: n('TdXpPerGold', 3, 0), rewardMul: n('TdRewardMul', 1, 0), dropWave: Math.round(n('TdDropWave', 5, 1))
+    waveGold: n('TdWaveGold', 2, 0), bossGoldMul: n('TdBossGoldMul', 2.5, 0), endGoldPerWave: n('TdEndGoldPerWave', 1, 0), xpPerGold: n('TdXpPerGold', 3, 0), rewardMul: n('TdRewardMul', 1, 0), dropWave: Math.round(n('TdDropWave', 5, 1)), maxRewardWave: Math.round(n('TdMaxRewardWave', 60, 0))
   };
 }
 
@@ -179,8 +179,7 @@ function tdStart(token, stageId, useTicket) {
       } else { ready = now + c.cooldownMin * 60000; tdReadySet_(pid, ready); }
       var pool = tdDraw_(inv, c.poolSize), tw = {};
       pool.forEach(function (iid) { tw[iid] = { tl: 1, cell: -1, pr: 'first' }; });
-      var byLv = {}; inv.forEach(function (i) { byLv[i.instanceId] = i.level; });
-      S = JSON.parse(JSON.stringify(S)); S.lvAdd = lvAddOf_(pool.map(function (iid) { return byLv[iid]; }));      // creep cộng thêm theo level pool
+      S = JSON.parse(JSON.stringify(S)); S.lvAdd = 0;      // TD không cộng level creep theo level kho: tháp luôn bắt đầu từ cấp 1 trong ván
       var rsv = tdDraw_(inv, Math.min(Math.max(0, inv.length - pool.length), c.poolAdd * c.reserveMul), (function () { var e = {}; pool.forEach(function (k) { e[k] = 1; }); return e; })()), allow = pool.concat(rsv);
       rsv.forEach(function (iid) { tw[iid] = { tl: 1, cell: -1, pr: 'first' }; });
       var run = { v: TD_ENG, allow: allow, S: S, wave: 1, td: S.startTd >= 0 ? S.startTd : c.startTd, lives: S.lives, seed: Math.floor(Math.random() * 4294967296), t0: now, pool: pool, tw: tw, kills: 0, poolStep: c.poolStep,
@@ -223,7 +222,8 @@ function tdFinish(token, report) {
         var part = Object.keys(dd).concat(pl.filter(function (k) { return !dd[k]; }));
         if (!part.length) pl = [];
         var abG = abGoldMul_(part.map(function (k) { return byId[k]; }), 'td'), perWave = c.waveGold * wave * S.rewardMul * abG;
-        var gEarn = (nNorm > 0 ? perWave * kn / nNorm : 0) + (bk ? perWave * c.bossGoldMul : 0), xpPool = Math.round(gEarn * c.xpPerGold), dmgSum = 0;
+        var paid = !(c.maxRewardWave > 0 && wave > c.maxRewardWave);      // quá trần: vẫn tính số wave / creep, không cộng xu / XP
+        var gEarn = paid ? (nNorm > 0 ? perWave * kn / nNorm : 0) + (bk ? perWave * c.bossGoldMul : 0) : 0, xpPool = Math.round(gEarn * c.xpPerGold), dmgSum = 0;
         part.forEach(function (k) { dmgSum += dd[k] || 0; });
         part.forEach(function (k) {
           var share = dmgSum > 0 ? (dd[k] || 0) / dmgSum : 1 / Math.max(1, part.length);
@@ -234,7 +234,7 @@ function tdFinish(token, report) {
       });
       if (hubOn_()) {                                 // Trung tâm: ghi 1 dòng log, thưởng cộng khi người chơi bấm Nhận
         var placedH = lastPl.map(function (k) { return byId[k]; }).filter(function (x) { return !!x; });
-        var endGoldH = Math.round(c.endGoldPerWave * W * S.rewardMul * abGoldMul_(placedH, 'td')), xpT = 0, xpsH = [];
+        var endGoldH = Math.round(c.endGoldPerWave * tdPaidWaves_(c, W) * S.rewardMul * abGoldMul_(placedH, 'td')), xpT = 0, xpsH = [];
         Object.keys(xpBy).forEach(function (k) { var x = Math.max(0, Math.floor(xpBy[k])); if (x > 0 && byId[k]) { xpT += x; xpsH.push({ iid: k, xpGain: x }); } else delete xpBy[k]; });
         var dropH = W >= c.dropWave ? rollDrop_(itemList_(), W >= c.dropWave * 2) : null, totH = goldSum + endGoldH;
         var endH = { waves: W, endGold: endGoldH, totalGold: totH, totalXp: xpT, kills: kills, drop: dropH ? { id: dropH.id, ten: dropH.ten } : null, newGold: num_(getPlayer_(pid).v[3], 0) };
@@ -260,10 +260,13 @@ function tdFinish(token, report) {
   });
 }
 
+/** Số wave được tính thưởng (trần TdMaxRewardWave). */
+function tdPaidWaves_(c, W) { return c.maxRewardWave > 0 ? Math.min(W, c.maxRewardWave) : W; }
+
 /** Chốt ván: thưởng cuối ván theo số wave đã vượt, xóa ván. gold = ví hiện tại (đã cộng thưởng wave). */
 function tdSettle_(pid, run, c, placed, abG, p, gold) {
   var W = Math.max(0, run.wave - 1);
-  var endGold = Math.round(c.endGoldPerWave * W * run.S.rewardMul * abG);
+  var endGold = Math.round(c.endGoldPerWave * tdPaidWaves_(c, W) * run.S.rewardMul * abG);
   gold += endGold;
   setGold_(p, gold, 'Thưởng Tháp thủ');
   var mine = myItems_(pid), drop = W >= c.dropWave ? rollDrop_(itemList_(), W >= c.dropWave * 2) : null;
