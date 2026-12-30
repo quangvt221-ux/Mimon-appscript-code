@@ -21,7 +21,7 @@
 - **#0009** 1vs1 / Issue #47.
 - **#0010** Global Champion / Issue #48.
 - **#0013** Tower Defense / Issue #51.
-- **#0014** Dungeon / Issue #52.
+- **#0014** Dungeon / Issue #52 — tạm hoàn thành 30/12/2026; runtime GAS/mobile/Supabase NOT RUN. Xem `project_tracking/TASKS/#0014-Dungeon-bao-cao-tam.md`.
 - **#0015** Complete Minimon Movesets / TASK-0028 / Issue #65; Phase A and QA pending.
 - **#0019** Raid pixel atlas / TASK-0027 planned.
 - **#0030** Explorer / Issue #73; open, not started. Key cooldown 60 minutes; no Minimon lock or cross-mode exclusivity. Cooldown anchor remains open for discovery. Sequential Leader Movement+Action then Partner Movement+Action; max 5 steps per movement; Chest consumes Action. Terrain drawing specs deferred.

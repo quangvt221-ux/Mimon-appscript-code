@@ -6,7 +6,7 @@ Canonical project codes and external references are maintained in `project_track
 - **#0009 1vs1** — TASK-0018 / Issue #47.
 - **#0010 Global Champion** — TASK-0019 / Issue #48.
 - **#0013 Tower Defense** — TASK-0022 / Issue #51.
-- **#0014 Dungeon** — TASK-0023 / Issue #52.
+- **#0014 Dungeon** — TASK-0023 / Issue #52; tạm hoàn thành 30/12/2026, chờ kiểm thử thực tế (`project_tracking/TASKS/#0014-Dungeon-bao-cao-tam.md`).
 - **#0015 Complete Minimon Movesets** — TASK-0028 / Issue #65; Phase A and QA pending.
 - **#0019 Raid pixel atlas** — TASK-0027; planned.
 

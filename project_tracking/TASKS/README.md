@@ -51,7 +51,7 @@ Full dossiers: [Completion package 2026-12-26 — first batch](COMPLETED/COMPLET
 | #0009 | 1vs1 mode | TASK-0018 / Issue #47 | Open |
 | #0010 | Global Champion | TASK-0019 / Issue #48 | Open |
 | #0013 | Tower Defense | TASK-0022 / Issue #51 | Open |
-| #0014 | Dungeon | TASK-0023 / Issue #52 | Open |
+| #0014 | Dungeon | TASK-0023 / Issue #52 | Tạm hoàn thành 30/12/2026 — GAS/mobile/Supabase runtime NOT RUN |
 | #0015 | Complete Minimon Movesets | TASK-0028 / Issue #65 | Open — Phase A / QA pending |
 | #0019 | Raid pixel atlas | TASK-0027 | Planned |
 
