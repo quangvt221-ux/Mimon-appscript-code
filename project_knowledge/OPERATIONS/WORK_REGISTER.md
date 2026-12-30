@@ -12,6 +12,7 @@ Canonical project codes and external references are maintained in `project_track
 - **#0014 Dungeon** — TASK-0023 / Issue #52.
 - **#0015 Complete Minimon Movesets** — TASK-0028 / Issue #65; Phase A and QA pending.
 - **#0019 Raid pixel atlas** — TASK-0027; planned.
+- **#0030 Explorer** — TASK-0030 / Issue #73; OPEN, chưa bắt đầu; cooldown Key 1 giờ, không khóa Minimon và độc lập Training/Raid/reward. Hồ sơ: `project_tracking/TASKS/#0030-Explorer.md`.
 
 ## Owner-accepted / archived
 - **#0023:** VFX Alignment Lab integration into Balance Lab; source-level checks PASS, browser/GAS runtime NOT RUN.
