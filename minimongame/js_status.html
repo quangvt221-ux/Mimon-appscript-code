@@ -67,7 +67,7 @@ var FX_CFG={
   summonRate:.5,   /* Summon: SummonStatRate mặc định (chỉ dùng khi Config thiếu/sai). Thời gian/khóa chiêu/hạn mức Summon MƯỢN giá trị Clone (cloneTime/cloneLock/cloneMax) - CHƯA có đặc tả riêng, chờ chủ dự án xác nhận */
   cloneMax:3,cloneLock:10,cloneTime:20,cloneX:50,cloneY:50,cloneZ:0,cloneW:0,   /* Clone: tối đa Clone sống cùng gốc; giây khóa chiêu; &giây mặc định; X/Y/Z/W mặc định */
   sizeHitPer:20,sizeHitMax:20,       /* SizeHitBonus = clamp((Scale-1) x sizeHitPer, -sizeHitMax, +sizeHitMax) điểm % */
-  burnDot:.03,poisonDot:.03,        /* % máu tối đa mất mỗi giây */
+  flinchMax:2,burnDot:.03,poisonDot:.03,        /* % máu tối đa mất mỗi giây */
   burnAtkMul:.5,                     /* bỏng: ATK x0,5 trong lúc bỏng (tính ở statEff) */
   slowMul:.5,                        /* giảm 50% tốc chạy và tốc đánh (đồng bộ với theo lượt) */
   paraAccMul:.5,paraStunChance:.3,paraStunTime:1,
@@ -78,7 +78,7 @@ var FX_CFG={
     burn:{t:4,n:'BURN',c:'#b5521a',i:'🔥',cls:'burn'},poison:{t:5,n:'PSN',c:'#7a2f78',i:'☠',cls:'dn'},
     slow:{t:4,n:'SLOW',c:'#2c6f78',i:'❄',cls:'slow'},para:{t:4,n:'PAR',c:'#9c8300',i:'⚡',cls:'burn'},
     freeze:{t:3,n:'FRZ',c:'#2f7fa8',i:'🧊',cls:'slow'},hidden:{t:2,n:'HIDE',c:'#4a4a7a',i:'👻',cls:'up'},
-    shield:{t:2,n:'SHLD',c:'#2a6fb0',i:'🛡',cls:'up'},sleep:{t:7,n:'SLP',c:'#5a4d9e',i:'💤',cls:'dn'},
+    shield:{t:2,n:'SHLD',c:'#2a6fb0',i:'🛡',cls:'up'},sleep:{t:4,n:'SLP',c:'#5a4d9e',i:'💤',cls:'dn'},
     confuse:{t:5,n:'CNF',c:'#a0522d',i:'💫',cls:'dn'},silent:{t:5,n:'SIL',c:'#6b6b6b',i:'🔇',cls:'dn'},
     taunt:{t:5,n:'TAUNT',c:'#a33a3a',i:'📢',cls:'up'},fear:{t:2,n:'FEAR',c:'#8a6bb5',i:'💨',cls:'dn'},thorn:{t:10,n:'THORN',c:'#4f7a24',i:'🌵',cls:'up'},mirror:{t:5,n:'MIRROR',c:'#3d8fb5',i:'🪞',cls:'up'},
     recharge:{t:2,n:'RCH',c:'#7a7a52',i:'⏳',cls:'dn'},flinch:{t:1,n:'FLINCH',c:'#8a5a2a',i:'😖',cls:'dn'},blind:{t:2,n:'ROOT',c:'#6a5a3a',i:'⛓',cls:'dn'},
@@ -403,7 +403,7 @@ function setStatus(u,code,time,src,n,fx){
   }
   var f=code+'T',cur=u[f]||0,d=FX_CFG.status[code],was=cur>0;
   u[f]=(cur>=1e8)?cur:(time>=1e8?time:Math.max(cur,time));
-  if(code==='flinch'&&fx&&fx.stack&&was&&cur<1e8&&time<1e8)u[f]=Math.min(cur+time,time*fx.stack);      /* stack: cộng dồn thời gian, tối đa x lần thời gian gốc */
+  if(code==='flinch'&&fx&&fx.stack&&was&&cur<1e8&&time<1e8)u[f]=Math.min(cur+time,time*fx.stack,FX_CFG.flinchMax);      /* stack: cộng dồn thời gian, tối đa x lần thời gian gốc */
   if(code==='burn'||code==='poison'){var sk=code+'Stk';if(!was)u[sk]=1;else if(fx&&fx.stack)u[sk]=Math.min(fx.stack,(u[sk]||1)+1)}      /* stack: mỗi lần dính thêm 1 tầng, sát thương mất máu nhân theo số tầng */
   if(code==='burn')u.burnSrc=src;
   else if(code==='poison')u.poisonSrc=src;
@@ -420,6 +420,7 @@ function setStatus(u,code,time,src,n,fx){
 function fxMulti(f){return f.scopes.indexOf('ali')>=0||f.scopes.indexOf('all')>=0}
 function fxTime(t,f){
   var base=f.time===null?fxDefTime(f):f.time;
+  if(f.code==='flinch')base=base===0?FX_CFG.flinchMax:Math.min(base,FX_CFG.flinchMax);      /* khựng tối đa 2 giây */
   if(base===0)return FX_CFG.PERM;
   return t.boss?base*FX_CFG.bossTimeMul:base;
 }

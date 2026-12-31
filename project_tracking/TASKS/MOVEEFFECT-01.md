@@ -43,5 +43,12 @@ Cải thiện cơ chế hiệu ứng theo chiêu và hiệu ứng status, làm t
 | js_dungeon.html | Quái bị tê liệt, làm chậm (chiêu và ability) |
 | Sheet Move, MV111 | `slow@self&5` (đã có hiệu lực) |
 
+### FREEZE / SLEEP / FLINCH (chưa push)
+| File | Thay đổi |
+|---|---|
+| js_status.html | Sleep 4 giây; flinch tối đa 2 giây |
+| Rpgengine.js, js_rpgengine.html | Freeze 3, sleep 4 lượt, &N; flinch tối đa 2; Boss giảm nửa; bỏ hàm rpgLocked_ không dùng |
+| Tdenegine.js, js_tdengine.html, js_dungeon.html | Boss giảm nửa thời gian mất lượt |
+
 ## Còn mở (burn)
 - Chưa thử trong trận thật.

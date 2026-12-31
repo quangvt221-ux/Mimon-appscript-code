@@ -72,3 +72,12 @@ const dg = read('js_dungeon.html');
 assert.ok(!/F\.poisonDot\)\*F\.secPerTurn/.test(dg));
 assert.strictEqual((() => { const u = unit('e', 'e'); eng.rpgApplyOne({ turnDot: 1, rng: 1, n: 0, wx: null }, u, 'e', u, 'e', { k: 'status', code: 'burn', rate: 100, time: 7, scopes: ['self'], scope: 'self' }, 0, []); return u.s.burn; })(), 7);
 console.log('DungeonBalance OK');
+
+/* Mất lượt: freeze tối đa 3, sleep 4, flinch 1 (&N tối đa 2); Boss còn một nửa. */
+const T = (code, time) => eng.rpgTurns({ k: 'status', code, time });
+assert.deepStrictEqual([T('freeze', null), T('sleep', null), T('flinch', null), T('flinch', 5), T('sleep', 6)], [3, 4, 1, 2, 6]);
+const bu = Object.assign(unit('b', 'e'), { boss: 1 });
+eng.rpgApplyOne({ turnDot: 1, rng: 1, n: 0, wx: null }, bu, 'e', bu, 'e', { k: 'status', code: 'sleep', rate: 100, time: null, scopes: ['self'], scope: 'self' }, 0, []);
+assert.strictEqual(bu.s.sleep, 2);
+assert.ok(/sleep:\{t:4,/.test(src));
+console.log('LockBalance OK');

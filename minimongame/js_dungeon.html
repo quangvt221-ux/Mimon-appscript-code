@@ -253,7 +253,7 @@ var DG=(function(){
   function push(e,n){var dx=e.x-P.x,dy=e.y-P.y,sx=Math.abs(dx)>=Math.abs(dy)?(dx<0?-1:1):0,sy=sx?0:(dy<0?-1:1);for(var i=0;i<n;i++){var x=e.x+sx,y=e.y+sy;if(x<0||y<0||x>=W||y>=H||D.m[y][x]||at(x,y)||(x===P.x&&y===P.y))break;e.x=x;e.y=y}}
   function applyFoe(m,e,dmg){var fx=foeFx(m);if(!fx.length||e.hp<=0)return;fz(e);var ev=[],me={s:{},stg:rpgNewStg(),mods:[],hp:P.hp,maxhp:P.max,type:P.he,type2:P.he2};
     rpgFx(FXST,me,'p',e,'e',fx,dmg,ev);tsNorm_(e);
-    if(e.big)ev.forEach(function(v){if(v.t==='status'&&(v.code==='para'||v.code==='slow')&&e.s[v.code]<RPG_FX.FIGHT)e.s[v.code]=Math.max(1,Math.ceil(e.s[v.code]*FX_CFG.bossTimeMul))});      /* Boss: khống chế ngắn đi một nửa */if(e.pushT){push(e,e.pushT);e.pushT=0;e.pushLate=0}
+    if(e.big)ev.forEach(function(v){if(v.t==='status'&&(v.code==='para'||v.code==='slow'||(!e.boss&&(v.code==='freeze'||v.code==='sleep'||v.code==='flinch')))&&e.s[v.code]<RPG_FX.FIGHT)e.s[v.code]=Math.max(1,Math.ceil(e.s[v.code]*FX_CFG.bossTimeMul))});      /* Boss: khống chế ngắn đi một nửa */if(e.pushT){push(e,e.pushT);e.pushT=0;e.pushLate=0}
     ev.forEach(function(v){var t='';if(v.t==='status')t=stName(v.code);else if(v.t==='stat')t=v.stat.toUpperCase()+(v.n>0?' ▲':' ▼');else if(v.t==='dmod')t=(v.code==='hurt'?'Nhận dame ':'Gây dame ')+(v.n>0?'+':'')+v.n+'%';else if(v.t==='immune')t='Miễn nhiễm';else if(v.t==='dmg')t='-'+v.n;else if(v.t==='heal')t='+'+v.n;if(!t)return;pop(e.x,e.y-.35,t,'#d9b3ff');log(esc(e.sp.ten)+': '+t)})}
   /* quái có mất lượt vì trạng thái không (cùng tỉ lệ với Chiến thuật) */
   function foeSkip(e){if(!e.s)return false;var F=RPG_FX,s=e.s,why='';e.rolls=e.rolls||{};

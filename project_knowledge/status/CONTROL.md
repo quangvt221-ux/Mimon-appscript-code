@@ -30,7 +30,7 @@ freeze và sleep không chồng với burn, poison, slow, para.
 - MV149 `flinch&5` có thể khóa đối thủ 5 lượt.
 - DG: Boss chỉ được giảm para/slow, chưa giảm ba hiệu ứng này.
 
-## 5. Đề xuất (chờ duyệt)
+## 5. Đã duyệt và áp dụng (thay mục 2, 4)
 | | freeze | sleep | flinch |
 |---|---|---|---|
 | RT | 3 giây | 4 giây | 1 giây |
@@ -41,3 +41,8 @@ freeze và sleep không chồng với burn, poison, slow, para.
 - PL flinch: giữ điều kiện "chậm hơn" như hiện tại.
 - Boss: giảm một nửa ở mọi chế độ (làm tròn lên).
 - Sleep tỉnh khi bị đánh: chưa đề xuất, là cơ chế mới, chủ dự án quyết định.
+
+## 6. Còn mở
+- Turnbase trước đây quy đổi `&N` của flinch là N/3 lượt (MV149 `&5` = 1 lượt), nên mục 4 nói "khóa 5 lượt" chỉ đúng với RT. Nay MV149 là 2 lượt / 2 giây.
+- AB_EFFECTSPORE `dur=1`, ngủ 1 lượt.
+- Chưa thử trong trận.

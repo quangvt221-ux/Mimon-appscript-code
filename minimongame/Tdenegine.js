@@ -165,7 +165,7 @@ function tdNormCreep_(u, keepMul) {
     v = u.s[k];
     if (!(v > 0)) { delete u.sv[k]; continue; }
     if (v >= F.FIGHT) v = u.s[k] = F.turns[k] || 3;
-    if (keepMul < 1 && k !== 'burn' && k !== 'poison' && (u.sv[k] === undefined || v > u.sv[k])) v = u.s[k] = Math.max(1, Math.round(v * keepMul));
+    if (keepMul < 1 && k !== 'burn' && k !== 'poison' && (u.sv[k] === undefined || v > u.sv[k])) v = u.s[k] = (k === 'freeze' || k === 'sleep' || k === 'flinch') ? Math.ceil(v / 2) : Math.max(1, Math.round(v * keepMul));      // Boss: mất lượt còn một nửa
     u.sv[k] = v;
   }
   for (k in u.sv) if (!(u.s[k] > 0)) delete u.sv[k];
