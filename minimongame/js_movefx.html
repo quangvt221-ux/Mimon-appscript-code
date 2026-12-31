@@ -82,7 +82,7 @@ function drawProj0(p){
   var vp=!mv.projId?vfxOf(mv,'proj'):null;if(!vp&&!pimg&&!img&&!mv.vfxP)vp=vfxTypeOf(mv,'proj');if(vp&&vfxImg(vp)){drawVProj(p,vp);return}
   if(pimg||img){
     var kind=pimg?'proj':'hit',im=pimg||img,g=fxGeom(mv,kind,im),fr=Math.floor(B.t*14)%g.n,ang=Math.atan2(p.to.y-p.y,p.to.x-p.x);
-    ctx.save();ctx.translate(p.x,p.y);ctx.rotate(ang);ctx.drawImage(im,fr*g.fw,0,g.fw,g.fh,-40,-40,80,80);ctx.restore();return;
+    ctx.save();ctx.translate(p.x,p.y);ctx.rotate(ang);if(vfxFlipY(ang))ctx.scale(1,-1);ctx.drawImage(im,fr*g.fw,0,g.fw,g.fh,-40,-40,80,80);ctx.restore();return;
   }
   var t=mv.type,c=TFX[t]||TFX.Normal;
   for(i=0;i<p.trail.length;i++){q=p.trail[i];var al=(i+1)/p.trail.length;ctx.globalAlpha=al*.5;ctx.fillStyle=col;ctx.beginPath();ctx.arc(q.x,q.y,2+al*6,0,7);ctx.fill()}
@@ -394,7 +394,9 @@ function vfxTint(v,img,sx,sy,sw,sh){
 }
 function VFX_TINT_RESET(){(VFX_TC.all||[]).forEach(function(t){for(var k in t)delete t[k]});VFX_TC.all=[]}
 /* Vẽ 1 khung lên canvas: kích thước lớn nhất của cả hiệu ứng = size px */
-function vfxDrawFrame(c,v,fr,x,y,size,alpha,ang){
+/* Hướng bay sang trái: xoay ~180 độ làm hình lộn ngược, nên lật dọc để phần trên vẫn ở trên */
+function vfxFlipY(ang){return Math.cos(ang)<-1e-6}
+function vfxDrawFrame(c,v,fr,x,y,size,alpha,ang,flipY){
   var img=vfxImg(v);if(!img)return;
   var k=Math.max(0,Math.min(v.rects.length-1,fr)),sx,sy,sw,sh,sc;
   if(v.asset){
@@ -404,7 +406,7 @@ function vfxDrawFrame(c,v,fr,x,y,size,alpha,ang){
   var w=sw*sc,h=sh*sc,src=img;
   if(v.tint){var tcv=vfxTint(v,img,sx,sy,sw,sh);if(tcv){src=tcv;sx=0;sy=0;sw=tcv.width;sh=tcv.height}}
   var al=(alpha==null?1:alpha)*(v.al==null?1:v.al);alpha=al;
-  c.save();c.globalAlpha=al;c.translate(x,y);var ra=(ang||0)+(v.ang||0);if(ra)c.rotate(ra);if(v.ox||v.oy)c.translate(v.ox||0,v.oy||0);      /* lệch theo trục của hình (ox>0 = về phía trước khi /r) */c.imageSmoothingEnabled=!!v.asset;
+  c.save();c.globalAlpha=al;c.translate(x,y);var ra=(ang||0)+(v.ang||0);if(flipY){c.rotate(ang||0);c.scale(1,-1);if(v.ang)c.rotate(v.ang)}else if(ra)c.rotate(ra);if(v.ox||v.oy)c.translate(v.ox||0,v.oy||0);      /* lệch theo trục của hình (ox>0 = về phía trước khi /r) */c.imageSmoothingEnabled=!!v.asset;
   c.drawImage(src,sx,sy,sw,sh,-w/2,-h/2,w,h);
   if(JUICE.on&&!v.nog&&(alpha==null||alpha>.15)){c.globalCompositeOperation='lighter';c.globalAlpha=(alpha==null?1:alpha)*.4;c.drawImage(src,sx,sy,sw,sh,-w*.57,-h*.57,w*1.14,h*1.14)}
   c.restore();
@@ -413,15 +415,15 @@ function sprV(x,y,v,follow,size){B.sfx.push({x:x,y:y,v:v,kind:'v',t:0,dur:vfxDur
 function drawV(f){
   if(f.virt){      /* đạn ảo (Flow V): bay giữa 2 điểm, lặp khung, mờ dần ở cuối */
     var q0=f.p0,q1=f.p1,k=Math.min(1,f.t/f.dur),vv=f.v,ag=Math.atan2(q1.y-q0.y,q1.x-q0.x);
-    vfxDrawFrame(ctx,vv,Math.floor(f.t*vv.fps)%vv.rects.length,q0.x+(q1.x-q0.x)*k,q0.y+(q1.y-q0.y)*k-((q0.r||0)*FX_LIFT*(1-k)+(q1.r||0)*FX_LIFT*k),f.size,clamp((f.dur-f.t)/.12,0,1),(vv.rot?ag:0)+(vv.spin?f.t*8:0));
+    vfxDrawFrame(ctx,vv,Math.floor(f.t*vv.fps)%vv.rects.length,q0.x+(q1.x-q0.x)*k,q0.y+(q1.y-q0.y)*k-((q0.r||0)*FX_LIFT*(1-k)+(q1.r||0)*FX_LIFT*k),f.size,clamp((f.dur-f.t)/.12,0,1),(vv.rot?ag:0)+(vv.spin?f.t*8:0),vv.rot&&!vv.spin&&vfxFlipY(ag));
     return;
   }
   var x=f.follow?f.follow.x:f.x,y=f.follow?f.follow.y-fxLift(f.follow):f.y,v=f.v,n=v.rects.length,fr=Math.min(n-1,Math.floor(f.t*v.fps));
-  vfxDrawFrame(ctx,v,fr,x,y,f.size,clamp(1.5-f.t/f.dur,0,1),(v.spin?f.t*8:0)+(f.ang||0));
+  vfxDrawFrame(ctx,v,fr,x,y,f.size,clamp(1.5-f.t/f.dur,0,1),(v.spin?f.t*8:0)+(f.ang||0),!v.spin&&vfxFlipY(f.ang||0));
 }
 function drawVProj(p,v){
   var ang=Math.atan2(p.to.y-p.y,p.to.x-p.x),L=v.layers||[v],i,l;
-  for(i=0;i<L.length;i++){l=L[i];vfxDrawFrame(ctx,l,Math.floor(B.t*l.fps)%l.rects.length,p.x,p.y,72,1,(l.rot?ang:0)+(l.spin?B.t*10:0))}      /* mọi lớp bám CÙNG 1 đạn thật (p): không thêm va chạm */
+  for(i=0;i<L.length;i++){l=L[i];vfxDrawFrame(ctx,l,Math.floor(B.t*l.fps)%l.rects.length,p.x,p.y,72,1,(l.rot?ang:0)+(l.spin?B.t*10:0),l.rot&&!l.spin&&vfxFlipY(ang))}      /* mọi lớp bám CÙNG 1 đạn thật (p): không thêm va chạm */
 }
 
 
@@ -830,7 +832,7 @@ function vfxDom(field,v,x,y,size,toX,toY,ms){
   if(toX!=null){ang=Math.atan2(toY-y,toX-x);try{cv.animate([{transform:'translate(0,0)'},{transform:'translate('+(toX-x)+'px,'+(toY-y)+'px)'}],{duration:dur,easing:'ease-in',fill:'forwards'})}catch(e){}}
   var iv=setInterval(function(){
     var t=(Date.now()-t0)/1000,fr=toX!=null?Math.floor(t*v.fps)%n:Math.min(n-1,Math.floor(t*v.fps));
-    g.clearRect(0,0,S2,S2);vfxDrawFrame(g,v,fr,S2/2,S2/2,size,toX!=null?1:Math.max(0,Math.min(1,1.5-t*1000/dur)),(v.rot&&toX!=null?ang:0)+(v.spin?t*8:0));
+    g.clearRect(0,0,S2,S2);vfxDrawFrame(g,v,fr,S2/2,S2/2,size,toX!=null?1:Math.max(0,Math.min(1,1.5-t*1000/dur)),(v.rot&&toX!=null?ang:0)+(v.spin?t*8:0),v.rot&&toX!=null&&!v.spin&&vfxFlipY(ang));
   },60);
   setTimeout(function(){clearInterval(iv);cv.remove()},dur+80);
 }
