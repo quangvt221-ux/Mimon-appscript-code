@@ -513,7 +513,8 @@ function buildCatalog(sheets: Record<string, unknown[][]>) {
       creepMul: value(['CreepMul','HeSoCreep','Creep'], 1, 0.1), lvMul: value(['LvMul','LevelMul','HeSoLevel'], 1, 0.1),
       hpMul: value(['HpMul','HeSoMau'], 1, 0.1), tdMul: value(['TdMul','HeSoTd'], 1, 0.1),
       rewardMul: value(['RewardMul','HeSoThuong','Thuong'], 1, 0), pool: text(row['pool']).split(/[,;\s]+/).filter(Boolean),
-      speedMul: value(['SpeedMul','HeSoTocDo'], 1, 0.2), note: text(row['note']) }];
+      speedMul: value(['SpeedMul','HeSoTocDo'], 1, 0.2), note: text(row['note']),
+      weather: text(field(row, 'Weather')), weatherOn: value(['WeatherOn'], 10, 1), weatherOff: value(['WeatherOff'], 10, 1) }];
   });
 
   const hubFlag = text(config.HubEnable, '1').trim().toLowerCase();

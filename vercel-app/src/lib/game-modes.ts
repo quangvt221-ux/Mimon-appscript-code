@@ -384,7 +384,8 @@ function tdStageInfo(stage: any) {
   if (stage.err) return { id: stage.id, ten: stage.ten, err: stage.err };
   return { id: stage.id, ten: stage.ten, rows: stage.rows, cols: stage.cols, cells: stage.cells, path: stage.path,
     slots: (stage.slots || []).length, lives: stage.lives, startTd: stage.startTd, creepMul: stage.creepMul,
-    lvMul: stage.lvMul, hpMul: stage.hpMul, tdMul: stage.tdMul, rewardMul: stage.rewardMul, note: stage.note };
+    lvMul: stage.lvMul, hpMul: stage.hpMul, tdMul: stage.tdMul, rewardMul: stage.rewardMul, note: stage.note,
+    weather: stage.weather || '', weatherOn: stage.weatherOn || 10, weatherOff: stage.weatherOff || 10 };
 }
 function tdCfgPublic(catalog: any) {
   const c = catalog.tdCfg || {}, ts = catalog.tsCfg || {};
@@ -397,7 +398,7 @@ function buildTdData(catalog: any) {
   (catalog.moves || []).forEach((move: any) => { moves[move.id] = { ...move, tags: move.tags || [] }; });
   (catalog.minimon || []).forEach((mon: any) => { mons[mon.id] = { ...mon }; });
   return { moves, mons, chart: catalog.typeChart || {}, cfg: { healMul: num(catalog.rpgCfg?.healMul, 2), hpMul: 1,
-      cdSec: num(catalog.tdCfg?.cdSec, 5), dmgMul: num(catalog.tdCfg?.dmgMul, 3) }, td: catalog.tdCfg || {} };
+      cdSec: num(catalog.tdCfg?.cdSec, 5), dmgMul: num(catalog.tdCfg?.dmgMul, 3) }, td: catalog.tdCfg || {}, weather: catalog.weather || [] };
 }
 function tdStats(owned: any, level: number, catalog: any) {
   const stats = powerStats(owned, level, catalog);
