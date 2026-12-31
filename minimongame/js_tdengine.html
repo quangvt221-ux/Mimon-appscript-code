@@ -166,7 +166,7 @@ function tdNormCreep_(u, keepMul) {
     v = u.s[k];
     if (!(v > 0)) { delete u.sv[k]; continue; }
     if (v >= F.FIGHT) v = u.s[k] = F.turns[k] || 3;
-    if (keepMul < 1 && k !== 'burn' && k !== 'poison' && (u.sv[k] === undefined || v > u.sv[k])) v = u.s[k] = (k === 'freeze' || k === 'sleep' || k === 'flinch') ? Math.ceil(v / 2) : Math.max(1, Math.round(v * keepMul));      // Boss: mất lượt còn một nửa
+    if (keepMul < 1 && k !== 'burn' && k !== 'poison' && (u.sv[k] === undefined || v > u.sv[k])) v = u.s[k] = /^(freeze|sleep|flinch|confuse|silent|taunt|fear|blind)$/.test(k) ? Math.ceil(v / 2) : Math.max(1, Math.round(v * keepMul));      // Boss: mất lượt còn một nửa
     u.sv[k] = v;
   }
   for (k in u.sv) if (!(u.s[k] > 0)) delete u.sv[k];
@@ -434,7 +434,7 @@ function tdSimStep(sim) {
   tdSweep_(sim, ev);
   // 4. creep đi liên tục (xa nhất đi trước)
   sim.live.filter(function (u) { return u.hp > 0 && !u.leaked; }).sort(function (a, b) { return b.pf - a.pf; }).forEach(function (u) {
-    if (u.s.freeze > 0 || u.s.sleep > 0 || u.s.flinch > 0 || u.s.recharge > 0 || u.s.blind > 0) return;      // đứng yên: đóng băng / ngủ / flinch / recharge / blind (trói chân)
+    if (u.s.freeze > 0 || u.s.sleep > 0 || u.s.flinch > 0 || u.s.recharge > 0 || u.s.blind > 0 || u.s.fear > 0) return;      // đứng yên: đóng băng / ngủ / flinch / recharge / blind (trói chân)
     u.pf = Math.min(L, u.pf + tdSpeed_(D, u, S) * c.moveMul * TD_DT);
     u.pi = Math.min(L, Math.floor(u.pf)); u.pos = path[u.pi];
     if (u.pf >= L) {

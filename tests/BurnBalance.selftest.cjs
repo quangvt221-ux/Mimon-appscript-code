@@ -81,3 +81,14 @@ eng.rpgApplyOne({ turnDot: 1, rng: 1, n: 0, wx: null }, bu, 'e', bu, 'e', { k: '
 assert.strictEqual(bu.s.sleep, 2);
 assert.ok(/sleep:\{t:4,/.test(src));
 console.log('LockBalance OK');
+
+/* confuse/silent/taunt/fear/blind: số lượt mặc định, trần &N, Boss giảm nửa, blind 3%. */
+assert.deepStrictEqual(['confuse','silent','taunt','fear','blind'].map((c) => T(c, null)), [4, 4, 4, 1, 2]);
+assert.deepStrictEqual([T('confuse', 9), T('silent', 9), T('taunt', 15), T('fear', 9), T('blind', 5)], [4, 4, 5, 2, 4]);
+assert.strictEqual((() => { const u = unit('a', 'p', { blind: 2 }); vm.runInContext('RPG_STG', eng).forEach((k) => { u.stg[k] = { n: 0, p: 0, t: 0 }; });
+  eng.tsEndPhase_({ units: [u], terrain: '.', wx: null, kills: [], rng: 1, n: 0, phase: 'p', turn: 1 }, { mons: {}, moves: {} }, 'p', []); return u.hp; })(), 970);
+hits.length = 0; ctx.ST_KEYS.push('blind'); ctx.FX_CFG.blindDot = 0.03;
+const ru = { hp: 1000, maxhp: 1000, blindT: 2 };
+for (let i = 0; i < 60 * 4; i++) ctx.statusTick(ru, 1 / 60);
+assert.deepStrictEqual(hits, [30, 30]);
+console.log('MindBalance OK');

@@ -50,5 +50,13 @@ Cải thiện cơ chế hiệu ứng theo chiêu và hiệu ứng status, làm t
 | Rpgengine.js, js_rpgengine.html | Freeze 3, sleep 4 lượt, &N; flinch tối đa 2; Boss giảm nửa; bỏ hàm rpgLocked_ không dùng |
 | Tdenegine.js, js_tdengine.html, js_dungeon.html | Boss giảm nửa thời gian mất lượt |
 
+### CONFUSE / SILENT / TAUNT / FEAR / BLIND (chưa push)
+| File | Thay đổi |
+|---|---|
+| js_status.html | 4 giây (confuse, silent, taunt); trần &N; blind 3%/giây, hiển thị mỗi giây |
+| Rpgengine.js | Số lượt, trần &N, Boss giảm nửa, blind 3% |
+| Tsengine.js, Tdenegine.js | blind mất máu; fear mất lượt; quái TD đứng yên khi sợ |
+| js_dungeon.html | Quái bị blind (đứng yên, mất máu), fear (mất lượt) |
+
 ## Còn mở (burn)
 - Chưa thử trong trận thật.

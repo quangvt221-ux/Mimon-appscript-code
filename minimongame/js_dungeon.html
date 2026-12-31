@@ -243,8 +243,8 @@ var DG=(function(){
     return abParse((a.modeFx&&a.modeFx.ts)||a.effect,abOvr(a.modes&&a.modes.ts)).trig.filter(function(t){return(t.on==='deal'||t.on==='hit'||t.on==='contact')&&/burn|poison|para|slow/i.test(t.fx)&&!(t.c&&t.c.length)})}
   function abFoe(e,on){if(!(e.hp>0))return;(P.abFx||[]).forEach(function(t){if(t.on!==on||(t.rate<100&&R()*100>=t.rate*(e.big?FX_CFG.bossRateMul:1)))return;applyFoe({rfx:rpgParseFx(t.fx)},e,0)})}
   /* người chơi tự dính bỏng/độc (chiêu tự thân): 3% HP tối đa/lượt, khiên chặn, giáp hấp thụ */
-  function selfDot(){['burn','poison'].forEach(function(c){if(!P.status[c]||!(P.hp>0))return;var x=FX_CFG.status[c];if(P.status.shield){log('🛡 Khiên chặn sát thương '+x.i);return}
-    var d=Math.max(1,Math.round(P.max*(c==='burn'?RPG_FX.burnDot:RPG_FX.poisonDot))),ar=P.status.armor;if(ar&&ar.hp>0){var ab=Math.min(ar.hp,d);ar.hp-=ab;d-=ab;if(ar.sm&&ar.hp<=0)delete P.status.armor}
+  function selfDot(){['burn','poison','blind'].forEach(function(c){if(!P.status[c]||!(P.hp>0))return;var x=FX_CFG.status[c];if(P.status.shield){log('🛡 Khiên chặn sát thương '+x.i);return}
+    var d=Math.max(1,Math.round(P.max*(c==='burn'?RPG_FX.burnDot:c==='poison'?RPG_FX.poisonDot:RPG_FX.blindDot))),ar=P.status.armor;if(ar&&ar.hp>0){var ab=Math.min(ar.hp,d);ar.hp-=ab;d-=ab;if(ar.sm&&ar.hp<=0)delete P.status.armor}
     if(d>0){P.hp-=d;P.flash=1;pop(P.x,P.y,x.i+' -'+d,'#ff9a3c');log(x.i+' '+pn()+': -'+d+' HP.');if(P.hp<=0){D.end='dead';save()}}})}
   function fz(e){if(!e.s){e.s={};e.stg=rpgNewStg();e.mods=[]}e.maxhp=e.max;e.type=e.sp.he;e.type2=e.sp.he2||'';return e}
   function fstg(e,k){return e&&e.stg?stageMult(e.stg[k].n):1}
@@ -253,18 +253,18 @@ var DG=(function(){
   function push(e,n){var dx=e.x-P.x,dy=e.y-P.y,sx=Math.abs(dx)>=Math.abs(dy)?(dx<0?-1:1):0,sy=sx?0:(dy<0?-1:1);for(var i=0;i<n;i++){var x=e.x+sx,y=e.y+sy;if(x<0||y<0||x>=W||y>=H||D.m[y][x]||at(x,y)||(x===P.x&&y===P.y))break;e.x=x;e.y=y}}
   function applyFoe(m,e,dmg){var fx=foeFx(m);if(!fx.length||e.hp<=0)return;fz(e);var ev=[],me={s:{},stg:rpgNewStg(),mods:[],hp:P.hp,maxhp:P.max,type:P.he,type2:P.he2};
     rpgFx(FXST,me,'p',e,'e',fx,dmg,ev);tsNorm_(e);
-    if(e.big)ev.forEach(function(v){if(v.t==='status'&&(v.code==='para'||v.code==='slow'||(!e.boss&&(v.code==='freeze'||v.code==='sleep'||v.code==='flinch')))&&e.s[v.code]<RPG_FX.FIGHT)e.s[v.code]=Math.max(1,Math.ceil(e.s[v.code]*FX_CFG.bossTimeMul))});      /* Boss: khống chế ngắn đi một nửa */if(e.pushT){push(e,e.pushT);e.pushT=0;e.pushLate=0}
+    if(e.big)ev.forEach(function(v){if(v.t==='status'&&(v.code==='para'||v.code==='slow'||(!e.boss&&/^(freeze|sleep|flinch|confuse|silent|taunt|fear|blind)$/.test(v.code)))&&e.s[v.code]<RPG_FX.FIGHT)e.s[v.code]=Math.max(1,Math.ceil(e.s[v.code]*FX_CFG.bossTimeMul))});      /* Boss: khống chế ngắn đi một nửa */if(e.pushT){push(e,e.pushT);e.pushT=0;e.pushLate=0}
     ev.forEach(function(v){var t='';if(v.t==='status')t=stName(v.code);else if(v.t==='stat')t=v.stat.toUpperCase()+(v.n>0?' ▲':' ▼');else if(v.t==='dmod')t=(v.code==='hurt'?'Nhận dame ':'Gây dame ')+(v.n>0?'+':'')+v.n+'%';else if(v.t==='immune')t='Miễn nhiễm';else if(v.t==='dmg')t='-'+v.n;else if(v.t==='heal')t='+'+v.n;if(!t)return;pop(e.x,e.y-.35,t,'#d9b3ff');log(esc(e.sp.ten)+': '+t)})}
   /* quái có mất lượt vì trạng thái không (cùng tỉ lệ với Chiến thuật) */
   function foeSkip(e){if(!e.s)return false;var F=RPG_FX,s=e.s,why='';e.rolls=e.rolls||{};
-    if(s.flinch>0)why='flinch';else if(s.recharge>0)why='recharge';
+    if(s.flinch>0)why='flinch';else if(s.recharge>0)why='recharge';else if(s.fear>0)why='fear';
     else if(s.sleep>0){if(s.sleep<F.PERM&&R()<F.sleepWake0+F.sleepWakeStep*(e.sleepRolls||0))delete s.sleep;else why='sleep';e.sleepRolls=(e.sleepRolls||0)+1}
     else if(s.freeze>0){if(s.freeze<F.PERM&&R()<F.freezeThaw0+F.recoverStep*(e.rolls.freeze||0))delete s.freeze;else why='freeze';e.rolls.freeze=(e.rolls.freeze||0)+1}
     else if(s.para>0&&R()<F.paraSkip)why='para';
     if(!why&&s.confuse>0){if(s.confuse<F.PERM&&R()<F.confuseRecover0+F.recoverStep*(e.rolls.confuse||0))delete s.confuse;else if(R()<F.confuseSelf){var n=Math.max(1,Math.round(e.max*F.confuseDmg));e.hp-=n;pop(e.x,e.y,'💫 -'+n,'#d9b3ff');if(e.hp<=0)die(e);why='confuse'}e.rolls.confuse=(e.rolls.confuse||0)+1}
     if(!why)return false;e.chg=0;if(why!=='confuse')pop(e.x,e.y,stName(why),'#d9b3ff');return true}
   /* cuối lượt quái: mất máu do bỏng/độc rồi trừ thời gian hiệu ứng */
-  function foeTick(e){if(!e.s||e.hp<=0)return;var F=RPG_FX;['burn','poison'].forEach(function(c){if(e.s[c]>0&&e.hp>0){var n=Math.max(1,Math.round(e.max*(c==='burn'?F.burnDot:F.poisonDot)*((e.stk&&e.stk[c])||1)));e.hp-=n;pop(e.x,e.y,(c==='burn'?'🔥':'☠')+' -'+n,'#ff9a3c');if(e.hp<=0)die(e)}});
+  function foeTick(e){if(!e.s||e.hp<=0)return;var F=RPG_FX;['burn','poison','blind'].forEach(function(c){if(e.s[c]>0&&e.hp>0){var n=Math.max(1,Math.round(e.max*(c==='burn'?F.burnDot:c==='poison'?F.poisonDot:F.blindDot)*((e.stk&&e.stk[c])||1)));e.hp-=n;pop(e.x,e.y,FX_CFG.status[c].i+' -'+n,'#ff9a3c');if(e.hp<=0)die(e)}});
     Object.keys(e.s).forEach(function(c){if(e.s[c]<F.FIGHT&&--e.s[c]<=0)delete e.s[c]});RPG_STG.forEach(function(k){var g=e.stg[k];if(g.t>0&&g.t<F.FIGHT&&--g.t<=0){g.n=0;g.p=0;g.t=0}});e.mods.forEach(function(x){if(x.t<F.FIGHT)x.t--});e.mods=e.mods.filter(function(x){return x.t>0})}
   function foeMarks(e){if(!e.s)return'';var t=Object.keys(e.s).map(function(c){var x=FX_CFG.status[c];return x?x.i:''}).join(''),up=RPG_STG.some(function(k){return e.stg[k].n>0}),dn=RPG_STG.some(function(k){return e.stg[k].n<0});return(t?' '+t:'')+(up?' ⬆':'')+(dn?' ⬇':'')}
 
@@ -276,6 +276,7 @@ var DG=(function(){
   /* trả về 1 nếu quái ra đòn. Không chờ giữa các con: tất cả di chuyển cùng lúc, chỉ giãn nhẹ giữa các đòn đánh */
   function eact(e,DM,DM2,M){var dd=dist(e,P),dp=DM[e.y][e.x];
     if(dd<=e.rng){ehit(e);return 1}
+      if(e.s&&e.s.blind>0){e.chg=0;return 0}      /* trói chân: không di chuyển, không lao tới */
     if(e.ar.k==='dash'&&!e.cdc&&dp>=2&&dp<=5){if(!e.chg){e.chg=1;pop(e.x,e.y,'⚠️','#ffc933',1);log('⚠️ '+esc(e.sp.ten)+' đang lấy đà lao tới!');return 0}
       e.chg=0;e.cdc=5;for(var i=0;i<3&&dist(e,P)>e.rng;i++){if(!step(e,DM))break}if(dist(e,P)<=e.rng){ehit(e);return 1}return 0}
     if(M&&dp>3){if(DM2[e.y][e.x]>0)step(e,DM2)}else step(e,DM);return 0}

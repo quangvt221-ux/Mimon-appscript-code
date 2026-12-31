@@ -22,7 +22,7 @@ Theo code nhánh MOVEEFFECT-01 và sheet Minimon, chưa chạy thử.
 - fear: chưa có chiêu hay ability nào gây.
 - blind: MV125 (3), MV151, MV169, MV187 (`&5`), MV203, SM010 (5).
 
-## 4. Đề xuất (chờ duyệt)
+## 4. Đã duyệt và áp dụng (thay mục 1, 2)
 | Mã | RT | Theo lượt | `&N` tối đa |
 |---|---|---|---|
 | confuse | 4 giây | 4 lượt, vẫn tự hết theo xác suất | 4 |
@@ -34,3 +34,6 @@ Theo code nhánh MOVEEFFECT-01 và sheet Minimon, chưa chạy thử.
 - blind thống nhất: trói chân + mất máu (PL không có di chuyển nên chỉ mất máu); shield chặn, armor hấp thụ như burn.
 - DG: thêm blind và fear cho quái.
 - Boss: giảm một nửa thời lượng ở mọi chế độ.
+
+- RT: `&N` cũng theo trần trên; `&0` vẫn là vĩnh viễn.
+- Chưa thử trong trận.

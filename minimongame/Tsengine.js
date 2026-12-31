@@ -528,6 +528,7 @@ function tsAttack_(st, D, a, mi, d, ev) {
   var wasProt = a.protN || 0; a.protN = 0; a.rolls = a.rolls || {};
   if (a.s.flinch > 0) { ev.push({ t: 'skip', who: uid, why: 'flinch' }); return; }
   if (a.s.recharge > 0) { ev.push({ t: 'skip', who: uid, why: 'recharge' }); return; }
+  if (a.s.fear > 0) { ev.push({ t: 'skip', who: uid, why: 'fear' }); return; }
   if (a.s.sleep > 0) {
     if (a.s.sleep >= F.PERM) { ev.push({ t: 'skip', who: uid, why: 'sleep' }); return; }
     var p = F.sleepWake0 + F.sleepWakeStep * a.sleepRolls; a.sleepRolls++;
@@ -679,7 +680,7 @@ function tsAttack_(st, D, a, mi, d, ev) {
 /* d (đứng ở ô của nó) có đánh trả được a khi a đứng ở ô aPos không? mi = chiêu a vừa dùng. */
 function tsCounterCan(st, D, a, d, mi, aPos) {
   if (!d || d.hp <= 0 || d.side === a.side || d.ct) return false;
-  if (d.s.sleep > 0 || d.s.freeze > 0 || d.s.flinch > 0 || d.s.recharge > 0) return false;
+  if (d.s.sleep > 0 || d.s.freeze > 0 || d.s.flinch > 0 || d.s.recharge > 0 || d.s.fear > 0) return false;
   var info = tsMoveInfo(st, D, a, mi); if (info.self) return false;
   if (!(info.mv.power > 0 || info.fx.some(function (f) { return f.k === 'fix'; }))) return false;      // chiêu trạng thái không bị phản
   var sh = tsParseRange(tsMoveDef(d, D, 0).srange), at = a.big ? tsBossCells_(aPos === undefined ? a.pos : aPos) : [aPos === undefined ? a.pos : aPos];
@@ -718,9 +719,9 @@ function tsEndPhase_(st, D, side, ev) {
   var F = RPG_FX, us = tsSide(st, side);
   tsAbEnterAll_(st, ev); tsAbTurnEnd_(st, side, ev);      // Ability
   us.forEach(function (u) {
-    ['burn', 'poison'].forEach(function (c) {
+    ['burn', 'poison', 'blind'].forEach(function (c) {
       if (u.s[c] > 0 && u.hp > 0) {
-        var n = Math.max(1, Math.round(u.maxhp * (c === 'burn' ? F.burnDot : F.poisonDot) * ((u.stk && u.stk[c]) || 1)));
+        var n = Math.max(1, Math.round(u.maxhp * (c === 'burn' ? F.burnDot : c === 'poison' ? F.poisonDot : F.blindDot) * ((u.stk && u.stk[c]) || 1)));
         if (u.s.shield > 0) { ev.push({ t: 'shield', who: u.uid }); return; } n = rpgAbsorb_(u, u.uid, n, ev); if (!(n > 0)) return;      // bỏng, độc 3%/lượt; khiên chặn nhịp, giáp hấp thụ
         u.hp = Math.max(0, u.hp - n); ev.push({ t: 'dot', who: u.uid, code: c, n: n, hp: u.hp });
         if (u.hp <= 0) tsKill_(st, u, ev);
@@ -984,7 +985,7 @@ function tsKeyGt_(a, b) {
 }
 /* Minimon u còn hành động được không? (còn chỗ đi, hoặc đánh được từ chỗ đứng, hoặc có chiêu tự dùng) */
 function tsCanAct(st, D, u) {
-  if (u.done || u.hp <= 0 || u.s.flinch > 0 || u.s.recharge > 0) return false;      // flinch / recharge: không hành động được
+  if (u.done || u.hp <= 0 || u.s.flinch > 0 || u.s.recharge > 0 || u.s.fear > 0) return false;      // flinch / recharge: không hành động được
   var reach = tsReach(st, D, u); if (reach.dest.length > 1) return true;
   var foes = tsSide(st, u.side === 'p' ? 'e' : 'p');
   for (var mi = 0; mi < u.mv.length; mi++) {
@@ -1077,7 +1078,7 @@ function tsGcAct_(st, D, e, ev) {
   tsDoAct_(st, D, e, to, -1, -1, ev, reach);
 }
 function tsAiAct_(st, D, e, ev) {
-  if (e.s.flinch > 0 || e.s.recharge > 0) { ev.push({ t: 'skip', who: e.uid, why: e.s.flinch > 0 ? 'flinch' : 'recharge' }); e.done = true; return; }
+  if (e.s.flinch > 0 || e.s.recharge > 0 || e.s.fear > 0) { ev.push({ t: 'skip', who: e.uid, why: e.s.flinch > 0 ? 'flinch' : e.s.fear > 0 ? 'fear' : 'recharge' }); e.done = true; return; }
   if (e.big) { tsBossAct_(st, D, e, ev); return; }
   if (e.gc === 'run' || e.gc === 'spell') { tsGcAct_(st, D, e, ev); return; }
   var pl = tsAiPlan(st, D, e);
@@ -1099,7 +1100,7 @@ function tsStep(st, D, act) {
     var u = tsUnit(st, String(act.u));
     if (!u || u.side !== 'p' || u.hp <= 0) return { error: 'Minimon không hợp lệ.' };
     if (u.done) return { error: 'Minimon này đã hành động.' };
-    if (u.s.flinch > 0 || u.s.recharge > 0) return { error: 'Minimon này không thể hành động lúc này.' };
+    if (u.s.flinch > 0 || u.s.recharge > 0 || u.s.fear > 0) return { error: 'Minimon này không thể hành động lúc này.' };
     var to = Math.floor(Number(act.to)), mi = act.mi === undefined || act.mi === null ? -1 : Math.floor(Number(act.mi));
     if (!(to >= 0 && to < TS_N * TS_N)) return { error: 'Ô đến không hợp lệ.' };
     var reach = tsReach(st, D, u);

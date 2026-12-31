@@ -15,14 +15,14 @@ var RPG_FX = {
   aoeMul: 1.2, doubleHit2: 0.5,   // chiêu AoE: +20% sát thương; chiêu Double: đánh 2 lần, lần 2 còn 50%
   stageMax: 6, stageTurns: 4, secPerTurn: 3,   // bậc kiểu Pokémon: xem rpgStgMult / rpgAccMul / rpgCritPct
   critTab: [0, 10, 20, 30, 40, 50, 60], critRef: 0,   // % chí mạng theo bậc crit 0..+6 (mỗi bậc 10%, tối đa 60%); critRef = chỉ số crit của Minimon coi là "chuẩn" (chênh so với critRef được cộng/trừ thẳng vào %)
-  burnDot: 0.03, poisonDot: 0.03, burnAtkMul: 0.5,   // Burn: ATK x0,5 (tính trong rpgEff)
+  burnDot: 0.03, poisonDot: 0.03, blindDot: 0.03, burnAtkMul: 0.5,   // Burn: ATK x0,5 (tính trong rpgEff)
   slowMul: 0.5, paraSkip: 0.3, paraAccMul: 0.5,
   sleepWake0: 0.3, sleepWakeStep: 0.1, confuseSelf: 0.5, confuseDmg: 0.1,
   PERM: 999,      // &0: giữ đến hết lượt phiêu lưu
   FIGHT: 500,     // mặc định: giữ đến hết trận với Minimon đó (sang tầng sau thì xóa)
   sizeMin: 0.5, sizeMax: 2, sizeTurns: 2, sizeHitPer: 20, sizeHitMax: 20,      // Size Shift: scale kẹp 0,5x..2,0x; mặc định 2 lượt; &giây đổi ra lượt như các hiệu ứng khác (ceil(giây / secPerTurn)); SizeHitBonus = clamp((Scale-1) x sizeHitPer, -sizeHitMax, +sizeHitMax) điểm %
   freezeThaw0: 0.25, confuseRecover0: 0.3, recoverStep: 0.1,   // đóng băng/choáng: mỗi lần tới lượt tung xác suất hết (tăng dần), ngủ dùng sleepWake0/Step
-  turns: { burn: 4, poison: 5, slow: 4, para: 4, freeze: 3, hidden: 1, shield: 1, sleep: 4, confuse: 3, silent: 3, taunt: 5, fear: 1, thorn: 4, mirror: 2, recharge: 1, flinch: 1, blind: 1, reflect: 2, armor: 2 }
+  turns: { burn: 4, poison: 5, slow: 4, para: 4, freeze: 3, hidden: 1, shield: 1, sleep: 4, confuse: 4, silent: 4, taunt: 4, fear: 1, thorn: 4, mirror: 2, recharge: 1, flinch: 1, blind: 2, reflect: 2, armor: 2 }
 };
 var RPG_DEBUFF = ['burn', 'poison', 'slow', 'para', 'freeze', 'sleep'];     // chỉ dính 1 trạng thái bất lợi cùng lúc (cùng loại: kéo dài; burn làm tan freeze)
 var RPG_TIMED = { taunt: 1, fear: 1, thorn: 1, mirror: 1, recharge: 1, flinch: 1, blind: 1, reflect: 1, armor: 1 };     // trạng thái có thời gian mặc định riêng (thorn 10s, mirror 5s) thay vì 'hết trận'
@@ -590,7 +590,9 @@ function rpgApplyStat(u, stat, n, pts, turns) {
 /* Thời gian hiệu lực ở Phiêu lưu: hidden/shield luôn 1 lượt; &0 = hết lượt chơi; trạng thái có thời gian riêng (RPG_TIMED, gồm taunt) đổi &giây ra số vòng, không ghi thì dùng mặc định; còn lại (&giây bị bỏ qua) = hết trận với Minimon đó */
 function rpgTurns(f) {
   if (f.k === 'status' && (f.code === 'hidden' || f.code === 'shield')) return 1;
-  if (f.k === 'status' && f.code === 'flinch') return f.time === 0 ? 2 : (f.time > 0 ? Math.min(2, Math.max(1, Math.ceil(f.time))) : RPG_FX.turns.flinch);      // khựng: &N = N lượt, tối đa 2
+  // Khựng / Choáng / Câm / Khiêu khích / Sợ / Trói: &N = N lượt, có trần
+  var mx = f.k === 'status' && { flinch: 2, confuse: 4, silent: 4, taunt: 5, fear: 2, blind: 4 }[f.code];
+  if (mx) return f.time === 0 ? (f.code === 'flinch' ? mx : RPG_FX.PERM) : (f.time > 0 ? Math.min(mx, Math.max(1, Math.ceil(f.time))) : RPG_FX.turns[f.code]);
   if (f.k === 'status' && RPG_TIMED[f.code]) return f.time === 0 ? RPG_FX.PERM : (f.time > 0 ? Math.max(1, Math.floor(f.time / RPG_FX.secPerTurn)) : RPG_FX.turns[f.code]);
   // Tê liệt / Làm chậm / Đóng băng / Ngủ: đếm lượt ở mọi chế độ theo lượt (&N = N lượt)
   if (f.k === 'status' && (f.code === 'para' || f.code === 'slow' || f.code === 'freeze' || f.code === 'sleep')) return f.time === 0 ? RPG_FX.PERM : (f.time > 0 ? Math.max(1, Math.ceil(f.time)) : RPG_FX.turns[f.code]);
@@ -677,7 +679,7 @@ function rpgApplyOne(st, a, aside, t, tside, f, dmg, ev) {
     }
     var tn = rpgTurns(f);
     if ((st.units || st.turnDot) && (f.code === 'burn' || f.code === 'poison')) tn = f.time === 0 ? RPG_FX.PERM : (f.time > 0 ? Math.max(1, Math.ceil(f.time)) : RPG_FX.turns[f.code]);      // Chiến thuật / Tháp thủ: bỏng, độc đếm lượt, &N = N lượt
-    if (t.boss && (f.code === 'freeze' || f.code === 'sleep' || f.code === 'flinch') && tn < RPG_FX.FIGHT) tn = Math.ceil(tn / 2);      // Boss: mất lượt ngắn đi một nửa
+    if (t.boss && /^(freeze|sleep|flinch|confuse|silent|taunt|fear|blind)$/.test(f.code) && tn < RPG_FX.FIGHT) tn = Math.ceil(tn / 2);      // Boss: mất lượt ngắn đi một nửa
     var had = t.s[f.code] > 0, curS = t.s[f.code] || 0; t.s[f.code] = (t.s[f.code] >= RPG_FX.PERM) ? t.s[f.code] : Math.max(t.s[f.code] || 0, tn);
     if (f.code === 'flinch' && f.stack && had && curS < RPG_FX.PERM && tn < RPG_FX.PERM) t.s.flinch = Math.min(curS + tn, tn * f.stack, 2);      // stack: cộng dồn thời gian, tối đa x lần
     if (f.code === 'burn' || f.code === 'poison') { t.stk = t.stk || {}; if (!had) t.stk[f.code] = 1; else if (f.stack) t.stk[f.code] = Math.min(f.stack, (t.stk[f.code] || 1) + 1); }      // stack: mỗi lần dính thêm 1 tầng, sát thương mất máu nhân theo số tầng
@@ -887,8 +889,8 @@ function rpgEndRound_(st, ev) {
     var u = st[side]; if (u.hp <= 0) return;
     ['burn', 'poison', 'blind'].forEach(function (c) {
       if (u.s[c] > 0 && u.hp > 0) {
-        var n = Math.max(1, Math.round(u.maxhp * (c === 'burn' ? F.burnDot : c === 'poison' ? F.poisonDot : 0.05) * ((u.stk && u.stk[c]) || 1)));
-        if (c === 'burn' || c === 'poison') { if (u.s.shield > 0) { ev.push({ t: 'shield', who: side }); return; } n = rpgAbsorb_(u, side, n, ev); if (!(n > 0)) return; }      // khiên chặn nhịp bỏng/độc (hiệu ứng vẫn còn), giáp hấp thụ
+        var n = Math.max(1, Math.round(u.maxhp * (c === 'burn' ? F.burnDot : c === 'poison' ? F.poisonDot : F.blindDot) * ((u.stk && u.stk[c]) || 1)));
+        if (c === 'burn' || c === 'poison' || c === 'blind') { if (u.s.shield > 0) { ev.push({ t: 'shield', who: side }); return; } n = rpgAbsorb_(u, side, n, ev); if (!(n > 0)) return; }      // khiên chặn nhịp bỏng/độc (hiệu ứng vẫn còn), giáp hấp thụ
         u.hp = Math.max(0, u.hp - n); ev.push({ t: 'dot', who: side, code: c, n: n, hp: u.hp });
       }
     });
