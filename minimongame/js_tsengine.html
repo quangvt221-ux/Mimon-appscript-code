@@ -721,7 +721,8 @@ function tsEndPhase_(st, D, side, ev) {
   us.forEach(function (u) {
     ['burn', 'poison'].forEach(function (c) {
       if (u.s[c] > 0 && u.hp > 0) {
-        var n = Math.max(1, Math.round(u.maxhp * (c === 'burn' ? F.burnDot : F.poisonDot) * F.secPerTurn * ((u.stk && u.stk[c]) || 1)));
+        var n = Math.max(1, Math.round(u.maxhp * (c === 'burn' ? F.burnDot : F.poisonDot) * ((u.stk && u.stk[c]) || 1)));
+        if (u.s.shield > 0) { ev.push({ t: 'shield', who: u.uid }); return; } n = rpgAbsorb_(u, u.uid, n, ev); if (!(n > 0)) return;      // bỏng, độc 3%/lượt; khiên chặn nhịp, giáp hấp thụ
         u.hp = Math.max(0, u.hp - n); ev.push({ t: 'dot', who: u.uid, code: c, n: n, hp: u.hp });
         if (u.hp <= 0) tsKill_(st, u, ev);
       }
@@ -733,6 +734,7 @@ function tsEndPhase_(st, D, side, ev) {
       var code = t === 'P' ? 'burn' : 'poison';
       ev.push({ t: 'terrain', who: u.uid, kind: t });
       rpgApplyOne(st, u, u.uid, u, u.uid, { k: 'status', code: code, rate: 100, scopes: ['self'], scope: 'self' }, 0, ev); tsNorm_(u);
+      if (u.s[code] > 0) { u.late = u.late || {}; u.late[code] = 1; }      // bỏng/độc từ ô sân: không trừ lượt ngay trong phase vừa dính
     } else if (t === 'I') {
       ev.push({ t: 'terrain', who: u.uid, kind: 'I' }); u.s.chill = 4;      // 4 vì cuối phase này trừ 1 ngay: còn 3 lượt bị chậm
     } else if (t === 'R') {

@@ -47,7 +47,7 @@ Mỗi tài khoản có tối đa 5 lượt, hồi 1 lượt sau mỗi 2 giờ; A
 - Chống gửi lặp khi bắt đầu trận: Vercel dùng cột `request_id`; Apps Script dùng `CacheService` trong 10 phút.
 - Thông số thi triển chiêu nằm trong các cột `ActionType`, `ActionSpeed`, `ActionRadius` của tab `Move`; cooldown trận lấy `ActionTackleSec` và `ActionMoveCdMul` từ `Config`.
 - Vercel bootstrap cần chuyển tiếp các key Config đó từ catalog Google Sheets; không lưu các giá trị này theo người chơi.
-- Xem [MOVE_ACTION_GUIDE.md](MOVE_ACTION_GUIDE.md) để biết enum và hành vi chi tiết.
+- Xem [10_MOVE_ACTION_GUIDE.md](../project_knowledge/10_MOVE_ACTION_GUIDE.md) để biết enum và hành vi chi tiết.
 
 ## Quy tắc phối hợp giữa hai coder
 

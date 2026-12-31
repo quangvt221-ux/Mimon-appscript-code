@@ -19,6 +19,9 @@ Nguồn chuẩn hiện hành cho kiến trúc, contract hệ thống và quyết
 - 07_MOVE_VFX_SPEC.md — VFX legacy/Flow/Timeline, cú pháp, parser và giới hạn.
 - 08_ARENA_RULES.md — Stage/Endless và Type Pool; tách approved design khỏi trạng thái implementation.
 - 09_DAMAGE_SYSTEM_CONTRACT.md — Damage Core contract và toàn bộ Owner decisions.
+- 10_MOVE_ACTION_GUIDE.md — cấu hình thi triển chiêu Đấu trực tiếp 1vs1 và StaticRange.
+- 11_SUMMON_SPEC.md — đặc tả Summon theo Minimon ID (MOVEFX-03).
+- 12_STATUS_EFFECTS.md — tài liệu status và đánh giá theo chế độ (MOVEEFFECT-01).
 - OPERATIONS/CURRENT_HANDOFF.md
 - OPERATIONS/DECISION_LOG.md
 - OPERATIONS/AI_COLLABORATION_PROTOCOL.md

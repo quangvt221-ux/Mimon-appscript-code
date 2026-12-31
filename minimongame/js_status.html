@@ -20,9 +20,11 @@
               Bậc n>=0: hệ số (2+n)/2 ; n<0: 2/(2+|n|)  (+1=1,5 +2=2 +3=2,5 +6=4 | -1≈0,667 -2=0,5 -3=0,4 -6=0,25).  Áp cho atk def satk sdef spe.
               ACC/EVA: bậc hiệu dụng s = bậc acc người đánh - bậc eva mục tiêu (±6); s>=0: (3+s)/3 ; s<0: 3/(3+|s|)  (+1≈1,33 +3=2 +6=3 | -1=0,75 -3=0,5 -6≈0,333).
                 % trúng = (Accuracy chiêu + điểm p acc người đánh - điểm p eva mục tiêu + accOut/accIn ability) x hệ số bậc x hệ số tê liệt, tối đa 100%.
-                Mục tiêu đang tê liệt / ngủ / đóng băng luôn bị trúng.
+                Mục tiêu đang tê liệt (x1,3) / ngủ, đóng băng (x1,5) dễ bị trúng hơn.
               CRIT: mỗi bậc +10%, tối đa +6 bậc = 60% (bậc âm = bậc 0). Cộng thêm: chỉ số crit của Minimon (base, IV, ability, vật phẩm), điểm p (crit+10p)
                 (trừ FX_CFG.critRef, mặc định 0 = cộng nguyên) cộng thẳng vào %, rồi cộng movecrit của chiêu; tổng kẹp 0..100%.
+              Burn: 3% máu tối đa mỗi giây, mặc định 4 giây; Poison: 3% mỗi giây, 5 giây
+              (Chiến thuật / Tháp thủ / Dungeon: 3% mỗi lượt, burn 4 lượt, poison 5 lượt, &N = N lượt).
               Burn giảm 50% ATK (chỉ đòn Physical) trong lúc bỏng; hết Burn / clean / clear thì ATK về bình thường.
               Có chữ p ở cuối (atk+10p) = cộng/trừ thẳng theo điểm chỉ số thay vì theo bậc.
    Tức thời : heal[x] (mặc định self)  drain[x] (target)  recoil[x] (người tung chịu)  movecrit[x] (+x% chí mạng riêng cho chiêu)
@@ -65,16 +67,16 @@ var FX_CFG={
   summonRate:.5,   /* Summon: SummonStatRate mặc định (chỉ dùng khi Config thiếu/sai). Thời gian/khóa chiêu/hạn mức Summon MƯỢN giá trị Clone (cloneTime/cloneLock/cloneMax) - CHƯA có đặc tả riêng, chờ chủ dự án xác nhận */
   cloneMax:3,cloneLock:10,cloneTime:20,cloneX:50,cloneY:50,cloneZ:0,cloneW:0,   /* Clone: tối đa Clone sống cùng gốc; giây khóa chiêu; &giây mặc định; X/Y/Z/W mặc định */
   sizeHitPer:20,sizeHitMax:20,       /* SizeHitBonus = clamp((Scale-1) x sizeHitPer, -sizeHitMax, +sizeHitMax) điểm % */
-  burnDot:.03,poisonDot:.035,        /* % máu tối đa mất mỗi giây */
+  burnDot:.03,poisonDot:.03,        /* % máu tối đa mất mỗi giây */
   burnAtkMul:.5,                     /* bỏng: ATK x0,5 trong lúc bỏng (tính ở statEff) */
-  slowMul:.4,                        /* giảm 60% tốc chạy và tốc đánh */
+  slowMul:.5,                        /* giảm 50% tốc chạy và tốc đánh (đồng bộ với theo lượt) */
   paraAccMul:.5,paraStunChance:.3,paraStunTime:1,
   sleepWake0:.3,sleepWakeStep:.1,    /* mỗi giây xoay: 30% thức, tăng 10% mỗi lần xoay */
   confuseSelf:.5,confuseDmg:.1,
   PERM:1e9,
   status:{
-    burn:{t:3,n:'BURN',c:'#b5521a',i:'🔥',cls:'burn'},poison:{t:5,n:'PSN',c:'#7a2f78',i:'☠',cls:'dn'},
-    slow:{t:2.5,n:'SLOW',c:'#2c6f78',i:'❄',cls:'slow'},para:{t:2,n:'PAR',c:'#9c8300',i:'⚡',cls:'burn'},
+    burn:{t:4,n:'BURN',c:'#b5521a',i:'🔥',cls:'burn'},poison:{t:5,n:'PSN',c:'#7a2f78',i:'☠',cls:'dn'},
+    slow:{t:4,n:'SLOW',c:'#2c6f78',i:'❄',cls:'slow'},para:{t:4,n:'PAR',c:'#9c8300',i:'⚡',cls:'burn'},
     freeze:{t:3,n:'FRZ',c:'#2f7fa8',i:'🧊',cls:'slow'},hidden:{t:2,n:'HIDE',c:'#4a4a7a',i:'👻',cls:'up'},
     shield:{t:2,n:'SHLD',c:'#2a6fb0',i:'🛡',cls:'up'},sleep:{t:7,n:'SLP',c:'#5a4d9e',i:'💤',cls:'dn'},
     confuse:{t:5,n:'CNF',c:'#a0522d',i:'💫',cls:'dn'},silent:{t:5,n:'SIL',c:'#6b6b6b',i:'🔇',cls:'dn'},
@@ -748,15 +750,25 @@ function applyFx(a,d,fx,dmg,mv,cs){
 function statusTick(u,dt,onBeforeDot){
   var i,c,f,g,k;
   wxUnitTick(u,dt);if(u.hp<=0)return;
+  var poisonDt=u.poisonT>0?Math.min(dt,u.poisonT):0;
+  var burnDt=u.burnT>0?Math.min(dt,u.burnT):0;      /* phần thời gian còn bỏng trong khung này (lấy trước khi trừ giờ) */
   for(i=0;i<ST_KEYS.length;i++){c=ST_KEYS[i];f=c+'T';if(c==='freeze'&&wxPreventsThaw())continue;if(u[f]>0&&u[f]<1e8)u[f]-=dt}
   if(u.stunT>0)u.stunT-=dt;
   if(u.szT>0&&u.szT<1e8){u.szT-=dt;if(u.szT<=0)szClear(u)}      /* Size Shift hết hạn: về 1,0x (&0 = PERM không đếm) */
   if(u.mods&&u.mods.length){u.mods.forEach(function(x){if(x.t<1e8)x.t-=dt});u.mods=u.mods.filter(function(x){return x.t>0})}
   for(i=0;i<STG_KEYS.length;i++){k=STG_KEYS[i];g=u.stg[k];if(g.t>0&&g.t<1e8){g.t-=dt;if(g.t<=0){g.n=0;g.p=0;g.t=0}}}
   if(typeof onBeforeDot==='function')onBeforeDot();
-  if(u.burnT>0){u.burnAcc=(u.burnAcc||0)+u.maxhp*FX_CFG.burnDot*(u.burnStk||1)*dt;if(u.burnAcc>=1){var n=Math.floor(u.burnAcc);u.burnAcc-=n;arenaApplyFixedDamage(u.burnSrc,u,n,'BURN',{track:false,damageType:'TRUE'});if(u.hp<=0)return}}
+  /* Bỏng: cộng dồn và trả MỘT lần mỗi giây (một số sát thương/giây, đỡ rối mắt). burnAcc = số giây bỏng chưa trả; hết giờ thì trả nốt phần lẻ. */
+  if(burnDt>0){u.burnAcc=(u.burnAcc||0)+burnDt;
+    if(u.burnAcc>=1-1e-6||u.burnT<=1e-6){var sec=Math.min(1,u.burnAcc);u.burnAcc=Math.max(0,u.burnAcc-sec);var n=Math.round(u.maxhp*FX_CFG.burnDot*(u.burnStk||1)*sec);
+      if(n>0){arenaApplyFixedDamage(u.burnSrc,u,n,'BURN',{track:false,damageType:'TRUE'});if(u.hp<=0)return}}
+  }else u.burnAcc=0;
   if(u.blindT>0){u.rootAcc=(u.rootAcc||0)+u.maxhp*.05*dt;if(u.rootAcc>=1){var rn=Math.floor(u.rootAcc);u.rootAcc-=rn;arenaApplyFixedDamage(u.blindSrc,u,rn,'BLIND',{track:false,damageType:'TRUE'});if(u.hp<=0)return}}
-  if(u.poisonT>0){u.poisonAcc=(u.poisonAcc||0)+u.maxhp*FX_CFG.poisonDot*(u.poisonStk||1)*dt;if(u.poisonAcc>=1){var n2=Math.floor(u.poisonAcc);u.poisonAcc-=n2;arenaApplyFixedDamage(u.poisonSrc,u,n2,'POISON',{track:false,damageType:'TRUE'});if(u.hp<=0)return}}
+  /* Độc: cộng dồn và trả MỘT lần mỗi giây như Bỏng. poisonAcc = số giây độc chưa trả. */
+  if(poisonDt>0){u.poisonAcc=(u.poisonAcc||0)+poisonDt;
+    if(u.poisonAcc>=1-1e-6||u.poisonT<=1e-6){var psec=Math.min(1,u.poisonAcc);u.poisonAcc=Math.max(0,u.poisonAcc-psec);var n2=Math.round(u.maxhp*FX_CFG.poisonDot*(u.poisonStk||1)*psec);
+      if(n2>0){arenaApplyFixedDamage(u.poisonSrc,u,n2,'POISON',{track:false,damageType:'TRUE'});if(u.hp<=0)return}}
+  }else u.poisonAcc=0;
   if(u.sleepT>0){
     u.sleepAcc=(u.sleepAcc||0)+dt;
     if(u.sleepAcc>=1){u.sleepAcc-=1;var p=FX_CFG.sleepWake0+FX_CFG.sleepWakeStep*(u.sleepRolls||0);u.sleepRolls=(u.sleepRolls||0)+1;if(Math.random()<p){u.sleepT=0;floater(u.x,u.y-u.r-14,'WAKE','#ffffff',14)}}

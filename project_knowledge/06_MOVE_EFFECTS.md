@@ -895,6 +895,7 @@ Mục này gom các cơ chế đã có quyết định hoặc code liên quan đ
 - **Size Shift:** xem `12_MOVE_EFFECT_REFERENCE.md`; giữ riêng logic kích thước/hitbox/hit bonus.
 - **Summon:** xem `12_MOVE_EFFECT_REFERENCE.md`; scope đã duyệt trước đây là Arena, 1vs1, Global Champion; mode khác không tự động được hỗ trợ.
 - Các trạng thái khác (Burn, Poison, Blind, Freeze, Slow, Para, Sleep, Confuse, Flinch, Push, Taunt, Mirror, Recoil, Drain, Heal...) cần được rà theo parser và engine cụ thể khi xử lý task mode.
+- Tài liệu status và đánh giá theo chế độ: `12_STATUS_EFFECTS.md`.
 
 ### 17.10. Trạng thái kiểm chứng tổng hợp
 
