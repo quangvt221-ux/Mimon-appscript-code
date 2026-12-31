@@ -232,12 +232,6 @@ function powerStats(owned: any, level: number, catalog: any, abilityMode?: strin
   applyHeld(stats, owned.holdItem, catalog);
   return abilityMode ? abilityStats(stats, owned, abilityMode, catalog) : stats;
 }
-function levelAdd(levels: number[], catalog: any) {
-  if (!levels.length) return 0;
-  const cfg = catalog.stageModeCfg || {};
-  const avg = levels.reduce((sum, level) => sum + num(level, 1), 0) / levels.length;
-  return Math.max(0, Math.ceil((avg - num(cfg.levelBase, 5)) * num(cfg.levelRate, 0.6)));
-}
 function xpNeed(level: number, cfg: any) {
   return Math.max(1, Math.round(num(cfg.xpBase, 100) * Math.pow(1 + num(cfg.xpGrowth, 30) / 100, Math.max(0, level - num(cfg.startLevel, 5)))));
 }
@@ -842,8 +836,7 @@ async function tdStart(db: any, playerId: string, args: any[], catalog: any) {
   } else readyAt = now + num(catalog.tdCfg?.cooldownMin, 60) * 60000;
   const c = catalog.tdCfg || {}, stage = clone(rawStage), pool = randomDraw(inventory, Math.min(count, c.poolSize));
   const tw: any = {}; pool.forEach((iid) => { tw[iid] = { tl: 1, cell: -1, pr: 'first' }; });
-  const byLevel = new Map(inventory.map((item) => [item.instanceId, item.level]));
-  stage.lvAdd = levelAdd(pool.map((iid) => byLevel.get(iid)), catalog);
+  stage.lvAdd = 0; // TD không cộng level creep theo level kho: tháp luôn bắt đầu từ cấp 1 trong ván
   const reserveCount = Math.min(Math.max(0, count - pool.length), num(c.poolAdd) * num(c.reserveMul));
   const reserve = randomDraw(inventory, reserveCount, Object.fromEntries(pool.map((iid) => [iid, true])));
   const allow = [...pool, ...reserve];
@@ -901,6 +894,7 @@ async function tdFinish(db: any, playerId: string, args: any[], catalog: any) {
   if (lostAt >= 0) waves = waves.slice(0, lostAt + 1);
   let goldFraction = 0, goldSum = 0, kills = 0, cleared = 0;
   const xpBy: any = {}; let lastPlaced: string[] = [];
+  const maxRewardWave = Math.round(num(c.maxRewardWave, 60)); // trần wave được tính xu / XP, 0 = không giới hạn
   waves.forEach((input: any, index: number) => {
     const wave = index + 1, entry = input || {};
     let normalCount = Math.min(c.maxCreeps, Math.max(1, Math.round((c.creepBase + c.creepPerWave * (wave - 1)) * run.S.creepMul)));
@@ -921,7 +915,8 @@ async function tdFinish(db: any, playerId: string, args: any[], catalog: any) {
     if (!part.length) placed.splice(0, placed.length);
     const participants = part.map((iid) => byId.get(iid)).filter(Boolean);
     const abilityGold = abilityGoldMul(participants, 'td', catalog), perWave = num(c.waveGold) * wave * num(run.S.rewardMul) * abilityGold;
-    const gainedGold = (nNorm > 0 ? perWave * normalKills / nNorm : 0) + (bossKill ? perWave * num(c.bossGoldMul) : 0);
+    const paid = !(maxRewardWave > 0 && wave > maxRewardWave);
+    const gainedGold = paid ? (nNorm > 0 ? perWave * normalKills / nNorm : 0) + (bossKill ? perWave * num(c.bossGoldMul) : 0) : 0;
     const xpPool = Math.round(gainedGold * num(c.xpPerGold)), damageTotal = part.reduce((sum, iid) => sum + num(damage[iid]), 0);
     part.forEach((iid) => {
       const share = damageTotal > 0 ? num(damage[iid]) / damageTotal : 1 / Math.max(1, part.length);
@@ -933,7 +928,8 @@ async function tdFinish(db: any, playerId: string, args: any[], catalog: any) {
     if (!entry.o) { cleared++; goldFraction += gainedGold; const whole = Math.floor(goldFraction + 1e-9); goldFraction -= whole; goldSum += whole; }
   });
   const placedOwned = lastPlaced.map((iid) => byId.get(iid)).filter(Boolean);
-  const endGold = Math.round(num(c.endGoldPerWave) * cleared * num(run.S.rewardMul) * abilityGoldMul(placedOwned, 'td', catalog));
+  const paidWaves = maxRewardWave > 0 ? Math.min(cleared, maxRewardWave) : cleared;
+  const endGold = Math.round(num(c.endGoldPerWave) * paidWaves * num(run.S.rewardMul) * abilityGoldMul(placedOwned, 'td', catalog));
   const totalGold = goldSum + endGold, xpTotal = Object.values(xpBy).reduce((sum: number, value: any) => sum + num(value), 0);
   const drop = cleared >= num(c.dropWave) ? rollDrop(catalog, cleared >= num(c.dropWave) * 2) : null;
   const end = { waves: cleared, endGold, totalGold, totalXp: xpTotal, kills, drop, newGold: 0 };

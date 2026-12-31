@@ -114,9 +114,8 @@ function tdMiniMap(s) {
 function renderTd() {
   var el = $('#v-td'); if (!el) return;
   if (TD.g) { modeArrivalDone('td'); return; }
-  tdPendFlush();
   if (TD.home) { tdHomeDraw(); } else el.innerHTML = '<div class="panel tdh"><h2>🗼 Tháp thủ</h2>' + loadingHtml('Đang tải Tháp thủ', 3) + '</div>';
-  api('tdStatus', [S.token]).then(function (r) {
+  tdPendFlush().then(function () { return api('tdStatus', [S.token]); }).then(function (r) {
     if (!r || !r.success) { modeArrivalFail('td',(r&&r.message)||'Không tải được Tháp thủ.'); return; }
     TD.home = r; TD.off = r.serverNow - Date.now(); if (!TD.g) tdHomeDraw(); modeArrivalDone('td');
     clearInterval(TD.tick); TD.tick = setInterval(function () { if (CUR !== 'td' || TD.g) { clearInterval(TD.tick); return; } tdHomeTimer(); }, 1000);
@@ -170,7 +169,9 @@ function tdAssets(run, cfg) {
 function tdGo(stageId) {
   if (TD.starting || TD.g) return; var r = TD.home; if (!r) return;
   TD.starting = true; var useTicket = r.readyAt - tdNow() > 0, L = tdLoadShow('Đang vào Tháp thủ…');
-  (SYNC.tdP ? SYNC.tdP.catch(function () { }) : Promise.resolve()).then(function () { return api('tdStart', [S.token, stageId, useTicket]); }).then(function (x) {
+  (SYNC.tdP ? SYNC.tdP.catch(function () { }) : Promise.resolve()).then(tdPendFlush).then(function (sent) {
+    return sent ? api('tdStart', [S.token, stageId, useTicket]) : { success: false, message: 'Chưa gửi được thưởng của ván trước, hãy thử lại sau ít phút.' };
+  }).then(function (x) {
     if (x && x.success && x.run) { tdLoadTeam(x.run.pool); $('#bl-fill').style.width = '100%'; $('#bl-txt').textContent = 'GO!'; }
     var gate = x && x.success && x.run ? AssetGate.run(tdAssets(x.run, x.cfg), { exitLabel: 'Để sau', bar: function (n, t) { clearInterval(L.iv); $('#bl-fill').style.width = Math.round(t ? n / t * 100 : 100) + '%'; $('#bl-txt').textContent = n < t ? 'Đang tải hình ảnh ' + n + '/' + t : 'GO!'; } }) : Promise.resolve(true);
     return gate.then(function (ok) {
@@ -541,15 +542,25 @@ function tdEndBoxPre(W, K) {
 /* lưu báo cáo vào trình duyệt để lỡ tải lại trang vẫn nhận được thưởng các wave đã qua */
 function tdPendSave() { var g = TD.g; if (!g) return; try { localStorage.setItem('minimon.tdpend', JSON.stringify({ rep: g.rep, t: Date.now() })); } catch (e) { } }
 function tdPendClear() { try { localStorage.removeItem('minimon.tdpend'); } catch (e) { } }
+/* Gửi báo cáo ván còn chờ. Trả Promise<true> nếu không còn gì chờ, <false> nếu chưa gửi được (giữ lại để gửi sau).
+ * Chỉ bỏ báo cáo khi: đã nộp xong, máy chủ báo ván không còn, hoặc quá 6 giờ (hết hạn ván). */
 function tdPendFlush() {
-  if (TD.g || TD.flushing) return; var raw = null; try { raw = localStorage.getItem('minimon.tdpend'); } catch (e) { } if (!raw) return;
-  var pd = null; try { pd = JSON.parse(raw); } catch (e) { } if (!pd || !pd.rep) { tdPendClear(); return; }
-  TD.flushing = true;
-  api('tdFinish', [S.token, { waves: pd.rep }]).then(function (res) {
-    TD.flushing = false;
-    if (res && res.success) { tdPendClear(); tdSyncAfter(res); toast('Đã tính thưởng ván Tháp thủ trước: ' + res.end.waves + ' wave.'); }
-    else tdPendClear();       /* ván đã được chốt hoặc hết hạn: bỏ báo cáo cũ */
-  }).catch(function () { TD.flushing = false; });
+  if (TD.flushP) return TD.flushP;
+  if (TD.g) return Promise.resolve(true);
+  var raw = null; try { raw = localStorage.getItem('minimon.tdpend'); } catch (e) { } if (!raw) return Promise.resolve(true);
+  var pd = null; try { pd = JSON.parse(raw); } catch (e) { }
+  if (!pd || !pd.rep || !pd.rep.length || (pd.t && Date.now() - pd.t > 6 * 3600e3)) { tdPendClear(); return Promise.resolve(true); }
+  TD.flushP = api('tdFinish', [S.token, { waves: pd.rep }]).then(function (res) {
+    TD.flushP = null;
+    if (res && res.success) {
+      tdPendClear();
+      if (res.pending) hubNew(1); else tdSyncAfter(res);
+      toast('Đã tính thưởng ván Tháp thủ trước: ' + res.end.waves + ' wave.'); return true;
+    }
+    if (/đã kết thúc|không còn|hết hạn/i.test((res && res.message) || '')) { tdPendClear(); return true; }
+    return false;
+  }).catch(function () { TD.flushP = null; return false; });
+  return TD.flushP;
 }
 function tdBanner(h) { var b = $('#tdb'); if (!b) return; var d = document.createElement('div'); d.className = 'tdban'; d.innerHTML = h; b.appendChild(d); setTimeout(function () { d.remove(); }, 2300); }
 function tdEndBox(end, res) {

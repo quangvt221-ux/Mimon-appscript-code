@@ -492,6 +492,7 @@ function buildCatalog(sheets: Record<string, unknown[][]>) {
     carTd: cfgNum('TdCarTd', 0.5), waveGold: cfgNum('TdWaveGold', 2), bossGoldMul: cfgNum('TdBossGoldMul', 2.5),
     endGoldPerWave: cfgNum('TdEndGoldPerWave', 1), xpPerGold: cfgNum('TdXpPerGold', 3),
     rewardMul: cfgNum('TdRewardMul', 1), dropWave: Math.round(cfgNum('TdDropWave', 5, 1)),
+    maxRewardWave: Math.round(cfgNum('TdMaxRewardWave', 60)),
   };
   const tdStages = records(sheets.TD).flatMap<Record<string, any>>((row, index) => {
     const name = text(row[Object.keys(row).find((k) => k === 'ten') || 'ten'] ?? '');
