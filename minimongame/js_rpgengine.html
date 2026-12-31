@@ -456,7 +456,7 @@ function rpgBlock(st, i, D) {
   if (st.me.charge) return i === st.me.charge.mi ? '' : 'charge';
   if (i > 0 && st.me.s.silent > 0) return 'silent';
   if (i > 0 && slot.pp <= 0) return 'pp';
-  if (i > 0 && st.foe && st.foe.s.taunt > 0) { var DD = D || RPG_CURD; if (DD && DD.moves && !rpgIsDamageMove_(DD.moves[slot.id])) return 'taunt'; }      // bị khiêu khích: chỉ dùng chiêu gây sát thương
+  if (i > 0 && st.foe && st.foe.s.taunt > 0 && !rpgTauntImmune(st.me)) { var DD = D || RPG_CURD; if (DD && DD.moves && !rpgIsDamageMove_(DD.moves[slot.id])) return 'taunt'; }      // bị khiêu khích: chỉ dùng chiêu gây sát thương
   return '';
 }
 
@@ -614,8 +614,11 @@ function rpgHeal(u, side, amt, ev) {
   u.hp += amt; ev.push({ t: 'heal', who: side, n: amt, hp: u.hp });
 }
 /* Miễn nhiễm trạng thái theo hệ: Lửa không bị Bỏng, Độc không bị Nhiễm độc, Điện không bị Tê liệt, Tâm linh không bị Rối loạn, Nước không bị Chậm */
-var RPG_IMMUNE = { burn: 'Fire', poison: 'Poison', para: 'Electric', confuse: 'Psychic', slow: 'Water' };
-function rpgImmune(code, u) { if (u.ab && u.ab.immune && u.ab.immune.indexOf(code) >= 0) return true; var ty = RPG_IMMUNE[code]; return !!ty && (u.type === ty || u.type2 === ty); }
+var RPG_IMMUNE = { burn: 'Fire', poison: 'Poison Steel', para: 'Electric', confuse: 'Psychic', slow: 'Water', blind: 'Flying', fear: 'Ghost', freeze: 'Ice' };      // nhiều hệ: cách nhau bằng dấu cách
+function rpgImmuneType_(code, u) { return String(RPG_IMMUNE[code] || '').split(' ').filter(function (x) { return x && (u.type === x || u.type2 === x); })[0] || ''; }
+// Taunt gắn lên người khiêu khích: hệ Dark (hoặc immune:taunt) là không bị ép, không phải không gắn được
+function rpgTauntImmune(u) { return !!(u && ((u.ab && u.ab.immune && u.ab.immune.indexOf('taunt') >= 0) || u.type === 'Dark' || u.type2 === 'Dark')); }
+function rpgImmune(code, u) { if (code === 'taunt') return false; if (u.ab && u.ab.immune && u.ab.immune.indexOf(code) >= 0) return true; return !!rpgImmuneType_(code, u); }
 function rpgAbAcc(a, d) { return ((a.ab && a.ab.accOut) || 0) + ((d.ab && d.ab.accIn) || 0); }
 function rpgAbMul(u, k) { return 1 + ((u.ab && u.ab[k]) || 0) / 100; }
 /* ---- Summon (Phiêu lưu / Chiến thuật): KHÔNG tạo đơn vị. Giáp = HP(Minimon M-ID ở cấp max(1, cấp người tung - N)) x SummonStatRate (dùng đúng hệ giáp armor: s.armor = số lượt, armorHp, rpgAbsorb_)
@@ -672,7 +675,7 @@ function rpgApplyOne(st, a, aside, t, tside, f, dmg, ev) {
   if (f.k === 'status') {
     if (rpgWxStatusBlocked_(st, t, f.code)) return;
     // Taunt trong Phiêu lưu: khi Minimon tự khiêu khích, đối thủ chỉ được chọn chiêu gây sát thương trong 5 lượt.
-    if (rpgImmune(f.code, t)) { ev.push({ t: 'immune', who: tside, code: f.code, type: RPG_IMMUNE[f.code] }); return; }
+    if (rpgImmune(f.code, t)) { ev.push({ t: 'immune', who: tside, code: f.code, type: rpgImmuneType_(f.code, t) || undefined }); return; }
     if (RPG_DEBUFF.indexOf(f.code) >= 0) {
       if (f.code === 'burn' && t.s.freeze > 0 && !rpgWxSnow_(st)) { delete t.s.freeze; ev.push({ t: 'cure', who: tside, code: 'freeze' }); }
       var oth = RPG_DEBUFF.filter(function (c) { return c !== f.code && t.s[c] > 0; })[0];
@@ -877,7 +880,7 @@ function rpgIsDamageMove_(mv) {
 }
 function rpgFoeMove(st, D) {
   var f = st.foe; if (f.s.silent > 0 || f.mv.length < 2) return 0;
-  var forcedDamage = st.me && st.me.s.taunt > 0;
+  var forcedDamage = st.me && st.me.s.taunt > 0 && !rpgTauntImmune(st.foe);
   var w = [0.6], tot = 0.6, i;
   for (i = 1; i < f.mv.length; i++) { var m = D.moves[f.mv[i].id]; if (forcedDamage && !rpgIsDamageMove_(m)) { w.push(0); continue; } w.push(1); tot += 1; }
   var r = rpgRand(st) * tot;
@@ -960,7 +963,7 @@ function rpgStep(st, D, act) {
   }
   if (st.phase !== 'fight') return { error: 'Hãy chọn tiếp tục hoặc thoát.' };
   var mi = Math.floor(Number(act.i));
-  if (st.foe && st.foe.s.taunt > 0 && mi > 0 && st.me.mv[mi] && !rpgIsDamageMove_(D.moves[st.me.mv[mi].id])) { var forced = -1; for (var fi0 = 1; fi0 < st.me.mv.length; fi0++) { var fm0 = D.moves[st.me.mv[fi0].id]; if (st.me.mv[fi0].pp > 0 && rpgIsDamageMove_(fm0)) { forced = fi0; break; } } mi = forced >= 0 ? forced : 0; }
+  if (st.foe && st.foe.s.taunt > 0 && !rpgTauntImmune(st.me) && mi > 0 && st.me.mv[mi] && !rpgIsDamageMove_(D.moves[st.me.mv[mi].id])) { var forced = -1; for (var fi0 = 1; fi0 < st.me.mv.length; fi0++) { var fm0 = D.moves[st.me.mv[fi0].id]; if (st.me.mv[fi0].pp > 0 && rpgIsDamageMove_(fm0)) { forced = fi0; break; } } mi = forced >= 0 ? forced : 0; }
   if (st.me.charge) mi = st.me.charge.mi;      // đang ẩn chờ ra đòn: không chọn được chiêu khác
   if (!(mi >= 0 && mi < st.me.mv.length)) return { error: 'Chiêu không tồn tại.' };
   if (!st.me.charge && mi > 0 && st.me.s.silent <= 0 && st.me.mv[mi].pp <= 0) return { error: 'Chiêu đã hết PP.' };

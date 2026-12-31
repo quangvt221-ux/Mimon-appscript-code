@@ -92,3 +92,17 @@ const ru = { hp: 1000, maxhp: 1000, blindT: 2 };
 for (let i = 0; i < 60 * 4; i++) ctx.statusTick(ru, 1 / 60);
 assert.deepStrictEqual(hits, [30, 30]);
 console.log('MindBalance OK');
+
+/* Miễn nhiễm theo hệ: cả theo lượt và thời gian thực. Taunt: Dark không bị ép, vẫn tự khiêu khích được. */
+const rows = [['blind','Flying'],['fear','Ghost'],['confuse','Psychic'],['freeze','Ice'],['poison','Poison'],['poison','Steel'],['burn','Fire'],['para','Electric'],['slow','Water']];
+const rt = { abImm: () => false };
+vm.createContext(rt);
+vm.runInContext(src.slice(src.indexOf('var STATUS_IMMUNE='), src.indexOf('\n', src.indexOf('function statusImmune('))), rt);
+for (const [code, type] of rows) {
+  for (const u of [{ type }, { type: 'Normal', type2: type }]) { assert.ok(eng.rpgImmune(code, u), code + type); assert.ok(rt.statusImmune(code, u), 'rt ' + code + type); }
+  assert.ok(!eng.rpgImmune(code, { type: 'Normal' }) && !rt.statusImmune(code, { type: 'Normal' }));
+}
+assert.ok(!eng.rpgImmune('taunt', { type: 'Dark' }) && !rt.statusImmune('taunt', { type: 'Dark' }));
+assert.ok(eng.rpgTauntImmune({ type: 'Dark' }) && rt.tauntImmune({ type: 'Dark' }) && !eng.rpgTauntImmune({ type: 'Normal' }));
+assert.strictEqual(eng.tsTaunters({ units: [] }, {}, { side: 'p', type: 'Dark' }, {}).length, 0);
+console.log('ImmuneBalance OK');

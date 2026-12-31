@@ -510,7 +510,7 @@ function tsDoMoves_(st, a, d, fx, order, ev) {
 }
 /* Kẻ địch đang khiêu khích (taunt) mà u có thể đánh tới (từ ô nào đó u đi được, bằng chiêu dùng được): u buộc phải nhắm vào nhóm này */
 function tsTaunters(st, D, u, reach) {
-  var out = [], foes = tsSide(st, u.side === 'p' ? 'e' : 'p').filter(function (f) { return f.s.taunt > 0 && !(f.s.hidden > 0); });
+  var out = [], foes = tsSide(st, u.side === 'p' ? 'e' : 'p').filter(function (f) { return f.s.taunt > 0 && !(f.s.hidden > 0) && !rpgTauntImmune(u); });
   if (!foes.length) return out;
   reach = reach || tsReach(st, D, u);
   foes.forEach(function (f) {
@@ -1034,7 +1034,7 @@ function tsBossAct_(st, D, e, ev) {
       }
     }
   }
-  var tnt = plans.filter(function (p) { return p.f.s.taunt > 0 && !(p.f.s.hidden > 0); }).map(function (p) { return p.f; });
+  var tnt = plans.filter(function (p) { return p.f.s.taunt > 0 && !(p.f.s.hidden > 0) && !rpgTauntImmune(e); }).map(function (p) { return p.f; });
   if (tnt.length) plans = plans.filter(function (p) { return tnt.indexOf(p.f) >= 0; });
   plans.forEach(function (p) {
     var fc = tsForecast(st, D, e, p.f, p.mi), cost = (e.steps > 0 ? e.steps : 0) - reach.rem[p.an];

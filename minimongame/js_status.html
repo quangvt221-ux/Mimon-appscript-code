@@ -391,9 +391,11 @@ function stunUnit(u,t){u.stunT=Math.max(u.stunT||0,t);u.stunKind='para';u.goal=n
 
 /* ---- Trạng thái theo thời gian ---- */
 /* Miễn nhiễm trạng thái theo hệ (giống Phiêu lưu) */
-var STATUS_IMMUNE={burn:'Fire',poison:'Poison',para:'Electric',confuse:'Psychic',slow:'Water'};
+var STATUS_IMMUNE={burn:'Fire',poison:'Poison Steel',para:'Electric',confuse:'Psychic',slow:'Water',blind:'Flying',fear:'Ghost',freeze:'Ice'};      /* nhiều hệ: cách nhau bằng dấu cách */
+/* Taunt gắn lên người khiêu khích: hệ Dark (hoặc immune:taunt) là KHÔNG BỊ ÉP nhắm mục tiêu, không phải không gắn được. */
+function tauntImmune(u){return abImm(u,'taunt')||u.type==='Dark'||u.type2==='Dark'}
 function abImm(u,code){return !!(u&&u.ab&&u.ab.immune.indexOf(code)>=0)}
-function statusImmune(code,u){if(abImm(u,code))return true;var t=STATUS_IMMUNE[code];return !!t&&(u.type===t||u.type2===t)}
+function statusImmune(code,u){if(code==='taunt')return false;if(abImm(u,code))return true;var t=STATUS_IMMUNE[code];return !!t&&t.split(' ').some(function(x){return u.type===x||u.type2===x})}
 function setStatus(u,code,time,src,n,fx){
   if(wxStatusBlocked(u,code)){floater(u.x,u.y-u.r-14,'THỜI TIẾT NGĂN','#cfe8ff',13);return}
   if(statusImmune(code,u)){floater(u.x,u.y-u.r-14,'MIỄN NHIỄM','#ffffff',14,{bc:'#4a5568'});return}

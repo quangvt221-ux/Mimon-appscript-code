@@ -79,3 +79,16 @@ Dungeon: ngoài burn và poison, quái không nhận status nào từ chiêu c�
 5. "Tê liệt/ngủ/đóng băng luôn bị trúng": chú thích có, nhưng `rpgLocked_` không được gọi; RT và PL chỉ nhân 1,3 hoặc 1,5.
 6. Sát thương theo thời gian: burn đã đồng bộ 3%; poison cũng đã đồng bộ 3%.
 7. Boss: luật giảm hiệu ứng không đồng nhất.
+
+## Miễn nhiễm theo hệ (mọi chế độ)
+| Hiệu ứng | Hệ không bị |
+|---|---|
+| blind | Flying |
+| fear | Ghost |
+| taunt (không bị ép nhắm) | Dark |
+| confuse | Psychic |
+| freeze | Ice |
+| poison | Poison, Steel |
+| burn | Fire |
+| para | Electric |
+| slow | Water |

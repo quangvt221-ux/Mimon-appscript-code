@@ -243,7 +243,7 @@ var DG=(function(){
     return abParse((a.modeFx&&a.modeFx.ts)||a.effect,abOvr(a.modes&&a.modes.ts)).trig.filter(function(t){return(t.on==='deal'||t.on==='hit'||t.on==='contact')&&/burn|poison|para|slow/i.test(t.fx)&&!(t.c&&t.c.length)})}
   function abFoe(e,on){if(!(e.hp>0))return;(P.abFx||[]).forEach(function(t){if(t.on!==on||(t.rate<100&&R()*100>=t.rate*(e.big?FX_CFG.bossRateMul:1)))return;applyFoe({rfx:rpgParseFx(t.fx)},e,0)})}
   /* người chơi tự dính bỏng/độc (chiêu tự thân): 3% HP tối đa/lượt, khiên chặn, giáp hấp thụ */
-  function selfDot(){['burn','poison','blind'].forEach(function(c){if(!P.status[c]||!(P.hp>0))return;var x=FX_CFG.status[c];if(P.status.shield){log('🛡 Khiên chặn sát thương '+x.i);return}
+  function selfDot(){['burn','poison','blind'].forEach(function(c){if(!P.status[c]||!(P.hp>0)||rpgImmune(c,{type:P.he,type2:P.he2}))return;var x=FX_CFG.status[c];if(P.status.shield){log('🛡 Khiên chặn sát thương '+x.i);return}
     var d=Math.max(1,Math.round(P.max*(c==='burn'?RPG_FX.burnDot:c==='poison'?RPG_FX.poisonDot:RPG_FX.blindDot))),ar=P.status.armor;if(ar&&ar.hp>0){var ab=Math.min(ar.hp,d);ar.hp-=ab;d-=ab;if(ar.sm&&ar.hp<=0)delete P.status.armor}
     if(d>0){P.hp-=d;P.flash=1;pop(P.x,P.y,x.i+' -'+d,'#ff9a3c');log(x.i+' '+pn()+': -'+d+' HP.');if(P.hp<=0){D.end='dead';save()}}})}
   function fz(e){if(!e.s){e.s={};e.stg=rpgNewStg();e.mods=[]}e.maxhp=e.max;e.type=e.sp.he;e.type2=e.sp.he2||'';return e}

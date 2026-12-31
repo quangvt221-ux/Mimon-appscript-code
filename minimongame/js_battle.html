@@ -17,7 +17,7 @@ function atkReach(u){var r=u.range||0;(u.moves||[]).forEach(function(id){var m=M
 function nearest(from,list){
   var best=null,bd=1e9,tb=null,td=1e9,i,u,d,rc=null;
   for(i=0;i<list.length;i++){u=list[i];if(!alive(u)||u.hiddenT>0)continue;d=dist(from,u);if(d<bd){bd=d;best=u}
-    if(u.tauntT>0&&u.side!==from.side){var rad=(u.range||0)*(u.tauntMul||2);if(d-from.r-u.r<=rad&&d<td){td=d;tb=u}}}
+    if(u.tauntT>0&&u.side!==from.side&&!tauntImmune(from)){var rad=(u.range||0)*(u.tauntMul||2);if(d-from.r-u.r<=rad&&d<td){td=d;tb=u}}}
   return tb||best}
 /* Thống kê sát thương gây ra theo từng chiêu (chỉ phe người chơi): u.dmgBy = { 'Tên chiêu': {n: tổng sát thương, c: số lần trúng} } */
 function dmgBy(u,key,n){if(!u||u.side!=='p'||!(n>0))return;var m=u.dmgBy||(u.dmgBy={}),e=m[key]||(m[key]={n:0,c:0});e.n+=n;e.c++}
@@ -271,7 +271,7 @@ document.addEventListener('click',function(e){var b=e.target&&e.target.closest?e
 /* Giữ mục tiêu cũ nếu nó vẫn còn đánh được (tránh đổi qua đổi lại khi hai địch gần như cách đều) */
 function pickTgt(u,list){
   var n=nearest(u,list),t=u.tgt;
-  if(t&&n&&t!==n&&alive(t)&&!(t.hiddenT>0)&&!(n.tauntT>0)&&list.indexOf(t)>=0&&dist(u,t)<=dist(u,n)*1.3+30)return t;
+  if(t&&n&&t!==n&&alive(t)&&!(t.hiddenT>0)&&!(n.tauntT>0&&!tauntImmune(u))&&list.indexOf(t)>=0&&dist(u,t)<=dist(u,n)*1.3+30)return t;
   u.tgt=n;return n;
 }
 /* Di chuyển Tỉa / Phép (kiểu "chạy xa rồi quay lại"): biết còn T giây nữa mới tung được đòn kế tiếp (tầm tung R) thì chạy ra xa tới khi

@@ -58,5 +58,11 @@ Cải thiện cơ chế hiệu ứng theo chiêu và hiệu ứng status, làm t
 | Tsengine.js, Tdenegine.js | blind mất máu; fear mất lượt; quái TD đứng yên khi sợ |
 | js_dungeon.html | Quái bị blind (đứng yên, mất máu), fear (mất lượt) |
 
+### Miễn nhiễm theo hệ (chưa push)
+| File | Thay đổi |
+|---|---|
+| js_status.html, Rpgengine.js | Thêm Flying/blind, Ghost/fear, Ice/freeze, Steel/poison |
+| js_battle.html, Rpgengine.js, Tsengine.js | Dark / immune:taunt không bị ép; sửa lỗi immune:taunt chặn chính việc khiêu khích |
+
 ## Còn mở (burn)
 - Chưa thử trong trận thật.
