@@ -198,6 +198,7 @@ function rgInfo(it){
 function renderRpg(){
   if(RPG.tok!==S.token){RPG.st=null;RPG.q=[];RPG.runId='';RPG.tok=S.token;RPG.busy=false;RPG.sending=false;clearTimeout(RPG.rt);RPG.rt=0}
   var v=rgEl('v-rpg');if(!v)return;
+  navSync();
   if(RPG.st){
     var need=rgAssets(RPG.st),show=function(){drawArena();if(CUR==='rpg')modeArrivalDone('rpg')};
     if(AssetGate.ready(need))show();

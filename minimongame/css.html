@@ -595,7 +595,6 @@ body{--navw:72px}
 body{padding-left:var(--navw)!important;padding-right:max(8px,env(safe-area-inset-right,0px))!important}
 .wrap{width:100%!important;margin:0 auto!important}
 #tabs{z-index:19}      /* thấp hơn mọi cửa sổ / màn chơi phủ (từ 20 trở lên) để menu không đè lên chúng */
-#v-arena:not([hidden]){left:var(--navw)}
 @media(max-width:700px){
  body{--navw:56px}
  #tabs{left:max(3px,env(safe-area-inset-left,0px))}
@@ -609,5 +608,12 @@ body[data-nav=hide] #tabs{display:block;width:40px!important;height:40px;bottom:
 body[data-nav=hide] #tabs[hidden]{display:none}
 body[data-nav=hide] #tabs .tgrp{display:none!important}
 body[data-nav=hide] #tabs .tabs-toggle{width:40px!important;height:40px!important;min-height:40px!important;margin:0}
-body[data-nav=hide] .wrap>.top,body[data-nav=hide] #v-arena .hud{padding-left:44px}
+body[data-nav=hide] .wrap>.top{padding-left:44px}
+/* Đang trong lượt chơi: menu thu về nút ☰ (mờ) */
+body.playing[data-nav=hide] #tabs{opacity:.8}
+/* Màn hẹp/thấp: ẩn thanh đầu trang khi đang chơi để sân và nút vừa một màn hình; chừa chỗ cho nút ☰ */
+@media(max-width:820px),(max-height:560px){
+ body.playing .wrap>.top{display:none}
+ body.playing[data-nav=hide] #v-dungeon .dgh,body.playing[data-nav=hide] #v-rpg .rg-meta .rg-hud{padding-left:44px}
+}
 </style>
