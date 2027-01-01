@@ -616,4 +616,26 @@ body.playing[data-nav=hide] #tabs{opacity:.8}
  body.playing .wrap>.top{display:none}
  body.playing[data-nav=hide] #v-dungeon .dgh,body.playing[data-nav=hide] #v-rpg .rg-meta .rg-hud{padding-left:44px}
 }
+/* ===== Giao diện "vũ trụ": khung viền phát sáng, nút bóng. Muốn trở lại giao diện cũ: xóa trọn khối này. ===== */
+:root{--bg:#0f0c33;--panel:#1b1c5a;--panel2:#262b78;--line:#4a5ac4;--mute:#b4bdf0}
+body{background:radial-gradient(circle,#fff9 1px,transparent 1.6px) 0 0/137px 149px,radial-gradient(circle,#fff5 1px,transparent 1.5px) 61px 83px/193px 211px,radial-gradient(circle at 50% 0,#3b2a8c 0,#1d1458 420px,#0f0c33 900px) fixed,#0f0c33}
+.logo{color:#ffd84a;font-weight:800;text-shadow:0 2px 0 #e07a00,0 4px 0 #7a2f00}
+.coins,.track-info{background:#120c40;border:2px solid #6fd3ff}
+.panel,.mon{background:linear-gradient(#262f88,#191a5c);border:2px solid #6f86e8;border-radius:18px;box-shadow:inset 0 6px 16px #6f8cff33,0 4px 14px #0005}
+.mon.inteam{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent),0 0 16px #3aa8ff88}
+.btn{border:2px solid #8fb8ff;border-radius:999px;background:linear-gradient(#3a46a8,#242a73);box-shadow:0 3px 0 #10133f,inset 0 4px 6px #ffffff26}
+.btn:hover{border-color:#d9f2ff}
+.btn:active:not(:disabled){transform:translateY(2px);box-shadow:0 1px 0 #10133f}
+.btn.pri{background:linear-gradient(#1d86d6,#0f55a8);border-color:#bdeeff;color:#fff;box-shadow:0 4px 0 #08366f,inset 0 5px 7px #ffffff40;text-shadow:0 1px 0 #06284f}
+.btn.gold{background:linear-gradient(#ffe27a,#f2a81d);border-color:#fff3c0;color:#2b1f00;box-shadow:0 4px 0 #8a5600,inset 0 5px 7px #ffffff80}
+#tabs{background:#141052f5;border:2px solid #6f86e8}
+body[data-nav=hide] #tabs{border:0;background:none}
+.tabs-toggle{background:linear-gradient(#57c8ff,#1567c9);border:2px solid #bdeeff}
+/* Bảng kết quả */
+.result .box,body .rg-end .box,body .rg-cont{background:linear-gradient(#2c3fae,#17195e);border:5px solid #cfe9ff;border-radius:30px;box-shadow:0 0 0 4px #4a63d8,0 0 30px #55b8ff88,inset 0 10px 24px #6f8cff55}
+#r-title{font-size:38px;line-height:1.15;text-shadow:0 3px 0 #0007}
+#result .btn.pri{background:linear-gradient(#2fa844,#0d6b2a);border-color:#d9ffd0;box-shadow:0 5px 0 #084417,inset 0 6px 8px #ffffff4d;min-height:50px;min-width:180px;font-size:20px;text-shadow:0 2px 0 #05330f}
+#result.win .box::before{content:"★ ★ ★";display:block;text-align:center;font-size:46px;line-height:1.2;color:#ffd23f;text-shadow:0 3px 0 #b06b00,0 0 18px #ffb000aa;animation:winStars .6s ease-out both}
+@keyframes winStars{from{transform:scale(0)}70%{transform:scale(1.2)}to{transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){#result.win .box::before{animation:none}}
 </style>

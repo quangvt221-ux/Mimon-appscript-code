@@ -251,7 +251,7 @@ window.addEventListener('orientationchange',function(){setTimeout(function(){if(
 function leaveBattle(){
   var wasGc=B&&B.gc;
   if(wasGc)gcButtons(false);
-  cancelAnimationFrame(raf);B=null;$('#v-arena').hidden=true;$('#tabs').hidden=false;document.body.style.overflow='';
+  cancelAnimationFrame(raf);B=null;$('#result').classList.remove('win');$('#v-arena').hidden=true;$('#tabs').hidden=false;document.body.style.overflow='';
   try{if(document.fullscreenElement)document.exitFullscreen()}catch(e){}
   showView(wasGc?'gc':'battle');refreshCoins();
 }
@@ -1500,7 +1500,7 @@ function showEnd(mode){
   setTimeout(function(){
     if(!B)return;
     $('#r-title').textContent=B.stage.endless?((mode==='quit'?'Đã rút lui':'Run kết thúc')+' · '+(B.cleared||0)+' wave'):(win?'Chiến thắng!':(mode==='quit'?'Đã rút lui':'Thất bại'));
-    $('#r-title').style.color=win?'var(--good)':(mode==='quit'?'var(--gold)':'var(--bad)');
+    $('#result').classList.toggle('win',!!win);$('#r-title').style.color=win?'var(--good)':(mode==='quit'?'var(--gold)':'var(--bad)');
     $('#r-sum').innerHTML=resultTable(null);
     $('#result').hidden=false;$('#result').scrollTop=0;
     runReport(mode);
