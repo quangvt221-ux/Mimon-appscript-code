@@ -118,13 +118,15 @@ sub(I,'  function startOrUpdate(){',`  function runBatch(){
     if(!fr){msg.textContent='Bấm "Cập nhật cài đặt" để mở sân trước.';return;}
     var rar=M.mons[C.a.id].rarity,eligible=ids.filter(function(i){return M.mons[i].rarity===rar;});
     function shuffle(a){a=a.slice();for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=a[i];a[i]=a[j];a[j]=t;}return a;}
-    function config(id,level){
-      var c={id:id,lv:level},mv=pool(c);if(!mv.length)return null;
+    function pick(id){
+      var c={id:id,lv:4},mv=pool(c);if(!mv.length)return null;
       c.m1=mv[Math.floor(Math.random()*mv.length)];var rest=mv.filter(function(x){return x!==c.m1;});
       c.m2=rest.length?rest[Math.floor(Math.random()*rest.length)]:c.m1;c.stn=['near','snipe','mage'][Math.floor(Math.random()*3)];
-      var x=build(c);return x?Object.assign({level:level},x):null;
+      return c;
     }
-    var selected=shuffle(eligible).slice(0,100),roster=[];[4,3,2,1].forEach(function(level){selected.forEach(function(id){var x=config(id,level);if(x)roster.push(x);});});
+    function config(choice,level){var x=build(Object.assign({},choice,{lv:level}));return x?Object.assign({level:level},x):null;}
+    var selected=shuffle(eligible).slice(0,100).map(pick).filter(Boolean),roster=[];
+    [4,3,2,1].forEach(function(level){selected.forEach(function(choice){var x=config(choice,level);if(x)roster.push(x);});});
     if(!roster.length){msg.textContent='Không tìm thấy cấu hình Minimon hợp lệ.';return;}
     var d={type:'MBL_DUEL_BATCH',rarity:rar,levels:[4,3,2,1],roster:roster};
     if(fr.contentWindow)fr.contentWindow.postMessage(d,'*');if(duelCh)duelCh.postMessage(d);
