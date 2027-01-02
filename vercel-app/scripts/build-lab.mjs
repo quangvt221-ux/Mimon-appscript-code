@@ -32,7 +32,7 @@ const bridge=`<script>
 })();
 </script>`;
 h=h.replace('</head>',bridge+'</head>');
-return '\\n'+shim+h;};
+return '\n'+shim+h;};
 const server=read('Mã.js')+'\n'+(fs.existsSync(path.join(src,'AudioStub.js'))?read('AudioStub.js'):'');
 const fns=[...server.matchAll(/^function (\w+)\(/gm)].map(m=>m[1]).filter(n=>!n.endsWith('_')&&!/^(test|doGet|include|capQuyen)/.test(n));
 fs.mkdirSync(path.join(here,'../src/lib'),{recursive:true});
