@@ -1,25 +1,15 @@
-import { createHmac, createSign, timingSafeEqual } from 'node:crypto';
+import { createSign } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 // @ts-ignore file sinh ra khi build
 import { INDEX, RUNTIME, FNS, server } from '@/lib/lab.generated.js';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
-const COOKIE = 'lab_admin';
 const SHEET = process.env.GAME_SPREADSHEET_ID || '1Ql9KiPPXTg1Fq5542O3d7vOiSieX_od49AWSRY99mr0';
 const key = () => process.env.GOOGLE_SHEETS_PRIVATE_KEY?.replace(/\\n/g, '\n') || '';
-const sign = (v: string) => createHmac('sha256', key() + process.env.LAB_ADMIN_PASSWORD).update(v).digest('hex');
-const same = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
-function authed(req: NextRequest) {
-  if (!process.env.LAB_ADMIN_PASSWORD) return false;
-  const [exp = '', mac = ''] = (req.cookies.get(COOKIE)?.value || '').split('.');
-  return Number(exp) > Date.now() && same(mac, sign(exp));
-}
 const html = (body: string) => new NextResponse(body, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
-const LOGIN = (msg = '') => html(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><form method="post" style="max-width:300px;margin:20vh auto;display:grid;gap:10px;font-family:system-ui"><h2>Minimon Lab</h2><input name="id" placeholder="ID" required><input name="password" type="password" placeholder="Mật khẩu" required><button>Đăng nhập</button><p>${msg}</p></form>`);
 
 export async function GET(req: NextRequest) {
-  if (!authed(req)) return LOGIN();
   if (!req.nextUrl.searchParams.has('runtime')) return html(INDEX);
   const params = JSON.stringify(Object.fromEntries(req.nextUrl.searchParams)).replace(/</g, '\\u003c');
   return html(RUNTIME.split('__PARAMS__').join(params));
@@ -101,15 +91,7 @@ async function call(fn: string, args: any[], origin: string) {
 let queue: Promise<unknown> = Promise.resolve();
 export async function POST(req: NextRequest) {
   const url = new URL('/lab', req.url);
-  if (!req.headers.get('content-type')?.includes('application/json')) {
-    const form = await req.formData(), pass = process.env.LAB_ADMIN_PASSWORD;
-    if (!pass) return LOGIN('Chưa đặt LAB_ADMIN_PASSWORD trên Vercel.');
-    if (form.get('id') !== 'admin' || !same(sign(String(form.get('password'))), sign(pass))) return LOGIN('Sai ID hoặc mật khẩu.');
-    const exp = String(Date.now() + 7 * 86400_000), out = NextResponse.redirect(url, 303);
-    out.cookies.set(COOKIE, exp + '.' + sign(exp), { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'strict', path: '/lab', maxAge: 7 * 86400 });
-    return out;
-  }
-  if (!authed(req)) return NextResponse.json({ error: 'Hết phiên, hãy đăng nhập lại.' }, { status: 401 });
+  if (!req.headers.get('content-type')?.includes('application/json')) return NextResponse.redirect(url, 303);
   try {
     const { fn, args = [] } = await req.json();
     if (!FNS.includes(fn)) return NextResponse.json({ error: 'Chưa hỗ trợ: ' + fn }, { status: 400 });
