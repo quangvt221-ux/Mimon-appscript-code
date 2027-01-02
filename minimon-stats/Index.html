@@ -1149,24 +1149,31 @@ function mblDuelPanel(root){
   }
 
   var duelCh=(typeof BroadcastChannel!=='undefined')?new BroadcastChannel('mbl_duel_ch'):null;
-  var updCount=0;
+  var updCount=0,pendingDuel=null,duelFrame=null;
+  function sendDuel(){
+    if(!pendingDuel||!duelFrame||!duelFrame.contentWindow)return false;
+    try{duelFrame.contentWindow.postMessage(pendingDuel,'*');}catch(e){}
+    if(duelCh)try{duelCh.postMessage(pendingDuel);}catch(e){}
+    return true;
+  }
   function startOrUpdate(){
     var msg=box.querySelector('[data-a="msg"]'),a=build(C.a),b=build(C.b);
     if(!a||!b||!a.moves[0]||!b.moves[0]){msg.textContent='Cấu hình chưa hợp lệ hoặc chưa có chiêu.';return;}
     try{localStorage.setItem('mbl_duel2',JSON.stringify(C));}catch(x){}
     var fr=box.querySelector('[data-a="frame"] iframe');
     var payload={type:'MBL_DUEL_UPDATE',duel:{a:a,b:b,wx:C.wx||''}};
+    pendingDuel=payload;
     if(fr){
-      if(duelCh)duelCh.postMessage(payload);
-      if(fr.contentWindow)fr.contentWindow.postMessage(payload,'*');
-      updCount++;
-      msg.textContent='Đã cập nhật cài đặt ('+updCount+').';
+      duelFrame=fr;sendDuel();updCount++;
+      msg.textContent='Đã gửi cấu hình trận ('+updCount+'), chờ runtime xác nhận.';
     }else{
       msg.textContent='Đang mở arena…';
       mblScriptUrl(function(base){
         if(!base){msg.textContent='Chưa lấy được địa chỉ web app.';return;}
-        msg.textContent='';
-        mblArena(box.querySelector('[data-a="frame"]'),mblRunUrl(base,'cast='+encodeURIComponent(a.id)+'&target='+encodeURIComponent(b.id)+'&duel='+encodeURIComponent(JSON.stringify({a:a,b:b,wx:C.wx||''}))));
+        msg.textContent='Đang tải Battle Engine…';
+        duelFrame=mblArena(box.querySelector('[data-a="frame"]'),mblRunUrl(base,'cast='+encodeURIComponent(a.id)+'&target='+encodeURIComponent(b.id)+'&duel='+encodeURIComponent(JSON.stringify({a:a,b:b,wx:C.wx||''}))));
+        duelFrame.onload=function(){sendDuel();};
+        updCount++;
       });
     }
   }
@@ -1257,7 +1264,9 @@ function mblDuelPanel(root){
   }
   if(window._mblDuelMsg)window.removeEventListener('message',window._mblDuelMsg);
   window._mblDuelMsg=function(e){
-    var d=e.data;if(!d||d.type!=='MBL_DUEL_TELEMETRY')return;
+    var d=e.data;if(!d)return;
+    if(d.type==='MBL_DUEL_READY'){sendDuel();var status=box.querySelector('[data-a="msg"]');if(status)status.textContent='Battle Engine đã sẵn sàng · cấu hình A/B đã gửi.';return;}
+    if(d.type!=='MBL_DUEL_TELEMETRY')return;
     updateHudSide('a',d.a);updateHudSide('b',d.b);
   };
   window.addEventListener('message',window._mblDuelMsg);
