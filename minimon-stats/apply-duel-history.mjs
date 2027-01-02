@@ -98,7 +98,7 @@ sub(I,'return {id:c.id,lv:P.lv,moves:','return {id:c.id,nm:M.mons[c.id].ten,rar:
 sub(I,'✓ Cập nhật cài đặt</button>\'+','✓ Cập nhật cài đặt</button>\'+\n      \'<button type="button" class="btn sm" data-a="auto">▶ Tự đấu 100 trận cùng độ hiếm</button>\'+');
 sub(I,"var t=e.target.closest('button');if(!t)return;",`var t=e.target.closest('button');if(!t)return;
     if(t.dataset.a==='auto'){runBatch();return;}`,'function mblDuelPanel');
-sub(I,'<div class="dan" data-dan-box="'+s+'" style="'+(danOpen?'':'display:none')+'">',`<div class="duel-cfg-row" style="justify-content:flex-end">'+
+sub(I,`<div class="dan" data-dan-box="'+s+'" style="'+(danOpen?'':'display:none')+'">`,`<div class="duel-cfg-row" style="justify-content:flex-end">'+
         '<button type="button" class="btn sm" data-change="minimon" data-side="'+s+'">Change Minimon</button>'+
         '<button type="button" class="btn sm" data-change="move1" data-side="'+s+'">Change Move 1</button>'+
         '<button type="button" class="btn sm" data-change="move2" data-side="'+s+'">Change Move 2</button>'+
