@@ -50,6 +50,9 @@ if(s.indexOf('MBL_DUEL_SYNC')<s.indexOf('function frame('))throw new Error('Chè
 out['Runtime_js_action.html']=s;
 
 s=read('Runtime_js_duel.html');
+if(!s.includes('MBL_DUEL_READY')){
+  s=sub(s,"  simOpen=function(){","  if(window.parent&&window.parent!==window)window.parent.postMessage({type:'MBL_DUEL_READY'},'*');\n  simOpen=function(){",'duel-ready');
+}
 if(!s.includes('AC.labStart')){
   s=sub(s,'speed=1;fitCanvas();t0=B.t;',"if(!vfx){speed=1;AC.labStart(A,Z,{tick:function(){simTick()},again:start});B.duel=1;t0=0;hud.style.display='none';if(C.wx){if(wxRules()[C.wx])weatherStart(A,{wx:C.wx,time:999});else weatherSet(C.wx,{dur:999,i:1});}return;}\n    AC.labStop();speed=1;fitCanvas();t0=B.t;",'duel');
 }
