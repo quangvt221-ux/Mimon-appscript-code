@@ -7,6 +7,36 @@ if(load('Mã.js').includes('function saveDuelLog'))throw new Error('Đã áp r�
 
 out['Mã.js']+=`
 /* ---- Lịch sử test Đối đầu: trùng Key thì ghi đè ---- */
+function rebuildDuelStats_(ss,data){
+ var st={};(data||[]).forEach(function(r){[[3,'A',5,6,7],[8,'B',10,11,12]].forEach(function(s){
+  var id=String(r[s[0]]||''),rar=String(r[1]||''),lv=Number(r[2]||0);if(!id)return;
+  var key=[id,lv,r[s[2]]||'',r[s[3]]||'',r[s[4]]||''].join('|');
+  var m=st[key]||(st[key]=[id,r[s[0]+1]||id,rar,lv,r[s[2]]||'',r[s[3]]||'',r[s[4]]||'',0,0,0,0,0]);
+  m[7]++;if(r[13]==='Draw')m[10]++;else if(r[13]===s[1])m[8]++;else m[9]++;m[11]=Math.round(1000*m[8]/m[7])/10;
+ });});
+ var order={Legend:0,Ultra:1,Rare:2,Common:3},list=Object.keys(st).map(function(k){return st[k];}).sort(function(a,b){
+  return (order[a[2]]==null?9:order[a[2]])-(order[b[2]]==null?9:order[b[2]])||b[3]-a[3]||b[11]-a[11]||b[8]-a[8]||b[7]-a[7];
+ });
+ var t=ss.getSheetByName('DuelStats')||ss.insertSheet('DuelStats');t.clearContents();
+ list.unshift(['ID','Minimon','Rarity','Level','Move1','Move2','Style','Matches','Win','Loss','Draw','Winrate%']);
+ t.getRange(1,1,list.length,12).setValues(list);
+}
+function deleteDuelHistory(kind,value){
+ kind=String(kind||'').toLowerCase();value=String(value||'');
+ if(!value||['minimon','move'].indexOf(kind)<0)throw new Error('Tham số Change không hợp lệ.');
+ var lock=LockService.getScriptLock();lock.waitLock(20000);
+ try{
+  var ss=SpreadsheetApp.openById(SHEET_ID),sh=ss.getSheetByName('DuelHistory');
+  if(!sh||sh.getLastRow()<2)return {deleted:0};
+  var rows=sh.getDataRange().getValues(),head=rows.shift(),keep=[head],deleted=0;
+  rows.forEach(function(r){var hit=kind==='minimon'?(String(r[3])===value||String(r[8])===value):
+   (String(r[5])===value||String(r[6])===value||String(r[10])===value||String(r[11])===value);
+   if(hit)deleted++;else keep.push(r);
+  });
+  sh.clearContents();sh.getRange(1,1,keep.length,head.length).setValues(keep);rebuildDuelStats_(ss,keep.slice(1));
+  return {deleted:deleted,kind:kind,value:value};
+ }finally{lock.releaseLock();}
+}
 function saveDuelLog(rows) {
   if (!Array.isArray(rows) || !rows.length || rows.length > 50) return 0;
   var lock = LockService.getScriptLock(); lock.waitLock(20000);
@@ -23,18 +53,7 @@ function saveDuelLog(rows) {
     });
     if (sh.getMaxRows() < data.length + 1) sh.insertRowsAfter(sh.getMaxRows(), data.length + 1 - sh.getMaxRows());
     sh.getRange(2, 1, data.length, head.length).setValues(data);
-    var st = {};
-    data.forEach(function (r) {
-      [[3, 'A'], [8, 'B']].forEach(function (s) {
-        var m = st[r[s[0]]] || (st[r[s[0]]] = [r[s[0]], r[s[0] + 1], r[1], 0, 0, 0, 0, 0]);
-        m[3]++; m[r[13] === 'Draw' ? 6 : r[13] === s[1] ? 4 : 5]++; m[7] = Math.round(1000 * m[4] / m[3]) / 10;
-      });
-    });
-    var list = Object.keys(st).map(function (k) { return st[k]; }).sort(function (a, b) { return b[7] - a[7]; });
-    var t = ss.getSheetByName('DuelStats') || ss.insertSheet('DuelStats');
-    t.clearContents();
-    list.unshift(['ID', 'Minimon', 'Rarity', 'Matches', 'Win', 'Loss', 'Draw', 'Winrate%']);
-    t.getRange(1, 1, list.length, 8).setValues(list);
+    rebuildDuelStats_(ss, data);
     return rows.length;
   } finally { lock.releaseLock(); }
 }
@@ -58,12 +77,18 @@ sub(D,'simTick=function(){',`var queue=[],batching=false;
   function send(rows,say){google.script.run.withFailureHandler(function(e){toast('Không ghi được lịch sử: '+e.message);}).withSuccessHandler(say||function(){}).saveDuelLog(rows);}
   function labSave(){if(batching||!B.over||B.saved)return;B.saved=1;send([row('manual')]);}
   function labBatch(d){
-    if(batching)return;batching=true;queue=d.list.slice();var rows=[],n=0,total=queue.length;
-    (function next(){
-      try{C=queue.shift();start();AC.labSim();rows.push(row('auto'));n++;}catch(e){console.error(e);}
-      if(rows.length>=10||!queue.length){if(rows.length)send(rows);rows=[];toast('Tự đấu: '+n+'/'+total);}
-      if(queue.length)setTimeout(next,30);else batching=false;
-    })();
+    if(batching)return;batching=true;var rows=[],done=0,total=0,levels=d.levels||[4,3,2,1],roster=d.roster||[],rarity=d.rarity||'';
+    levels.forEach(function(lv){var n=roster.filter(function(x){return x.level===lv;}).length;total+=Math.max(0,n-1);});
+    function flush(final){if(rows.length){send(rows);rows=[];}toast('Tự đấu '+rarity+': '+done+'/'+total+(final?' · hoàn tất':''));}
+    function runLevel(li){
+      if(li>=levels.length){flush(true);batching=false;return;}
+      var pool=roster.filter(function(x){return x.level===levels[li];}).slice();if(pool.length<2){runLevel(li+1);return;}
+      var champion=pool.shift();function next(){
+        if(!pool.length){runLevel(li+1);return;}var challenger=pool.shift();
+        try{C={a:champion,b:challenger};start();AC.labSim();var result=row('auto');if(result[13]==='B')champion=challenger;rows.push(result);done++;if(rows.length>=10)flush(false);}
+        catch(e){console.error('[Duel tournament]',e);done++;}setTimeout(next,20);
+      }next();
+    }runLevel(0);
   }
   simTick=function(){`);
 sub(D,"if(d.type==='MBL_DUEL_RELOAD_IMG')","if(d.type==='MBL_DUEL_BATCH'){labBatch(d);return;}\n    if(d.type==='MBL_DUEL_RELOAD_IMG')");
@@ -73,17 +98,37 @@ sub(I,'return {id:c.id,lv:P.lv,moves:','return {id:c.id,nm:M.mons[c.id].ten,rar:
 sub(I,'✓ Cập nhật cài đặt</button>\'+','✓ Cập nhật cài đặt</button>\'+\n      \'<button type="button" class="btn sm" data-a="auto">▶ Tự đấu 100 trận cùng độ hiếm</button>\'+');
 sub(I,"var t=e.target.closest('button');if(!t)return;",`var t=e.target.closest('button');if(!t)return;
     if(t.dataset.a==='auto'){runBatch();return;}`,'function mblDuelPanel');
+sub(I,'<div class="dan" data-dan-box="'+s+'" style="'+(danOpen?'':'display:none')+'">',`<div class="duel-cfg-row" style="justify-content:flex-end">'+
+        '<button type="button" class="btn sm" data-change="minimon" data-side="'+s+'">Change Minimon</button>'+
+        '<button type="button" class="btn sm" data-change="move1" data-side="'+s+'">Change Move 1</button>'+
+        '<button type="button" class="btn sm" data-change="move2" data-side="'+s+'">Change Move 2</button>'+
+      '</div>'+
+      '<div class="dan" data-dan-box="'+s+'" style="'+(danOpen?'':'display:none')+'">`,'function mblDuelPanel');
+sub(I,"    var t=e.target.closest('button');if(!t)return;",`var change=e.target.closest('[data-change]');
+    if(change){
+      var side=change.dataset.side,kind=change.dataset.change,value=kind==='minimon'?C[side].id:kind==='move1'?C[side].m1:C[side].m2;
+      if(!value||!confirm('Change '+(kind==='minimon'?'Minimon ':'Move ')+value+'? Toàn bộ lịch sử liên quan sẽ bị xóa.'))return;
+      google.script.run.withSuccessHandler(function(r){box.querySelector('[data-a="msg"]').textContent='Đã xóa '+(r.deleted||0)+' trận liên quan. Cần kiểm thử lại.';})
+      .withFailureHandler(function(err){box.querySelector('[data-a="msg"]').textContent='Change lỗi: '+(err&&err.message||err);})
+      .deleteDuelHistory(kind==='minimon'?'minimon':'move',value);return;
+    }
+    var t=e.target.closest('button');if(!t)return;`,'function mblDuelPanel');
 sub(I,'  function startOrUpdate(){',`  function runBatch(){
     var msg=box.querySelector('[data-a="msg"]'),fr=box.querySelector('[data-a="frame"] iframe');
     if(!fr){msg.textContent='Bấm "Cập nhật cài đặt" để mở sân trước.';return;}
-    var rar=M.mons[C.a.id].rarity,lv=C.a.lv,same=ids.filter(function(i){return M.mons[i].rarity===rar;}),list=[];
-    function any(a){return a[Math.floor(Math.random()*a.length)];}
-    function pick(id){var c={id:id,lv:lv},mv=pool(c);c.m1=any(mv);c.m2=any(mv.filter(function(x){return x!==c.m1;}))||'';c.stn=any(['near','snipe','mage']);return c.m1&&build(c);}
-    for(var k=0;list.length<100&&k<1000&&same.length>1;k++){var x=any(same),y=any(same);if(x===y)continue;var a=pick(x),b=pick(y);if(a&&b)list.push({a:a,b:b,wx:''});}
-    if(!list.length){msg.textContent='Không đủ Minimon cùng độ hiếm.';return;}
-    var d={type:'MBL_DUEL_BATCH',list:list};
+    var rar=M.mons[C.a.id].rarity,eligible=ids.filter(function(i){return M.mons[i].rarity===rar;});
+    function shuffle(a){a=a.slice();for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=a[i];a[i]=a[j];a[j]=t;}return a;}
+    function config(id,level){
+      var c={id:id,lv:level},mv=pool(c);if(!mv.length)return null;
+      c.m1=mv[Math.floor(Math.random()*mv.length)];var rest=mv.filter(function(x){return x!==c.m1;});
+      c.m2=rest.length?rest[Math.floor(Math.random()*rest.length)]:c.m1;c.stn=['near','snipe','mage'][Math.floor(Math.random()*3)];
+      var x=build(c);return x?Object.assign({level:level},x):null;
+    }
+    var selected=shuffle(eligible).slice(0,100),roster=[];[4,3,2,1].forEach(function(level){selected.forEach(function(id){var x=config(id,level);if(x)roster.push(x);});});
+    if(!roster.length){msg.textContent='Không tìm thấy cấu hình Minimon hợp lệ.';return;}
+    var d={type:'MBL_DUEL_BATCH',rarity:rar,levels:[4,3,2,1],roster:roster};
     if(fr.contentWindow)fr.contentWindow.postMessage(d,'*');if(duelCh)duelCh.postMessage(d);
-    msg.textContent='Đang tự đấu '+list.length+' trận '+rar+' Lv'+lv+'. Giữ tab mở.';
+    msg.textContent='Đang xếp hạng '+rar+': '+selected.length+' Minimon, cấp 4 → 1. Nhà vô địch tiếp tục đấu.';
   }
   function startOrUpdate(){`,'function mblDuelPanel');
 
