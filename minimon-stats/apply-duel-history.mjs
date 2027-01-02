@@ -93,7 +93,36 @@ sub(D,'simTick=function(){',`var queue=[],batching=false;
   simTick=function(){`);
 sub(D,"if(d.type==='MBL_DUEL_RELOAD_IMG')","if(d.type==='MBL_DUEL_BATCH'){labBatch(d);return;}\n    if(d.type==='MBL_DUEL_RELOAD_IMG')");
 
-const I='Index.html';
+const I='Index.html';sub(I,".mbl-combo-item:hover,.mbl-combo-item.sel{background:var(--accent-bg);color:var(--accent)}",".mbl-combo-item:hover,.mbl-combo-item.sel{background:var(--accent-bg);color:var(--accent)}\n.mbl-combo-list{max-height:min(420px,62vh);padding:5px;display:none;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}\n.mbl-combo.open .mbl-combo-list{display:grid}\n.mbl-combo-item.mbl-mon-choice{display:flex;align-items:center;gap:8px;min-width:0;padding:7px;border:1px solid var(--line2);border-radius:8px;background:var(--panel2);font-size:12px}\n.mbl-combo-item.mbl-mon-choice:hover,.mbl-combo-item.mbl-mon-choice.sel{border-color:var(--accent);background:var(--accent-bg);color:var(--text)}\n.mbl-choice-avatar{width:48px;height:48px;border-radius:9px;flex:0 0 48px;object-fit:contain;background:var(--panel);border:1px solid var(--line2)}\n.mbl-choice-info{display:flex;flex-direction:column;min-width:0;line-height:1.3;overflow:hidden}\n.mbl-choice-info b,.mbl-choice-info small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}\n.mbl-choice-info b{font-size:12px}.mbl-choice-info small{font-size:10px;color:var(--mute)}\n.mbl-choice-check{margin-left:auto;color:var(--accent);font-weight:800}\n@media(max-width:520px){.mbl-combo-list{grid-template-columns:1fr;max-height:55vh}.mbl-choice-avatar{width:44px;height:44px;flex-basis:44px}}");
+
+sub(I,`    el.innerHTML=hit.length?hit.map(function(i){
+      return '<div class="mbl-combo-item'+(i===C[s].id?' sel':'')+'" data-combo-pick="'+s+'" data-id="'+esc(i)+'">'+esc(M.mons[i].ten+' ('+i+')')+'</div>';
+    }).join(''):'<div class="mbl-combo-item">Không tìm thấy</div>';
+  }`,`    el.innerHTML=hit.length?hit.map(function(i){
+      var m=M.mons[i],rar=m.rarity||'Common',types=(m.types||[]).slice(0,2).join(' · ');
+      return '<div class="mbl-combo-item mbl-mon-choice'+(i===C[s].id?' sel':'')+'" data-combo-pick="'+s+'" data-id="'+esc(i)+'">'+
+        iconHTML(m,'mbl-choice-avatar')+
+        '<span class="mbl-choice-info"><b>'+esc(m.ten||i)+'</b><small>'+esc(i)+' · '+esc(rar)+'</small><small>'+esc(types)+'</small></span>'+
+        (i===C[s].id?'<span class="mbl-choice-check">✓</span>':'')+
+      '</div>';
+    }).join(''):'<div class="mbl-combo-item">Không tìm thấy Minimon</div>';
+    paintIcons(el);
+  }`,'function mblDuelPanel');
+
+sub(I,`    el.innerHTML=hit.length?hit.map(function(i){
+      return '<div class="mbl-combo-item'+(i===C[s].id?' sel':'')+'" data-combo-pick="'+s+'" data-id="'+esc(i)+'">'+esc(M.mons[i].ten+' ('+i+')')+'</div>';
+    }).join(''):'<div class="mbl-combo-item">Không tìm thấy</div>';
+  }`,`    el.innerHTML=hit.length?hit.map(function(i){
+      var m=M.mons[i],rar=m.rarity||'Common',types=(m.types||[]).slice(0,2).join(' · ');
+      return '<div class="mbl-combo-item mbl-mon-choice'+(i===C[s].id?' sel':'')+'" data-combo-pick="'+s+'" data-id="'+esc(i)+'">'+
+        iconHTML(m,'mbl-choice-avatar')+
+        '<span class="mbl-choice-info"><b>'+esc(m.ten||i)+'</b><small>'+esc(i)+' · '+esc(rar)+'</small><small>'+esc(types)+'</small></span>'+
+        (i===C[s].id?'<span class="mbl-choice-check">✓</span>':'')+
+      '</div>';
+    }).join(''):'<div class="mbl-combo-item">Không tìm thấy Minimon</div>';
+    paintIcons(el);
+  }`,'function mblDuelPanel');
+
 sub(I,'return {id:c.id,lv:P.lv,moves:','return {id:c.id,nm:M.mons[c.id].ten,rar:M.mons[c.id].rarity,lv:P.lv,moves:','function mblDuelPanel');
 sub(I,'✓ Cập nhật cài đặt</button>\'+','✓ Cập nhật cài đặt</button>\'+\n      \'<button type="button" class="btn sm" data-a="auto">▶ Tự đấu 100 trận cùng độ hiếm</button>\'+');
 sub(I,"var t=e.target.closest('button');if(!t)return;",`var t=e.target.closest('button');if(!t)return;
