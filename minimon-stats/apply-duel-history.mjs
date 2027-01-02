@@ -85,7 +85,7 @@ sub(D,'simTick=function(){',`var queue=[],batching=false;
       var pool=roster.filter(function(x){return x.level===levels[li];}).slice();if(pool.length<2){runLevel(li+1);return;}
       var champion=pool.shift();function next(){
         if(!pool.length){runLevel(li+1);return;}var challenger=pool.shift();
-        try{C={a:champion,b:challenger};start();AC.labSim();var result=row('auto');if(result[13]==='B')champion=challenger;rows.push(result);done++;if(rows.length>=10)flush(false);}
+        try{C={a:champion,b:challenger};start();AC.labSim();var result=row('auto');if(result[13]!=='Draw'){var winnerId=result[13]==='A'?result[3]:result[8];champion=String(winnerId)===String(C.a.id)?C.a:C.b;}rows.push(result);done++;if(rows.length>=10)flush(false);}
         catch(e){console.error('[Duel tournament]',e);done++;}setTimeout(next,20);
       }next();
     }runLevel(0);
